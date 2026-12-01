@@ -10,7 +10,7 @@
    Single package, single build, clear layer boundaries (`core` pure, `app` composition, future `features` vertical).  
    Rejected: micro-services, monorepo with multiple packages, heavy DI container, internal plugin system.
 
-2. **Language & type system** — TypeScript with `strict: true` and additional strict flags (`noImplicitOverride`, `noUncheckedIndexedAccess`, etc.).  
+2. **Language & type system** — TypeScript with `strict: true` and additional strict flags (`noImplicitOverride`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, etc.).  
    Rationale: catch defects early; keep the pure domain testable without Obsidian.
 
 3. **Bundler** — esbuild (same approach as the official Obsidian sample plugin).  
@@ -20,12 +20,12 @@
    Reproducible installs for local development and CI (`npm ci`).
 
 5. **Lint & format** — ESLint flat config + typescript-eslint + eslint-plugin-obsidianmd; Prettier for formatting.  
-   Rules are kept practical; type-aware lint is enabled where it stays fast.
+   Type-aware linting is enabled through `recommendedTypeChecked`; it stays fast at the current codebase size and will be revisited if that changes.
 
 6. **Tests** — Vitest for pure logic and unit tests that do not need the Obsidian UI.  
-   No fictitious tests. Coverage reporting is prepared but not enforced until real logic exists.
+   No fictitious tests. Vitest runs with `passWithNoTests` until the first real unit tests exist; coverage reporting is prepared but not enforced until real logic exists.
 
-7. **Node version** — Node.js 24 LTS (recorded in `.nvmrc` and `engines`).  
+7. **Node version** — Node.js 24 LTS, pinned to an exact version in `.nvmrc` (currently `24.23.0`); `engines.node` keeps the minimum at Node 22.  
    Compatible with the chosen toolchain; long support window.
 
 ## Consequences

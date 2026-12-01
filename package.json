@@ -1,42 +1,45 @@
 {
-  "name": "2esds",
-  "version": "0.1.0",
-  "description": "Professional semantic styling for educational notes in Obsidian",
-  "main": "main.js",
-  "type": "module",
-  "scripts": {
-    "dev": "node esbuild.config.mjs",
-    "build": "node esbuild.config.mjs production",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
-  },
-  "keywords": [
-    "obsidian",
-    "obsidian-plugin",
-    "semantic-styling",
-    "education"
-  ],
-  "author": "MyFajr",
-  "license": "UNLICENSED",
-  "engines": {
-    "node": ">=22"
-  },
-  "devDependencies": {
-    "@eslint/js": "^9.39.4",
-    "@types/node": "^22.15.17",
-    "esbuild": "0.28.2",
-    "eslint": "^9.39.4",
-    "eslint-plugin-obsidianmd": "^0.4.0",
-    "globals": "^17.6.0",
-    "obsidian": "1.14.4",
-    "prettier": "^3.6.2",
-    "typescript": "5.8.3",
-    "typescript-eslint": "^8.59.1",
-    "vitest": "3.2.4"
-  }
+	"name": "2esds",
+	"version": "0.1.0",
+	"description": "Professional semantic styling for educational notes in Obsidian",
+	"main": "main.js",
+	"type": "module",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "node esbuild.config.mjs production",
+		"typecheck": "tsc --noEmit",
+		"lint": "eslint .",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"
+	},
+	"keywords": [
+		"obsidian",
+		"obsidian-plugin",
+		"semantic-styling",
+		"education"
+	],
+	"author": "MyFajr",
+	"license": "UNLICENSED",
+	"engines": {
+		"node": ">=22"
+	},
+	"devDependencies": {
+		"@eslint/js": "^9.39.4",
+		"@types/node": "^22.15.17",
+		"esbuild": "0.28.2",
+		"eslint": "^9.39.4",
+		"eslint-plugin-obsidianmd": "^0.4.0",
+		"globals": "^17.6.0",
+		"obsidian": "1.14.4",
+		"prettier": "^3.6.2",
+		"typescript": "5.8.3",
+		"typescript-eslint": "^8.59.1",
+		"vitest": "3.2.4"
+	},
+	"allowScripts": {
+		"esbuild@0.28.2": true
+	}
 }
