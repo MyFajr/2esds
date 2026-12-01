@@ -12,7 +12,7 @@
 - Reading View можно расширять через Markdown post processor;
 - изменение отображения в Live Preview требует Editor Extension для CodeMirror 6.
 
-Поэтому простая обёртка HTML `<span>`/`<div>` не подходит как универсальная основа: она ограничивает Markdown внутри контейнера. Pandoc уже определяет синтаксис bracketed spans и fenced divs с атрибутами классов.
+Поэтому простая обёртка HTML `<span>`/`<div>` не подходит как универсальная основа: она ограничивает Markdown внутри контейнера. Pandoc уже определяет синтаксис bracketed spans и fenced divs с атрибутами классов. Это не часть CommonMark/GFM и не встроено в Obsidian: 2ESDS должен реализовать ограниченное подмножество грамматики самостоятельно, не подключая Pandoc как runtime-зависимость.
 
 ## Рассмотренные варианты
 
@@ -62,7 +62,7 @@ Markdown внутри содержимого:
 :::
 ```
 
-Вложенные fenced divs могут поддерживаться только при однозначном закрытии: длина закрывающей последовательности двоеточий должна соответствовать открывающей или быть длиннее. До завершения прототипа вложенные 2ESDS-блоки считаются экспериментальной возможностью, а не обязательной частью v1.
+Блок должен быть отделён пустой строкой от соседних Markdown-блоков. Вложенные fenced divs могут поддерживаться только при однозначном закрытии; до завершения прототипа вложенные 2ESDS-блоки считаются экспериментальной возможностью, а не обязательной частью v1.
 
 ## Нормативные правила для реализации
 
@@ -106,6 +106,14 @@ ADR может стать ACCEPTED только после проверки ре
 **Выбран рекомендуемый кандидат:** Pandoc-подобные bracketed spans для inline и fenced divs для block.
 
 **ADR остаётся PROPOSED до реальных испытаний.** Не создавать production parser fixtures и не фиксировать class scopes в реестре до прохождения критериев выше. Это сохраняет исходное требование проекта: не выдавать непроверенную совместимость за PASS.
+
+## Источники и технические основания
+
+- Obsidian Help — HTML content и ограничения Markdown внутри HTML: https://obsidian.md/help/html
+- Obsidian Help — Obsidian Flavored Markdown: https://obsidian.md/help/obsidian-flavored-markdown
+- Obsidian Developer Docs — Editor extensions (CodeMirror 6 для Live Preview): https://docs.obsidian.md/Plugins/Editor/Editor+extensions
+- Obsidian Developer Docs — Markdown post processing (Reading View): https://docs.obsidian.md/Plugins/Editor/Markdown+post+processing
+- Pandoc User's Guide — Divs and Spans, bracketed spans и fenced divs: https://pandoc.org/MANUAL.html#divs-and-spans
 
 ## Последствия
 
