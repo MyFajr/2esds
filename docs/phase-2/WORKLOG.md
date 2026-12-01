@@ -8,6 +8,7 @@
 - Base branch: foundation/phase-1-project-foundation
 - Main Stage 2 implementation and matrix v1: PR #10
 - Markup format recommendation: ADR-002 included in PR #10 (remains PROPOSED pending Obsidian tests)
+- Latest CI run #58 found two stale test expectations after the matrix update; both assertions were corrected. A fresh run is required for the corrected head.
 - Next concrete action: obtain fresh CI and Grok audit for the updated PR #10 head; perform real Obsidian Desktop/Android tests before accepting ADR-002.
 
 ## Gates
