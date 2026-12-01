@@ -43,7 +43,9 @@ jobs:
                   node scripts/eslint-annotations.mjs /tmp/eslint-report.json
 
             - name: Format check
-              run: npm run format:check
+              run: |
+                  npx prettier --check . > /tmp/prettier-report.txt 2>&1 || true
+                  node scripts/prettier-annotations.mjs /tmp/prettier-report.txt
 
             - name: Test
               run: npm run test
