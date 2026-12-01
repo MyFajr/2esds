@@ -4,7 +4,7 @@ import {
 	semanticClassIds,
 	validateSemanticClassIdSet,
 	validateSemanticClassRegistry,
-} from "../../../src/core/semantic-classes";
+} from "../../../src/core/semantic-classes/index";
 
 function codesOf(result: ReturnType<typeof validateSemanticClassIdSet>): string[] {
 	return result.diagnostics.map((diagnostic) => diagnostic.code);

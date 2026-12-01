@@ -5,7 +5,7 @@ import {
 	semanticClassDefinitions,
 	semanticClassGroups,
 	semanticClassIds,
-} from "../../../src/core/semantic-classes";
+} from "../../../src/core/semantic-classes/index";
 
 /**
  * Golden contract: the exact 30 approved IDs and the 6/8/4/5/7 group

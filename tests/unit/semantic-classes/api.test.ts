@@ -9,7 +9,7 @@ import {
 	semanticClassDefinitions,
 	semanticClassGroups,
 	semanticClassIds,
-} from "../../../src/core/semantic-classes";
+} from "../../../src/core/semantic-classes/index";
 
 describe("semantic class public API", () => {
 	it("exposes frozen, immutable catalog data", () => {
