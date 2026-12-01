@@ -16,6 +16,7 @@ export {
 export {
 	combinationRules,
 	defaultCombinationStatus,
+	getSemanticCombinationRule,
 	getSemanticCombinationStatus,
 	type SemanticCombinationRule,
 } from "./rules";
