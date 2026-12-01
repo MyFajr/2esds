@@ -10,12 +10,20 @@ export default tseslint.config(
 	js.configs.recommended,
 	...tseslint.configs.recommendedTypeChecked,
 	{
-		files: ["**/*.ts"],
+		// Type-aware linting needs type information for every linted file.
+		// Project files use the tsconfig project; root .mjs configs get a default project.
 		languageOptions: {
 			parserOptions: {
-				projectService: true,
+				projectService: {
+					allowDefaultProject: ["esbuild.config.mjs", "eslint.config.mjs"],
+				},
 				tsconfigRootDir: import.meta.dirname,
 			},
+		},
+	},
+	{
+		files: ["**/*.ts"],
+		languageOptions: {
 			globals: {
 				...globals.browser,
 			},
