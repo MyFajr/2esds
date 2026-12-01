@@ -115,9 +115,9 @@ describe("semantic class catalog contract", () => {
 
 	it("stores no visual, palette or CSS data in the definitions", () => {
 		const allowedKeys = [
+			"description",
 			"distinguishFrom",
 			"examples",
-			"description",
 			"groupId",
 			"id",
 			"label",
