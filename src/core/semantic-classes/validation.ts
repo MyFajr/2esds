@@ -1,7 +1,7 @@
 import { semanticClassIds, isSemanticClassId, type SemanticClassId } from "./ids";
 import { semanticClassGroups } from "./groups";
 import { semanticClassDefinitions } from "./registry";
-import { getSemanticCombinationStatus } from "./rules";
+import { getSemanticCombinationRule } from "./rules";
 import type {
 	SemanticClassDefinition,
 	SemanticCombinationStatus,
@@ -60,14 +60,17 @@ function duplicateIdDiagnostic(token: string): SemanticDiagnostic {
 function combinationDiagnostic(
 	first: SemanticClassId,
 	second: SemanticClassId,
-	status: SemanticCombinationStatus,
-): SemanticDiagnostic {
+): SemanticDiagnostic | undefined {
+	const rule = getSemanticCombinationRule(first, second);
+	const status: SemanticCombinationStatus = rule?.status ?? "undecided";
 	const classIds = [first, second].sort();
+
+	if (status === "allowed") return undefined;
 	if (status === "disallowed") {
 		return {
 			code: "st-disallowed-combination",
 			severity: "error",
-			message: "Combination of semantic classes is not allowed.",
+			message: rule.reason ?? "Combination of semantic classes is not allowed.",
 			classIds,
 		};
 	}
@@ -75,7 +78,9 @@ function combinationDiagnostic(
 		return {
 			code: "st-contextual-combination",
 			severity: "warning",
-			message: "Combination of semantic classes is allowed only under its documented condition.",
+			message:
+				rule.condition ??
+				"Combination of semantic classes is allowed only under its documented condition.",
 			classIds,
 		};
 	}
@@ -117,9 +122,8 @@ export function validateSemanticClassIdSet(tokens: readonly string[]): SemanticV
 			const key = canonicalPairKey(first, second);
 			if (reportedPairs.has(key)) continue;
 			reportedPairs.add(key);
-			const status = getSemanticCombinationStatus(first, second);
-			if (status === "allowed") continue;
-			diagnostics.push(combinationDiagnostic(first, second, status));
+			const diagnostic = combinationDiagnostic(first, second);
+			if (diagnostic) diagnostics.push(diagnostic);
 		}
 	}
 	return buildResult(diagnostics);
@@ -141,7 +145,7 @@ function requireNonEmpty(
 /**
  * Self-check of the shipped catalog against the Stage 2 contract:
  * exact ID set, group composition 6/8/4/5/7, required fields, reference
- * integrity and the undecided scope of the PROPOSED stage.
+ * integrity and the undecided scope of the PROPOSED markup ADR.
  */
 export function validateSemanticClassRegistry(): SemanticValidationResult {
 	const diagnostics: SemanticDiagnostic[] = [];
