@@ -1,4 +1,5 @@
-import type { SemanticClassId, SemanticCombinationStatus } from "./types";
+import type { SemanticClassId } from "./ids";
+import type { SemanticCombinationStatus } from "./types";
 
 /**
  * Pairwise combination rules (ТЗ Этапа 2, разделы 12.1-12.2).
