@@ -32,6 +32,9 @@ export default tseslint.config(
 			obsidianmd,
 		},
 		rules: {
+			// eslint-plugin-obsidianmd ships its recommended rules without precise
+			// types, so this single spread is untyped by the plugin public surface.
+			// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 			...obsidianmd.configs.recommended.rules,
 			"@typescript-eslint/no-unused-vars": [
 				"error",
