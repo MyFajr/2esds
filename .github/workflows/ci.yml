@@ -38,7 +38,9 @@ jobs:
               run: npm run typecheck
 
             - name: Lint
-              run: npm run lint
+              run: |
+                  npx eslint . --format json --output-file /tmp/eslint-report.json || true
+                  node scripts/eslint-annotations.mjs /tmp/eslint-report.json
 
             - name: Format check
               run: npm run format:check
