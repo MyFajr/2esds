@@ -11,7 +11,11 @@ export default tseslint.config(
 	...tseslint.configs.recommendedTypeChecked,
 	// configs.recommended is a flat-config array in eslint-plugin-obsidianmd,
 	// not a rules record — spreading the array applies its rules for real.
-	...obsidianmd.configs.recommended,
+	// Its mobile-safety rules target plugin runtime code, so scope it to src/.;
+	...obsidianmd.configs.recommended.map((config) => ({
+		...config,
+		files: ["src/**/*.ts"],
+	})),
 	{
 		// Type-aware linting needs type information for every linted file.
 		// Project files use the tsconfig project; root .mjs configs get a default project.
