@@ -1,0 +1,37 @@
+name: One-time npm lockfile regeneration
+
+on:
+  push:
+    branches:
+      - fix/ci-npm-registry-timeout
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    name: Regenerate npm lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Regenerate lockfile from the official npm registry
+        run: |
+          rm -f package-lock.json
+          npm install --ignore-scripts --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+        env:
+          npm_config_registry: https://registry.npmjs.org
+
+      - name: Commit regenerated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "fix(deps): regenerate npm lockfile from official registry"
+          git push origin HEAD:fix/ci-npm-registry-timeout
