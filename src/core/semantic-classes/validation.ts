@@ -1,4 +1,4 @@
-import { isSemanticClassId, type SemanticClassId } from "./ids";
+import { semanticClassIds, isSemanticClassId, type SemanticClassId } from "./ids";
 import { semanticClassGroups } from "./groups";
 import { semanticClassDefinitions } from "./registry";
 import { getSemanticCombinationStatus } from "./rules";
@@ -166,7 +166,7 @@ export function validateSemanticClassRegistry(): SemanticValidationResult {
 			fail("Duplicate definition for " + definition.id + ".");
 		}
 		seenIds.add(definition.id);
-		if (!isSemanticClassId(definition.id)) {
+		if (!semanticClassIds.includes(definition.id)) {
 			fail("Definition ID is not part of the approved ID list: " + definition.id + ".");
 		}
 		requireNonEmpty(definition, "label", fail);
@@ -177,7 +177,7 @@ export function validateSemanticClassRegistry(): SemanticValidationResult {
 			fail("Definition has no examples: " + definition.id + ".");
 		}
 		for (const ref of definition.distinguishFrom) {
-			if (!isSemanticClassId(ref)) {
+			if (!semanticClassIds.includes(ref)) {
 				fail("distinguishFrom references an unknown ID: " + JSON.stringify(ref) + ".");
 			}
 		}
