@@ -31,10 +31,11 @@ export default tseslint.config(
 		plugins: {
 			obsidianmd,
 		},
+		// eslint-plugin-obsidianmd does not publish precise types for its
+		// recommended rules, so the object below is untyped by that plugin's
+		// public surface. The suppression is limited to this single assignment.
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 		rules: {
-			// eslint-plugin-obsidianmd ships its recommended rules without precise
-			// types, so this single spread is untyped by the plugin public surface.
-			// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 			...obsidianmd.configs.recommended.rules,
 			"@typescript-eslint/no-unused-vars": [
 				"error",
