@@ -2,7 +2,18 @@ import obsidianmd from "eslint-plugin-obsidianmd";
 
 export default [
 	{
-		ignores: ["main.js", "node_modules/", "coverage/", "dist/"],
+		// Build output and Node build/tooling scripts are not plugin code and are
+		// not linted (same layout as the official sample plugin).
+		ignores: [
+			"main.js",
+			"node_modules/",
+			"coverage/",
+			"dist/",
+			"esbuild.config.mjs",
+			"eslint.config.mjs",
+			"prettier.config.mjs",
+			"scripts/",
+		],
 	},
 	// configs.recommended is a flat-config array that already includes ESLint core,
 	// typescript-eslint type-checked rules and every obsidianmd rule, each entry
@@ -12,30 +23,11 @@ export default [
 	// parse TypeScript ("Unexpected character" parse errors).
 	...obsidianmd.configs.recommended,
 	{
-		// Build scripts and tooling configs run in Node, not in the Obsidian
-		// renderer, so the plugin's mobile-safety rules do not apply there.
-		files: ["esbuild.config.mjs", "eslint.config.mjs", "prettier.config.mjs", "scripts/*.mjs"],
-		rules: Object.fromEntries(
-			[
-				...Object.keys(obsidianmd.ruleConfigs?.recommended ?? {}),
-				...Object.keys(obsidianmd.ruleConfigs?.recommendedTypeChecked ?? {}),
-			].map((rule) => [rule, "off"]),
-		),
-	},
-	{
 		// Type-aware linting needs type information for every linted file.
-		// Plugin sources use the tsconfig project; root .mjs tooling files are
-		// not part of it, so give them a default project instead.
+		// Every remaining linted TS file (src, vitest.config.ts) is in tsconfig.json.
 		languageOptions: {
 			parserOptions: {
-				projectService: {
-					allowDefaultProject: [
-						"esbuild.config.mjs",
-						"eslint.config.mjs",
-						"prettier.config.mjs",
-						"scripts/*.mjs",
-					],
-				},
+				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
 			},
 		},
