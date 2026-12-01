@@ -17,6 +17,7 @@ jobs:
   quality:
     name: Quality gate
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,9 +27,12 @@ jobs:
         with:
           node-version-file: ".nvmrc"
           cache: "npm"
+          registry-url: "https://registry.npmjs.org"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+        env:
+          npm_config_registry: https://registry.npmjs.org
 
       - name: Typecheck
         run: npm run typecheck
