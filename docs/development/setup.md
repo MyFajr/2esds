@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- **Node.js** 24 LTS (see `.nvmrc`). Minimum accepted: Node 22 (`engines` field).
+- **Node.js** 24 LTS — exact version pinned in `.nvmrc` (currently `24.23.0`). Minimum accepted: Node 22 (`engines` field).
 - npm (comes with Node).
 
 ## Install

@@ -2,8 +2,9 @@
 
 **2ESDS** is an Obsidian plugin for professional semantic styling of educational notes.
 
-> **Current status:** Phase 1 — project foundation.  
-> The plugin loads and unloads cleanly. Feature modules (semantic classes, palettes, appearance engine, settings UI) are planned for later stages and are **not** implemented yet.
+> **Current status:** Phase 1 — project foundation.
+> The CI quality gate (typecheck, lint, formatting, tests, production build) passes on this branch: see the workflow runs for the exact commit. Feature modules (semantic classes, palettes, appearance engine, settings UI) are planned for later stages and are **not** implemented.
+> Runtime behaviour in a real Obsidian vault (Desktop and Android) is **not verified yet** — manual smoke tests are still pending and must not be described as done until recorded.
 
 ## Goals (roadmap overview)
 

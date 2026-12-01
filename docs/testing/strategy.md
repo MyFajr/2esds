@@ -4,13 +4,14 @@
 
 | Level       | What is tested                                  | Tooling        | When   |
 | ----------- | ----------------------------------------------- | -------------- | ------ |
-| Unit        | Pure logic in `core` and feature use-cases      | Vitest         | Now    |
+| Unit        | Pure logic in `core` and feature use-cases      | Vitest         | TBD    |
 | Integration | Adapters + controlled fixtures                  | Vitest + fakes | Later  |
 | Manual      | Plugin load/unload, UI, real Obsidian behaviour | Test vault     | Always |
 
 ## Current state (Phase 1)
 
-- Vitest is configured and a single meaningful unit test exists for a pure helper.
+- Vitest is configured and runs with `passWithNoTests` because Phase 1 contains no standalone domain logic to unit-test.
+- The Phase 1 plugin class is verified by CI (typecheck, lint, production build), not by unit tests.
 - No tests that only assert `true === true`.
 - No attempt to drive the real Obsidian UI from unit tests.
 
@@ -26,3 +27,9 @@
     4. Disable → no leftover handlers or resources.
     5. Re-enable → no duplicate registrations.
     6. (When applicable) basic smoke on Android.
+
+## Pending manual verification (Phase 1)
+
+- Install the production build in a dedicated test vault and run manual checklist items 2–5 above (Desktop). Status: **NOT VERIFIED**.
+- Repeat the basic smoke check on an Android device. Status: **NOT VERIFIED**.
+- These checks have not been performed and must not be described as done until recorded.

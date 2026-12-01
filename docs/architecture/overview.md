@@ -38,12 +38,9 @@ src/
   app/
     lifecycle/
       plugin.ts               # ESDSPlugin extends Plugin
-  core/
-    types/
-      version.ts              # pure helper (example of testable core)
 ```
 
-Feature folders (`semantic-classes`, `palettes`, `appearance`, `settings`) and the rest of the platform/infrastructure layers will appear when the corresponding functionality is implemented.
+There are no placeholder modules: `core/`, `features/`, `platform/` and `infrastructure/` appear together with the first real code of the corresponding stage.
 
 ## Design constraints retained from the product vision
 
