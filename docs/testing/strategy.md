@@ -11,9 +11,9 @@
 ## Current state (Stage 2)
 
 - Vitest runs the semantic domain unit tests in a plain Node environment, without Obsidian or a browser:
-    - `tests/unit/semantic-classes/catalog.test.ts` — the golden contract: exactly 30 IDs, five groups 6/8/4/5/7, no forbidden IDs, required fields, no visual data, undecided scopes.
-    - `tests/unit/semantic-classes/api.test.ts` — public API behaviour: immutable data, safe lookups, stable order, symmetric combination lookups.
-    - `tests/unit/semantic-classes/validation.test.ts` — validator behaviour: unknown and duplicate IDs, undecided pairs, determinism, no input mutation, registry self-check.
+	- `tests/unit/semantic-classes/catalog.test.ts` — the golden contract: exactly 30 IDs, five groups 6/8/4/5/7, no forbidden IDs, required fields, no visual data, undecided scopes.
+	- `tests/unit/semantic-classes/api.test.ts` — public API behaviour: immutable data, safe lookups, stable order, symmetric combination lookups.
+	- `tests/unit/semantic-classes/validation.test.ts` — validator behaviour: unknown and duplicate IDs, undecided pairs, determinism, no input mutation, registry self-check.
 - The Phase 1 plugin class is still verified by CI (typecheck, lint, production build).
 - Markup format fixtures do not exist yet: ADR-002 is PROPOSED, and fake parser tests are not allowed until the syntax contract is accepted.
 
@@ -23,12 +23,12 @@
 - Prefer small, focused tests that document behaviour.
 - Integration tests will use in-memory or file-system fixtures; never the user's real vault.
 - Manual checklist for every release candidate:
-    1. Production build succeeds.
-    2. Plugin installs in a clean test vault.
-    3. Enable → no console errors.
-    4. Disable → no leftover handlers or resources.
-    5. Re-enable → no duplicate registrations.
-    6. (When applicable) basic smoke on Android.
+	1. Production build succeeds.
+	2. Plugin installs in a clean test vault.
+	3. Enable → no console errors.
+	4. Disable → no leftover handlers or resources.
+	5. Re-enable → no duplicate registrations.
+	6. (When applicable) basic smoke on Android.
 
 ## Pending manual verification (Phase 1 + Stage 2)
 

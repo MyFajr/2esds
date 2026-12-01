@@ -26,11 +26,11 @@
 ## Changes in this session
 
 - Files changed:
-    - docs/phase-2/: baseline.md, WORKLOG.md, semantic-catalog.md, combination-matrix.md
-    - docs/architecture/decisions/002-semantic-markup-format.md
-    - docs/architecture/overview.md, docs/testing/strategy.md, AGENTS.md (Stage 2 pointers)
-    - src/core/semantic-classes/: types.ts, ids.ts, groups.ts, registry.ts, rules.ts, validation.ts, index.ts
-    - tests/unit/semantic-classes/: catalog.test.ts, api.test.ts, validation.test.ts
+	- docs/phase-2/: baseline.md, WORKLOG.md, semantic-catalog.md, combination-matrix.md
+	- docs/architecture/decisions/002-semantic-markup-format.md
+	- docs/architecture/overview.md, docs/testing/strategy.md, AGENTS.md (Stage 2 pointers)
+	- src/core/semantic-classes/: types.ts, ids.ts, groups.ts, registry.ts, rules.ts, validation.ts, index.ts
+	- tests/unit/semantic-classes/: catalog.test.ts, api.test.ts, validation.test.ts
 - Why: Stage 2 scope (semantic catalog, rules, validator, tests, docs) per the Stage 2 specification
 - Tests/commands actually run: none locally (no Node.js in the agent environment); CI run #35 on the baseline commit is the only executed evidence so far
 - Exit codes: n/a locally; CI evidence is collected on the PR
