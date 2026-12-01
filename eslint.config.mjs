@@ -8,7 +8,7 @@ export default tseslint.config(
 		ignores: ["main.js", "node_modules/", "coverage/", "dist/"],
 	},
 	js.configs.recommended,
-	...tseslint.configs.recommended,
+	...tseslint.configs.recommendedTypeChecked,
 	{
 		files: ["**/*.ts"],
 		languageOptions: {
