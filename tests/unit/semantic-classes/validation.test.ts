@@ -23,19 +23,35 @@ describe("semantic class ID set validation", () => {
 		expect(result.diagnostics).toEqual([]);
 	});
 
-	it("warns that an unapproved pair is treated as not allowed", () => {
+	it("allows the explicitly documented foreign-language term combination", () => {
+		const result = validateSemanticClassIdSet(["st-fo", "st-te"]);
+		expect(result.ok).toBe(true);
+		expect(result.diagnostics).toEqual([]);
+	});
+
+	it("warns for a contextual combination and includes its condition", () => {
 		const result = validateSemanticClassIdSet(["st-le", "st-fo"]);
-		expect(result.ok).toBe(true); // warnings only, no errors
+		expect(result.ok).toBe(true);
 		expect(result.diagnostics).toHaveLength(1);
-		expect(result.diagnostics[0]?.code).toBe("st-undecided-combination");
+		expect(result.diagnostics[0]?.code).toBe("st-contextual-combination");
 		expect(result.diagnostics[0]?.classIds).toEqual(["st-fo", "st-le"]);
 		expect(result.diagnostics[0]?.severity).toBe("warning");
+		expect(result.diagnostics[0]?.message).toContain("лексическую единицу");
+	});
+
+	it("reports disallowed combinations as errors and includes the reason", () => {
+		const result = validateSemanticClassIdSet(["st-mi", "st-tr"]);
+		expect(result.ok).toBe(false);
+		expect(result.diagnostics).toHaveLength(1);
+		expect(result.diagnostics[0]?.code).toBe("st-disallowed-combination");
+		expect(result.diagnostics[0]?.severity).toBe("error");
+		expect(result.diagnostics[0]?.message).toContain("Перевод");
 	});
 
 	it("reports unknown identifiers as errors without dropping known ones", () => {
 		const result = validateSemanticClassIdSet(["st-le", "st-ghost", "st-fo"]);
 		expect(result.ok).toBe(false);
-		expect(codesOf(result)).toEqual(["st-unknown-id", "st-undecided-combination"]);
+		expect(codesOf(result)).toEqual(["st-unknown-id", "st-contextual-combination"]);
 		expect(result.diagnostics[0]?.classIds).toEqual(["st-ghost"]);
 	});
 
@@ -45,13 +61,13 @@ describe("semantic class ID set validation", () => {
 		expect(codesOf(result)).toEqual(["st-duplicate-id", "st-duplicate-id"]);
 	});
 
-	it("aggregates unknown, duplicate and undecided-pair diagnostics", () => {
+	it("aggregates unknown, duplicate and contextual-pair diagnostics", () => {
 		const result = validateSemanticClassIdSet(["st-le", "st-fo", "st-le", "st-ghost"]);
 		expect(result.ok).toBe(false);
 		expect(codesOf(result)).toEqual([
 			"st-duplicate-id",
 			"st-unknown-id",
-			"st-undecided-combination",
+			"st-contextual-combination",
 		]);
 	});
 
@@ -77,13 +93,21 @@ describe("semantic class ID set validation", () => {
 		}
 	});
 
-	it("treats every unapproved pair of the full catalog as undecided", () => {
+	it("validates the full catalog against the 435-pair matrix", () => {
 		const result = validateSemanticClassIdSet([...semanticClassIds]);
-		expect(result.ok).toBe(true); // warnings only: the matrix is PROPOSED
-		const warnings = result.diagnostics.filter(
-			(diagnostic) => diagnostic.code === "st-undecided-combination",
-		);
-		expect(warnings).toHaveLength(435); // 30 * 29 / 2 unordered pairs
+		expect(result.ok).toBe(false);
+		const counts = {
+			allowed: 435 - result.diagnostics.length,
+			disallowed: result.diagnostics.filter((d) => d.code === "st-disallowed-combination").length,
+			contextual: result.diagnostics.filter((d) => d.code === "st-contextual-combination").length,
+			undecided: result.diagnostics.filter((d) => d.code === "st-undecided-combination").length,
+		};
+		expect(counts).toEqual({
+			allowed: 32,
+			disallowed: 12,
+			contextual: 39,
+			undecided: 352,
+		});
 	});
 });
 
