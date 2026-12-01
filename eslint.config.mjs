@@ -9,6 +9,9 @@ export default tseslint.config(
 	},
 	js.configs.recommended,
 	...tseslint.configs.recommendedTypeChecked,
+	// configs.recommended is a flat-config array in eslint-plugin-obsidianmd,
+	// not a rules record — spreading the array applies its rules for real.
+	...obsidianmd.configs.recommended,
 	{
 		// Type-aware linting needs type information for every linted file.
 		// Project files use the tsconfig project; root .mjs configs get a default project.
@@ -28,15 +31,7 @@ export default tseslint.config(
 				...globals.browser,
 			},
 		},
-		plugins: {
-			obsidianmd,
-		},
-		// eslint-plugin-obsidianmd does not publish precise types for its
-		// recommended rules, so the object below is untyped by that plugin's
-		// public surface. The suppression is limited to this single assignment.
-		// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 		rules: {
-			...obsidianmd.configs.recommended.rules,
 			"@typescript-eslint/no-unused-vars": [
 				"error",
 				{ argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
