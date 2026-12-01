@@ -46,8 +46,10 @@ describe("semantic class public API", () => {
 	});
 
 	it("answers combination lookups symmetrically with the documented default", () => {
-		expect(getSemanticCombinationStatus("st-le", "st-fo")).toBe(defaultCombinationStatus);
-		expect(getSemanticCombinationStatus("st-fo", "st-le")).toBe(defaultCombinationStatus);
+		expect(getSemanticCombinationStatus("st-le", "st-fo")).toBe("contextual");
+		expect(getSemanticCombinationStatus("st-fo", "st-le")).toBe("contextual");
+		expect(getSemanticCombinationStatus("st-le", "st-co")).toBe(defaultCombinationStatus);
+		expect(getSemanticCombinationStatus("st-co", "st-le")).toBe(defaultCombinationStatus);
 		for (const first of semanticClassIds) {
 			for (const second of semanticClassIds) {
 				if (first === second) continue;
