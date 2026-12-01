@@ -9,9 +9,9 @@
 - Main Stage 2 implementation and matrix v1: PR #10
 - Markup format recommendation: ADR-002 included in PR #10 (remains PROPOSED pending Obsidian tests)
 - CI run #58 exposed two stale test expectations after the matrix update; both were corrected.
-- CI run 46731226060 (workflow run #62) passed on HEAD `34bfbef40ac905b9360180b167558479a9abc8af`: install, typecheck, lint, format check, tests and build all succeeded.
+- CI run 46735564324 (workflow run #63) passed on HEAD `54af6f65ad138b01f787c8e47b632397189982ae`: install, typecheck, lint, format check, tests and build all succeeded.
 - Independent Grok audit of PR #10 is completed; the only confirmed remark is AUD-34-001 (stale WORKLOG state), fixed by this update.
-- Next concrete action: fix the confirmed remark AUD-34-001 (this WORKLOG update) and verify the fix once it lands in PR #10.
+- Next concrete action: owner review of PR #10, and real Obsidian Desktop/Android verification before the ADR-002 decision.
 
 ## Gates
 
@@ -21,10 +21,10 @@
 | 2.1 semantic catalogue | PASS | docs/phase-2/semantic-catalog.md + registry aligned to approved catalog v1.1; 30 IDs, groups 6/8/4/5/7 |
 | 2.2 markup ADR | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests |
 | 2.3 typed registry | PASS | src/core/semantic-classes/; baseline PR #10 CI run #49 green |
-| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run 46731226060 green on HEAD `34bfbef`; independent Grok audit completed |
-| 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; PR #13 pending CI |
-| 2.6 tests | PARTIAL | exhaustive 435-pair, symmetry, status-count and diagnostic tests added in PR #13; pending CI |
-| 2.7 documentation | PARTIAL | semantic catalog, combination matrix, ADR-002 and work log; some catalog editorial fields remain PROPOSED |
+| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`; independent Grok audit completed |
+| 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`; scope-related validation still depends on the ADR-002 decision |
+| 2.6 tests | PASS | exhaustive 435-pair, symmetry, status-count and diagnostic tests; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6` |
+| 2.7 documentation | PARTIAL | semantic catalog (v1.1, approved), combination matrix, ADR-002 and work log; ADR-002 remains PROPOSED |
 | 2.8 audit and handoff | PARTIAL | PR #10 includes Stage 2, matrix v1 and the markup ADR recommendation |
 
 ## Changes in the matrix follow-up
@@ -36,16 +36,15 @@
 - Updated validation tests and added exhaustive matrix tests for all 435 unordered pairs.
 - Updated `docs/phase-2/combination-matrix.md` to record the initial conservative matrix v1.
 - No parser, palette, CSS, UI, Vault scan, or note mutation was added.
-- PR #13: https://github.com/MyFajr/2esds/pull/13
+- PR #13 (closed as superseded; changes consolidated into PR #10): https://github.com/MyFajr/2esds/pull/13
 
 ## Open issues
 
 - ADR-002 cannot be ACCEPTED without Obsidian Desktop/Android verification.
 - Class scopes remain `undecided` until the markup format is accepted and tested.
 - 352 pair statuses remain `UNDECIDED`; this is intentional and they are not treated as allowed.
-- Catalog labels, `whenNotToUse` wording and examples remain partly PROPOSED.
 - The full Stage 2 source specification is not committed in the repository; the semantic catalog and original project specification remain the reference materials.
-- PR #10, #11, #12 and #13 must be reviewed independently; do not merge a docs proposal and code implementation blindly.
+- PR #11, #12 and #13 were closed as superseded and their changes are consolidated into PR #10; review and merge PR #10 only.
 
 ## Handoff
 
