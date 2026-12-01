@@ -4,12 +4,19 @@ import { semanticClassDefinitions } from "./registry";
 import { getSemanticCombinationStatus } from "./rules";
 import type {
 	SemanticClassDefinition,
-	SemanticClassGroupId,
 	SemanticCombinationStatus,
 	SemanticDiagnostic,
 	SemanticDiagnosticSeverity,
 	SemanticValidationResult,
 } from "./types";
+
+function canonicalPairKey(first: string, second: string): string {
+	return first < second ? first + "|" + second : second + "|" + first;
+}
+
+function compare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
 
 const severityRank: Record<SemanticDiagnosticSeverity, number> = {
 	error: 0,
@@ -17,23 +24,19 @@ const severityRank: Record<SemanticDiagnosticSeverity, number> = {
 	info: 2,
 };
 
-function compare(a: string, b: string): number {
-	return a < b ? -1 : a > b ? 1 : 0;
-}
-
 /** Deterministic diagnostic order: severity, then code, then class IDs. */
 function buildResult(diagnostics: SemanticDiagnostic[]): SemanticValidationResult {
 	const sorted = [...diagnostics].sort((first, second) => {
-		const bySeverity = compare(
-			String(severityRank[first.severity]),
-			String(severityRank[second.severity]),
-		);
+		const bySeverity = severityRank[first.severity] - severityRank[second.severity];
 		if (bySeverity !== 0) return bySeverity;
 		const byCode = compare(first.code, second.code);
 		if (byCode !== 0) return byCode;
 		return compare(first.classIds.join("|"), second.classIds.join("|"));
 	});
-	return { ok: !sorted.some((diagnostic) => diagnostic.severity === "error"), diagnostics: sorted };
+	return {
+		ok: !sorted.some((diagnostic) => diagnostic.severity === "error"),
+		diagnostics: sorted,
+	};
 }
 
 function unknownIdDiagnostic(token: string): SemanticDiagnostic {
@@ -111,7 +114,7 @@ export function validateSemanticClassIdSet(tokens: readonly string[]): SemanticV
 	for (const first of unique) {
 		for (const second of unique) {
 			if (first >= second) continue;
-			const key = pairKey(first, second);
+			const key = canonicalPairKey(first, second);
 			if (reportedPairs.has(key)) continue;
 			reportedPairs.add(key);
 			const status = getSemanticCombinationStatus(first, second);
@@ -135,12 +138,17 @@ function requireNonEmpty(
 /**
  * Self-check of the shipped catalog against the Stage 2 contract:
  * exact ID set, group composition 6/8/4/5/7, required fields, reference
- * integrity, stable order and the undecided scope of the PROPOSED stage.
+ * integrity and the undecided scope of the PROPOSED stage.
  */
 export function validateSemanticClassRegistry(): SemanticValidationResult {
 	const diagnostics: SemanticDiagnostic[] = [];
 	const fail = (message: string): void => {
-		diagnostics.push({ code: "st-registry-inconsistency", severity: "error", message, classIds: [] });
+		diagnostics.push({
+			code: "st-registry-inconsistency",
+			severity: "error",
+			message,
+			classIds: [],
+		});
 	};
 	if (semanticClassDefinitions.length !== 30) {
 		fail("Registry must contain exactly 30 definitions, found " + semanticClassDefinitions.length + ".");
