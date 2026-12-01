@@ -2,15 +2,16 @@
 
 ## Current state
 
-- Current subphase: 2.4 matrix v1 + registry semantics aligned to approved catalog v1.1
-- Status: READY_FOR_OWNER_REVIEW pending commit of v1.1 alignment (matrix/ADR still open by design)
+- Current subphase: 2.4 matrix v1 + registry semantics aligned to approved catalog v1.1 (alignment is committed)
+- Status: READY_FOR_OWNER_REVIEW (matrix/ADR still open by design)
 - Implementation branch: feature/phase-2-semantic-classes
 - Base branch: foundation/phase-1-project-foundation
 - Main Stage 2 implementation and matrix v1: PR #10
 - Markup format recommendation: ADR-002 included in PR #10 (remains PROPOSED pending Obsidian tests)
 - CI run #58 exposed two stale test expectations after the matrix update; both were corrected.
-- CI run #60 passed on HEAD `fa6d02465768912e0e59347d981b6aa11a82ba44`: install, typecheck, lint, format check, tests and build all succeeded.
-- Next concrete action: obtain fresh CI and Grok audit for the updated PR #10 head; perform real Obsidian Desktop/Android tests before accepting ADR-002.
+- CI run 46731226060 (workflow run #62) passed on HEAD `34bfbef40ac905b9360180b167558479a9abc8af`: install, typecheck, lint, format check, tests and build all succeeded.
+- Independent Grok audit of PR #10 is completed; the only confirmed remark is AUD-34-001 (stale WORKLOG state), fixed by this update.
+- Next concrete action: fix the confirmed remark AUD-34-001 (this WORKLOG update) and verify the fix once it lands in PR #10.
 
 ## Gates
 
@@ -20,7 +21,7 @@
 | 2.1 semantic catalogue | PASS | docs/phase-2/semantic-catalog.md + registry aligned to approved catalog v1.1; 30 IDs, groups 6/8/4/5/7 |
 | 2.2 markup ADR | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests |
 | 2.3 typed registry | PASS | src/core/semantic-classes/; baseline PR #10 CI run #49 green |
-| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run #60 green on HEAD `fa6d024`; independent Grok re-audit still required |
+| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run 46731226060 green on HEAD `34bfbef`; independent Grok audit completed |
 | 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; PR #13 pending CI |
 | 2.6 tests | PARTIAL | exhaustive 435-pair, symmetry, status-count and diagnostic tests added in PR #13; pending CI |
 | 2.7 documentation | PARTIAL | semantic catalog, combination matrix, ADR-002 and work log; some catalog editorial fields remain PROPOSED |
