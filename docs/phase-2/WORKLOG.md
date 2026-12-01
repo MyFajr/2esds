@@ -4,10 +4,11 @@
 
 - Current subphase: 2.4 matrix v1 implemented in a follow-up PR; CI/review pending
 - Status: PARTIAL (matrix v1 and tests prepared; markup ADR and 352 pair decisions remain open)
-- Implementation branch: implementation/phase-2-combination-matrix-v1
-- Base branch: feature/phase-2-semantic-classes
-- Main Stage 2 implementation: PR #10; this matrix implementation: PR #13
-- Next concrete action: inspect CI for PR #13; review the matrix and markup ADR; perform real Obsidian Desktop/Android tests before accepting ADR-002.
+- Implementation branch: feature/phase-2-semantic-classes
+- Base branch: foundation/phase-1-project-foundation
+- Main Stage 2 implementation and matrix v1: PR #10
+- Markup format recommendation: PR #11 (draft; remains PROPOSED)
+- Next concrete action: obtain fresh CI and Grok audit for the updated PR #10 head; perform real Obsidian Desktop/Android tests before accepting ADR-002.
 
 ## Gates
 
@@ -17,11 +18,11 @@
 | 2.1 semantic catalogue | PARTIAL | docs/phase-2/semantic-catalog.md; 30 IDs and 5 groups; descriptive PROPOSED fields still need review |
 | 2.2 markup ADR | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests |
 | 2.3 typed registry | PASS | src/core/semantic-classes/; baseline PR #10 CI run #49 green |
-| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #13 pending CI/review |
+| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10 updated head; fresh CI/review pending |
 | 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; PR #13 pending CI |
 | 2.6 tests | PARTIAL | exhaustive 435-pair, symmetry, status-count and diagnostic tests added in PR #13; pending CI |
 | 2.7 documentation | PARTIAL | semantic catalog, combination matrix, ADR-002 and work log; some catalog editorial fields remain PROPOSED |
-| 2.8 audit and handoff | PARTIAL | PR #10 remains separate; PR #11 markup ADR proposal; PR #12 matrix documentation proposal; PR #13 matrix implementation |
+| 2.8 audit and handoff | PARTIAL | PR #10 includes Stage 2 and matrix v1; PR #11 contains the separate markup ADR recommendation |
 
 ## Changes in the matrix follow-up
 
@@ -46,8 +47,7 @@
 ## Handoff
 
 - Start with docs/phase-2/baseline.md, this work log, semantic-catalog.md, combination-matrix.md and ADR-002.
-- PR #10 is the original Stage 2 implementation.
-- PR #11 contains the markup format recommendation.
-- PR #12 contains the matrix documentation proposal.
-- PR #13 contains the matrix v1 implementation and exhaustive tests.
+- PR #10 contains the Stage 2 implementation, accepted conservative matrix v1 and exhaustive tests.
+- PR #11 contains the markup format recommendation and remains PROPOSED.
+- PR #12 and PR #13 were closed as superseded; their changes were consolidated into PR #10.
 - Main unresolved technical risk: Obsidian rendering/editor behaviour is NOT VERIFIED on Desktop or Android.
