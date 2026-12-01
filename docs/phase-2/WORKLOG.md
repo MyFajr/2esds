@@ -7,7 +7,7 @@
 - Implementation branch: feature/phase-2-semantic-classes
 - Base branch: foundation/phase-1-project-foundation
 - Main Stage 2 implementation and matrix v1: PR #10
-- Markup format recommendation: PR #11 (draft; remains PROPOSED)
+- Markup format recommendation: ADR-002 included in PR #10 (remains PROPOSED pending Obsidian tests)
 - Next concrete action: obtain fresh CI and Grok audit for the updated PR #10 head; perform real Obsidian Desktop/Android tests before accepting ADR-002.
 
 ## Gates
@@ -22,7 +22,7 @@
 | 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; PR #13 pending CI |
 | 2.6 tests | PARTIAL | exhaustive 435-pair, symmetry, status-count and diagnostic tests added in PR #13; pending CI |
 | 2.7 documentation | PARTIAL | semantic catalog, combination matrix, ADR-002 and work log; some catalog editorial fields remain PROPOSED |
-| 2.8 audit and handoff | PARTIAL | PR #10 includes Stage 2 and matrix v1; PR #11 contains the separate markup ADR recommendation |
+| 2.8 audit and handoff | PARTIAL | PR #10 includes Stage 2, matrix v1 and the markup ADR recommendation |
 
 ## Changes in the matrix follow-up
 
@@ -47,7 +47,6 @@
 ## Handoff
 
 - Start with docs/phase-2/baseline.md, this work log, semantic-catalog.md, combination-matrix.md and ADR-002.
-- PR #10 contains the Stage 2 implementation, accepted conservative matrix v1 and exhaustive tests.
-- PR #11 contains the markup format recommendation and remains PROPOSED.
-- PR #12 and PR #13 were closed as superseded; their changes were consolidated into PR #10.
+- PR #10 contains the Stage 2 implementation, accepted conservative matrix v1, exhaustive tests and markup ADR recommendation.
+- PR #11, #12 and #13 were closed as superseded; their changes were consolidated into PR #10.
 - Main unresolved technical risk: Obsidian rendering/editor behaviour is NOT VERIFIED on Desktop or Android.
