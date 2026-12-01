@@ -8,7 +8,8 @@
 - Base branch: foundation/phase-1-project-foundation
 - Main Stage 2 implementation and matrix v1: PR #10
 - Markup format recommendation: ADR-002 included in PR #10 (remains PROPOSED pending Obsidian tests)
-- Latest CI run #58 found two stale test expectations after the matrix update; both assertions were corrected. A fresh run is required for the corrected head.
+- CI run #58 exposed two stale test expectations after the matrix update; both were corrected.
+- CI run #60 passed on HEAD `fa6d02465768912e0e59347d981b6aa11a82ba44`: install, typecheck, lint, format check, tests and build all succeeded.
 - Next concrete action: obtain fresh CI and Grok audit for the updated PR #10 head; perform real Obsidian Desktop/Android tests before accepting ADR-002.
 
 ## Gates
@@ -19,7 +20,7 @@
 | 2.1 semantic catalogue | PARTIAL | docs/phase-2/semantic-catalog.md; 30 IDs and 5 groups; descriptive PROPOSED fields still need review |
 | 2.2 markup ADR | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests |
 | 2.3 typed registry | PASS | src/core/semantic-classes/; baseline PR #10 CI run #49 green |
-| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10 updated head; fresh CI/review pending |
+| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run #60 green on HEAD `fa6d024`; independent Grok re-audit still required |
 | 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; PR #13 pending CI |
 | 2.6 tests | PARTIAL | exhaustive 435-pair, symmetry, status-count and diagnostic tests added in PR #13; pending CI |
 | 2.7 documentation | PARTIAL | semantic catalog, combination matrix, ADR-002 and work log; some catalog editorial fields remain PROPOSED |
