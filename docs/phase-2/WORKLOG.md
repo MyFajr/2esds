@@ -2,8 +2,8 @@
 
 ## Current state
 
-- Current subphase: 2.4 matrix v1 implemented in a follow-up PR; CI/review pending
-- Status: PARTIAL (matrix v1 and tests prepared; markup ADR and 352 pair decisions remain open)
+- Current subphase: 2.4 matrix v1 + registry semantics aligned to approved catalog v1.1
+- Status: READY_FOR_OWNER_REVIEW pending commit of v1.1 alignment (matrix/ADR still open by design)
 - Implementation branch: feature/phase-2-semantic-classes
 - Base branch: foundation/phase-1-project-foundation
 - Main Stage 2 implementation and matrix v1: PR #10
@@ -17,7 +17,7 @@
 | Gate | Status | Evidence |
 | --- | --- | --- |
 | 2.0 baseline | PASS | docs/phase-2/baseline.md; CI run #35 on cede595 |
-| 2.1 semantic catalogue | PARTIAL | docs/phase-2/semantic-catalog.md; 30 IDs and 5 groups; descriptive PROPOSED fields still need review |
+| 2.1 semantic catalogue | PASS | docs/phase-2/semantic-catalog.md + registry aligned to approved catalog v1.1; 30 IDs, groups 6/8/4/5/7 |
 | 2.2 markup ADR | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests |
 | 2.3 typed registry | PASS | src/core/semantic-classes/; baseline PR #10 CI run #49 green |
 | 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run #60 green on HEAD `fa6d024`; independent Grok re-audit still required |
