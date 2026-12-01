@@ -36,7 +36,7 @@ describe("semantic class ID set validation", () => {
 		expect(result.diagnostics[0]?.code).toBe("st-contextual-combination");
 		expect(result.diagnostics[0]?.classIds).toEqual(["st-fo", "st-le"]);
 		expect(result.diagnostics[0]?.severity).toBe("warning");
-		expect(result.diagnostics[0]?.message).toContain("лексическую единицу");
+		expect(result.diagnostics[0]?.message).toContain("лексическая единица");
 	});
 
 	it("reports disallowed combinations as errors and includes the reason", () => {
