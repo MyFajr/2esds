@@ -9,8 +9,4 @@ export class ESDSPlugin extends Plugin {
 		// Foundation stage: plugin loads cleanly without registering
 		// commands, settings, or UI. Future features will be composed here.
 	}
-
-	override onunload(): void {
-		// Resources registered via this.register* are cleaned automatically.
-	}
 }
