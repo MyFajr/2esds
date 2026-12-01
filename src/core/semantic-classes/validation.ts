@@ -70,7 +70,7 @@ function combinationDiagnostic(
 		return {
 			code: "st-disallowed-combination",
 			severity: "error",
-			message: rule.reason ?? "Combination of semantic classes is not allowed.",
+			message: rule?.reason ?? "Combination of semantic classes is not allowed.",
 			classIds,
 		};
 	}
@@ -79,7 +79,7 @@ function combinationDiagnostic(
 			code: "st-contextual-combination",
 			severity: "warning",
 			message:
-				rule.condition ??
+				rule?.condition ??
 				"Combination of semantic classes is allowed only under its documented condition.",
 			classIds,
 		};
