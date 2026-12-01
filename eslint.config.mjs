@@ -14,7 +14,7 @@ export default [
 	{
 		// Build scripts and tooling configs run in Node, not in the Obsidian
 		// renderer, so the plugin's mobile-safety rules do not apply there.
-		files: ["esbuild.config.mjs", "eslint.config.mjs", "prettier.config.mjs", "scripts/**/*.mjs"],
+		files: ["esbuild.config.mjs", "eslint.config.mjs", "prettier.config.mjs", "scripts/*.mjs"],
 		rules: Object.fromEntries(
 			[
 				...Object.keys(obsidianmd.ruleConfigs?.recommended ?? {}),
@@ -33,7 +33,7 @@ export default [
 						"esbuild.config.mjs",
 						"eslint.config.mjs",
 						"prettier.config.mjs",
-						"scripts/**/*.mjs",
+						"scripts/*.mjs",
 					],
 				},
 				tsconfigRootDir: import.meta.dirname,
