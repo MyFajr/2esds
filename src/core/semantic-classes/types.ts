@@ -36,11 +36,7 @@ export interface SemanticClassGroupDefinition {
 }
 
 /** Status of a pairwise combination of two distinct semantic classes. */
-export type SemanticCombinationStatus =
-	| "allowed"
-	| "disallowed"
-	| "contextual"
-	| "undecided";
+export type SemanticCombinationStatus = "allowed" | "disallowed" | "contextual" | "undecided";
 
 export type SemanticDiagnosticSeverity = "error" | "warning" | "info";
 

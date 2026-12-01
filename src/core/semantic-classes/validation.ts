@@ -127,7 +127,10 @@ export function validateSemanticClassIdSet(tokens: readonly string[]): SemanticV
 
 function requireNonEmpty(
 	definition: SemanticClassDefinition,
-	field: keyof Pick<SemanticClassDefinition, "label" | "description" | "whenToUse" | "whenNotToUse">,
+	field: keyof Pick<
+		SemanticClassDefinition,
+		"label" | "description" | "whenToUse" | "whenNotToUse"
+	>,
 	fail: (message: string) => void,
 ): void {
 	if (definition[field].trim() === "") {
@@ -151,7 +154,11 @@ export function validateSemanticClassRegistry(): SemanticValidationResult {
 		});
 	};
 	if (semanticClassDefinitions.length !== 30) {
-		fail("Registry must contain exactly 30 definitions, found " + semanticClassDefinitions.length + ".");
+		fail(
+			"Registry must contain exactly 30 definitions, found " +
+				semanticClassDefinitions.length +
+				".",
+		);
 	}
 	const seenIds = new Set<string>();
 	for (const definition of semanticClassDefinitions) {

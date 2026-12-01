@@ -351,9 +351,9 @@ const definitions: readonly SemanticClassDefinition[] = [
 	},
 ];
 
-export const semanticClassDefinitions: readonly SemanticClassDefinition[] = Object.freeze(
-	[...definitions],
-);
+export const semanticClassDefinitions: readonly SemanticClassDefinition[] = Object.freeze([
+	...definitions,
+]);
 
 const definitionsById = new Map<string, SemanticClassDefinition>(
 	semanticClassDefinitions.map((definition) => [definition.id, definition]),

@@ -47,9 +47,9 @@ const groupLiterals = [
 	},
 ] as const satisfies readonly SemanticClassGroupDefinition[];
 
-export const semanticClassGroups: readonly SemanticClassGroupDefinition[] = Object.freeze(
-	[...groupLiterals],
-);
+export const semanticClassGroups: readonly SemanticClassGroupDefinition[] = Object.freeze([
+	...groupLiterals,
+]);
 
 const groupsById = new Map<string, SemanticClassGroupDefinition>(
 	semanticClassGroups.map((group) => [group.id, group]),
