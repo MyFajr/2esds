@@ -1,10 +1,10 @@
 {
-  "id": "2esds",
-  "name": "2ESDS",
-  "version": "0.1.0",
-  "minAppVersion": "1.5.0",
-  "description": "Professional semantic styling for educational notes. Foundation phase — core architecture only.",
-  "author": "MyFajr",
-  "authorUrl": "https://github.com/MyFajr",
-  "isDesktopOnly": false
+	"id": "2esds",
+	"name": "2ESDS",
+	"version": "0.1.0",
+	"minAppVersion": "1.5.0",
+	"description": "Professional semantic styling for educational notes. Foundation phase — core architecture only.",
+	"author": "MyFajr",
+	"authorUrl": "https://github.com/MyFajr",
+	"isDesktopOnly": false
 }
