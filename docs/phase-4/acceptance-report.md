@@ -1,35 +1,40 @@
-# Stage 4 Acceptance Report (post-audit remediation)
+# Stage 4 Acceptance Report (current evidence)
 
 **Branch:** `feature/phase-4-rendering-engine`  
-**HEAD:** see latest CI on branch  
-**Date:** 2026-12-02  
+**Current HEAD:** `a279c641ad41103ac36ae388f06d90f87683bcd0` (documentation-only after the tested code commit)  
+**Code commit with green CI:** `e872c10d37c9047cec5411b31cc86fdce9bf21cb`  
+**CI:** [Run #95 — Quality gate](https://github.com/MyFajr/2esds/actions/runs/46940451631) — PASS (typecheck, lint, format check, tests, build).
 
 ## Sub-stages
 
 | Sub-stage | Status | Notes |
-|-----------|--------|-------|
-| 4.0 Baseline | PASS | Contracts + D1–D4 |
-| 4.1 Validators | PASS | Palette/Background/Effects |
-| 4.2 Render Plan Builder | PASS | Deterministic pure plan |
-| 4.3 Palette Engine | PASS* | 30 roles + structural slots + WCAG helpers (*runtime visual contrast NOT VERIFIED) |
-| 4.4 Background Engine | PASS* | CSS engine + scope spike doc (*Obsidian note-switch NOT VERIFIED) |
-| 4.5 Effect Runtime | PASS* | Registry + budget (*measured thresholds NOT taken) |
-| 4.6 Reading View Adapter | PARTIAL | Post-processor registered; styles only; no parser; runtime NOT VERIFIED |
-| 4.7 Live Preview Adapter | PARTIAL | Leaf handler + empty CM6 extensions (ADR-002); runtime NOT VERIFIED |
-| 4.8 Lifecycle / isolation | PASS* | onload/onunload + clearAllEsdsRoots (*real vault reload NOT VERIFIED) |
-| 4.9 Integration / QA | PARTIAL | 77 unit tests CI green; platform matrix NOT VERIFIED |
-| 4.10 Documentation | PASS | Full docs set including background-scope-spike |
+|---|---|---|
+| 4.0 Baseline | PASS | Source branches/contracts traced; Stage 2 PR #10 remains open. |
+| 4.1 Validators | PASS* | Palette/background validators and registry tests pass. TZ Stage 3 palette fixture and visual mapping now use the plugin's exact 30 IDs. |
+| 4.2 Render Plan Builder | PASS | Deterministic pure plan; UNDECIDED combinations are not auto-styled. |
+| 4.3 Palette Engine | PARTIAL | 30 semantic roles and structural CSS are implemented. Per-type palette Callout tokens remain undefined in the published schema; native Obsidian Callouts are preserved without a blanket override. |
+| 4.4 Background Engine | PASS* | Solid, linear, radial, conic and repeating gradients; per-layer opacity applied to color stops. Obsidian runtime rendering remains NOT VERIFIED. |
+| 4.5 Effect Runtime | PASS* | Registry and deterministic budget logic covered by tests; real device performance thresholds not measured. |
+| 4.6 Reading View Adapter | PARTIAL | Post-processor applies scoped styling to existing class-bearing elements. No production parser while inline ADR-002 remains PROPOSED. |
+| 4.7 Live Preview Adapter | PARTIAL | Root/session scaffold only; no CM6 semantic decorations until inline ADR-002 is ACCEPTED. |
+| 4.8 Lifecycle / isolation | PASS* | Lifecycle and cleanup paths have automated coverage; real Vault reload remains NOT VERIFIED. |
+| 4.9 Automated QA | PASS* | CI #95 passes all automated gates. Desktop/Android and visual runtime checks remain deferred until full assembly. |
+| 4.10 Documentation | PASS | Worklog, adapter contract, owner decisions and acceptance report updated. |
 
-## Hard constraints
+## Owner constraints now recorded
 
-- 30 Stage-2 IDs unchanged
-- No production parser (ADR-002 PROPOSED)
-- UNDECIDED not auto-styled
-- No fabricated runtime/perf results
+- Exactly the current 30 Stage-2 IDs; old IDs removed from Stage 3 mapping and valid fixture.
+- `:::` is flashcard markup, not ESDS syntax.
+- Block structures use native Obsidian Callouts; no custom block delimiter or 32 decorative Callouts.
+- Table cells/rows/columns receive no background fills.
+- ADR-002 remains PROPOSED for inline semantic markup only.
 
-## Owner still required
+## Remaining blockers / deferred work
 
-1. Desktop/Android runtime QA  
-2. ADR-002 accept/reject for semantic markup path  
-3. Stage 3 Extension palette fixture ID alignment  
-4. Merge decision for feature branch  
+1. Inline semantic markup prototype and ADR-002 acceptance require the eventual assembled plugin and real Obsidian checks.
+2. Live Preview CM6 semantic decorations depend on ADR-002 acceptance.
+3. Stage 3 does not define the exact per-type Callout JSON token shape. No schema fields are invented; native Callout styling is preserved.
+4. Desktop/Android runtime QA and actual performance measurements are deferred until full plugin assembly, per owner instruction.
+5. Merge is not performed; Stage 4 PR #14 remains draft.
+
+**Overall Stage 4 status: PARTIAL — core automated implementation is green; parser/CM6 and runtime acceptance are intentionally gated.**

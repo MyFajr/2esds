@@ -196,3 +196,8 @@ This supersedes the earlier temporary instruction not to edit the normative Exte
 ## 2026-12-02 — Owner clarification for ADR-002 block syntax
 
 The owner clarified that `:::` belongs to flashcard markup, not ESDS. ESDS uses native Obsidian Callouts for block structures. The Stage-2 ADR-002 was updated in commit `b3692a2f1bc6355f914b684a9bf21c7f53d4dba7`: fenced divs removed from the candidate; inline bracketed spans remain PROPOSED. No production parser/CM6 semantic decorations are authorized yet.
+
+
+## 2026-12-02 — Quality gate result after targeted fixes
+
+CI run #95 on code commit `e872c10d37c9047cec5411b31cc86fdce9bf21cb` completed successfully: install, typecheck, lint, format check, tests, and build all PASS. The subsequent current HEAD `a279c641ad41103ac36ae388f06d90f87683bcd0` changes documentation only; no code changed after the green code commit.
