@@ -1,6 +1,6 @@
 /**
  * Structural CSS slots (Stage 4.3) — H1–H6, code, tables, lists, blockquote,
- * links, callouts, separators. Does NOT introduce new semantic class IDs.
+ * links and separators. Standard Obsidian Callouts retain their native per-type styling.
  * Tokens come from palette optional sections when present; otherwise safe defaults
  * reference existing CSS variables only (no hard-coded brand colours beyond neutral fallbacks).
  */
@@ -100,7 +100,7 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} pre{background:var(${PREFIX}-code-bg,transparent);}`,
 		// Tables: text only, no cell background fills
 		`${s} table{border-color:var(${PREFIX}-border-color,currentColor);}`,
-		`${s} th,${s} td{background:transparent;border-color:var(${PREFIX}-border-color,currentColor);}`,
+		`${s} th,${s} td{border-color:var(${PREFIX}-border-color,currentColor);}`,
 		// Lists
 		`${s} ul,${s} ol{padding-left:var(${PREFIX}-space-block,1.5em);}`,
 		// Blockquote
@@ -109,8 +109,6 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} a{color:var(${PREFIX}-link-color,inherit);}`,
 		// Horizontal rule
 		`${s} hr{border-color:var(${PREFIX}-border-color,currentColor);}`,
-		// Callout title readability (Obsidian callout structure) — no !important
-		`${s} .callout{background:var(${PREFIX}-surface-default,transparent);}`,
 	];
 	return rules.join("");
 }

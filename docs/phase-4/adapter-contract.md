@@ -20,3 +20,9 @@
 - Namespace: `--esds-*`, class `esds-root`, attributes `data-esds-*`
 - No global `body`/`html`/`workspace` selectors
 - Cleanup removes owned style element content, class, and tracked variables
+
+## Structural slots
+
+- Tables may receive border styling, but no background is assigned to table, row, header-cell, or data-cell elements. Text roles are coloured through existing semantic classes.
+- Standard Obsidian Callouts keep their native types, aliases, icons, fold state, and per-type presentation. Stage 4 must not apply one blanket `.callout` background or introduce custom Callout types.
+- Stage 3 defines the Callout visual intent, but the published Palette Schema v2 material does not yet define the exact per-type JSON token shape. Do not invent that shape; type-specific palette styling remains deferred until the schema contract is explicit.

@@ -49,12 +49,15 @@ describe("WCAG contrast", () => {
 });
 
 describe("Structural CSS slots", () => {
-	it("emits scoped heading/code/table rules without global selectors", () => {
+	it("emits scoped heading/code/table rules without global selectors or table fills", () => {
 		const css = buildStructuralClassRules(".esds-root");
 		expect(css).toContain(".esds-root h1{");
 		expect(css).toContain(".esds-root code{");
 		expect(css).toContain(".esds-root th,.esds-root td{");
-		expect(css).toContain("background:transparent");
+		const tableRule = css.match(/\\.esds-root th,\\.esds-root td\\{([^}]*)\\}/)?.[1] ?? "";
+		expect(tableRule).toContain("border-color:");
+		expect(tableRule).not.toMatch(/background(?:-color)?\\s*:/);
+		expect(css).not.toContain(".esds-root .callout{");
 		expect(css).not.toMatch(/(^|})h1{/);
 		expect(css).not.toContain("!important");
 	});
