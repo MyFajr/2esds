@@ -41,13 +41,22 @@ function parseColor(value: unknown): ParsedColor | null {
 			alpha: raw.length === 8 ? parseInt(raw.slice(6, 8), 16) / 255 : 1,
 		};
 	}
-	const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/i.exec(value);
+	const rgb =
+		/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*(0|1|0?\.\d+))?\s*\)$/i.exec(
+			value,
+		);
 	if (!rgb) return null;
 	const red = Number(rgb[1]);
 	const green = Number(rgb[2]);
 	const blue = Number(rgb[3]);
 	const alpha = rgb[4] === undefined ? 1 : Number(rgb[4]);
-	if ([red, green, blue].some((channel) => channel > 255) || alpha < 0 || alpha > 1) return null;
+	if (
+		[red, green, blue].some((channel) => channel > 255) ||
+		alpha < 0 ||
+		alpha > 1
+	) {
+		return null;
+	}
 	return { red, green, blue, alpha };
 }
 
@@ -69,7 +78,13 @@ function renderStops(params: Readonly<Record<string, unknown>>, opacity: number)
 		const color = withLayerOpacity(stop["color"], opacity);
 		if (!color) return null;
 		const position = stop["position"];
-		if (position !== undefined && (typeof position !== "number" || !Number.isFinite(position) || position < 0 || position > 1)) {
+		if (
+			position !== undefined &&
+			(typeof position !== "number" ||
+				!Number.isFinite(position) ||
+				position < 0 ||
+				position > 1)
+		) {
 			return null;
 		}
 		const suffix = typeof position === "number" ? ` ${position * 100}%` : "";
@@ -84,9 +99,18 @@ function renderPosition(params: Readonly<Record<string, unknown>>): string | nul
 	if (!isPlainObject(raw)) return null;
 	const x = raw["x"];
 	const y = raw["y"];
-	if (typeof x !== "number" || typeof y !== "number" ||
-		!Number.isFinite(x) || !Number.isFinite(y) ||
-		x < 0 || x > 1 || y < 0 || y > 1) return null;
+	if (
+		typeof x !== "number" ||
+		typeof y !== "number" ||
+		!Number.isFinite(x) ||
+		!Number.isFinite(y) ||
+		x < 0 ||
+		x > 1 ||
+		y < 0 ||
+		y > 1
+	) {
+		return null;
+	}
 	return `${x * 100}% ${y * 100}%`;
 }
 
@@ -115,7 +139,8 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 	if (effectType === "linear" || effectType === "repeating-linear") {
 		const angle = renderAngle(params["angleDeg"], 180);
 		if (angle === null) return null;
-		const fn = effectType === "repeating-linear" ? "repeating-linear-gradient" : "linear-gradient";
+		const fn =
+			effectType === "repeating-linear" ? "repeating-linear-gradient" : "linear-gradient";
 		return `${fn}(${angle}deg, ${stops})`;
 	}
 
@@ -124,7 +149,8 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		if (shape !== "circle" && shape !== "ellipse") return null;
 		const position = renderPosition(params);
 		if (!position) return null;
-		const fn = effectType === "repeating-radial" ? "repeating-radial-gradient" : "radial-gradient";
+		const fn =
+			effectType === "repeating-radial" ? "repeating-radial-gradient" : "radial-gradient";
 		return `${fn}(${shape} at ${position}, ${stops})`;
 	}
 
@@ -132,7 +158,8 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		const angle = renderAngle(params["fromAngleDeg"], 0);
 		const position = renderPosition(params);
 		if (angle === null || !position) return null;
-		const fn = effectType === "repeating-conic" ? "repeating-conic-gradient" : "conic-gradient";
+		const fn =
+			effectType === "repeating-conic" ? "repeating-conic-gradient" : "conic-gradient";
 		return `${fn}(from ${angle}deg at ${position}, ${stops})`;
 	}
 
