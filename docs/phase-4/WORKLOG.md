@@ -191,3 +191,8 @@ The owner explicitly instructed that only the current 30 IDs already present in 
 - Stage 4's copied Extension fixture and validator test are aligned accordingly.
 
 This supersedes the earlier temporary instruction not to edit the normative Extension fixture. Stage-2 registry and approved catalog remain unchanged.
+
+
+## 2026-12-02 — Owner clarification for ADR-002 block syntax
+
+The owner clarified that `:::` belongs to flashcard markup, not ESDS. ESDS uses native Obsidian Callouts for block structures. The Stage-2 ADR-002 was updated in commit `b3692a2f1bc6355f914b684a9bf21c7f53d4dba7`: fenced divs removed from the candidate; inline bracketed spans remain PROPOSED. No production parser/CM6 semantic decorations are authorized yet.

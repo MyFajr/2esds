@@ -15,17 +15,15 @@ Short list. Each item has concrete options and consequences.
 
 **Recommendation:** A or B. Documents are marked “Accepted for Stage 3 Extension”.
 
-## D2. ADR-002 (markup format)
+## D2. ADR-002 (inline semantic markup)
 
-**Question:** Can Stage 4 assume the recommended Pandoc-style bracketed spans / fenced divs, or must the production parser wait for ACCEPTED after real Obsidian tests?
+**Owner clarification (2026-12-02):**
+- The `:::` syntax belongs to the flashcard markup workflow and is not an ESDS semantic-block syntax.
+- Block structures use native Obsidian Callouts only; no fenced divs or custom block delimiters.
+- The inline bracketed-span proposal remains a candidate only. ADR-002 stays PROPOSED until the inline prototype is tested in Obsidian Desktop and Android.
+- Production parser and Live Preview CM6 semantic decorations remain deferred until ADR-002 is ACCEPTED.
 
-| Option | Consequence |
-|--------|-------------|
-| **A. Keep PROPOSED — no production parser yet** | Stage 4 builds pure engines + adapters that consume already-resolved semantic class sets; markup parsing deferred to a later gate. |
-| B. Accept ADR-002 now (owner accepts risk) | Stage 4 may implement the recommended grammar. |
-| C. Choose a different markup format | Stage 4 waits for the new ADR text. |
-
-**Recommendation:** A (safest; matches current ADR status and Stage 4 TZ caution).
+**Consequence:** Stage 4 may style already-resolved `st-*` classes and preserve native Obsidian Callouts, but must not parse `:::` or invent a new block syntax.
 
 ## D3. Stage 2 PR #10 and matrix UNDECIDED pairs
 
