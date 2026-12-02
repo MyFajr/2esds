@@ -111,13 +111,13 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 	}
 
 	const result: LayerDescriptor = {
-		id: id as string,
-		providerId: providerId as string,
-		effectType: effectType as string,
+		id: String(id),
+		providerId: String(providerId),
+		effectType: String(effectType),
 		params: params as Record<string, unknown>,
-		opacity: opacity as number,
-		order: order as number,
-		priority: priority as number,
+		opacity: Number(opacity),
+		order: Number(order),
+		priority: Number(priority),
 	};
 	if (typeof layer["blendMode"] === "string") {
 		(result as unknown as { blendMode?: string }).blendMode = layer["blendMode"];
@@ -257,10 +257,10 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 	const value: BackgroundV1 = {
 		schemaVersion: "1.0",
 		type: "esds-background",
-		id: id as string,
-		name: name as string,
-		backgroundVersion: backgroundVersion as string,
-		baseColor: baseColor as string,
+		id: String(id),
+		name: String(name),
+		backgroundVersion: String(backgroundVersion),
+		baseColor: String(baseColor),
 		composition: { layers },
 		fallback: fallback as BackgroundFallback,
 	};

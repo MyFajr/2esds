@@ -5,15 +5,8 @@
 
 export type BackgroundSchemaVersion = "1.0";
 
-export type CoreEffectType =
-	| "solid"
-	| "linear"
-	| "radial"
-	| "conic"
-	| "repeating-linear"
-	| "repeating-radial"
-	| "repeating-conic"
-	| string; // extension providers may add more
+/** Effect type string; core providers use solid/linear/radial/conic and repeating variants. */
+export type CoreEffectType = string;
 
 export interface LayerDescriptor {
 	readonly id: string;

@@ -160,7 +160,6 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		);
 	} else {
 		const keys = Object.keys(rolesRaw);
-		const knownSet = new Set<string>(semanticClassIds);
 		const extra: string[] = [];
 		const missing: string[] = [];
 
@@ -271,9 +270,9 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	const value: PaletteV2 = {
 		schemaVersion: "2.0",
 		type: "esds-palette",
-		id: id as string,
-		name: name as string,
-		paletteVersion: paletteVersion as string,
+		id: String(id),
+		name: String(name),
+		paletteVersion: String(paletteVersion),
 		semanticRoles: normalizedRoles as Record<SemanticClassId, PaletteColorRole>,
 	};
 
@@ -284,10 +283,9 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		(value as unknown as { author?: string }).author = input["author"];
 	}
 	if (isPlainObject(input["metadata"])) {
-		(value as unknown as { metadata?: Record<string, unknown> }).metadata = input["metadata"] as Record<
-			string,
-			unknown
-		>;
+		(value as unknown as { metadata?: Record<string, unknown> }).metadata = input[
+			"metadata"
+		] as Record<string, unknown>;
 	}
 	if (isPlainObject(input["typography"])) {
 		(value as unknown as { typography?: NonNullable<PaletteV2["typography"]> }).typography = input[
