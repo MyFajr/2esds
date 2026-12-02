@@ -28,9 +28,9 @@ function parseColor(value: unknown): ParsedColor | null {
 		const raw = hex[1];
 		if (raw.length === 3) {
 			return {
-				red: parseInt(raw[0] + raw[0], 16),
-				green: parseInt(raw[1] + raw[1], 16),
-				blue: parseInt(raw[2] + raw[2], 16),
+				red: parseInt(raw.charAt(0) + raw.charAt(0), 16),
+				green: parseInt(raw.charAt(1) + raw.charAt(1), 16),
+				blue: parseInt(raw.charAt(2) + raw.charAt(2), 16),
 				alpha: 1,
 			};
 		}
