@@ -4,7 +4,6 @@
  * No DOM. No Obsidian. No note mutation.
  */
 
-import type { SemanticClassId } from "../semantic-classes/ids";
 import { semanticClassIds } from "../semantic-classes/ids";
 import type { RenderPlan } from "../visualization/types";
 
@@ -20,7 +19,7 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 	const vars: Record<string, string> = {};
 
 	for (const id of semanticClassIds) {
-		const entry = plan.semanticStyles[id as SemanticClassId];
+		const entry = plan.semanticStyles[id];
 		if (!entry) continue;
 		vars[`${PREFIX}-role-${id}-color`] = entry.color;
 		if (typeof entry.weight === "number") {

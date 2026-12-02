@@ -203,14 +203,14 @@ describe("Style injector (mock DOM)", () => {
 		expect(session.ok).toBe(true);
 		if (!session.ok) return;
 		applyScopedStylesheet(
-			root as StyleHostElement,
+			root,
 			doc,
 			session.session.stylesheet,
 			session.session.ownedVariables,
 		);
 		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(true);
 		expect(root._attrs.get(ESDS_OWNED_ATTR)).toBe("1");
-		clearScopedStyles(root as StyleHostElement);
+		clearScopedStyles(root);
 		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(false);
 		expect(root._attrs.get(ESDS_OWNED_ATTR)).toBeUndefined();
 	});

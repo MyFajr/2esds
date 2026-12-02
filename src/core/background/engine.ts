@@ -40,16 +40,16 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 	) {
 		const angle =
 			typeof params["angleDeg"] === "number" ? params["angleDeg"] : 180;
-		const stops = (params["stops"] as unknown[])
-			.map((s) => {
-				if (typeof s !== "object" || s === null) return null;
-				const rec = s as Record<string, unknown>;
-				if (!isHexOrRgba(rec["color"])) return null;
-				const pos =
-					typeof rec["position"] === "number" ? ` ${rec["position"] * 100}%` : "";
-				return `${rec["color"] as string}${pos}`;
-			})
-			.filter((x): x is string => x !== null);
+		const stops: string[] = [];
+		for (const s of params["stops"]) {
+			if (typeof s !== "object" || s === null) continue;
+			const rec: Record<string, unknown> = { ...s };
+			const c = rec["color"];
+			if (!isHexOrRgba(c)) continue;
+			const pos =
+				typeof rec["position"] === "number" ? ` ${rec["position"] * 100}%` : "";
+			stops.push(`${c}${pos}`);
+		}
 		if (stops.length === 0) return null;
 		const fn = effectType === "repeating-linear" ? "repeating-linear-gradient" : "linear-gradient";
 		return `${fn}(${angle}deg, ${stops.join(", ")})`;
@@ -59,16 +59,16 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		(effectType === "radial" || effectType === "repeating-radial") &&
 		Array.isArray(params["stops"])
 	) {
-		const stops = (params["stops"] as unknown[])
-			.map((s) => {
-				if (typeof s !== "object" || s === null) return null;
-				const rec = s as Record<string, unknown>;
-				if (!isHexOrRgba(rec["color"])) return null;
-				const pos =
-					typeof rec["position"] === "number" ? ` ${rec["position"] * 100}%` : "";
-				return `${rec["color"] as string}${pos}`;
-			})
-			.filter((x): x is string => x !== null);
+		const stops: string[] = [];
+		for (const s of params["stops"]) {
+			if (typeof s !== "object" || s === null) continue;
+			const rec: Record<string, unknown> = { ...s };
+			const c = rec["color"];
+			if (!isHexOrRgba(c)) continue;
+			const pos =
+				typeof rec["position"] === "number" ? ` ${rec["position"] * 100}%` : "";
+			stops.push(`${c}${pos}`);
+		}
 		if (stops.length === 0) return null;
 		const fn = effectType === "repeating-radial" ? "repeating-radial-gradient" : "radial-gradient";
 		return `${fn}(circle, ${stops.join(", ")})`;
