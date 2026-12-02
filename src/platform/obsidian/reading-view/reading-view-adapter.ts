@@ -67,7 +67,7 @@ export function registerReadingViewProcessor(
 				return;
 			}
 			const root = resolveReadingViewStyleRoot(el);
-			applyReadingViewSession(root, session, { document });
+			applyReadingViewSession(root as unknown as StyleHostElement, session, { document });
 		},
 	);
 }
@@ -77,7 +77,7 @@ export function clearAllEsdsRoots(container: ParentNode): void {
 	const nodes = container.querySelectorAll(`.${ESDS_ROOT_CLASS}[data-esds-owned="1"]`);
 	nodes.forEach((node) => {
 		if (node instanceof HTMLElement) {
-			clearReadingViewSession(node);
+			clearReadingViewSession(node as unknown as StyleHostElement);
 		}
 	});
 }

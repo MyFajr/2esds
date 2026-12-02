@@ -79,10 +79,10 @@ export function registerLivePreviewLeafHandler(
 		const root = resolveLivePreviewRoot(leaf);
 		if (!root) return;
 		if (!session) {
-			clearLivePreviewSession(root);
+			clearLivePreviewSession(root as unknown as StyleHostElement);
 			return;
 		}
-		applyLivePreviewSession(root, session, document);
+		applyLivePreviewSession(root as unknown as StyleHostElement, session, document);
 	};
 
 	plugin.registerEvent(plugin.app.workspace.on("active-leaf-change", applyActive));

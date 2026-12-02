@@ -13,16 +13,16 @@ function linearize(channel: number): number {
 export function parseHexColor(input: string): { r: number; g: number; b: number } | null {
 	const raw = input.trim();
 	const m3 = /^#([0-9a-fA-F]{3})$/.exec(raw);
-	if (m3) {
+	if (m3 && m3[1]) {
 		const h = m3[1];
 		return {
-			r: parseInt(h[0] + h[0], 16),
-			g: parseInt(h[1] + h[1], 16),
-			b: parseInt(h[2] + h[2], 16),
+			r: parseInt(h.charAt(0) + h.charAt(0), 16),
+			g: parseInt(h.charAt(1) + h.charAt(1), 16),
+			b: parseInt(h.charAt(2) + h.charAt(2), 16),
 		};
 	}
 	const m6 = /^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$/.exec(raw);
-	if (m6) {
+	if (m6 && m6[1]) {
 		const h = m6[1];
 		return {
 			r: parseInt(h.slice(0, 2), 16),
