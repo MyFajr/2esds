@@ -110,11 +110,13 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 		return null;
 	}
 
+	// params is validated as a plain object above; narrow for the result type.
+	const safeParams: Record<string, unknown> = isPlainObject(params) ? params : {};
 	const result: LayerDescriptor = {
 		id: String(id),
 		providerId: String(providerId),
 		effectType: String(effectType),
-		params: params,
+		params: safeParams,
 		opacity: Number(opacity),
 		order: Number(order),
 		priority: Number(priority),
