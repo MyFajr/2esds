@@ -14,8 +14,9 @@ export interface StyleHostElement {
 	classList: { add(token: string): void; remove(token: string): void };
 	setAttribute(name: string, value: string): void;
 	removeAttribute(name: string): void;
+	getAttribute?(name: string): string | null;
 	querySelector(selectors: string): StyleHostElement | null;
-	appendChild?<T extends StyleHostElement>(child: T): T;
+	appendChild?(child: StyleHostElement): StyleHostElement;
 	textContent?: string | null;
 	style?: { removeProperty(name: string): void; setProperty?(name: string, value: string): void };
 }
@@ -66,9 +67,7 @@ export function clearScopedStyles(root: StyleHostElement): void {
 	root.classList.remove(ESDS_ROOT_CLASS);
 	root.removeAttribute(ESDS_OWNED_ATTR);
 
-	const varList = (root as { getAttribute?(n: string): string | null }).getAttribute?.(
-		"data-esds-vars",
-	);
+	const varList = root.getAttribute?.("data-esds-vars");
 	if (varList && root.style) {
 		for (const name of varList.split(" ").filter(Boolean)) {
 			root.style.removeProperty(name);

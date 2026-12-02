@@ -202,14 +202,14 @@ describe("Style injector (mock DOM)", () => {
 		expect(session.ok).toBe(true);
 		if (!session.ok) return;
 		applyScopedStylesheet(
-			root,
+			root as unknown as import("../src/platform/obsidian/styles/style-injector").StyleHostElement,
 			doc,
 			session.session.stylesheet,
 			session.session.ownedVariables,
 		);
 		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(true);
 		expect(root._attrs.get(ESDS_OWNED_ATTR)).toBe("1");
-		clearScopedStyles(root);
+		clearScopedStyles(root as unknown as import("../src/platform/obsidian/styles/style-injector").StyleHostElement);
 		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(false);
 		expect(root._attrs.get(ESDS_OWNED_ATTR)).toBeUndefined();
 	});
