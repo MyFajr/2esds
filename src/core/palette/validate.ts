@@ -276,26 +276,26 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		semanticRoles: normalizedRoles as Record<SemanticClassId, PaletteColorRole>,
 	};
 
+	const extras: Record<string, unknown> = {};
 	if (typeof input["description"] === "string") {
-		(value as unknown as { description?: string }).description = input["description"];
+		extras["description"] = input["description"];
 	}
 	if (typeof input["author"] === "string") {
-		(value as unknown as { author?: string }).author = input["author"];
+		extras["author"] = input["author"];
 	}
 	if (isPlainObject(input["metadata"])) {
-		(value as unknown as { metadata?: Record<string, unknown> }).metadata = input["metadata"];
+		extras["metadata"] = input["metadata"];
 	}
 	if (isPlainObject(input["typography"])) {
-		(value as unknown as { typography?: NonNullable<PaletteV2["typography"]> }).typography =
-			input["typography"] as NonNullable<PaletteV2["typography"]>;
+		extras["typography"] = input["typography"];
 	}
 	if (isPlainObject(input["callouts"])) {
-		(value as unknown as { callouts?: Record<string, unknown> }).callouts = input["callouts"];
+		extras["callouts"] = input["callouts"];
 	}
 	if (isPlainObject(input["accessibility"])) {
-		(value as unknown as { accessibility?: NonNullable<PaletteV2["accessibility"]> }).accessibility =
-			input["accessibility"] as NonNullable<PaletteV2["accessibility"]>;
+		extras["accessibility"] = input["accessibility"];
 	}
+	Object.assign(value, extras);
 
 	return { ok: true, value, issues };
 }

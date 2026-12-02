@@ -114,18 +114,19 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 		id: String(id),
 		providerId: String(providerId),
 		effectType: String(effectType),
-		params: params as Record<string, unknown>,  // narrowed by isPlainObject above
+		params: params,
 		opacity: Number(opacity),
 		order: Number(order),
 		priority: Number(priority),
 	};
+	const layerExtras: Record<string, unknown> = {};
 	if (typeof layer["blendMode"] === "string") {
-		(result as unknown as { blendMode?: string }).blendMode = layer["blendMode"];
+		layerExtras["blendMode"] = layer["blendMode"];
 	}
 	if (layer["fallback"] !== undefined) {
-		(result as unknown as { fallback?: LayerDescriptor }).fallback = layer["fallback"] as LayerDescriptor;
+		layerExtras["fallback"] = layer["fallback"];
 	}
-	return result;
+	return Object.assign(result, layerExtras);
 }
 
 /**
@@ -262,17 +263,19 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 		backgroundVersion: String(backgroundVersion),
 		baseColor: String(baseColor),
 		composition: { layers },
-		fallback: fallback!,
+		fallback: fallback as BackgroundFallback,
 	};
 
+	const bgExtras: Record<string, unknown> = {};
 	if (typeof input["description"] === "string") {
-		(value as unknown as { description?: string }).description = input["description"];
+		bgExtras["description"] = input["description"];
 	}
 	if (Array.isArray(input["capabilities"])) {
-		(value as unknown as { capabilities?: string[] }).capabilities = input["capabilities"].filter(
+		bgExtras["capabilities"] = input["capabilities"].filter(
 			(x): x is string => typeof x === "string",
 		);
 	}
+	Object.assign(value, bgExtras);
 
 	return { ok: true, value, issues };
 }
