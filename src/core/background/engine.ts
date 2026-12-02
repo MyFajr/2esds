@@ -1,4 +1,4 @@
-/** 
+/**
  * Background Engine (Stage 4.4) — pure conversion of planned background layers
  * into CSS custom properties / background-image fragments.
  * No DOM. No URL loading. No arbitrary CSS from data.
@@ -57,7 +57,7 @@ function withLayerOpacity(value: unknown, opacity: number): string | null {
 	const color = parseColor(value);
 	if (!color) return null;
 	const alpha = Number((color.alpha * opacity).toFixed(4));
-	return \`rgba(\${color.red}, \${color.green}, \${color.blue}, \${alpha})\`;
+	return `rgba(${color.red}, ${color.green}, ${color.blue}, ${alpha})`;
 }
 
 function renderStops(params: Readonly<Record<string, unknown>>, opacity: number): string | null {
@@ -72,8 +72,8 @@ function renderStops(params: Readonly<Record<string, unknown>>, opacity: number)
 		if (position !== undefined && (typeof position !== "number" || !Number.isFinite(position) || position < 0 || position > 1)) {
 			return null;
 		}
-		const suffix = typeof position === "number" ? \` \${position * 100}%\` : "";
-		stops.push(\`\${color}\${suffix}\`);
+		const suffix = typeof position === "number" ? ` ${position * 100}%` : "";
+		stops.push(`${color}${suffix}`);
 	}
 	return stops.join(", ");
 }
@@ -87,7 +87,7 @@ function renderPosition(params: Readonly<Record<string, unknown>>): string | nul
 	if (typeof x !== "number" || typeof y !== "number" ||
 		!Number.isFinite(x) || !Number.isFinite(y) ||
 		x < 0 || x > 1 || y < 0 || y > 1) return null;
-	return \`\${x * 100}% \${y * 100}%\`;
+	return `${x * 100}% ${y * 100}%`;
 }
 
 function renderAngle(value: unknown, fallback: number): number | null {
@@ -106,7 +106,7 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 
 	if (effectType === "solid") {
 		const color = withLayerOpacity(params["color"], opacity);
-		return color ? \`linear-gradient(\${color}, \${color})\` : null;
+		return color ? `linear-gradient(${color}, ${color})` : null;
 	}
 
 	const stops = renderStops(params, opacity);
@@ -116,7 +116,7 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		const angle = renderAngle(params["angleDeg"], 180);
 		if (angle === null) return null;
 		const fn = effectType === "repeating-linear" ? "repeating-linear-gradient" : "linear-gradient";
-		return \`\${fn}(\${angle}deg, \${stops})\`;
+		return `${fn}(${angle}deg, ${stops})`;
 	}
 
 	if (effectType === "radial" || effectType === "repeating-radial") {
@@ -125,7 +125,7 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		const position = renderPosition(params);
 		if (!position) return null;
 		const fn = effectType === "repeating-radial" ? "repeating-radial-gradient" : "radial-gradient";
-		return \`\${fn}(\${shape} at \${position}, \${stops})\`;
+		return `${fn}(${shape} at ${position}, ${stops})`;
 	}
 
 	if (effectType === "conic" || effectType === "repeating-conic") {
@@ -133,7 +133,7 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		const position = renderPosition(params);
 		if (angle === null || !position) return null;
 		const fn = effectType === "repeating-conic" ? "repeating-conic-gradient" : "conic-gradient";
-		return \`\${fn}(from \${angle}deg at \${position}, \${stops})\`;
+		return `${fn}(from ${angle}deg at ${position}, ${stops})`;
 	}
 
 	return null;
@@ -144,9 +144,9 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
  */
 export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
 	const vars: Record<string, string> = {};
-	vars[\`\${PREFIX}-base\`] = plan.baseColor;
-	vars[\`\${PREFIX}-fallback\`] = plan.backgroundFallback.color;
-	vars[\`\${PREFIX}-id\`] = plan.backgroundId;
+	vars[`${PREFIX}-base`] = plan.baseColor;
+	vars[`${PREFIX}-fallback`] = plan.backgroundFallback.color;
+	vars[`${PREFIX}-id`] = plan.backgroundId;
 
 	const images: string[] = [];
 	const blends: string[] = [];
@@ -162,11 +162,11 @@ export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
 	}
 
 	if (images.length > 0) {
-		vars[\`\${PREFIX}-images\`] = images.join(", ");
-		vars[\`\${PREFIX}-blend-modes\`] = blends.join(", ");
+		vars[`${PREFIX}-images`] = images.join(", ");
+		vars[`${PREFIX}-blend-modes`] = blends.join(", ");
 	} else {
-		vars[\`\${PREFIX}-images\`] = \`linear-gradient(\${plan.backgroundFallback.color}, \${plan.backgroundFallback.color})\`;
-		vars[\`\${PREFIX}-blend-modes\`] = "normal";
+		vars[`${PREFIX}-images`] = `linear-gradient(${plan.backgroundFallback.color}, ${plan.backgroundFallback.color})`;
+		vars[`${PREFIX}-blend-modes`] = "normal";
 	}
 
 	return vars;
@@ -177,12 +177,12 @@ export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
  */
 export function buildBackgroundScopeRule(scopeSelector: string): string {
 	return (
-		\`\${scopeSelector}{\` +
-		\`background-color:var(\${PREFIX}-fallback);\` +
-		\`background-image:var(\${PREFIX}-images);\` +
-		\`background-blend-mode:var(\${PREFIX}-blend-modes);\` +
-		\`background-size:cover;\` +
-		\`background-repeat:no-repeat;\` +
-		\`}\`
+		`${scopeSelector}{` +
+		`background-color:var(${PREFIX}-fallback);` +
+		`background-image:var(${PREFIX}-images);` +
+		`background-blend-mode:var(${PREFIX}-blend-modes);` +
+		`background-size:cover;` +
+		`background-repeat:no-repeat;` +
+		`}`
 	);
 }
