@@ -266,7 +266,8 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		return { ok: false, issues };
 	}
 
-	// At this point roles are complete
+	// At this point roles are complete. Build required fields first, then
+	// attach optionals only when present (exactOptionalPropertyTypes).
 	const value: PaletteV2 = {
 		schemaVersion: "2.0",
 		type: "esds-palette",
@@ -274,15 +275,36 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		name: name as string,
 		paletteVersion: paletteVersion as string,
 		semanticRoles: normalizedRoles as Record<SemanticClassId, PaletteColorRole>,
-		...(typeof input["description"] === "string" ? { description: input["description"] } : {}),
-		...(typeof input["author"] === "string" ? { author: input["author"] } : {}),
-		...(isPlainObject(input["metadata"]) ? { metadata: input["metadata"] as Record<string, unknown> } : {}),
-		...(isPlainObject(input["typography"]) ? { typography: input["typography"] as PaletteV2["typography"] } : {}),
-		...(isPlainObject(input["callouts"]) ? { callouts: input["callouts"] as Record<string, unknown> } : {}),
-		...(isPlainObject(input["accessibility"])
-			? { accessibility: input["accessibility"] as PaletteV2["accessibility"] }
-			: {}),
 	};
+
+	if (typeof input["description"] === "string") {
+		(value as { description?: string }).description = input["description"];
+	}
+	if (typeof input["author"] === "string") {
+		(value as { author?: string }).author = input["author"];
+	}
+	if (isPlainObject(input["metadata"])) {
+		(value as { metadata?: Record<string, unknown> }).metadata = input["metadata"] as Record<
+			string,
+			unknown
+		>;
+	}
+	if (isPlainObject(input["typography"])) {
+		(value as { typography?: PaletteV2["typography"] }).typography = input[
+			"typography"
+		] as NonNullable<PaletteV2["typography"]>;
+	}
+	if (isPlainObject(input["callouts"])) {
+		(value as { callouts?: Record<string, unknown> }).callouts = input["callouts"] as Record<
+			string,
+			unknown
+		>;
+	}
+	if (isPlainObject(input["accessibility"])) {
+		(value as { accessibility?: PaletteV2["accessibility"] }).accessibility = input[
+			"accessibility"
+		] as NonNullable<PaletteV2["accessibility"]>;
+	}
 
 	return { ok: true, value, issues };
 }

@@ -110,7 +110,7 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 		return null;
 	}
 
-	return {
+	const result: LayerDescriptor = {
 		id: id as string,
 		providerId: providerId as string,
 		effectType: effectType as string,
@@ -118,9 +118,14 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 		opacity: opacity as number,
 		order: order as number,
 		priority: priority as number,
-		...(typeof layer["blendMode"] === "string" ? { blendMode: layer["blendMode"] } : {}),
-		...(layer["fallback"] !== undefined ? { fallback: layer["fallback"] as LayerDescriptor } : {}),
 	};
+	if (typeof layer["blendMode"] === "string") {
+		(result as { blendMode?: string }).blendMode = layer["blendMode"];
+	}
+	if (layer["fallback"] !== undefined) {
+		(result as { fallback?: LayerDescriptor }).fallback = layer["fallback"] as LayerDescriptor;
+	}
+	return result;
 }
 
 /**
@@ -258,11 +263,16 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 		baseColor: baseColor as string,
 		composition: { layers },
 		fallback: fallback as BackgroundFallback,
-		...(typeof input["description"] === "string" ? { description: input["description"] } : {}),
-		...(Array.isArray(input["capabilities"])
-			? { capabilities: (input["capabilities"] as unknown[]).filter((x) => typeof x === "string") as string[] }
-			: {}),
 	};
+
+	if (typeof input["description"] === "string") {
+		(value as { description?: string }).description = input["description"];
+	}
+	if (Array.isArray(input["capabilities"])) {
+		(value as { capabilities?: string[] }).capabilities = (
+			input["capabilities"] as unknown[]
+		).filter((x): x is string => typeof x === "string");
+	}
 
 	return { ok: true, value, issues };
 }
