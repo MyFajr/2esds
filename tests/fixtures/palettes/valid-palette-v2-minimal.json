@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "2.0",
+  "type": "esds-palette",
+  "id": "palette-minimal-v2",
+  "name": "Minimal Content Palette",
+  "description": "Valid Palette Schema v2 fixture with exactly 30 semanticRoles (st-xx). No background field.",
+  "paletteVersion": "1.0.0",
+  "metadata": {
+    "fixtureKind": "valid-palette-v2"
+  },
+  "typography": {
+    "bodyWeight": 500,
+    "headingWeight": 650,
+    "bodySize": 16.2,
+    "titleSize": 15.5
+  },
+  "semanticRoles": {
+    "st-pr": { "color": "#E8F0FF" },
+    "st-wa": { "color": "#FFD0D0" },
+    "st-fo": { "color": "#D8E8FF" },
+    "st-tr": { "color": "#D0F0D8" },
+    "st-le": { "color": "#FFF0C8" },
+    "st-lt": { "color": "#FFE8B0" },
+    "st-so": { "color": "#FFE0C0" },
+    "st-mi": { "color": "#FFC0C0" },
+    "st-de": { "color": "#E0E8F0" },
+    "st-fa": { "color": "#E8E8E0" },
+    "st-ri": { "color": "#F0D8FF" },
+    "st-im": { "color": "#FFD8E8" },
+    "st-no": { "color": "#D8D8E0" },
+    "st-qu": { "color": "#D0E8FF" },
+    "st-td": { "color": "#E0F0C8" },
+    "st-rs": { "color": "#C8F0D0" },
+    "st-ev": { "color": "#E8F0D0" },
+    "st-su": { "color": "#E0E0F0" },
+    "st-co": { "color": "#D8E0E8" },
+    "st-ca": { "color": "#F0E0D0" },
+    "st-sc": { "color": "#C8C8D0" },
+    "st-nu": { "color": "#D0F0F0" },
+    "st-da": { "color": "#E0D0F0" },
+    "st-qt": { "color": "#E8D8E8" },
+    "st-ex": { "color": "#F0E8C8" },
+    "st-df": { "color": "#F0D0C8" },
+    "st-sy": { "color": "#D8F0E8" },
+    "st-ph": { "color": "#E8E0F0" },
+    "st-gr": { "color": "#D0E0F0" },
+    "st-an": { "color": "#C8F0C8" }
+  },
+  "callouts": {},
+  "accessibility": {
+    "minContrastBody": 4.5
+  }
+}

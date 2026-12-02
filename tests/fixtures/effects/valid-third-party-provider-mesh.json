@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0",
+  "type": "esds-background",
+  "id": "bg-mesh-provider-example",
+  "name": "Mesh Provider Example",
+  "description": "Valid Background that uses an extension Effect Provider (esds.mesh) in addition to esds.core. Demonstrates ADR-008 extensibility without changing core schema.",
+  "backgroundVersion": "1.0.0",
+  "metadata": {
+    "fixtureKind": "valid-extension-provider"
+  },
+  "baseColor": "#0A1020",
+  "composition": {
+    "layers": [
+      {
+        "id": "base",
+        "providerId": "esds.core",
+        "effectType": "solid",
+        "params": { "color": "#0A1020" },
+        "opacity": 1.0,
+        "blendMode": "normal",
+        "order": 0,
+        "priority": 1000
+      },
+      {
+        "id": "mesh-spots",
+        "providerId": "esds.mesh",
+        "effectType": "multi-spot-mesh",
+        "params": {
+          "spots": [
+            { "x": 0.2, "y": 0.25, "color": "#3A6FBF", "radius": 0.35 },
+            { "x": 0.75, "y": 0.6, "color": "#8B3A9A", "radius": 0.3 },
+            { "x": 0.5, "y": 0.15, "color": "#2A9A7A", "radius": 0.25 }
+          ],
+          "softness": 0.7
+        },
+        "opacity": 0.85,
+        "blendMode": "screen",
+        "order": 10,
+        "priority": 300,
+        "fallback": {
+          "providerId": "esds.core",
+          "effectType": "radial",
+          "params": {
+            "shape": "ellipse",
+            "position": { "x": 0.5, "y": 0.4 },
+            "stops": [
+              { "color": "#3A6FBF", "position": 0 },
+              { "color": "#3A6FBF00", "position": 0.7 }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "fallback": {
+    "type": "solid",
+    "color": "#0A1020"
+  },
+  "capabilities": ["solid", "radial", "mesh-v1", "blend-screen"],
+  "accessibilityProfile": {
+    "intendedTextColor": "#FFFFFF",
+    "minContrastHint": 4.5
+  }
+}

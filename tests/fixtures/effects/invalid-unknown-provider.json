@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0",
+  "type": "esds-background",
+  "id": "bg-invalid-unknown-provider",
+  "name": "Invalid — unknown providerId",
+  "description": "Negative fixture for ADR-008: composition references providerId that is not registered and provides no core fallback on the layer. Host must reject or mark composition unsupported; must not execute arbitrary data.",
+  "backgroundVersion": "1.0.0",
+  "metadata": {
+    "fixtureKind": "invalid-unknown-provider"
+  },
+  "baseColor": "#000000",
+  "composition": {
+    "layers": [
+      {
+        "id": "unknown-fx",
+        "providerId": "com.example.unregistered-fx",
+        "effectType": "magic-blob",
+        "params": {
+          "rawCss": "should-not-be-executed",
+          "script": "also-forbidden"
+        },
+        "opacity": 1.0,
+        "order": 0,
+        "priority": 100
+      }
+    ]
+  },
+  "fallback": {
+    "type": "solid",
+    "color": "#000000"
+  },
+  "capabilities": []
+}

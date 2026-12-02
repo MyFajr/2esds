@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "2.0",
+  "type": "esds-palette",
+  "id": "legacy-ruby-dynasty",
+  "name": "Ruby Dynasty (legacy)",
+  "paletteVersion": "1.0.0",
+  "semanticRoles": {
+    "ink": { "color": "#FFFFFF" },
+    "heading": { "color": "#F9DDE3" }
+  },
+  "callouts": {},
+  "_migrationNote": "background extracted to separate esds-background object bg-migrated-ruby-dynasty"
+}

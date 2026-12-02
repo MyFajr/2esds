@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "2.0",
+  "type": "esds-palette",
+  "id": "palette-stage2-aligned",
+  "name": "Stage-2 aligned minimal palette",
+  "paletteVersion": "1.0.0",
+  "metadata": {
+    "fixtureKind": "valid-palette-v2-stage2-ids"
+  },
+  "semanticRoles": {
+    "st-le": {
+      "color": "#E8F0FF"
+    },
+    "st-fo": {
+      "color": "#FFD0D0"
+    },
+    "st-lt": {
+      "color": "#D8E8FF"
+    },
+    "st-so": {
+      "color": "#D0F0D8"
+    },
+    "st-pr": {
+      "color": "#FFF0C8"
+    },
+    "st-tr": {
+      "color": "#FFE8B0"
+    },
+    "st-te": {
+      "color": "#FFE0C0"
+    },
+    "st-mi": {
+      "color": "#FFC0C0"
+    },
+    "st-de": {
+      "color": "#E0E8F0"
+    },
+    "st-fa": {
+      "color": "#E8E8E0"
+    },
+    "st-im": {
+      "color": "#FFD8E8"
+    },
+    "st-no": {
+      "color": "#D8D8E0"
+    },
+    "st-ac": {
+      "color": "#E8FFE0"
+    },
+    "st-qt": {
+      "color": "#E8D8E8"
+    },
+    "st-ar": {
+      "color": "#D0E0FF"
+    },
+    "st-ct": {
+      "color": "#E0D8FF"
+    },
+    "st-pe": {
+      "color": "#F0E0FF"
+    },
+    "st-ri": {
+      "color": "#F0D8FF"
+    },
+    "st-co": {
+      "color": "#D8E0E8"
+    },
+    "st-sc": {
+      "color": "#C8C8D0"
+    },
+    "st-ca": {
+      "color": "#F0E0D0"
+    },
+    "st-nu": {
+      "color": "#D0F0F0"
+    },
+    "st-da": {
+      "color": "#E0D0F0"
+    },
+    "st-ex": {
+      "color": "#F0E8C8"
+    },
+    "st-wa": {
+      "color": "#FFD0D0"
+    },
+    "st-qu": {
+      "color": "#D0E8FF"
+    },
+    "st-su": {
+      "color": "#E0E0F0"
+    },
+    "st-rs": {
+      "color": "#C8F0D0"
+    },
+    "st-ev": {
+      "color": "#E8F0D0"
+    },
+    "st-td": {
+      "color": "#E0F0C8"
+    }
+  },
+  "accessibility": {
+    "minContrastBody": 4.5
+  }
+}

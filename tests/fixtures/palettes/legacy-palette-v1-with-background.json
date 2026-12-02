@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0",
+  "id": "legacy-ruby-dynasty",
+  "name": "Ruby Dynasty (legacy)",
+  "paletteVersion": "1.0.0",
+  "background": {
+    "layers": [
+      {
+        "type": "radial-gradient",
+        "color": "#A82C50",
+        "opacity": 1.0,
+        "params": { "position": "22% 18%" }
+      },
+      {
+        "type": "linear-gradient",
+        "color": "#4B1020",
+        "opacity": 1.0,
+        "params": { "angle": 135 }
+      }
+    ],
+    "fallback": { "type": "solid", "color": "#4B1020" }
+  },
+  "semanticRoles": {
+    "ink": { "color": "#FFFFFF" },
+    "heading": { "color": "#F9DDE3" }
+  },
+  "callouts": {}
+}

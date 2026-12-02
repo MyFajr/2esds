@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0",
+  "type": "esds-background",
+  "id": "bg-aurora-sample-01",
+  "name": "Aurora Sample",
+  "backgroundVersion": "1.0.0",
+  "baseColor": "#0A1628",
+  "composition": {
+    "layers": [
+      {
+        "id": "base",
+        "providerId": "esds.core",
+        "effectType": "solid",
+        "params": { "color": "#0A1628" },
+        "opacity": 1.0,
+        "blendMode": "normal",
+        "order": 0,
+        "priority": 1000
+      },
+      {
+        "id": "glow-1",
+        "providerId": "esds.core",
+        "effectType": "radial",
+        "params": {
+          "shape": "ellipse",
+          "position": { "x": 0.22, "y": 0.18 },
+          "stops": [
+            { "color": "#A82C50", "position": 0 },
+            { "color": "#A82C5000", "position": 0.55 }
+          ]
+        },
+        "opacity": 0.9,
+        "blendMode": "screen",
+        "order": 10,
+        "priority": 200
+      },
+      {
+        "id": "glow-2",
+        "providerId": "esds.core",
+        "effectType": "radial",
+        "params": {
+          "shape": "ellipse",
+          "position": { "x": 0.78, "y": 0.72 },
+          "stops": [
+            { "color": "#2E6F9A", "position": 0 },
+            { "color": "#2E6F9A00", "position": 0.6 }
+          ]
+        },
+        "opacity": 0.75,
+        "blendMode": "screen",
+        "order": 20,
+        "priority": 150
+      },
+      {
+        "id": "beam",
+        "providerId": "esds.core",
+        "effectType": "linear",
+        "params": {
+          "angleDeg": 125,
+          "stops": [
+            { "color": "#FFFFFF00", "position": 0.28 },
+            { "color": "#FFFFFF55", "position": 0.46 },
+            { "color": "#FFFFFFCC", "position": 0.5 },
+            { "color": "#FFFFFF55", "position": 0.54 },
+            { "color": "#FFFFFF00", "position": 0.72 }
+          ]
+        },
+        "opacity": 0.35,
+        "blendMode": "overlay",
+        "order": 30,
+        "priority": 50
+      }
+    ]
+  },
+  "fallback": {
+    "type": "solid",
+    "color": "#0A1628"
+  },
+  "capabilities": ["linear", "radial", "blend-screen", "blend-overlay"],
+  "accessibilityProfile": {
+    "intendedTextColor": "#FFFFFF",
+    "minContrastHint": 4.5
+  }
+}

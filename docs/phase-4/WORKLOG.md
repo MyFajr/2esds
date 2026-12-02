@@ -80,3 +80,45 @@ Documents were **not invented**. Status text says “Accepted for Stage 3 Extens
 ## Owner decisions
 
 See `docs/phase-4/owner-decisions.md` (D1–D4).
+
+## 2026-12-02 — Sub-stage 4.1 started (pure validators)
+
+### Owner decisions applied
+- D1=A, D2=A, D3=A, D4=A
+
+### Implemented
+- `src/core/palette/` — types + `validatePaletteV2`
+- `src/core/background/` — types + `validateBackgroundV1`
+- `src/core/effects/` — `EffectRegistry`, core provider
+- Tests: `tests/palette-validate.test.ts`, `tests/background-validate.test.ts`
+- Fixtures copied from Stage 3 Extension branch
+- Additional fixture `valid-palette-v2-stage2-ids.json` aligned to Stage-2 registry IDs
+
+### Contract contradiction (NOT resolved autonomously)
+
+**Palette semantic role IDs mismatch**
+
+| Source | IDs |
+|--------|-----|
+| Stage 2 registry (`src/core/semantic-classes/ids.ts`) | st-le, st-fo, st-lt, st-so, st-pr, st-tr, **st-te**, st-mi, st-de, st-fa, st-im, st-no, **st-ac**, st-qt, **st-ar**, **st-ct**, **st-pe**, st-ri, st-co, st-sc, st-ca, st-nu, st-da, st-ex, st-wa, st-qu, st-su, st-rs, st-ev, st-td |
+| Extension fixture `valid-palette-v2-minimal.json` | has **st-df, st-sy, st-ph, st-gr, st-an** instead of st-te, st-ac, st-ar, st-ct, st-pe |
+
+Validator uses Stage-2 registry as source of truth for the 30 IDs (per Stage 4 TZ + D3/Stage 2).  
+Published Extension “valid” palette fixture is therefore **rejected** by the validator.  
+This is recorded as **BLOCKER-S4-ID-MISMATCH** for owner resolution (update fixture vs update registry — not decided here).
+
+### Still deferred
+- Production markup parser (D2=A)
+- Obsidian adapters
+- Render Plan Builder / engines (next after 4.1 tests green)
+
+## 2026-12-02 — BLOCKER-S4-ID-MISMATCH resolved by owner policy
+
+Owner decision:
+1. Stage-2 registry remains source of truth — do not change registry or Stage-2 contract.
+2. Do not edit normative TZ Extension fixture.
+3. Stage-4 uses its own aligned fixture: `tests/fixtures/palettes/valid-palette-v2-stage2-ids.json`.
+4. Extension `valid-palette-v2-minimal.json` is treated as **contract divergence requiring Stage 3 fix**, not as a valid Stage-4 positive fixture.
+5. Validator must accept aligned fixture and reject mismatched Extension fixture (covered by tests).
+
+Status: policy applied in code and tests. Awaiting green `npm test` / `npm run check` and commit.

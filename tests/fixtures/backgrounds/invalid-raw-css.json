@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0",
+  "type": "esds-background",
+  "id": "bg-invalid-raw-css",
+  "name": "Invalid — raw CSS",
+  "backgroundVersion": "1.0.0",
+  "baseColor": "#000000",
+  "composition": {
+    "layers": [
+      {
+        "id": "bad",
+        "providerId": "esds.core",
+        "effectType": "linear",
+        "params": {
+          "rawCss": "url(https://evil.example/bg.png), linear-gradient(red, blue)"
+        },
+        "opacity": 1,
+        "order": 0,
+        "priority": 100
+      }
+    ]
+  },
+  "fallback": { "type": "solid", "color": "#000000" },
+  "capabilities": []
+}
