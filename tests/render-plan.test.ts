@@ -28,8 +28,7 @@ function makeInput(
 		semanticRoles: p.value!.semanticRoles,
 	};
 	if (p.value!.typography) {
-		(palette as { typography?: Record<string, unknown> }).typography = p.value!
-			.typography as Record<string, unknown>;
+		Object.assign(palette, { typography: p.value!.typography });
 	}
 	return {
 		palette,
