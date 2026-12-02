@@ -9,7 +9,7 @@ import {
 	buildStructuralCssVariables,
 	buildStructuralClassRules,
 } from "../src/core/palette/structural";
-import { buildScopedStylesheet, ESDS_ROOT_CLASS } from "../src/core/visualization/stylesheet";
+import { ESDS_ROOT_CLASS } from "../src/core/visualization/stylesheet";
 import { createStyleSession } from "../src/core/visualization/apply";
 import { resolveReadingViewStyleRoot } from "../src/platform/obsidian/reading-view/reading-view-adapter";
 import { createLivePreviewExtensions } from "../src/platform/obsidian/live-preview/live-preview-adapter";
