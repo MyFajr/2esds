@@ -22,6 +22,7 @@ import {
 	applyScopedStylesheet,
 	clearScopedStyles,
 	ESDS_OWNED_ATTR,
+	type StyleHostElement,
 } from "../src/platform/obsidian/styles/style-injector";
 import { semanticClassIds } from "../src/core/semantic-classes/ids";
 import aligned from "./fixtures/palettes/valid-palette-v2-stage2-ids.json";
@@ -202,14 +203,14 @@ describe("Style injector (mock DOM)", () => {
 		expect(session.ok).toBe(true);
 		if (!session.ok) return;
 		applyScopedStylesheet(
-			root as unknown as import("../src/platform/obsidian/styles/style-injector").StyleHostElement,
+			root as StyleHostElement,
 			doc,
 			session.session.stylesheet,
 			session.session.ownedVariables,
 		);
 		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(true);
 		expect(root._attrs.get(ESDS_OWNED_ATTR)).toBe("1");
-		clearScopedStyles(root as unknown as import("../src/platform/obsidian/styles/style-injector").StyleHostElement);
+		clearScopedStyles(root as StyleHostElement);
 		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(false);
 		expect(root._attrs.get(ESDS_OWNED_ATTR)).toBeUndefined();
 	});

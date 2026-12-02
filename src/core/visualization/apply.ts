@@ -3,8 +3,6 @@
  * Adapters call these; nothing here touches Obsidian APIs.
  */
 
-import type { PaletteV2 } from "../palette/types";
-import type { BackgroundV1 } from "../background/types";
 import { validatePaletteV2 } from "../palette/validate";
 import { validateBackgroundV1 } from "../background/validate";
 import { createDefaultEffectRegistry, type EffectRegistry } from "../effects";
@@ -57,8 +55,8 @@ export function createStyleSession(input: SessionInput): SessionResult {
 		};
 	}
 
-	const palette = paletteResult.value as PaletteV2;
-	const background = backgroundResult.value as BackgroundV1;
+	const palette = paletteResult.value!;
+	const background = backgroundResult.value!;
 	const registry = input.registry ?? createDefaultEffectRegistry();
 	const capabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
 	const policy = input.policy ?? DEFAULT_RUNTIME_POLICY;
@@ -68,9 +66,7 @@ export function createStyleSession(input: SessionInput): SessionResult {
 			palette: {
 				id: palette.id,
 				semanticRoles: palette.semanticRoles,
-				...(palette.typography
-					? { typography: palette.typography as Record<string, unknown> }
-					: {}),
+				...(palette.typography ? { typography: { ...palette.typography } } : {}),
 			},
 			background: {
 				id: background.id,

@@ -34,16 +34,16 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 	// Pass-through known typography numbers if present
 	const typo = plan.typography;
 	if (typeof typo["bodySize"] === "number") {
-		vars[`${PREFIX}-type-body-size`] = `${typo["bodySize"] as number}px`;
+		vars[`${PREFIX}-type-body-size`] = `${Number(typo["bodySize"])}px`;
 	}
 	if (typeof typo["bodyWeight"] === "number") {
-		vars[`${PREFIX}-type-body-weight`] = String(typo["bodyWeight"]);
+		vars[`${PREFIX}-type-body-weight`] = String(Number(typo["bodyWeight"]));
 	}
 	if (typeof typo["headingWeight"] === "number") {
-		vars[`${PREFIX}-type-heading-weight`] = String(typo["headingWeight"]);
+		vars[`${PREFIX}-type-heading-weight`] = String(Number(typo["headingWeight"]));
 	}
 	if (typeof typo["titleSize"] === "number") {
-		vars[`${PREFIX}-type-title-size`] = `${typo["titleSize"] as number}px`;
+		vars[`${PREFIX}-type-title-size`] = `${Number(typo["titleSize"])}px`;
 	}
 
 	vars[`${PREFIX}-palette-id`] = plan.paletteId;

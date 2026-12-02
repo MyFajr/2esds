@@ -15,15 +15,15 @@ import type { ValidationIssue } from "../../core/palette/types";
 
 export interface StylingControllerState {
 	readonly session: StyleSession | null;
-	readonly lastPaletteData: unknown | null;
-	readonly lastBackgroundData: unknown | null;
+	readonly lastPaletteData: unknown;
+	readonly lastBackgroundData: unknown;
 	readonly diagnostics: readonly ValidationIssue[];
 }
 
 export class StylingController {
 	private session: StyleSession | null = null;
-	private lastPaletteData: unknown | null = null;
-	private lastBackgroundData: unknown | null = null;
+	private lastPaletteData: unknown = null;
+	private lastBackgroundData: unknown = null;
 	private diagnostics: ValidationIssue[] = [];
 	private readonly baseOptions: Omit<SessionInput, "palette" | "background">;
 
