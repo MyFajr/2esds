@@ -47,7 +47,7 @@ describe("EffectRegistry with backgrounds", () => {
 		const bg = validateBackgroundV1(invalidUnknown);
 		if (bg.ok) {
 			const registry = createDefaultEffectRegistry();
-			const reg = registry.validateLayers(bg.value.composition.layers);
+			const reg = registry.validateLayers(bg.value!.composition.layers);
 			expect(reg.ok).toBe(false);
 			expect(reg.issues.some((i) => i.code === "EFFECT_UNKNOWN_PROVIDER")).toBe(true);
 		} else {
