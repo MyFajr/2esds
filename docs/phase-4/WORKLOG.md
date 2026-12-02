@@ -122,3 +122,17 @@ Owner decision:
 5. Validator must accept aligned fixture and reject mismatched Extension fixture (covered by tests).
 
 Status: policy applied in code and tests. Awaiting green `npm test` / `npm run check` and commit.
+
+## 2026-12-02 — Sub-stage 4.2 Render Plan Builder
+
+### Implemented
+- `src/core/visualization/types.ts` — RenderPlan, capabilities, policy
+- `src/core/visualization/build-render-plan.ts` — pure deterministic builder
+- `src/core/visualization/index.ts` — public exports
+- `tests/render-plan.test.ts` — determinism, independence, unknown IDs, budget, providers, D3 combination policy
+
+### Rules applied
+- Palette and Background resolved independently
+- UNDECIDED pairs not auto-styled (`isCombinationAutoStyleAllowed`)
+- No DOM / Obsidian / HTML / JS in plan
+- Unknown semantic IDs and unsupported providers skipped with diagnostics
