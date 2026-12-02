@@ -23,15 +23,16 @@ function makeInput(
 	const b = validateBackgroundV1(backgroundJson);
 	expect(p.ok).toBe(true);
 	expect(b.ok).toBe(true);
+	const palette: RenderPlanInput["palette"] = {
+		id: p.value!.id,
+		semanticRoles: p.value!.semanticRoles,
+	};
+	if (p.value!.typography) {
+		(palette as { typography?: Record<string, unknown> }).typography = p.value!
+			.typography as Record<string, unknown>;
+	}
 	return {
-		palette: {
-			id: p.value!.id,
-			semanticRoles: p.value!.semanticRoles,
-			typography: p.value!.typography as Record<string, unknown> | undefined,
-			surfaces: undefined,
-			borders: undefined,
-			spacing: undefined,
-		},
+		palette,
 		background: {
 			id: b.value!.id,
 			baseColor: b.value!.baseColor,
