@@ -22,7 +22,6 @@ import {
 	applyScopedStylesheet,
 	clearScopedStyles,
 	ESDS_OWNED_ATTR,
-	type StyleHostElement,
 } from "../src/platform/obsidian/styles/style-injector";
 import { semanticClassIds } from "../src/core/semantic-classes/ids";
 import aligned from "./fixtures/palettes/valid-palette-v2-stage2-ids.json";

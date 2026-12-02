@@ -10,6 +10,10 @@ export type CssVariableMap = Readonly<Record<string, string>>;
 
 const PREFIX = "--esds-bg";
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function isHexOrRgba(value: unknown): value is string {
 	if (typeof value !== "string") return false;
 	return (
@@ -42,12 +46,11 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 			typeof params["angleDeg"] === "number" ? params["angleDeg"] : 180;
 		const stops: string[] = [];
 		for (const s of params["stops"]) {
-			if (typeof s !== "object" || s === null) continue;
-			const rec: Record<string, unknown> = { ...s };
-			const c = rec["color"];
+			if (!isPlainObject(s)) continue;
+			const c = s["color"];
 			if (!isHexOrRgba(c)) continue;
 			const pos =
-				typeof rec["position"] === "number" ? ` ${rec["position"] * 100}%` : "";
+				typeof s["position"] === "number" ? ` ${s["position"] * 100}%` : "";
 			stops.push(`${c}${pos}`);
 		}
 		if (stops.length === 0) return null;
@@ -61,12 +64,11 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 	) {
 		const stops: string[] = [];
 		for (const s of params["stops"]) {
-			if (typeof s !== "object" || s === null) continue;
-			const rec: Record<string, unknown> = { ...s };
-			const c = rec["color"];
+			if (!isPlainObject(s)) continue;
+			const c = s["color"];
 			if (!isHexOrRgba(c)) continue;
 			const pos =
-				typeof rec["position"] === "number" ? ` ${rec["position"] * 100}%` : "";
+				typeof s["position"] === "number" ? ` ${s["position"] * 100}%` : "";
 			stops.push(`${c}${pos}`);
 		}
 		if (stops.length === 0) return null;
