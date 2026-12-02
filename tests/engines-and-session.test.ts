@@ -146,11 +146,23 @@ describe("Style session & controller", () => {
 });
 
 describe("Style injector (mock DOM)", () => {
-	function mockRoot() {
+	type MockEl = {
+		classList: { add(t: string): void; remove(t: string): void };
+		setAttribute(n: string, v: string): void;
+		removeAttribute(n: string): void;
+		getAttribute(n: string): string | null;
+		querySelector(s: string): MockEl | null;
+		appendChild(c: MockEl): MockEl;
+		textContent: string | null;
+		style: { removeProperty(n: string): void };
+		_classes: Set<string>;
+		_attrs: Map<string, string>;
+	};
+	function mockRoot(): MockEl {
 		const attrs = new Map<string, string>();
 		const classes = new Set<string>();
-		let child: ReturnType<typeof mockRoot> | null = null;
-		const el = {
+		let child: MockEl | null = null;
+		const el: MockEl = {
 			classList: {
 				add: (t: string) => {
 					classes.add(t);
@@ -167,11 +179,11 @@ describe("Style injector (mock DOM)", () => {
 			},
 			getAttribute: (n: string) => attrs.get(n) ?? null,
 			querySelector: (_s: string) => child,
-			appendChild: (c: typeof el) => {
+			appendChild: (c: MockEl) => {
 				child = c;
 				return c;
 			},
-			textContent: "" as string | null,
+			textContent: "",
 			style: {
 				removeProperty: (_n: string) => undefined,
 			},
