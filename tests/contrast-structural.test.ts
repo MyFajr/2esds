@@ -54,9 +54,9 @@ describe("Structural CSS slots", () => {
 		expect(css).toContain(".esds-root h1{");
 		expect(css).toContain(".esds-root code{");
 		expect(css).toContain(".esds-root th,.esds-root td{");
-		const tableRule = css.match(/\\.esds-root th,\\.esds-root td\\{([^}]*)\\}/)?.[1] ?? "";
+		const tableRule = css.match(/\.esds-root th,\.esds-root td\{([^}]*)\}/)?.[1] ?? "";
 		expect(tableRule).toContain("border-color:");
-		expect(tableRule).not.toMatch(/background(?:-color)?\\s*:/);
+		expect(tableRule).not.toMatch(/background(?:-color)?\s*:/);
 		expect(css).not.toContain(".esds-root .callout{");
 		expect(css).not.toMatch(/(^|})h1{/);
 		expect(css).not.toContain("!important");
