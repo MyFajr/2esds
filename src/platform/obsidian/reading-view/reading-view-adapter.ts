@@ -1,12 +1,14 @@
 /**
  * Reading View adapter (Stage 4.6).
  *
- * Applies a StyleSession to a Markdown post-processor subtree root.
- * Does NOT parse semantic markup (ADR-002 still PROPOSED).
- * Semantic colours apply when elements already carry Stage-2 class names.
+ * Registers a Markdown post-processor that applies StyleSession styles to the
+ * preview root without parsing semantic markup (ADR-002 PROPOSED).
+ * Semantic colours apply only when elements already carry Stage-2 class names.
  */
 
+import type { MarkdownPostProcessorContext, Plugin } from "obsidian";
 import type { StyleSession } from "../../../core/visualization/apply";
+import { ESDS_ROOT_CLASS } from "../../../core/visualization/stylesheet";
 import {
 	applyScopedStylesheet,
 	clearScopedStyles,
@@ -18,10 +20,6 @@ export interface ReadingViewAdapterOptions {
 	readonly document: DocumentLike;
 }
 
-/**
- * Apply ESDS styles to a Reading View element root.
- * Idempotent: re-application replaces the stylesheet content.
- */
 export function applyReadingViewSession(
 	root: StyleHostElement,
 	session: StyleSession,
@@ -35,9 +33,51 @@ export function applyReadingViewSession(
 	);
 }
 
-/**
- * Clear ESDS styles from a Reading View root.
- */
 export function clearReadingViewSession(root: StyleHostElement): void {
 	clearScopedStyles(root);
+}
+
+/**
+ * Resolve the preferred root for note-scoped styling inside a post-processor call.
+ * Prefers section container closest to the preview; falls back to el itself.
+ * Documented in docs/phase-4/background-scope-spike.md.
+ */
+export function resolveReadingViewStyleRoot(el: HTMLElement): HTMLElement {
+	const section = el.closest(".markdown-preview-section");
+	if (section instanceof HTMLElement) return section;
+	const preview = el.closest(".markdown-preview-view");
+	if (preview instanceof HTMLElement) return preview;
+	return el;
+}
+
+export type SessionProvider = () => StyleSession | null;
+
+/**
+ * Register Reading View post-processor on the plugin.
+ * Applies current session styles to the resolved root; does not parse markup.
+ */
+export function registerReadingViewProcessor(
+	plugin: Plugin,
+	getSession: SessionProvider,
+): void {
+	plugin.registerMarkdownPostProcessor(
+		(el: HTMLElement, _ctx: MarkdownPostProcessorContext) => {
+			const session = getSession();
+			if (!session) {
+				return;
+			}
+			const root = resolveReadingViewStyleRoot(el);
+			applyReadingViewSession(root, session, { document });
+		},
+	);
+}
+
+/** Clear all currently marked ESDS roots under a document/workspace container. */
+export function clearAllEsdsRoots(container: ParentNode): void {
+	const nodes = container.querySelectorAll(`.${ESDS_ROOT_CLASS}[data-esds-owned="1"]`);
+	nodes.forEach((node) => {
+		if (node instanceof HTMLElement) {
+			clearReadingViewSession(node);
+		}
+	});
 }

@@ -67,6 +67,10 @@ export function createStyleSession(input: SessionInput): SessionResult {
 				id: palette.id,
 				semanticRoles: palette.semanticRoles,
 				...(palette.typography ? { typography: { ...palette.typography } } : {}),
+				...(palette.surfaces ? { surfaces: palette.surfaces } : {}),
+				...(palette.borders ? { borders: palette.borders } : {}),
+				...(palette.spacing ? { spacing: palette.spacing } : {}),
+				...(palette.callouts ? { callouts: palette.callouts } : {}),
 			},
 			background: {
 				id: background.id,

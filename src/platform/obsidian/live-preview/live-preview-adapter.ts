@@ -1,16 +1,11 @@
 /**
- * Live Preview adapter scaffold (Stage 4.7).
+ * Live Preview adapter (Stage 4.7) within ADR-002 constraints.
  *
- * Full CodeMirror 6 decorations for semantic spans require an ACCEPTED
- * markup contract (ADR-002). Until then this module only exposes:
- * - capability reporting
- * - a placeholder extension factory that does not scan the document
- * - cleanup hook
- *
- * Palette/background CSS variables for the editor scroll DOM can be applied
- * via the shared style injector when the host provides the editor root element.
+ * - Applies palette/background CSS variables to the editor scroll DOM when found.
+ * - Does NOT add semantic mark decorations or parse markup (ADR-002 PROPOSED).
  */
 
+import type { Plugin, WorkspaceLeaf } from "obsidian";
 import type { StyleSession } from "../../../core/visualization/apply";
 import type { AdapterCapabilities } from "../../../core/visualization/types";
 import {
@@ -29,10 +24,6 @@ export function livePreviewCapabilities(): AdapterCapabilities {
 	};
 }
 
-/**
- * Apply session styles to an editor root element (if the host can provide one).
- * Does not register CM6 decorations for semantic markup while ADR-002 is PROPOSED.
- */
 export function applyLivePreviewSession(
 	editorRoot: StyleHostElement,
 	session: StyleSession,
@@ -46,10 +37,56 @@ export function clearLivePreviewSession(editorRoot: StyleHostElement): void {
 }
 
 /**
- * Placeholder CM6 extension factory.
- * Returns an empty extension list until semantic decorations are authorised.
- * Host code may still call applyLivePreviewSession for background/palette vars.
+ * CM6 extension factory.
+ * Returns an empty list: semantic decorations require ACCEPTED ADR-002.
  */
 export function createLivePreviewExtensions(_session: StyleSession | null): readonly unknown[] {
 	return [];
+}
+
+/**
+ * Best-effort resolve of the Live Preview content root from a leaf.
+ */
+export function resolveLivePreviewRoot(leaf: WorkspaceLeaf | null): HTMLElement | null {
+	if (!leaf) return null;
+	const view = leaf.view as {
+		containerEl?: HTMLElement;
+		contentEl?: HTMLElement;
+		editor?: { cm?: { dom?: HTMLElement } };
+	};
+	const cmDom = view.editor?.cm?.dom;
+	if (cmDom instanceof HTMLElement) {
+		const scroller = cmDom.closest(".cm-editor") ?? cmDom;
+		if (scroller instanceof HTMLElement) return scroller;
+	}
+	if (view.contentEl instanceof HTMLElement) return view.contentEl;
+	if (view.containerEl instanceof HTMLElement) return view.containerEl;
+	return null;
+}
+
+export type SessionProvider = () => StyleSession | null;
+
+/**
+ * Register workspace listener to re-apply styles when the active leaf changes.
+ */
+export function registerLivePreviewLeafHandler(
+	plugin: Plugin,
+	getSession: SessionProvider,
+): void {
+	const applyActive = (): void => {
+		const session = getSession();
+		const leaf = plugin.app.workspace.getMostRecentLeaf();
+		const root = resolveLivePreviewRoot(leaf);
+		if (!root) return;
+		if (!session) {
+			clearLivePreviewSession(root);
+			return;
+		}
+		applyLivePreviewSession(root, session, document);
+	};
+
+	plugin.registerEvent(plugin.app.workspace.on("active-leaf-change", applyActive));
+	plugin.app.workspace.onLayoutReady(() => {
+		applyActive();
+	});
 }

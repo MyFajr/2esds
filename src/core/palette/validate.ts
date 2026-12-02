@@ -295,6 +295,11 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	if (isPlainObject(input["accessibility"])) {
 		extras["accessibility"] = input["accessibility"];
 	}
+	for (const key of ["surfaces", "borders", "spacing", "structural", "code", "mermaid"] as const) {
+		if (isPlainObject(input[key])) {
+			extras[key] = input[key];
+		}
+	}
 	Object.assign(value, extras);
 
 	return { ok: true, value, issues };

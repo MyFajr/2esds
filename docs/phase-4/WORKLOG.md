@@ -153,3 +153,20 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 ### Constraints
 - ADR-002 PROPOSED → no production parser / no LP semantic decorations
 - Platform runtime Desktop/Android: NOT VERIFIED
+
+## 2026-12-02 — Audit remediation (structural, contrast, lifecycle, adapters)
+
+### Fixed without owner decisions
+- 4.3 Structural CSS slots (`structural.ts`) + WCAG contrast module (`contrast.ts`)
+- Palette validator pass-through for surfaces/borders/spacing/structural
+- 4.4 Background scope spike document + resolveReadingViewStyleRoot
+- 4.6 registerMarkdownPostProcessor wiring (style only, no parser)
+- 4.7 Live Preview leaf handler + empty CM6 extensions (ADR-002 boundary)
+- 4.8 Plugin onload/onunload with controller + clearAllEsdsRoots
+- 4.9 Expanded tests: contrast, structural, idempotent inject, immutability contract
+
+### Still blocked / NOT VERIFIED
+- ADR-002 production parser & semantic CM6 decorations
+- Obsidian Desktop/Android runtime QA
+- Stage 3 Extension palette ID mismatch (TZ)
+- Real performance measurements
