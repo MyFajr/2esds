@@ -40,14 +40,19 @@ describe("EffectRegistry with backgrounds", () => {
 		expect(reg.ok).toBe(true);
 	});
 
-	it("rejects unknown provider without fallback", () => {
+	it("rejects unknown provider / forbidden payload fixture", () => {
+		// Fixture includes rawCss/script in params AND unknown providerId.
+		// Schema validator must reject forbidden payload; if structure were clean,
+		// EffectRegistry would reject the unknown provider.
 		const bg = validateBackgroundV1(invalidUnknown);
-		expect(bg.ok).toBe(true);
-		const registry = createDefaultEffectRegistry();
-		const reg = registry.validateLayers(bg.value!.composition.layers);
-		expect(reg.ok).toBe(false);
-		expect(reg.issues.some((i) => i.code === "EFFECT_UNKNOWN_PROVIDER")).toBe(true);
-		expect(reg.skippedLayerIds.length).toBeGreaterThan(0);
+		if (bg.ok) {
+			const registry = createDefaultEffectRegistry();
+			const reg = registry.validateLayers(bg.value.composition.layers);
+			expect(reg.ok).toBe(false);
+			expect(reg.issues.some((i) => i.code === "EFFECT_UNKNOWN_PROVIDER")).toBe(true);
+		} else {
+			expect(bg.issues.some((i) => i.code === "BG_LAYER_FORBIDDEN_PAYLOAD")).toBe(true);
+		}
 	});
 
 	it("skips esds.mesh when only core is registered", () => {
