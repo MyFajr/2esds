@@ -87,6 +87,74 @@ describe("Background Engine", () => {
 	});
 });
 
+describe("Background gradient primitives", () => {
+	it("renders conic and repeating-conic gradients with normalized position", () => {
+		const conic: PlannedBackgroundLayer = {
+			id: "conic-test",
+			providerId: "esds.core",
+			effectType: "conic",
+			params: {
+				fromAngleDeg: 45,
+				position: { x: 0.5, y: 0.25 },
+				stops: [
+					{ color: "#112233", position: 0 },
+					{ color: "#AABBCC", position: 1 },
+				],
+			},
+			opacity: 1,
+			blendMode: "normal",
+			order: 0,
+			priority: 1,
+			status: "applied",
+		};
+		expect(layerToBackgroundImage(conic)).toBe(
+			"conic-gradient(from 45deg at 50% 25%, #112233 0%, #AABBCC 100%)",
+		);
+		expect(layerToBackgroundImage({ ...conic, effectType: "repeating-conic" })).toContain(
+			"repeating-conic-gradient(from 45deg at 50% 25%",
+		);
+	});
+
+	it("applies layer opacity to solid and gradient stop colours", () => {
+		const solid: PlannedBackgroundLayer = {
+			id: "solid-opacity",
+			providerId: "esds.core",
+			effectType: "solid",
+			params: { color: "#112233" },
+			opacity: 0.5,
+			blendMode: "normal",
+			order: 0,
+			priority: 1,
+			status: "applied",
+		};
+		expect(layerToBackgroundImage(solid)).toBe(
+			"linear-gradient(rgba(17, 34, 51, 0.5), rgba(17, 34, 51, 0.5))",
+		);
+		const linear: PlannedBackgroundLayer = {
+			...solid,
+			id: "linear-opacity",
+			effectType: "linear",
+			params: { angleDeg: 90, stops: [{ color: "#FFFFFF", position: 0.5 }] },
+		};
+		expect(layerToBackgroundImage(linear)).toContain("rgba(255, 255, 255, 0.5) 50%");
+	});
+
+	it("rejects malformed stops instead of emitting unsafe CSS", () => {
+		const malformed: PlannedBackgroundLayer = {
+			id: "bad-stop",
+			providerId: "esds.core",
+			effectType: "conic",
+			params: { stops: [{ color: "url(https://example.com)", position: 0 }] },
+			opacity: 1,
+			blendMode: "normal",
+			order: 0,
+			priority: 1,
+			status: "applied",
+		};
+		expect(layerToBackgroundImage(malformed)).toBeNull();
+	});
+});
+
 describe("Effect budget", () => {
 	it("keeps highest priority layers within max", () => {
 		const layers: PlannedBackgroundLayer[] = [1, 2, 3, 4].map((n) => ({

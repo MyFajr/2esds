@@ -170,3 +170,14 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 - Obsidian Desktop/Android runtime QA
 - Stage 3 Extension palette ID mismatch (TZ)
 - Real performance measurements
+
+
+## 2026-12-02 — Targeted Stage 4 contract corrections
+
+- Removed table-cell background declarations; table styling is border-only and semantic text roles remain class-driven.
+- Removed blanket `.callout` background override so native Obsidian Callouts retain their own per-type rendering.
+- Added targeted regression assertions for table/callout CSS boundaries.
+- Completed core background emission for conic/repeating-conic gradients, radial geometry/position, and per-layer opacity (opacity is folded into validated colour stops).
+- Added targeted tests for conic primitives, opacity, and malformed-stop rejection.
+- Existing green checks were not re-run manually; the branch CI triggered by this commit is the validation for these changes.
+- Remaining contract limits: ADR-002 parser/CM6 work remains deferred; the Stage 3 callout visual mapping does not yet specify a concrete per-type JSON token shape; Desktop/Android runtime and real performance measurements remain deferred until full plugin assembly.
