@@ -114,7 +114,7 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 		id: String(id),
 		providerId: String(providerId),
 		effectType: String(effectType),
-		params: params as Record<string, unknown>,
+		params: params as Record<string, unknown>,  // narrowed by isPlainObject above
 		opacity: Number(opacity),
 		order: Number(order),
 		priority: Number(priority),
@@ -262,16 +262,16 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 		backgroundVersion: String(backgroundVersion),
 		baseColor: String(baseColor),
 		composition: { layers },
-		fallback: fallback as BackgroundFallback,
+		fallback: fallback!,
 	};
 
 	if (typeof input["description"] === "string") {
 		(value as unknown as { description?: string }).description = input["description"];
 	}
 	if (Array.isArray(input["capabilities"])) {
-		(value as unknown as { capabilities?: string[] }).capabilities = (
-			input["capabilities"] as unknown[]
-		).filter((x): x is string => typeof x === "string");
+		(value as unknown as { capabilities?: string[] }).capabilities = input["capabilities"].filter(
+			(x): x is string => typeof x === "string",
+		);
 	}
 
 	return { ok: true, value, issues };

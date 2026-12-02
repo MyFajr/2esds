@@ -283,25 +283,18 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		(value as unknown as { author?: string }).author = input["author"];
 	}
 	if (isPlainObject(input["metadata"])) {
-		(value as unknown as { metadata?: Record<string, unknown> }).metadata = input[
-			"metadata"
-		] as Record<string, unknown>;
+		(value as unknown as { metadata?: Record<string, unknown> }).metadata = input["metadata"];
 	}
 	if (isPlainObject(input["typography"])) {
-		(value as unknown as { typography?: NonNullable<PaletteV2["typography"]> }).typography = input[
-			"typography"
-		] as NonNullable<PaletteV2["typography"]>;
+		(value as unknown as { typography?: NonNullable<PaletteV2["typography"]> }).typography =
+			input["typography"] as NonNullable<PaletteV2["typography"]>;
 	}
 	if (isPlainObject(input["callouts"])) {
-		(value as unknown as { callouts?: Record<string, unknown> }).callouts = input["callouts"] as Record<
-			string,
-			unknown
-		>;
+		(value as unknown as { callouts?: Record<string, unknown> }).callouts = input["callouts"];
 	}
 	if (isPlainObject(input["accessibility"])) {
-		(value as unknown as { accessibility?: NonNullable<PaletteV2["accessibility"]> }).accessibility = input[
-			"accessibility"
-		] as NonNullable<PaletteV2["accessibility"]>;
+		(value as unknown as { accessibility?: NonNullable<PaletteV2["accessibility"]> }).accessibility =
+			input["accessibility"] as NonNullable<PaletteV2["accessibility"]>;
 	}
 
 	return { ok: true, value, issues };
