@@ -6,3 +6,10 @@ export type {
 	CoreEffectType,
 } from "./types";
 export { validateBackgroundV1 } from "./validate";
+
+export {
+	buildBackgroundCssVariables,
+	buildBackgroundScopeRule,
+	layerToBackgroundImage,
+} from "./engine";
+export type { CssVariableMap as BackgroundCssVariableMap } from "./engine";

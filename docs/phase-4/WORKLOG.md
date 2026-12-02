@@ -136,3 +136,20 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 - UNDECIDED pairs not auto-styled (`isCombinationAutoStyleAllowed`)
 - No DOM / Obsidian / HTML / JS in plan
 - Unknown semantic IDs and unsupported providers skipped with diagnostics
+
+## 2026-12-02 — Sub-stages 4.3–4.10
+
+### Implemented
+- 4.3 Palette Engine (`src/core/palette/engine.ts`)
+- 4.4 Background Engine (`src/core/background/engine.ts`)
+- 4.5 Effect runtime budget (`src/core/effects/runtime.ts`)
+- Stylesheet assembly + style session (`visualization/stylesheet.ts`, `apply.ts`)
+- 4.6 Reading View adapter (style injection; no parser)
+- 4.7 Live Preview adapter scaffold (no CM6 semantic decorations)
+- 4.8 StylingController independent updates + style injector cleanup
+- 4.9 Unit tests expanded (`tests/engines-and-session.test.ts`)
+- 4.10 Docs: architecture, adapter-contract, testing, security, performance, acceptance-report
+
+### Constraints
+- ADR-002 PROPOSED → no production parser / no LP semantic decorations
+- Platform runtime Desktop/Android: NOT VERIFIED

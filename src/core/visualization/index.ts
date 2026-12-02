@@ -13,3 +13,15 @@ export {
 	isCombinationAutoStyleAllowed,
 	serializeRenderPlan,
 } from "./build-render-plan";
+export {
+	buildScopedStylesheet,
+	cssVariablesToRule,
+	listOwnedCssVariableNames,
+	ESDS_ROOT_CLASS,
+} from "./stylesheet";
+export {
+	createStyleSession,
+	replacePalette,
+	replaceBackground,
+} from "./apply";
+export type { StyleSession, SessionInput, SessionResult } from "./apply";

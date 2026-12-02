@@ -9,3 +9,6 @@ export type {
 	PaletteSchemaVersion,
 } from "./types";
 export { validatePaletteV2 } from "./validate";
+
+export { buildPaletteCssVariables, buildSemanticClassRules } from "./engine";
+export type { CssVariableMap } from "./engine";
