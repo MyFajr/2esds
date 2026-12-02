@@ -278,30 +278,30 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	};
 
 	if (typeof input["description"] === "string") {
-		(value as { description?: string }).description = input["description"];
+		(value as unknown as { description?: string }).description = input["description"];
 	}
 	if (typeof input["author"] === "string") {
-		(value as { author?: string }).author = input["author"];
+		(value as unknown as { author?: string }).author = input["author"];
 	}
 	if (isPlainObject(input["metadata"])) {
-		(value as { metadata?: Record<string, unknown> }).metadata = input["metadata"] as Record<
+		(value as unknown as { metadata?: Record<string, unknown> }).metadata = input["metadata"] as Record<
 			string,
 			unknown
 		>;
 	}
 	if (isPlainObject(input["typography"])) {
-		(value as { typography?: PaletteV2["typography"] }).typography = input[
+		(value as unknown as { typography?: NonNullable<PaletteV2["typography"]> }).typography = input[
 			"typography"
 		] as NonNullable<PaletteV2["typography"]>;
 	}
 	if (isPlainObject(input["callouts"])) {
-		(value as { callouts?: Record<string, unknown> }).callouts = input["callouts"] as Record<
+		(value as unknown as { callouts?: Record<string, unknown> }).callouts = input["callouts"] as Record<
 			string,
 			unknown
 		>;
 	}
 	if (isPlainObject(input["accessibility"])) {
-		(value as { accessibility?: PaletteV2["accessibility"] }).accessibility = input[
+		(value as unknown as { accessibility?: NonNullable<PaletteV2["accessibility"]> }).accessibility = input[
 			"accessibility"
 		] as NonNullable<PaletteV2["accessibility"]>;
 	}

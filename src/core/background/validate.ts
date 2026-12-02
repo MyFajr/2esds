@@ -120,10 +120,10 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 		priority: priority as number,
 	};
 	if (typeof layer["blendMode"] === "string") {
-		(result as { blendMode?: string }).blendMode = layer["blendMode"];
+		(result as unknown as { blendMode?: string }).blendMode = layer["blendMode"];
 	}
 	if (layer["fallback"] !== undefined) {
-		(result as { fallback?: LayerDescriptor }).fallback = layer["fallback"] as LayerDescriptor;
+		(result as unknown as { fallback?: LayerDescriptor }).fallback = layer["fallback"] as LayerDescriptor;
 	}
 	return result;
 }
@@ -266,10 +266,10 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 	};
 
 	if (typeof input["description"] === "string") {
-		(value as { description?: string }).description = input["description"];
+		(value as unknown as { description?: string }).description = input["description"];
 	}
 	if (Array.isArray(input["capabilities"])) {
-		(value as { capabilities?: string[] }).capabilities = (
+		(value as unknown as { capabilities?: string[] }).capabilities = (
 			input["capabilities"] as unknown[]
 		).filter((x): x is string => typeof x === "string");
 	}
