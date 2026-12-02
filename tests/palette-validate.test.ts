@@ -46,12 +46,13 @@ describe("validatePaletteV2", () => {
 		expect(result.issues.some((i) => i.code === "PALETTE_ROLE_COLOR_FORBIDDEN")).toBe(true);
 	});
 
-	it("rejects Extension fixture whose semantic IDs diverge from Stage-2 registry", () => {
-		// Stage 3 Extension fixture is NOT a valid positive fixture for Stage 2 IDs.
+	it("accepts the Stage 3 Extension fixture aligned to the approved Stage-2 IDs", () => {
 		const result = validatePaletteV2(extensionMinimal);
-		expect(result.ok).toBe(false);
-		const codes = result.issues.map((i) => i.code);
-		expect(codes).toContain("PALETTE_ROLES_UNKNOWN_ID");
-		expect(codes).toContain("PALETTE_ROLES_MISSING_ID");
+		expect(result.ok).toBe(true);
+		expect(result.value).toBeDefined();
+		expect(Object.keys(result.value!.semanticRoles)).toHaveLength(30);
+		for (const id of semanticClassIds) {
+			expect(result.value!.semanticRoles[id]).toBeDefined();
+		}
 	});
 });

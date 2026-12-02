@@ -181,3 +181,13 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 - Added targeted tests for conic primitives, opacity, and malformed-stop rejection.
 - Existing green checks were not re-run manually; the branch CI triggered by this commit is the validation for these changes.
 - Remaining contract limits: ADR-002 parser/CM6 work remains deferred; the Stage 3 callout visual mapping does not yet specify a concrete per-type JSON token shape; Desktop/Android runtime and real performance measurements remain deferred until full plugin assembly.
+
+
+## 2026-12-02 — Owner decision: align TZ Stage 3 IDs to the plugin registry
+
+The owner explicitly instructed that only the current 30 IDs already present in the plugin are valid; legacy IDs in TZ are to be discarded. The Stage 3 Extension branch was updated in commit `3f26ecb5358dcda1c16b8386def90830ef7dd0a4`:
+- `docs/phase-3/semantic-visual-mapping-v1.md` now maps exactly the approved Stage-2 catalog IDs and meanings.
+- `docs/phase-3/fixtures/palettes/valid-palette-v2-minimal.json` now uses only the plugin's current 30 IDs.
+- Stage 4's copied Extension fixture and validator test are aligned accordingly.
+
+This supersedes the earlier temporary instruction not to edit the normative Extension fixture. Stage-2 registry and approved catalog remain unchanged.

@@ -3,7 +3,7 @@
   "type": "esds-palette",
   "id": "palette-minimal-v2",
   "name": "Minimal Content Palette",
-  "description": "Valid Palette Schema v2 fixture with exactly 30 semanticRoles (st-xx). No background field.",
+  "description": "Valid Palette Schema v2 fixture aligned to the approved Stage-2 catalog v1.1 (exactly 30 semanticRoles). No background field.",
   "paletteVersion": "1.0.0",
   "metadata": {
     "fixtureKind": "valid-palette-v2"
@@ -40,11 +40,11 @@
     "st-da": { "color": "#E0D0F0" },
     "st-qt": { "color": "#E8D8E8" },
     "st-ex": { "color": "#F0E8C8" },
-    "st-df": { "color": "#F0D0C8" },
-    "st-sy": { "color": "#D8F0E8" },
-    "st-ph": { "color": "#E8E0F0" },
-    "st-gr": { "color": "#D0E0F0" },
-    "st-an": { "color": "#C8F0C8" }
+    "st-te": { "color": "#F0D0C8" },
+    "st-ac": { "color": "#D8F0E8" },
+    "st-ar": { "color": "#E8E0F0" },
+    "st-ct": { "color": "#D0E0F0" },
+    "st-pe": { "color": "#C8F0C8" }
   },
   "callouts": {},
   "accessibility": {
