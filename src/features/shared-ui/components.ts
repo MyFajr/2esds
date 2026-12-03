@@ -70,6 +70,11 @@ export interface TextInputView {
 	readonly error: HTMLParagraphElement | null;
 }
 
+export interface SelectView {
+	readonly root: HTMLDivElement;
+	readonly select: HTMLSelectElement;
+}
+
 function createLabel(document: Document, id: string, text: string): HTMLLabelElement {
 	const label = document.createElement("label");
 	label.className = "esds-ui-label";
@@ -165,7 +170,7 @@ export function createSelect(
 	document: Document,
 	owner: UiLifecycleOwner,
 	props: SelectProps,
-): HTMLSelectElement {
+): SelectView {
 	const select = document.createElement("select");
 	select.className = "esds-ui-input";
 	select.id = props.id;
@@ -186,7 +191,7 @@ export function createSelect(
 	if (props.onValueChange) {
 		registerUiListener(owner, select, "change", () => props.onValueChange?.(select.value));
 	}
-	return select;
+	return { root: field, select };
 }
 
 export function createCheckbox(
