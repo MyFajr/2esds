@@ -19,7 +19,9 @@ function contrastRatio(first: string, second: string): number {
 
 describe("shared UI foundation tokens", () => {
 	it("keeps all CSS variables in the plugin UI namespace", () => {
-		expect(Object.keys(UI_CSS_VARIABLES).every((key) => key.startsWith("--esds-ui-"))).toBe(true);
+		expect(
+			Object.keys(UI_CSS_VARIABLES).every((key) => key.startsWith("--esds-ui-")),
+		).toBe(true);
 	});
 
 	it("uses the fixed AMOLED surface palette", () => {
