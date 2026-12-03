@@ -31,3 +31,9 @@ behaviour, keyboard/screen-reader usability, Android/Desktop compatibility,
 or performance. The owner explicitly deferred Android/Desktop runtime QA.
 A manual runtime trial would require a separately authorized disposable host
 build or installation path; this spike does not alter the production entry.
+
+## CI iteration notes
+
+- Run #113 (commit e4713c6) exposed a TypeScript import-kind error; corrected in commit 3fad5d5.
+- Run #114 (commit 3fad5d5) passed typecheck and found lint issues: an API newer than the declared minAppVersion and an unhandled workspace promise. The spike no longer calls revealLeaf and uses sentence-case labels.
+- Post-correction validation is pending; these notes do not claim a passing CI run.
