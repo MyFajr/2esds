@@ -23,7 +23,7 @@ export class G04VanillaItemView extends ItemView {
 	}
 
 	override getDisplayText(): string {
-		return "G-04 Vanilla UI Spike";
+		return "G-04 vanilla UI spike";
 	}
 
 	override getIcon(): string {
@@ -71,13 +71,12 @@ export function registerG04VanillaSpike(plugin: Plugin): void {
 
 	plugin.addCommand({
 		id: G04_SPIKE_COMMAND_ID,
-		name: "Open G-04 Vanilla UI Spike",
+		name: "Open g-04 vanilla UI spike",
 		callback: async () => {
 			const leaf = plugin.app.workspace.getRightLeaf(false);
 			if (!leaf) return;
 
 			await leaf.setViewState({ type: G04_SPIKE_VIEW_TYPE, active: true });
-			plugin.app.workspace.revealLeaf(leaf);
 		},
 	});
 }
