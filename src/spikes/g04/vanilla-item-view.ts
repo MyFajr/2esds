@@ -4,7 +4,8 @@
  * This module is deliberately not imported by src/main.ts and is not wired
  * into the production ESDSPlugin. It is an isolated technology experiment.
  */
-import { ItemView, Plugin, WorkspaceLeaf } from "obsidian";
+import { ItemView } from "obsidian";
+import type { Plugin, WorkspaceLeaf } from "obsidian";
 import { formatCounterLabel, reduceCounter } from "./counter-model";
 
 export const G04_SPIKE_VIEW_TYPE = "2esds-g04-vanilla-spike";
