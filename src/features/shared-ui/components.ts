@@ -154,7 +154,10 @@ export function createTextInput(
 		error.setAttribute("role", "alert");
 		error.textContent = props.error;
 		input.setAttribute("aria-invalid", "true");
-		input.setAttribute("aria-describedby", buildDescribedByIds(descriptionId, errorId) ?? errorId);
+		input.setAttribute(
+			"aria-describedby",
+			buildDescribedByIds(descriptionId, errorId) ?? errorId,
+		);
 		root.append(error);
 	} else if (descriptionId) {
 		input.setAttribute("aria-describedby", descriptionId);
@@ -215,10 +218,7 @@ export function createCheckbox(
 	return label;
 }
 
-export function createInlineMessage(
-	document: Document,
-	props: InlineMessageProps,
-): HTMLDivElement {
+export function createInlineMessage(document: Document, props: InlineMessageProps): HTMLDivElement {
 	const message = document.createElement("div");
 	message.className = `esds-ui-message esds-ui-message-${props.tone ?? "neutral"}`;
 	message.setAttribute("role", props.urgent ? "alert" : "status");
@@ -307,10 +307,15 @@ export function createDialogShell(
 		content,
 		footer,
 		open(trigger) {
+			const active = document.activeElement;
 			opener =
 				trigger ??
-				(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+				(active && typeof (active as HTMLElement).focus === "function"
+					? (active as HTMLElement)
+					: null);
 			root.showModal();
+			// Close control is always present; focus it after showModal for predictable a11y.
+			closeButton.focus();
 		},
 		close() {
 			if (root.open) root.close();

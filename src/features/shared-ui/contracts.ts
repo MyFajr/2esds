@@ -19,7 +19,9 @@ export function resolveAccessibleName(input: AccessibleLabelInput): string {
 }
 
 export function buildDescribedByIds(...ids: readonly (string | undefined)[]): string | undefined {
-	const normalized = [...new Set(ids.map((id) => id?.trim()).filter((id): id is string => Boolean(id)))];
+	const normalized = [
+		...new Set(ids.map((id) => id?.trim()).filter((id): id is string => Boolean(id))),
+	];
 	return normalized.length > 0 ? normalized.join(" ") : undefined;
 }
 
