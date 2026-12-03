@@ -7,19 +7,19 @@
 
 ## Sub-stages
 
-| Sub-stage | Status | Notes |
-|---|---|---|
-| 4.0 Baseline | PASS | Source branches/contracts traced; Stage 2 PR #10 remains open. |
-| 4.1 Validators | PASS* | Palette/background validators and registry tests pass. TZ Stage 3 palette fixture and visual mapping now use the plugin's exact 30 IDs. |
-| 4.2 Render Plan Builder | PASS | Deterministic pure plan; UNDECIDED combinations are not auto-styled. |
-| 4.3 Palette Engine | PARTIAL | 30 semantic roles and structural CSS are implemented. Per-type palette Callout tokens remain undefined in the published schema; native Obsidian Callouts are preserved without a blanket override. |
-| 4.4 Background Engine | PASS* | Solid, linear, radial, conic and repeating gradients; per-layer opacity applied to color stops. Obsidian runtime rendering remains NOT VERIFIED. |
-| 4.5 Effect Runtime | PASS* | Registry and deterministic budget logic covered by tests; real device performance thresholds not measured. |
-| 4.6 Reading View Adapter | PARTIAL | Post-processor applies scoped styling to existing class-bearing elements. No production parser while inline ADR-002 remains PROPOSED. |
-| 4.7 Live Preview Adapter | PARTIAL | Root/session scaffold only; no CM6 semantic decorations until inline ADR-002 is ACCEPTED. |
-| 4.8 Lifecycle / isolation | PASS* | Lifecycle and cleanup paths have automated coverage; real Vault reload remains NOT VERIFIED. |
-| 4.9 Automated QA | PASS* | CI #95 passes all automated gates. Desktop/Android and visual runtime checks remain deferred until full assembly. |
-| 4.10 Documentation | PASS | Worklog, adapter contract, owner decisions and acceptance report updated. |
+| Sub-stage                 | Status  | Notes                                                                                                                                                                                              |
+| ------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 4.0 Baseline              | PASS    | Source branches/contracts traced; Stage 2 PR #10 remains open.                                                                                                                                     |
+| 4.1 Validators            | PASS*   | Palette/background validators and registry tests pass. TZ Stage 3 palette fixture and visual mapping now use the plugin's exact 30 IDs.                                                            |
+| 4.2 Render Plan Builder   | PASS    | Deterministic pure plan; UNDECIDED combinations are not auto-styled.                                                                                                                               |
+| 4.3 Palette Engine        | PARTIAL | 30 semantic roles and structural CSS are implemented. Per-type palette Callout tokens remain undefined in the published schema; native Obsidian Callouts are preserved without a blanket override. |
+| 4.4 Background Engine     | PASS*   | Solid, linear, radial, conic and repeating gradients; per-layer opacity applied to color stops. Obsidian runtime rendering remains NOT VERIFIED.                                                   |
+| 4.5 Effect Runtime        | PASS*   | Registry and deterministic budget logic covered by tests; real device performance thresholds not measured.                                                                                         |
+| 4.6 Reading View Adapter  | PARTIAL | Post-processor applies scoped styling to existing class-bearing elements. No production parser while inline ADR-002 remains PROPOSED.                                                              |
+| 4.7 Live Preview Adapter  | PARTIAL | Root/session scaffold only; no CM6 semantic decorations until inline ADR-002 is ACCEPTED.                                                                                                          |
+| 4.8 Lifecycle / isolation | PASS*   | Lifecycle and cleanup paths have automated coverage; real Vault reload remains NOT VERIFIED.                                                                                                       |
+| 4.9 Automated QA          | PASS*   | CI #95 passes all automated gates. Desktop/Android and visual runtime checks remain deferred until full assembly.                                                                                  |
+| 4.10 Documentation        | PASS    | Worklog, adapter contract, owner decisions and acceptance report updated.                                                                                                                          |
 
 ## Owner constraints now recorded
 

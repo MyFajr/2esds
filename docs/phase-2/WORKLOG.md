@@ -15,17 +15,17 @@
 
 ## Gates
 
-| Gate | Status | Evidence |
-| --- | --- | --- |
-| 2.0 baseline | PASS | docs/phase-2/baseline.md; CI run #35 on cede595 |
-| 2.1 semantic catalogue | PASS | docs/phase-2/semantic-catalog.md + registry aligned to approved catalog v1.1; 30 IDs, groups 6/8/4/5/7 |
-| 2.2 markup ADR | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests |
-| 2.3 typed registry | PASS | src/core/semantic-classes/; baseline PR #10 CI run #49 green |
-| 2.4 rules and matrix | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`; independent Grok audit completed |
-| 2.5 validator and API | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`; scope-related validation still depends on the ADR-002 decision |
-| 2.6 tests | PASS | exhaustive 435-pair, symmetry, status-count and diagnostic tests; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6` |
-| 2.7 documentation | PARTIAL | semantic catalog (v1.1, approved), combination matrix, ADR-002 and work log; ADR-002 remains PROPOSED |
-| 2.8 audit and handoff | PARTIAL | PR #10 includes Stage 2, matrix v1 and the markup ADR recommendation |
+| Gate                   | Status  | Evidence                                                                                                                                                                                                       |
+| ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2.0 baseline           | PASS    | docs/phase-2/baseline.md; CI run #35 on cede595                                                                                                                                                                |
+| 2.1 semantic catalogue | PASS    | docs/phase-2/semantic-catalog.md + registry aligned to approved catalog v1.1; 30 IDs, groups 6/8/4/5/7                                                                                                         |
+| 2.2 markup ADR         | PARTIAL | ADR-002 recommends Pandoc-style bracketed spans and fenced divs; remains PROPOSED until real Obsidian Desktop/Android tests                                                                                    |
+| 2.3 typed registry     | PASS    | src/core/semantic-classes/; baseline PR #10 CI run #49 green                                                                                                                                                   |
+| 2.4 rules and matrix   | PARTIAL | docs/phase-2/combination-matrix.md; matrix v1: 32 ALLOWED, 12 DISALLOWED, 39 CONTEXTUAL, 352 UNDECIDED; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`; independent Grok audit completed |
+| 2.5 validator and API  | PARTIAL | contextual conditions and disallowed reasons included in diagnostics; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`; scope-related validation still depends on the ADR-002 decision     |
+| 2.6 tests              | PASS    | exhaustive 435-pair, symmetry, status-count and diagnostic tests; implementation in PR #10; CI run 46735564324 green on HEAD `54af6f6`                                                                         |
+| 2.7 documentation      | PARTIAL | semantic catalog (v1.1, approved), combination matrix, ADR-002 and work log; ADR-002 remains PROPOSED                                                                                                          |
+| 2.8 audit and handoff  | PARTIAL | PR #10 includes Stage 2, matrix v1 and the markup ADR recommendation                                                                                                                                           |
 
 ## Changes in the matrix follow-up
 

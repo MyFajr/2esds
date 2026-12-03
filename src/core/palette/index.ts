@@ -21,7 +21,4 @@ export {
 	auditSemanticContrast,
 } from "./contrast";
 export type { ContrastLevel, RoleContrastIssue } from "./contrast";
-export {
-	buildStructuralCssVariables,
-	buildStructuralClassRules,
-} from "./structural";
+export { buildStructuralCssVariables, buildStructuralClassRules } from "./structural";

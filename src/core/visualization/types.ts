@@ -95,7 +95,10 @@ export interface RenderPlanInput {
 	readonly palette: {
 		readonly id: string;
 		readonly semanticRoles: Readonly<
-			Record<string, { readonly color: string; readonly weight?: number; readonly size?: number }>
+			Record<
+				string,
+				{ readonly color: string; readonly weight?: number; readonly size?: number }
+			>
 		>;
 		readonly typography?: Readonly<Record<string, unknown>>;
 		readonly surfaces?: Readonly<Record<string, unknown>>;

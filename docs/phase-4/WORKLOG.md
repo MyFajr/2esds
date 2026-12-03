@@ -16,35 +16,37 @@ ADR-002 remains PROPOSED → production markup parser / class-scope decisions st
 ## 1. Full search results (branches / PRs / commits)
 
 ### MyFajr/TZ branches examined
-| Branch | Relevant content |
-|--------|------------------|
-| `main` | Stage 4 TZ; Stage 2 audits; no Palette Schema v2 / Background Schema v1 / Effect Registry |
-| `docs/phase-3-visual-system-spec` | Stage 3 baseline (palette-schema-v1, ADRs 003–006). No v2 / Effect Registry |
-| **`docs/phase-3-effects-builder-spec`** | **Stage 3 Extension — contains the required contracts** |
-| `docs/phase-4-rendering-engine-spec` | Stage 4 TZ location |
-| `docs/code-visual-contract-1.1` | No schema v2 / registry |
+
+| Branch                                  | Relevant content                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `main`                                  | Stage 4 TZ; Stage 2 audits; no Palette Schema v2 / Background Schema v1 / Effect Registry |
+| `docs/phase-3-visual-system-spec`       | Stage 3 baseline (palette-schema-v1, ADRs 003–006). No v2 / Effect Registry               |
+| **`docs/phase-3-effects-builder-spec`** | **Stage 3 Extension — contains the required contracts**                                   |
+| `docs/phase-4-rendering-engine-spec`    | Stage 4 TZ location                                                                       |
+| `docs/code-visual-contract-1.1`         | No schema v2 / registry                                                                   |
 
 ### Documents found on `docs/phase-3-effects-builder-spec`
 
-| Document | Status in file | URL |
-|----------|----------------|-----|
-| Palette Schema v2.0 | **Accepted for Stage 3 Extension** | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/schemas/palette-schema-v2.md |
-| Background Schema v1.0 | **Accepted for Stage 3 Extension** | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/schemas/background-schema-v1.md |
-| Effect Registry Contract | **Accepted** | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/schemas/effect-registry-contract.md |
-| ADR-007 Independent Palette/Background | present | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/adr/ADR-007-independent-palette-background-systems.md |
-| ADR-008 Extensible Effect Registry | present | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/adr/ADR-008-extensible-effect-registry.md |
-| ADR-009 Runtime budget | present | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/adr/ADR-009-runtime-budget-and-progressive-enhancement.md |
-| Acceptance checklist extension (PBE-01…25) | 25/25 PASS (docs) | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/acceptance-checklist-extension.md |
-| Fixtures (palette v2, backgrounds, effects, migration) | present | under `docs/phase-3/fixtures/` on that branch |
+| Document                                               | Status in file                     | URL                                                                                                                                        |
+| ------------------------------------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Palette Schema v2.0                                    | **Accepted for Stage 3 Extension** | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/schemas/palette-schema-v2.md                              |
+| Background Schema v1.0                                 | **Accepted for Stage 3 Extension** | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/schemas/background-schema-v1.md                           |
+| Effect Registry Contract                               | **Accepted**                       | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/schemas/effect-registry-contract.md                       |
+| ADR-007 Independent Palette/Background                 | present                            | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/adr/ADR-007-independent-palette-background-systems.md     |
+| ADR-008 Extensible Effect Registry                     | present                            | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/adr/ADR-008-extensible-effect-registry.md                 |
+| ADR-009 Runtime budget                                 | present                            | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/adr/ADR-009-runtime-budget-and-progressive-enhancement.md |
+| Acceptance checklist extension (PBE-01…25)             | 25/25 PASS (docs)                  | https://github.com/MyFajr/TZ/blob/docs/phase-3-effects-builder-spec/docs/phase-3/acceptance-checklist-extension.md                         |
+| Fixtures (palette v2, backgrounds, effects, migration) | present                            | under `docs/phase-3/fixtures/` on that branch                                                                                              |
 
 Documents were **not invented**. Status text says “Accepted for Stage 3 Extension” / “Accepted”. Not observed merged to `main`.
 
 ### Stage 2 / ADR-002
-| Item | Status |
-|------|--------|
-| PR #10 (Stage 2 semantic classes) | **open** |
-| ADR-002 markup format | **PROPOSED** |
-| Combination matrix | 32 ALLOWED / 12 DISALLOWED / 39 CONTEXTUAL / 352 UNDECIDED |
+
+| Item                              | Status                                                     |
+| --------------------------------- | ---------------------------------------------------------- |
+| PR #10 (Stage 2 semantic classes) | **open**                                                   |
+| ADR-002 markup format             | **PROPOSED**                                               |
+| Combination matrix                | 32 ALLOWED / 12 DISALLOWED / 39 CONTEXTUAL / 352 UNDECIDED |
 
 ## 2. Interpretation
 
@@ -62,11 +64,11 @@ Documents were **not invented**. Status text says “Accepted for Stage 3 Extens
 
 ## 4. Still blocked / deferred
 
-| Item | Reason |
-|------|--------|
-| Production markup parser & class scopes | ADR-002 PROPOSED |
-| Claiming Stage 2/3 fully closed | PR #10 open; Extension not on main |
-| Real Desktop/Android runtime | Not performed |
+| Item                                    | Reason                             |
+| --------------------------------------- | ---------------------------------- |
+| Production markup parser & class scopes | ADR-002 PROPOSED                   |
+| Claiming Stage 2/3 fully closed         | PR #10 open; Extension not on main |
+| Real Desktop/Android runtime            | Not performed                      |
 
 ## 5. Next (schema work now unblocked)
 
@@ -84,9 +86,11 @@ See `docs/phase-4/owner-decisions.md` (D1–D4).
 ## 2026-12-02 — Sub-stage 4.1 started (pure validators)
 
 ### Owner decisions applied
+
 - D1=A, D2=A, D3=A, D4=A
 
 ### Implemented
+
 - `src/core/palette/` — types + `validatePaletteV2`
 - `src/core/background/` — types + `validateBackgroundV1`
 - `src/core/effects/` — `EffectRegistry`, core provider
@@ -98,16 +102,17 @@ See `docs/phase-4/owner-decisions.md` (D1–D4).
 
 **Palette semantic role IDs mismatch**
 
-| Source | IDs |
-|--------|-----|
+| Source                                                | IDs                                                                                                                                                                                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Stage 2 registry (`src/core/semantic-classes/ids.ts`) | st-le, st-fo, st-lt, st-so, st-pr, st-tr, **st-te**, st-mi, st-de, st-fa, st-im, st-no, **st-ac**, st-qt, **st-ar**, **st-ct**, **st-pe**, st-ri, st-co, st-sc, st-ca, st-nu, st-da, st-ex, st-wa, st-qu, st-su, st-rs, st-ev, st-td |
-| Extension fixture `valid-palette-v2-minimal.json` | has **st-df, st-sy, st-ph, st-gr, st-an** instead of st-te, st-ac, st-ar, st-ct, st-pe |
+| Extension fixture `valid-palette-v2-minimal.json`     | has **st-df, st-sy, st-ph, st-gr, st-an** instead of st-te, st-ac, st-ar, st-ct, st-pe                                                                                                                                               |
 
 Validator uses Stage-2 registry as source of truth for the 30 IDs (per Stage 4 TZ + D3/Stage 2).  
 Published Extension “valid” palette fixture is therefore **rejected** by the validator.  
 This is recorded as **BLOCKER-S4-ID-MISMATCH** for owner resolution (update fixture vs update registry — not decided here).
 
 ### Still deferred
+
 - Production markup parser (D2=A)
 - Obsidian adapters
 - Render Plan Builder / engines (next after 4.1 tests green)
@@ -115,6 +120,7 @@ This is recorded as **BLOCKER-S4-ID-MISMATCH** for owner resolution (update fixt
 ## 2026-12-02 — BLOCKER-S4-ID-MISMATCH resolved by owner policy
 
 Owner decision:
+
 1. Stage-2 registry remains source of truth — do not change registry or Stage-2 contract.
 2. Do not edit normative TZ Extension fixture.
 3. Stage-4 uses its own aligned fixture: `tests/fixtures/palettes/valid-palette-v2-stage2-ids.json`.
@@ -126,12 +132,14 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 ## 2026-12-02 — Sub-stage 4.2 Render Plan Builder
 
 ### Implemented
+
 - `src/core/visualization/types.ts` — RenderPlan, capabilities, policy
 - `src/core/visualization/build-render-plan.ts` — pure deterministic builder
 - `src/core/visualization/index.ts` — public exports
 - `tests/render-plan.test.ts` — determinism, independence, unknown IDs, budget, providers, D3 combination policy
 
 ### Rules applied
+
 - Palette and Background resolved independently
 - UNDECIDED pairs not auto-styled (`isCombinationAutoStyleAllowed`)
 - No DOM / Obsidian / HTML / JS in plan
@@ -140,6 +148,7 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 ## 2026-12-02 — Sub-stages 4.3–4.10
 
 ### Implemented
+
 - 4.3 Palette Engine (`src/core/palette/engine.ts`)
 - 4.4 Background Engine (`src/core/background/engine.ts`)
 - 4.5 Effect runtime budget (`src/core/effects/runtime.ts`)
@@ -151,12 +160,14 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 - 4.10 Docs: architecture, adapter-contract, testing, security, performance, acceptance-report
 
 ### Constraints
+
 - ADR-002 PROPOSED → no production parser / no LP semantic decorations
 - Platform runtime Desktop/Android: NOT VERIFIED
 
 ## 2026-12-02 — Audit remediation (structural, contrast, lifecycle, adapters)
 
 ### Fixed without owner decisions
+
 - 4.3 Structural CSS slots (`structural.ts`) + WCAG contrast module (`contrast.ts`)
 - Palette validator pass-through for surfaces/borders/spacing/structural
 - 4.4 Background scope spike document + resolveReadingViewStyleRoot
@@ -166,11 +177,11 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 - 4.9 Expanded tests: contrast, structural, idempotent inject, immutability contract
 
 ### Still blocked / NOT VERIFIED
+
 - ADR-002 production parser & semantic CM6 decorations
 - Obsidian Desktop/Android runtime QA
 - Stage 3 Extension palette ID mismatch (TZ)
 - Real performance measurements
-
 
 ## 2026-12-02 — Targeted Stage 4 contract corrections
 
@@ -182,21 +193,19 @@ Status: policy applied in code and tests. Awaiting green `npm test` / `npm run c
 - Existing green checks were not re-run manually; the branch CI triggered by this commit is the validation for these changes.
 - Remaining contract limits: ADR-002 parser/CM6 work remains deferred; the Stage 3 callout visual mapping does not yet specify a concrete per-type JSON token shape; Desktop/Android runtime and real performance measurements remain deferred until full plugin assembly.
 
-
 ## 2026-12-02 — Owner decision: align TZ Stage 3 IDs to the plugin registry
 
 The owner explicitly instructed that only the current 30 IDs already present in the plugin are valid; legacy IDs in TZ are to be discarded. The Stage 3 Extension branch was updated in commit `3f26ecb5358dcda1c16b8386def90830ef7dd0a4`:
+
 - `docs/phase-3/semantic-visual-mapping-v1.md` now maps exactly the approved Stage-2 catalog IDs and meanings.
 - `docs/phase-3/fixtures/palettes/valid-palette-v2-minimal.json` now uses only the plugin's current 30 IDs.
 - Stage 4's copied Extension fixture and validator test are aligned accordingly.
 
 This supersedes the earlier temporary instruction not to edit the normative Extension fixture. Stage-2 registry and approved catalog remain unchanged.
 
-
 ## 2026-12-02 — Owner clarification for ADR-002 block syntax
 
 The owner clarified that `:::` belongs to flashcard markup, not ESDS. ESDS uses native Obsidian Callouts for block structures. The Stage-2 ADR-002 was updated in commit `b3692a2f1bc6355f914b684a9bf21c7f53d4dba7`: fenced divs removed from the candidate; inline bracketed spans remain PROPOSED. No production parser/CM6 semantic decorations are authorized yet.
-
 
 ## 2026-12-02 — Quality gate result after targeted fixes
 

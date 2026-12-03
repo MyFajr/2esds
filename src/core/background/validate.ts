@@ -55,7 +55,11 @@ function issue(
 	return { code, severity, path, message, ...(safeAction ? { safeAction } : {}) };
 }
 
-function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]): LayerDescriptor | null {
+function validateLayer(
+	layer: unknown,
+	path: string,
+	issues: ValidationIssue[],
+): LayerDescriptor | null {
 	if (!isPlainObject(layer)) {
 		issues.push(issue("BG_LAYER_SHAPE", "error", path, "layer must be an object", "reject"));
 		return null;
@@ -69,20 +73,48 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 	const priority = layer["priority"];
 
 	if (typeof id !== "string" || id.trim() === "") {
-		issues.push(issue("BG_LAYER_ID", "error", `${path}.id`, "layer.id must be non-empty string", "reject"));
+		issues.push(
+			issue(
+				"BG_LAYER_ID",
+				"error",
+				`${path}.id`,
+				"layer.id must be non-empty string",
+				"reject",
+			),
+		);
 	}
 	if (typeof providerId !== "string" || providerId.trim() === "") {
 		issues.push(
-			issue("BG_LAYER_PROVIDER", "error", `${path}.providerId`, "providerId must be non-empty string", "reject"),
+			issue(
+				"BG_LAYER_PROVIDER",
+				"error",
+				`${path}.providerId`,
+				"providerId must be non-empty string",
+				"reject",
+			),
 		);
 	}
 	if (typeof effectType !== "string" || effectType.trim() === "") {
 		issues.push(
-			issue("BG_LAYER_EFFECT", "error", `${path}.effectType`, "effectType must be non-empty string", "reject"),
+			issue(
+				"BG_LAYER_EFFECT",
+				"error",
+				`${path}.effectType`,
+				"effectType must be non-empty string",
+				"reject",
+			),
 		);
 	}
 	if (!isPlainObject(params)) {
-		issues.push(issue("BG_LAYER_PARAMS", "error", `${path}.params`, "params must be an object", "reject"));
+		issues.push(
+			issue(
+				"BG_LAYER_PARAMS",
+				"error",
+				`${path}.params`,
+				"params must be an object",
+				"reject",
+			),
+		);
 	} else if (containsForbiddenPayload(params)) {
 		issues.push(
 			issue(
@@ -96,14 +128,30 @@ function validateLayer(layer: unknown, path: string, issues: ValidationIssue[]):
 	}
 	if (typeof opacity !== "number" || opacity < 0 || opacity > 1 || Number.isNaN(opacity)) {
 		issues.push(
-			issue("BG_LAYER_OPACITY", "error", `${path}.opacity`, "opacity must be a number in [0, 1]", "reject"),
+			issue(
+				"BG_LAYER_OPACITY",
+				"error",
+				`${path}.opacity`,
+				"opacity must be a number in [0, 1]",
+				"reject",
+			),
 		);
 	}
 	if (typeof order !== "number" || Number.isNaN(order)) {
-		issues.push(issue("BG_LAYER_ORDER", "error", `${path}.order`, "order must be a number", "reject"));
+		issues.push(
+			issue("BG_LAYER_ORDER", "error", `${path}.order`, "order must be a number", "reject"),
+		);
 	}
 	if (typeof priority !== "number" || Number.isNaN(priority)) {
-		issues.push(issue("BG_LAYER_PRIORITY", "error", `${path}.priority`, "priority must be a number", "reject"));
+		issues.push(
+			issue(
+				"BG_LAYER_PRIORITY",
+				"error",
+				`${path}.priority`,
+				"priority must be a number",
+				"reject",
+			),
+		);
 	}
 
 	if (issues.some((i) => i.severity === "error" && i.path.startsWith(path))) {
@@ -142,7 +190,9 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 	if (!isPlainObject(input)) {
 		return {
 			ok: false,
-			issues: [issue("BG_NOT_OBJECT", "error", "", "Background must be a JSON object", "reject")],
+			issues: [
+				issue("BG_NOT_OBJECT", "error", "", "Background must be a JSON object", "reject"),
+			],
 		};
 	}
 
@@ -180,14 +230,26 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 	}
 	if (typeof backgroundVersion !== "string" || backgroundVersion.trim() === "") {
 		issues.push(
-			issue("BG_VERSION", "error", "backgroundVersion", "backgroundVersion must be a non-empty string", "reject"),
+			issue(
+				"BG_VERSION",
+				"error",
+				"backgroundVersion",
+				"backgroundVersion must be a non-empty string",
+				"reject",
+			),
 		);
 	}
 
 	const baseColor = input["baseColor"];
 	if (typeof baseColor !== "string" || !isAllowedColor(baseColor)) {
 		issues.push(
-			issue("BG_BASE_COLOR", "error", "baseColor", "baseColor must be a valid hex or rgba colour", "reject"),
+			issue(
+				"BG_BASE_COLOR",
+				"error",
+				"baseColor",
+				"baseColor must be a valid hex or rgba colour",
+				"reject",
+			),
 		);
 	}
 
@@ -195,17 +257,31 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 	const fallbackRaw = input["fallback"];
 	let fallback: BackgroundFallback | null = null;
 	if (!isPlainObject(fallbackRaw)) {
-		issues.push(issue("BG_FALLBACK_MISSING", "error", "fallback", "fallback is required", "reject"));
+		issues.push(
+			issue("BG_FALLBACK_MISSING", "error", "fallback", "fallback is required", "reject"),
+		);
 	} else {
 		if (fallbackRaw["type"] !== "solid") {
 			issues.push(
-				issue("BG_FALLBACK_TYPE", "error", "fallback.type", 'fallback.type must be "solid"', "reject"),
+				issue(
+					"BG_FALLBACK_TYPE",
+					"error",
+					"fallback.type",
+					'fallback.type must be "solid"',
+					"reject",
+				),
 			);
 		}
 		const fc = fallbackRaw["color"];
 		if (typeof fc !== "string" || !isAllowedColor(fc)) {
 			issues.push(
-				issue("BG_FALLBACK_COLOR", "error", "fallback.color", "fallback.color must be a valid colour", "reject"),
+				issue(
+					"BG_FALLBACK_COLOR",
+					"error",
+					"fallback.color",
+					"fallback.color must be a valid colour",
+					"reject",
+				),
 			);
 		} else {
 			fallback = { type: "solid", color: fc };
@@ -229,7 +305,13 @@ export function validateBackgroundV1(input: unknown): ValidationResult<Backgroun
 		const arr = composition["layers"] as unknown[];
 		if (arr.length === 0) {
 			issues.push(
-				issue("BG_LAYERS_EMPTY", "error", "composition.layers", "at least one layer is required", "reject"),
+				issue(
+					"BG_LAYERS_EMPTY",
+					"error",
+					"composition.layers",
+					"at least one layer is required",
+					"reject",
+				),
 			);
 		}
 		arr.forEach((layer, index) => {

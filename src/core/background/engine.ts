@@ -50,11 +50,7 @@ function parseColor(value: unknown): ParsedColor | null {
 	const green = Number(rgb[2]);
 	const blue = Number(rgb[3]);
 	const alpha = rgb[4] === undefined ? 1 : Number(rgb[4]);
-	if (
-		[red, green, blue].some((channel) => channel > 255) ||
-		alpha < 0 ||
-		alpha > 1
-	) {
+	if ([red, green, blue].some((channel) => channel > 255) || alpha < 0 || alpha > 1) {
 		return null;
 	}
 	return { red, green, blue, alpha };
@@ -158,8 +154,7 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
 		const angle = renderAngle(params["fromAngleDeg"], 0);
 		const position = renderPosition(params);
 		if (angle === null || !position) return null;
-		const fn =
-			effectType === "repeating-conic" ? "repeating-conic-gradient" : "conic-gradient";
+		const fn = effectType === "repeating-conic" ? "repeating-conic-gradient" : "conic-gradient";
 		return `${fn}(from ${angle}deg at ${position}, ${stops})`;
 	}
 
@@ -192,7 +187,8 @@ export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
 		vars[`${PREFIX}-images`] = images.join(", ");
 		vars[`${PREFIX}-blend-modes`] = blends.join(", ");
 	} else {
-		vars[`${PREFIX}-images`] = `linear-gradient(${plan.backgroundFallback.color}, ${plan.backgroundFallback.color})`;
+		vars[`${PREFIX}-images`] =
+			`linear-gradient(${plan.backgroundFallback.color}, ${plan.backgroundFallback.color})`;
 		vars[`${PREFIX}-blend-modes`] = "normal";
 	}
 

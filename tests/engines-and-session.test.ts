@@ -2,16 +2,10 @@ import { describe, expect, it } from "vitest";
 import { validatePaletteV2 } from "../src/core/palette";
 import { validateBackgroundV1 } from "../src/core/background";
 import { buildPaletteCssVariables, buildSemanticClassRules } from "../src/core/palette/engine";
-import {
-	buildBackgroundCssVariables,
-	layerToBackgroundImage,
-} from "../src/core/background/engine";
+import { buildBackgroundCssVariables, layerToBackgroundImage } from "../src/core/background/engine";
 import { applyEffectBudget } from "../src/core/effects/runtime";
 import { buildRenderPlan } from "../src/core/visualization";
-import {
-	buildScopedStylesheet,
-	ESDS_ROOT_CLASS,
-} from "../src/core/visualization/stylesheet";
+import { buildScopedStylesheet, ESDS_ROOT_CLASS } from "../src/core/visualization/stylesheet";
 import {
 	createStyleSession,
 	replacePalette,

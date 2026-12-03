@@ -12,10 +12,7 @@
 import { isSemanticClassId, type SemanticClassId } from "../semantic-classes/ids";
 import { getSemanticCombinationStatus } from "../semantic-classes";
 import type { ValidationIssue } from "../palette/types";
-import {
-	createDefaultEffectRegistry,
-	type EffectRegistry,
-} from "../effects";
+import { createDefaultEffectRegistry, type EffectRegistry } from "../effects";
 import type {
 	AdapterCapabilities,
 	PlannedBackgroundLayer,

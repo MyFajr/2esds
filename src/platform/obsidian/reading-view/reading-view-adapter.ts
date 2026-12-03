@@ -25,12 +25,7 @@ export function applyReadingViewSession(
 	session: StyleSession,
 	options: ReadingViewAdapterOptions,
 ): void {
-	applyScopedStylesheet(
-		root,
-		options.document,
-		session.stylesheet,
-		session.ownedVariables,
-	);
+	applyScopedStylesheet(root, options.document, session.stylesheet, session.ownedVariables);
 }
 
 export function clearReadingViewSession(root: StyleHostElement): void {
@@ -56,20 +51,15 @@ export type SessionProvider = () => StyleSession | null;
  * Register Reading View post-processor on the plugin.
  * Applies current session styles to the resolved root; does not parse markup.
  */
-export function registerReadingViewProcessor(
-	plugin: Plugin,
-	getSession: SessionProvider,
-): void {
-	plugin.registerMarkdownPostProcessor(
-		(el: HTMLElement, _ctx: MarkdownPostProcessorContext) => {
-			const session = getSession();
-			if (!session) {
-				return;
-			}
-			const root = resolveReadingViewStyleRoot(el);
-			applyReadingViewSession(root as unknown as StyleHostElement, session, { document });
-		},
-	);
+export function registerReadingViewProcessor(plugin: Plugin, getSession: SessionProvider): void {
+	plugin.registerMarkdownPostProcessor((el: HTMLElement, _ctx: MarkdownPostProcessorContext) => {
+		const session = getSession();
+		if (!session) {
+			return;
+		}
+		const root = resolveReadingViewStyleRoot(el);
+		applyReadingViewSession(root as unknown as StyleHostElement, session, { document });
+	});
 }
 
 /** Clear all currently marked ESDS roots under a document/workspace container. */

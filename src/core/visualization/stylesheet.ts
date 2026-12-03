@@ -4,14 +4,8 @@
  */
 
 import { buildPaletteCssVariables, buildSemanticClassRules } from "../palette/engine";
-import {
-	buildStructuralCssVariables,
-	buildStructuralClassRules,
-} from "../palette/structural";
-import {
-	buildBackgroundCssVariables,
-	buildBackgroundScopeRule,
-} from "../background/engine";
+import { buildStructuralCssVariables, buildStructuralClassRules } from "../palette/structural";
+import { buildBackgroundCssVariables, buildBackgroundScopeRule } from "../background/engine";
 import type { RenderPlan } from "./types";
 
 /** Default scope class applied by adapters to owned note roots. */

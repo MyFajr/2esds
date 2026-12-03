@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { validatePaletteV2 } from "../src/core/palette";
 import { validateBackgroundV1 } from "../src/core/background";
-import { createDefaultEffectRegistry, EffectRegistry, coreEffectProvider } from "../src/core/effects";
+import {
+	createDefaultEffectRegistry,
+	EffectRegistry,
+	coreEffectProvider,
+} from "../src/core/effects";
 import {
 	buildRenderPlan,
 	isCombinationAutoStyleAllowed,

@@ -11,12 +11,7 @@
  */
 
 import { semanticClassIds, isSemanticClassId, type SemanticClassId } from "../semantic-classes/ids";
-import type {
-	PaletteV2,
-	PaletteColorRole,
-	ValidationIssue,
-	ValidationResult,
-} from "./types";
+import type { PaletteV2, PaletteColorRole, ValidationIssue, ValidationResult } from "./types";
 
 const FORBIDDEN_TOP_LEVEL = new Set(["background", "backgroundId"]);
 
@@ -129,7 +124,9 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	}
 	const name = input["name"];
 	if (typeof name !== "string" || name.trim() === "") {
-		issues.push(issue("PALETTE_NAME", "error", "name", "name must be a non-empty string", "reject"));
+		issues.push(
+			issue("PALETTE_NAME", "error", "name", "name must be a non-empty string", "reject"),
+		);
 	}
 	const paletteVersion = input["paletteVersion"];
 	if (typeof paletteVersion !== "string" || paletteVersion.trim() === "") {
@@ -254,9 +251,19 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	}
 
 	// Optional description / author — type check only
-	if ("description" in input && input["description"] !== undefined && typeof input["description"] !== "string") {
+	if (
+		"description" in input &&
+		input["description"] !== undefined &&
+		typeof input["description"] !== "string"
+	) {
 		issues.push(
-			issue("PALETTE_DESCRIPTION_TYPE", "error", "description", "description must be a string", "reject"),
+			issue(
+				"PALETTE_DESCRIPTION_TYPE",
+				"error",
+				"description",
+				"description must be a string",
+				"reject",
+			),
 		);
 	}
 
@@ -295,7 +302,14 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	if (isPlainObject(input["accessibility"])) {
 		extras["accessibility"] = input["accessibility"];
 	}
-	for (const key of ["surfaces", "borders", "spacing", "structural", "code", "mermaid"] as const) {
+	for (const key of [
+		"surfaces",
+		"borders",
+		"spacing",
+		"structural",
+		"code",
+		"mermaid",
+	] as const) {
 		if (isPlainObject(input[key])) {
 			extras[key] = input[key];
 		}

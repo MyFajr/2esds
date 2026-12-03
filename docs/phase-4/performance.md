@@ -8,12 +8,12 @@
 
 ## Measurements
 
-| Scenario | Status |
-|----------|--------|
+| Scenario                 | Status                                    |
+| ------------------------ | ----------------------------------------- |
 | Render plan build (unit) | Exercised in CI tests only — not profiled |
-| Palette switch | NOT MEASURED |
-| Background switch | NOT MEASURED |
-| Live Preview decorations | N/A (no semantic decorations yet) |
-| Android | NOT VERIFIED |
+| Palette switch           | NOT MEASURED                              |
+| Background switch        | NOT MEASURED                              |
+| Live Preview decorations | N/A (no semantic decorations yet)         |
+| Android                  | NOT VERIFIED                              |
 
 Stage 5+ should record Desktop/Android timings against small/medium/large fixtures.

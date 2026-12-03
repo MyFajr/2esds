@@ -26,9 +26,7 @@ export function applyEffectBudget(
 	budget: EffectBudget = DEFAULT_EFFECT_BUDGET,
 ): { readonly kept: readonly PlannedBackgroundLayer[]; readonly dropped: readonly string[] } {
 	const eligible = layers.filter((l) => l.priority >= budget.minPriority);
-	const droppedLow = layers
-		.filter((l) => l.priority < budget.minPriority)
-		.map((l) => l.id);
+	const droppedLow = layers.filter((l) => l.priority < budget.minPriority).map((l) => l.id);
 
 	const sorted = [...eligible].sort((a, b) => b.priority - a.priority);
 	const kept = sorted.slice(0, Math.max(0, budget.maxLayers));

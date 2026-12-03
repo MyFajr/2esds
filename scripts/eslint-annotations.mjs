@@ -16,7 +16,9 @@ for (const file of results) {
 		const rule = message.ruleId ?? "parse-error";
 		const line = message.line ?? 1;
 		const column = message.column ?? 1;
-		console.log(`::${severity} file=${relative},line=${line},col=${column}::${rule}: ${message.message}`);
+		console.log(
+			`::${severity} file=${relative},line=${line},col=${column}::${rule}: ${message.message}`,
+		);
 	}
 }
 process.exit(failed ? 1 : 0);

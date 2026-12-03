@@ -57,9 +57,7 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 export function buildSemanticClassRules(scopeSelector: string): string {
 	const lines: string[] = [];
 	for (const id of semanticClassIds) {
-		lines.push(
-			`${scopeSelector} .${id}{color:var(${PREFIX}-role-${id}-color);}`,
-		);
+		lines.push(`${scopeSelector} .${id}{color:var(${PREFIX}-role-${id}-color);}`);
 	}
 	return lines.join("");
 }

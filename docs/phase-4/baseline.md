@@ -6,12 +6,12 @@
 
 ## Repository state
 
-| Repo | Ref | Notes |
-|------|-----|-------|
-| MyFajr/2esds | feature/phase-2-semantic-classes | Stage 2 implementation; ADR-002 PROPOSED |
-| MyFajr/2esds | foundation/phase-1-project-foundation | Current default branch |
-| MyFajr/TZ | docs/phase-3-visual-system-spec | Stage 3 visual system docs |
-| MyFajr/TZ | main | Contains Stage 4 TZ; Stage 3 docs not fully merged to main at check time |
+| Repo         | Ref                                   | Notes                                                                    |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------ |
+| MyFajr/2esds | feature/phase-2-semantic-classes      | Stage 2 implementation; ADR-002 PROPOSED                                 |
+| MyFajr/2esds | foundation/phase-1-project-foundation | Current default branch                                                   |
+| MyFajr/TZ    | docs/phase-3-visual-system-spec       | Stage 3 visual system docs                                               |
+| MyFajr/TZ    | main                                  | Contains Stage 4 TZ; Stage 3 docs not fully merged to main at check time |
 
 ## Stage 2 gate
 

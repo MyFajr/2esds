@@ -5,14 +5,14 @@ Specification: Stage 2 ТЗ ("Система 30 семантических кл�
 
 ## Git state
 
-| Item | Value |
-| --- | --- |
-| Default / Phase 1 branch | foundation/phase-1-project-foundation |
-| Base commit | cede595549bf617fd1ea77ed744bc0f9dcbffa33 ("chore: close Phase 1 audit findings") |
-| Working branch for Phase 2 | feature/phase-2-semantic-classes (created from the base commit) |
-| Merged Phase 1 work | PR #3 (audit remediation), merged 2026-12-01 |
-| Closed without merge | PR #4 (foundation cleanup: unused devDependencies, .editorconfig) — owner decision still pending; its changes are NOT part of the Phase 2 baseline |
-| Open Dependabot PRs | #1, #2, #5, #6, #7, #8, #9 (dependency bumps; out of Stage 2 scope) |
+| Item                       | Value                                                                                                                                              |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default / Phase 1 branch   | foundation/phase-1-project-foundation                                                                                                              |
+| Base commit                | cede595549bf617fd1ea77ed744bc0f9dcbffa33 ("chore: close Phase 1 audit findings")                                                                   |
+| Working branch for Phase 2 | feature/phase-2-semantic-classes (created from the base commit)                                                                                    |
+| Merged Phase 1 work        | PR #3 (audit remediation), merged 2026-12-01                                                                                                       |
+| Closed without merge       | PR #4 (foundation cleanup: unused devDependencies, .editorconfig) — owner decision still pending; its changes are NOT part of the Phase 2 baseline |
+| Open Dependabot PRs        | #1, #2, #5, #6, #7, #8, #9 (dependency bumps; out of Stage 2 scope)                                                                                |
 
 ## Baseline quality gate
 
@@ -20,8 +20,8 @@ The local agent environment has no Node.js runtime, so the existing
 project checks were not executed locally. Evidence is the actual CI run
 on the untouched base commit:
 
-| Check | Evidence |
-| --- | --- |
+| Check                      | Evidence                                 |
+| -------------------------- | ---------------------------------------- |
 | CI quality gate on cede595 | CI run #35, completed successfully (28s) |
 
 | Script               | Command                           | Baseline result                       |

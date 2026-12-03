@@ -13,7 +13,10 @@ import { ESDS_ROOT_CLASS } from "../src/core/visualization/stylesheet";
 import { createStyleSession } from "../src/core/visualization/apply";
 import { resolveReadingViewStyleRoot } from "../src/platform/obsidian/reading-view/reading-view-adapter";
 import { createLivePreviewExtensions } from "../src/platform/obsidian/live-preview/live-preview-adapter";
-import { applyScopedStylesheet, clearScopedStyles } from "../src/platform/obsidian/styles/style-injector";
+import {
+	applyScopedStylesheet,
+	clearScopedStyles,
+} from "../src/platform/obsidian/styles/style-injector";
 import aligned from "./fixtures/palettes/valid-palette-v2-stage2-ids.json";
 import validMulti from "./fixtures/backgrounds/valid-background-multi-layer.json";
 
@@ -149,8 +152,18 @@ describe("Idempotent style injection", () => {
 		const session = createStyleSession({ palette: aligned, background: validMulti });
 		expect(session.ok).toBe(true);
 		if (!session.ok) return;
-		applyScopedStylesheet(root, doc, session.session.stylesheet, session.session.ownedVariables);
-		applyScopedStylesheet(root, doc, session.session.stylesheet + "/*2*/", session.session.ownedVariables);
+		applyScopedStylesheet(
+			root,
+			doc,
+			session.session.stylesheet,
+			session.session.ownedVariables,
+		);
+		applyScopedStylesheet(
+			root,
+			doc,
+			session.session.stylesheet + "/*2*/",
+			session.session.ownedVariables,
+		);
 		// Second apply should reuse existing style element via querySelector
 		expect(created.length).toBe(1);
 		expect(created[0]?.textContent).toContain("/*2*/");

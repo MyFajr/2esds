@@ -13,8 +13,8 @@
 
 ## Platform matrix
 
-| Platform | Reading View | Live Preview | Source mode |
-|----------|--------------|--------------|-------------|
+| Platform | Reading View | Live Preview | Source mode  |
+| -------- | ------------ | ------------ | ------------ |
 | Desktop  | NOT VERIFIED | NOT VERIFIED | NOT VERIFIED |
 | Android  | NOT VERIFIED | NOT VERIFIED | NOT VERIFIED |
 
