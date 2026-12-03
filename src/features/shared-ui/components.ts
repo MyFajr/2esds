@@ -226,3 +226,94 @@ export function createInlineMessage(
 	message.textContent = props.message;
 	return message;
 }
+
+export interface DialogProps {
+	readonly id: string;
+	readonly title: string;
+	readonly description?: string;
+	readonly closeLabel?: string;
+	readonly onClose?: () => void;
+}
+
+export interface DialogView {
+	readonly root: HTMLDialogElement;
+	readonly content: HTMLDivElement;
+	readonly footer: HTMLDivElement;
+	open(trigger?: HTMLElement): void;
+	close(): void;
+}
+
+/**
+ * Native modal shell. The browser owns modal focus containment and Escape handling;
+ * the owning Obsidian Component owns listeners and disposal.
+ */
+export function createDialogShell(
+	document: Document,
+	owner: UiLifecycleOwner,
+	props: DialogProps,
+): DialogView {
+	const root = document.createElement("dialog");
+	root.className = "esds-ui-dialog";
+	root.id = props.id;
+	root.setAttribute("aria-modal", "true");
+	root.setAttribute("aria-labelledby", `${props.id}-title`);
+	root.tabIndex = -1;
+
+	const header = document.createElement("header");
+	header.className = "esds-ui-dialog-header";
+	const title = document.createElement("h2");
+	title.className = "esds-ui-dialog-title";
+	title.id = `${props.id}-title`;
+	title.textContent = props.title;
+	header.append(title);
+
+	if (props.description) {
+		const description = document.createElement("p");
+		description.className = "esds-ui-dialog-description";
+		description.id = `${props.id}-description`;
+		description.textContent = props.description;
+		root.setAttribute("aria-describedby", description.id);
+		header.append(description);
+	}
+
+	const content = document.createElement("div");
+	content.className = "esds-ui-dialog-content";
+	const footer = document.createElement("footer");
+	footer.className = "esds-ui-dialog-footer";
+	const closeButton = createButton(document, owner, {
+		label: props.closeLabel ?? "Close",
+		onActivate: () => root.close(),
+	});
+	footer.append(closeButton);
+	root.append(header, content, footer);
+
+	let opener: HTMLElement | null = null;
+	const restoreFocus = (): void => {
+		if (opener?.isConnected) opener.focus();
+		opener = null;
+	};
+	registerUiListener(owner, root, "close", () => {
+		restoreFocus();
+		props.onClose?.();
+	});
+	owner.register(() => {
+		if (root.open) root.close();
+		restoreFocus();
+		root.remove();
+	});
+
+	return {
+		root,
+		content,
+		footer,
+		open(trigger) {
+			opener =
+				trigger ??
+				(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+			root.showModal();
+		},
+		close() {
+			if (root.open) root.close();
+		},
+	};
+}
