@@ -54,7 +54,7 @@ describe("shared UI foundation tokens", () => {
 		expect(css).toContain("." + UI_ROOT_CLASS + "{");
 		expect(css).toContain("." + UI_ROOT_CLASS + " .esds-ui-button");
 		expect(css).toContain("." + UI_ROOT_CLASS + " .esds-ui-card");
-		expect(css).not.toMatch(/(^|})\\s*(body|html|:root|\\.workspace|\\.modal)(\\s|\\{|:)/m);
+		expect(css).not.toMatch(/(^|})\s*(body|html|:root|\.workspace|\.modal)(\s|\{|:)/m);
 	});
 
 	it("adapts to available leaf width and respects reduced motion", () => {
