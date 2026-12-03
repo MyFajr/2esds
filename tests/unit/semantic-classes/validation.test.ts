@@ -98,9 +98,12 @@ describe("semantic class ID set validation", () => {
 		expect(result.ok).toBe(false);
 		const counts = {
 			allowed: 435 - result.diagnostics.length,
-			disallowed: result.diagnostics.filter((d) => d.code === "st-disallowed-combination").length,
-			contextual: result.diagnostics.filter((d) => d.code === "st-contextual-combination").length,
-			undecided: result.diagnostics.filter((d) => d.code === "st-undecided-combination").length,
+			disallowed: result.diagnostics.filter((d) => d.code === "st-disallowed-combination")
+				.length,
+			contextual: result.diagnostics.filter((d) => d.code === "st-contextual-combination")
+				.length,
+			undecided: result.diagnostics.filter((d) => d.code === "st-undecided-combination")
+				.length,
 		};
 		expect(counts).toEqual({
 			allowed: 32,

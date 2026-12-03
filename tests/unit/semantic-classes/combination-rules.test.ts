@@ -39,7 +39,8 @@ describe("semantic combination matrix v1", () => {
 			for (let j = i + 1; j < semanticClassIds.length; j += 1) {
 				const first = semanticClassIds[i];
 				const second = semanticClassIds[j];
-				if (!first || !second) throw new Error("Missing semantic class ID in pair enumeration.");
+				if (!first || !second)
+					throw new Error("Missing semantic class ID in pair enumeration.");
 				pairCount += 1;
 				counts[getSemanticCombinationStatus(first, second)] += 1;
 				expect(getSemanticCombinationStatus(first, second)).toBe(

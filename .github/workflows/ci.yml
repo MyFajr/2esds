@@ -2,9 +2,13 @@ name: CI
 
 on:
     push:
-        branches: ["foundation/phase-1-project-foundation"]
+        branches:
+            - "foundation/phase-1-project-foundation"
+            - "feature/**"
     pull_request:
-        branches: ["foundation/phase-1-project-foundation"]
+        branches:
+            - "foundation/phase-1-project-foundation"
+            - "feature/**"
     workflow_dispatch:
 
 concurrency:
@@ -13,6 +17,7 @@ concurrency:
 
 permissions:
     contents: read
+    actions: write
 
 jobs:
     quality:
