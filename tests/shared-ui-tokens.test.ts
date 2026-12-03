@@ -43,6 +43,18 @@ describe("shared UI foundation tokens", () => {
 		}
 	});
 
+	it("keeps component boundaries above the non-text contrast target", () => {
+		const surfaces = [
+			UI_TOKENS.color.background,
+			UI_TOKENS.color.surface1,
+			UI_TOKENS.color.surface2,
+			UI_TOKENS.color.surface3,
+		];
+		for (const surface of surfaces) {
+			expect(contrastRatio(UI_TOKENS.color.outlineAccessible, surface)).toBeGreaterThanOrEqual(3);
+		}
+	});
+
 	it("defines a 48px minimum control target and a separate solid focus color", () => {
 		expect(UI_TOKENS.control.minimumTarget).toBe("48px");
 		expect(UI_TOKENS.control.focusWidth).toBe("2px");
