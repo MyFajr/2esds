@@ -238,7 +238,7 @@ export interface DialogProps {
 export interface DialogView {
 	readonly root: HTMLDialogElement;
 	readonly content: HTMLDivElement;
-	readonly footer: HTMLDivElement;
+	readonly footer: HTMLElement;
 	open(trigger?: HTMLElement): void;
 	close(): void;
 }
