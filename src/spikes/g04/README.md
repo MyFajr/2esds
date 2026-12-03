@@ -36,4 +36,4 @@ build or installation path; this spike does not alter the production entry.
 
 - Run #113 (commit e4713c6) exposed a TypeScript import-kind error; corrected in commit 3fad5d5.
 - Run #114 (commit 3fad5d5) passed typecheck and found lint issues: an API newer than the declared minAppVersion and an unhandled workspace promise. The spike no longer calls revealLeaf and uses sentence-case labels.
-- Post-correction validation is pending; these notes do not claim a passing CI run.
+- CI run #116 on commit 6499acb2cf647f6dd97faafb48db7ba63766602b completed SUCCESS: dependency installation, typecheck, lint, format check, tests and build all passed. This is automated CI evidence only; it is not an Obsidian runtime/device or performance test.
