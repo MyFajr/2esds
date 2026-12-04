@@ -286,8 +286,10 @@ export function registerNavigationActions(
 	reg("action.selection.invert", () => {
 		const state = navigation.getState();
 		const kind = state.libraryKind;
-		const snap = selection.getSnapshot();
-		if (!kind || !snap) return warn("Nothing to invert", "BULK");
+		if (!kind) return warn("Open a library first", "BULK");
+		if (!selection.canInvert()) {
+			return warn("Invert requires complete query scope (select-all first)", "BULK");
+		}
 		const page = catalogs.query({
 			libraryKind: kind,
 			queryText: state.queryText,
@@ -296,24 +298,21 @@ export function registerNavigationActions(
 			pageIndex: 0,
 			pageSize: 10_000,
 		});
-		const inverted = page.items
-			.map((item) => item.ref.id)
-			.filter((id) => !snap.explicitIds.has(id));
-		selection.selectAllQuery(
-			kind,
-			{
-				queryText: state.queryText,
-				queryRevision: page.queryRevision,
-				categoryId: state.categoryId,
-			},
-			inverted,
-		);
-		return ok(`Inverted selection: ${inverted.length}`, "BULK");
+		const okInvert = selection.invert(page.items.map((item) => item.ref.id));
+		if (!okInvert) return warn("Invert disabled — incomplete scope", "BULK");
+		return ok(`Inverted selection: ${selection.count()}`, "BULK");
+	});
+	reg("action.selection.move-category", () => {
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		if (!kind) return warn("Open a library first", "BULK");
+		const gate = selection.assertMoveKind(kind);
+		if (!gate.ok) return warn(gate.reason, "BULK");
+		return ok("Move category staged in session (no Stage 7 write)", "BULK");
 	});
 	reg("action.selection.toggle-item", () => ok("Toggle via catalog UI", "TOGGLE"));
 	reg("action.selection.favorite.add", () => ok("Bulk favorite (session)", "BULK"));
 	reg("action.selection.favorite.remove", () => ok("Bulk unfavorite (session)", "BULK"));
-	reg("action.selection.move-category", () => ok("Bulk move (session)", "BULK"));
 	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
 	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
 	reg("action.selection.duplicate", () => ok("Bulk duplicate (session memory)", "BULK"));

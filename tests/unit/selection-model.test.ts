@@ -20,19 +20,58 @@ describe("SelectionModel", () => {
 		]);
 		expect(model.count()).toBe(3);
 		expect(model.getSnapshot()?.mode).toBe("query-all");
+		expect(model.getSnapshot()?.completeScope).toBe(true);
 	});
 
-	it("can be rebuilt from inverted id lists", () => {
+	it("detects stale query without silently expanding selection", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "old", queryRevision: 1, categoryId: null }, [
+			"a",
+		]);
+		expect(model.isStaleFor({ queryText: "new", queryRevision: 2, categoryId: null })).toBe(
+			true,
+		);
+	});
+
+	it("disables invert without complete scope and allows after select-all", () => {
+		const model = new SelectionModel();
+		model.toggle(
+			{ libraryKind: "palette", id: "a" },
+			{ queryText: "", queryRevision: 1, categoryId: null },
+		);
+		expect(model.canInvert()).toBe(false);
+		expect(model.invert(["a", "b"])).toBe(false);
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"a",
+			"b",
+			"c",
+		]);
+		expect(model.canInvert()).toBe(true);
+		expect(model.invert(["a", "b", "c"])).toBe(true);
+		expect(model.count()).toBe(0);
+	});
+
+	it("rejects cross-kind category moves", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"a",
+		]);
+		expect(model.assertMoveKind("background").ok).toBe(false);
+		expect(model.assertMoveKind("palette").ok).toBe(true);
+	});
+
+	it("builds bulk OperationReport without Stage 7 writes", () => {
 		const model = new SelectionModel();
 		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
 			"a",
 			"b",
 		]);
-		expect(model.count()).toBe(2);
-		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
-			"c",
-		]);
-		expect(model.count()).toBe(1);
-		expect(model.isSelected({ libraryKind: "palette", id: "c" })).toBe(true);
+		const report = model.bulkFavoriteSession("action.selection.favorite.add", (id) =>
+			id === "a" ? "succeeded" : "unchanged",
+		);
+		expect(report.attempted).toBe(2);
+		expect(report.succeeded).toBe(1);
+		expect(report.unchanged).toBe(1);
+		expect(report.outcomeUnknown).toBe(false);
 	});
 });
