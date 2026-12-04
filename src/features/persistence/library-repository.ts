@@ -210,7 +210,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			name: patch.name !== undefined ? patch.name.trim() || current.name : current.name,
 			revision: current.revision + 1,
 			updatedAt: now(),
-		} as LibraryRecord;
+		};
 		this.records.set(this.key(kind, id), next);
 		return { ok: true, code: "UPDATED", message: "Updated", value: next };
 	}
@@ -251,7 +251,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: now(),
 		};
-		this.records.set(this.key(kind, id), next as LibraryRecord);
+		this.records.set(this.key(kind, id), next);
 		return { ok: true, code: "TRASHED", message: "Moved to trash" };
 	}
 
@@ -273,7 +273,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: now(),
 		};
-		this.records.set(this.key(kind, id), next as LibraryRecord);
+		this.records.set(this.key(kind, id), next);
 		return { ok: true, code: "RESTORED", message: "Restored" };
 	}
 
