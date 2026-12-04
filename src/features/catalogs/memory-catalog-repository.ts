@@ -89,6 +89,12 @@ export class MemoryCatalogRepository {
 		return true;
 	}
 
+	replaceAll(items: readonly CatalogItem[]): void {
+		this.items.length = 0;
+		this.items.push(...items.map((item) => ({ ...item })));
+		this.revision += 1;
+	}
+
 	markOpened(libraryKind: CatalogItem["ref"]["libraryKind"], id: string): boolean {
 		const item = this.items.find(
 			(entry) => entry.ref.libraryKind === libraryKind && entry.ref.id === id,

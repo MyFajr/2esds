@@ -124,6 +124,55 @@ export class SelectionModel {
 	 * Session-only bulk favorite toggle — Stage 7 owns durable writes.
 	 * Produces a full OperationReport (partial-safe).
 	 */
+	bulkTrashSession(
+		actionId: string,
+		apply: (id: string) => "succeeded" | "unchanged" | "failed" | "skipped",
+	): OperationReport {
+		const operationId = `op-${++this.operationSeq}`;
+		const snap = this.snapshot;
+		if (!snap) {
+			return {
+				operationId,
+				actionId,
+				libraryKind: "palette",
+				attempted: 0,
+				succeeded: 0,
+				unchanged: 0,
+				skipped: 0,
+				failed: 0,
+				cancelled: 0,
+				items: [],
+				outcomeUnknown: false,
+			};
+		}
+		const items: BulkItemResult[] = [];
+		let succeeded = 0;
+		let unchanged = 0;
+		let failed = 0;
+		let skipped = 0;
+		for (const id of snap.explicitIds) {
+			const status = apply(id);
+			items.push({ id, status });
+			if (status === "succeeded") succeeded += 1;
+			else if (status === "unchanged") unchanged += 1;
+			else if (status === "skipped") skipped += 1;
+			else failed += 1;
+		}
+		return {
+			operationId,
+			actionId,
+			libraryKind: snap.libraryKind,
+			attempted: items.length,
+			succeeded,
+			unchanged,
+			skipped,
+			failed,
+			cancelled: 0,
+			items,
+			outcomeUnknown: false,
+		};
+	}
+
 	bulkFavoriteSession(
 		actionId: string,
 		apply: (id: string) => "succeeded" | "unchanged" | "failed",

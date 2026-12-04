@@ -5,6 +5,7 @@ import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-reposit
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
+import type { LibrarySession } from "../persistence/library-session";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -25,6 +26,7 @@ export function registerNavigationActions(
 	selection: SelectionModel,
 	editors: EditorSession,
 	library?: LibraryRepository,
+	session?: LibrarySession,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, fn);
@@ -149,6 +151,7 @@ export function registerNavigationActions(
 		if (!kind || !id || kind === null) return warn("Focus an object to duplicate", "EDIT");
 		if (kind !== "palette" && kind !== "background") return warn("Unsupported kind", "EDIT");
 		const result = library.duplicate(kind, id);
+		if (result.ok) void session?.afterMutation();
 		return result.ok
 			? ok(`Duplicated as ${result.value?.name}`, "EDIT")
 			: warn(result.message, "EDIT");
@@ -343,7 +346,23 @@ export function registerNavigationActions(
 	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
 	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
 	reg("action.selection.duplicate", () => ok("Bulk duplicate (session memory)", "BULK"));
-	reg("action.selection.trash", () => warn("Bulk trash is Stage 7", "DESTRUCTIVE"));
+	reg("action.selection.trash", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Bulk trash is Stage 7", "DESTRUCTIVE");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "DESTRUCTIVE");
+		const report = selection.bulkTrashSession("action.selection.trash", (id) => {
+			const current = library.get(snap.libraryKind, id);
+			if (!current) return "failed";
+			const outcome = library.trash(snap.libraryKind, id, current.revision);
+			return outcome.ok ? "succeeded" : "failed";
+		});
+		void session?.afterMutation();
+		selection.clear();
+		return ok(
+			`Trash bulk: ${report.succeeded} ok, ${report.failed} failed (op ${report.operationId})`,
+			"DESTRUCTIVE",
+		);
+	});
 
 	// —— Categories (session) ——
 	reg("action.category.create.palette", () => ok("Palette category create (session)", "EDIT"));

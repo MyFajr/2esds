@@ -74,4 +74,18 @@ describe("SelectionModel", () => {
 		expect(report.unchanged).toBe(1);
 		expect(report.outcomeUnknown).toBe(false);
 	});
+
+	it("reports bulk trash outcomes without outcomeUnknown", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"a",
+			"b",
+		]);
+		const report = model.bulkTrashSession("action.selection.trash", (id) =>
+			id === "a" ? "succeeded" : "failed",
+		);
+		expect(report.succeeded).toBe(1);
+		expect(report.failed).toBe(1);
+		expect(report.outcomeUnknown).toBe(false);
+	});
 });
