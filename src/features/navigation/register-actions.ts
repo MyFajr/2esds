@@ -116,6 +116,20 @@ export function registerNavigationActions(
 		return ok("Edit", "EDIT");
 	});
 	reg("action.object.open", () => {
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		if (kind) {
+			const page = catalogs.query({
+				libraryKind: kind,
+				queryText: state.queryText,
+				categoryId: state.categoryId,
+				sortKey: state.sortKey,
+				pageIndex: state.pageIndex,
+				pageSize: 1,
+			});
+			const first = page.items[0];
+			if (first) catalogs.markOpened(kind, first.ref.id);
+		}
 		navigation.navigate("details-preview", { retainReturn: true });
 		return ok("Details", "NAV");
 	});

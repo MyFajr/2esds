@@ -29,6 +29,7 @@ export interface NavigationState {
 	readonly density: CatalogDensity;
 	readonly layout: CatalogLayout;
 	readonly showMetadata: boolean;
+	readonly pageIndex: number;
 	readonly scrollAnchor: string | null;
 	readonly returnDestination: NavigationDestination | null;
 	readonly editorDraftId: string | null;
@@ -50,6 +51,7 @@ export function createInitialNavigationState(): NavigationState {
 		density: "comfortable",
 		layout: "grid",
 		showMetadata: true,
+		pageIndex: 0,
 		scrollAnchor: null,
 		returnDestination: null,
 		editorDraftId: null,

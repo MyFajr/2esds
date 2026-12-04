@@ -69,4 +69,19 @@ describe("MemoryCatalogRepository", () => {
 		expect(recent.items.every((item) => item.lastOpenedAt !== null)).toBe(true);
 		expect(recent.items.every((item) => item.ref.libraryKind === "background")).toBe(true);
 	});
+
+	it("markOpened updates recents filter", () => {
+		const repo = new MemoryCatalogRepository(createDemoCatalogSeed());
+		expect(repo.markOpened("palette", "pal-1")).toBe(true);
+		const recent = repo.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			recentsOnly: true,
+		});
+		expect(recent.items.some((item) => item.ref.id === "pal-1")).toBe(true);
+	});
 });

@@ -111,6 +111,7 @@ export class NavigationController {
 			queryText,
 			queryRevision: this.state.queryRevision + 1,
 			scrollAnchor: null,
+			pageIndex: 0,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();
@@ -131,6 +132,17 @@ export class NavigationController {
 	setLayout(layout: CatalogLayout): void {
 		if (layout === this.state.layout) return;
 		this.state = { ...this.state, layout, renderGeneration: this.state.renderGeneration + 1 };
+		this.emit();
+	}
+
+	setPageIndex(pageIndex: number): void {
+		const next = Math.max(0, pageIndex);
+		if (next === this.state.pageIndex) return;
+		this.state = {
+			...this.state,
+			pageIndex: next,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
 		this.emit();
 	}
 

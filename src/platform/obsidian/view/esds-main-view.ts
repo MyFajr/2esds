@@ -95,11 +95,19 @@ export class EsdsMainView extends ItemView {
 			case "background-editor":
 				this.renderEditor(shell, state);
 				break;
+			case "details-preview":
+				shell.appendChild(
+					createCard(document, {
+						title: "Details / Preview",
+						description: "Session detail surface — no note mutation.",
+					}),
+				);
+				break;
 			default:
 				shell.appendChild(
 					createCard(document, {
 						title: state.destination,
-						description: "This destination is registered for later Stage 6 wiring.",
+						description: "Registered Stage 6 destination.",
 					}),
 				);
 		}
@@ -186,7 +194,7 @@ export class EsdsMainView extends ItemView {
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
-			pageIndex: 0,
+			pageIndex: state.pageIndex,
 			pageSize: 12,
 			favoritesOnly,
 			recentsOnly,
@@ -219,6 +227,24 @@ export class EsdsMainView extends ItemView {
 				label: "Clear selection",
 				onActivate: () => {
 					void this.run("action.selection.clear");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Previous page",
+				disabled: state.pageIndex <= 0,
+				onActivate: () => {
+					this.services.navigation.setPageIndex(state.pageIndex - 1);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Next page",
+				disabled: (state.pageIndex + 1) * 12 >= page.totalCount,
+				onActivate: () => {
+					this.services.navigation.setPageIndex(state.pageIndex + 1);
 				},
 			}),
 		);
@@ -272,7 +298,7 @@ export class EsdsMainView extends ItemView {
 		parent.appendChild(
 			createCard(document, {
 				title: kind === "palette" ? "Palette Editor" : "Background Editor",
-				description: "Draft only — no Stage 7 persistence.",
+				description: `Draft only — status=${draft.status} · dirty=${draft.dirty} · no Stage 7 persistence.`,
 			}),
 		);
 		const nameField = createTextInput(document, this, {
