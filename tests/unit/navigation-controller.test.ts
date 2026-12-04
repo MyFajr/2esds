@@ -59,4 +59,25 @@ describe("NavigationController", () => {
 		nav.setFocusedItem(null);
 		expect(nav.getState().focusedItemId).toBeNull();
 	});
+
+	it("notifies subscribers and supports unsubscribe", () => {
+		const nav = new NavigationController();
+		let hits = 0;
+		const stop = nav.subscribe(() => {
+			hits += 1;
+		});
+		nav.navigate("palette-library");
+		expect(hits).toBe(1);
+		stop();
+		nav.navigate("background-library");
+		expect(hits).toBe(1);
+	});
+
+	it("marks stale render generations", () => {
+		const nav = new NavigationController();
+		const gen = nav.nextRenderGeneration();
+		expect(nav.isStale(gen)).toBe(false);
+		nav.nextRenderGeneration();
+		expect(nav.isStale(gen)).toBe(true);
+	});
 });

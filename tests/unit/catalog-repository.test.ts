@@ -76,4 +76,54 @@ describe("MemoryCatalogRepository", () => {
 		expect(cats.length).toBeGreaterThan(0);
 		expect(cats).toContain("grammar");
 	});
+
+	it("uses id tie-break and clamps out-of-range pages", () => {
+		const repo = new MemoryCatalogRepository([
+			{
+				ref: { libraryKind: "palette", id: "b" },
+				name: "Same",
+				categoryId: "vocab",
+				updatedAt: 1,
+				favorite: false,
+				lastOpenedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette", id: "a" },
+				name: "Same",
+				categoryId: "vocab",
+				updatedAt: 1,
+				favorite: false,
+				lastOpenedAt: null,
+			},
+		]);
+		const page = repo.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 10,
+		});
+		expect(page.items.map((item) => item.ref.id)).toEqual(["a", "b"]);
+		const far = repo.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 99,
+			pageSize: 10,
+		});
+		expect(far.status).toBe("out-of-range");
+		expect(far.pageIndex).toBe(0);
+		const empty = repo.query({
+			libraryKind: "palette",
+			queryText: "zzz-no-match",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 10,
+		});
+		expect(empty.status).toBe("empty");
+		expect(empty.items).toEqual([]);
+	});
 });

@@ -25,9 +25,15 @@ export interface CatalogQuery {
 	readonly recentsOnly?: boolean;
 }
 
+export type CatalogPageStatus = "ok" | "empty" | "out-of-range";
+
 export interface CatalogPage {
 	readonly query: CatalogQuery;
 	readonly items: readonly CatalogItem[];
 	readonly totalCount: number;
 	readonly queryRevision: number;
+	readonly status: CatalogPageStatus;
+	/** Effective page index after clamping. */
+	readonly pageIndex: number;
+	readonly pageCount: number;
 }

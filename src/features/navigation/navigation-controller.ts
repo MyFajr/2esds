@@ -122,7 +122,12 @@ export class NavigationController {
 
 	setSortKey(sortKey: CatalogSortKey): void {
 		if (sortKey === this.state.sortKey) return;
-		this.state = { ...this.state, sortKey, renderGeneration: this.state.renderGeneration + 1 };
+		this.state = {
+			...this.state,
+			sortKey,
+			pageIndex: 0,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
 		this.emit();
 	}
 

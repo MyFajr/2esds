@@ -19,26 +19,43 @@ export class MemoryCatalogRepository {
 			list = list.filter((item) => item.favorite);
 		}
 		if (input.recentsOnly) {
-			list = list
-				.filter((item) => item.lastOpenedAt !== null)
-				.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+			list = list.filter((item) => item.lastOpenedAt !== null);
 		}
 		if (normalized) {
 			list = list.filter((item) => item.name.toLowerCase().includes(normalized));
 		}
-		if (!input.recentsOnly) {
-			list = [...list].sort((a, b) => {
-				if (input.sortKey === "updatedAt") return b.updatedAt - a.updatedAt;
-				return a.name.localeCompare(b.name);
-			});
-		}
-		const start = input.pageIndex * input.pageSize;
-		const pageItems = list.slice(start, start + input.pageSize);
+		list = [...list].sort((a, b) => {
+			if (input.recentsOnly) {
+				const byRecent = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0);
+				if (byRecent !== 0) return byRecent;
+			} else if (input.sortKey === "updatedAt") {
+				const byUpdated = b.updatedAt - a.updatedAt;
+				if (byUpdated !== 0) return byUpdated;
+			} else {
+				const byName = a.name.localeCompare(b.name);
+				if (byName !== 0) return byName;
+			}
+			// Stable tie-break: id within library kind.
+			return a.ref.id.localeCompare(b.ref.id);
+		});
+		const totalCount = list.length;
+		const pageSize = Math.max(1, input.pageSize);
+		const pageCount = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
+		const maxIndex = Math.max(0, pageCount - 1);
+		const pageIndex = Math.min(Math.max(0, input.pageIndex), maxIndex);
+		const start = pageIndex * pageSize;
+		const pageItems = list.slice(start, start + pageSize);
+		let status: CatalogPage["status"] = "ok";
+		if (totalCount === 0) status = "empty";
+		else if (input.pageIndex > maxIndex) status = "out-of-range";
 		return {
 			query: input,
 			items: pageItems,
-			totalCount: list.length,
+			totalCount,
 			queryRevision: this.revision,
+			status,
+			pageIndex,
+			pageCount,
 		};
 	}
 

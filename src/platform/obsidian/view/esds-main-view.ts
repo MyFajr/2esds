@@ -221,9 +221,17 @@ export class EsdsMainView extends ItemView {
 		parent.appendChild(
 			createCard(document, {
 				title: kind === "palette" ? "Palette Library" : "Background Library",
-				description: `${page.totalCount} items · rev ${page.queryRevision} · ${state.layout}/${state.density} · sort=${state.sortKey}`,
+				description: `${page.totalCount} items · page ${page.pageIndex + 1}/${Math.max(page.pageCount, 1)} · ${page.status} · ${state.layout}/${state.density} · sort=${state.sortKey}`,
 			}),
 		);
+		if (page.status === "empty") {
+			parent.appendChild(
+				createInlineMessage(document, {
+					message: "No items match this query.",
+					tone: "neutral",
+				}),
+			);
+		}
 		parent.appendChild(
 			createButton(document, this, {
 				label: "Select all in query",
