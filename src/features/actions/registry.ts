@@ -1,49 +1,38 @@
-import type { ActionDefinition, ActionId } from "./types";
+import {
+	ACTION_RECORDS,
+	type ActionId,
+	type ActionRecord,
+	resolveActionId,
+} from "./canonical-registry";
+import type { ActionAvailability, ActionContext } from "./types";
 
-const ACTIONS: readonly ActionDefinition[] = [
-	{ id: "esds.open_home", title: "Open 2ESDS Home", capability: () => true },
-	{
-		id: "esds.open_palette_library",
-		title: "Open Palette Library",
-		capability: () => true,
-	},
-	{
-		id: "esds.open_background_library",
-		title: "Open Background Library",
-		capability: () => true,
-	},
-	{
-		id: "esds.open_palette_editor",
-		title: "Open Palette Editor",
-		capability: () => true,
-	},
-	{
-		id: "esds.open_background_editor",
-		title: "Open Background Editor",
-		capability: () => true,
-	},
-	{
-		id: "esds.apply_preview",
-		title: "Apply Preview",
-		capability: (ctx) => ctx.canApplyPreview,
-	},
-	{
-		id: "esds.clear_selection",
-		title: "Clear Selection",
-		capability: (ctx) => ctx.hasPaletteSelection || ctx.hasBackgroundSelection,
-	},
-	{
-		id: "esds.select_all_query",
-		title: "Select All in Query",
-		capability: () => true,
-	},
-	{ id: "esds.navigate_back", title: "Back", capability: () => true },
-];
-
-export function listActions(): readonly ActionDefinition[] {
-	return ACTIONS;
+export function listActionRecords(): readonly ActionRecord[] {
+	return ACTION_RECORDS;
 }
 
-export function getAction(id: ActionId): ActionDefinition | undefined {
-	return ACTIONS.find((action) => action.id === id);
+export function getActionRecord(id: string): ActionRecord | null {
+	const canonical = resolveActionId(id);
+	if (!canonical) return null;
+	return ACTION_RECORDS.find((record) => record.id === canonical) ?? null;
 }
+
+export function availabilityFor(
+	id: string,
+	ctx: ActionContext,
+	handlerRegistered: boolean,
+): ActionAvailability {
+	const record = getActionRecord(id);
+	if (!record) return "hidden";
+	if (record.minStage > ctx.stageCeiling) return "hidden";
+	if (!handlerRegistered) return "disabled";
+	if (id === "action.palette.apply" || id === "action.background.apply") {
+		return ctx.canApplyPreview ? "enabled" : "disabled";
+	}
+	if (id === "action.selection.clear") {
+		return ctx.hasPaletteSelection || ctx.hasBackgroundSelection ? "enabled" : "disabled";
+	}
+	return "enabled";
+}
+
+export { resolveActionId };
+export type { ActionId, ActionRecord };

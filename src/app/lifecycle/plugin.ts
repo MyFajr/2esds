@@ -109,6 +109,7 @@ export class ESDSPlugin extends Plugin {
 			canApplyPreview: Boolean(
 				this.editors?.getDraft() && (this.editors?.getDraft()?.errors.length ?? 1) === 0,
 			),
+			stageCeiling: 6,
 		};
 	}
 

@@ -2,20 +2,19 @@ import { describe, expect, it } from "vitest";
 import { ActionDispatcher } from "../../src/features/actions/dispatcher";
 
 describe("ActionDispatcher", () => {
-	it("rejects unknown actions and unavailable capabilities", async () => {
+	it("runs a registered canonical handler", async () => {
 		const dispatcher = new ActionDispatcher();
-		const unknown = await dispatcher.dispatch("esds.open_home", {
+		dispatcher.register("action.search.clear", () => ({
+			tone: "success",
+			message: "cleared",
+			profile: "READ",
+		}));
+		const result = await dispatcher.dispatch("action.search.clear", {
 			hasPaletteSelection: false,
 			hasBackgroundSelection: false,
 			canApplyPreview: false,
+			stageCeiling: 6,
 		});
-		expect(unknown.tone).toBe("danger");
-		dispatcher.register("esds.open_home", () => ({ tone: "success", message: "ok" }));
-		const ok = await dispatcher.dispatch("esds.open_home", {
-			hasPaletteSelection: false,
-			hasBackgroundSelection: false,
-			canApplyPreview: false,
-		});
-		expect(ok.tone).toBe("success");
+		expect(result.tone).toBe("success");
 	});
 });

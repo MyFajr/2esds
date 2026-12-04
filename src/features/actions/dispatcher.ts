@@ -1,4 +1,4 @@
-import { getAction } from "./registry";
+import { getActionRecord, resolveActionId } from "./registry";
 import type { ActionContext, ActionFeedback, ActionId } from "./types";
 
 export type ActionHandler = (
@@ -7,28 +7,58 @@ export type ActionHandler = (
 ) => ActionFeedback | void | Promise<ActionFeedback | void>;
 
 /**
- * Single dispatcher for stable Action IDs (G-09: one handler path per ID).
+ * Single dispatcher: alias resolve → record → capability → one handler (G-09).
  */
 export class ActionDispatcher {
 	private readonly handlers = new Map<ActionId, ActionHandler>();
 
 	register(id: ActionId, handler: ActionHandler): void {
-		this.handlers.set(id, handler);
+		const canonical = resolveActionId(id);
+		if (!canonical) {
+			throw new Error(`Cannot register non-canonical action id: ${id}`);
+		}
+		if (this.handlers.has(canonical)) {
+			throw new Error(`Duplicate handler registration for ${canonical}`);
+		}
+		this.handlers.set(canonical, handler);
 	}
 
-	async dispatch(id: ActionId, ctx: ActionContext): Promise<ActionFeedback> {
-		const def = getAction(id);
-		if (!def) {
+	hasHandler(id: string): boolean {
+		const canonical = resolveActionId(id);
+		return canonical ? this.handlers.has(canonical) : false;
+	}
+
+	async dispatch(id: string, ctx: ActionContext): Promise<ActionFeedback> {
+		const canonical = resolveActionId(id);
+		if (!canonical) {
 			return { tone: "danger", message: `Unknown action: ${id}`, urgent: true };
 		}
-		if (!def.capability(ctx)) {
-			return { tone: "warning", message: `Action unavailable: ${def.title}` };
+		const record = getActionRecord(canonical);
+		if (!record) {
+			return { tone: "danger", message: `Missing record for ${canonical}`, urgent: true };
 		}
-		const handler = this.handlers.get(id);
+		if (record.minStage > ctx.stageCeiling) {
+			return {
+				tone: "warning",
+				message: `Hidden until Stage ${record.minStage}: ${canonical}`,
+				profile: record.feedbackProfile,
+			};
+		}
+		const handler = this.handlers.get(canonical);
 		if (!handler) {
-			return { tone: "danger", message: `No handler for ${id}`, urgent: true };
+			return {
+				tone: "warning",
+				message: `No handler registered for ${canonical}`,
+				profile: record.feedbackProfile,
+			};
 		}
-		const result = await handler(id, ctx);
-		return result ?? { tone: "success", message: def.title };
+		const result = await handler(canonical, ctx);
+		return (
+			result ?? {
+				tone: "success",
+				message: canonical,
+				profile: record.feedbackProfile,
+			}
+		);
 	}
 }

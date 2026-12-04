@@ -109,7 +109,12 @@ export class EsdsMainView extends ItemView {
 				label: "Back",
 				accessibleName: "Navigate back",
 				onActivate: () => {
-					void this.run("esds.navigate_back");
+					const ok = this.services.navigation.goBack();
+					this.feedback = {
+						tone: ok ? "neutral" : "warning",
+						message: ok ? "Back" : "No return destination",
+					};
+					this.render();
 				},
 			}),
 		);
@@ -117,7 +122,8 @@ export class EsdsMainView extends ItemView {
 			createButton(document, this, {
 				label: "Home",
 				onActivate: () => {
-					void this.run("esds.open_home");
+					this.services.navigation.navigate("library-home", { libraryKind: null });
+					this.render();
 				},
 			}),
 		);
@@ -136,7 +142,7 @@ export class EsdsMainView extends ItemView {
 			createButton(document, this, {
 				label: "Palette Library",
 				onActivate: () => {
-					void this.run("esds.open_palette_library");
+					void this.run("action.library.open.palette");
 				},
 			}),
 		);
@@ -144,7 +150,7 @@ export class EsdsMainView extends ItemView {
 			createButton(document, this, {
 				label: "Background Library",
 				onActivate: () => {
-					void this.run("esds.open_background_library");
+					void this.run("action.library.open.background");
 				},
 			}),
 		);
@@ -179,7 +185,7 @@ export class EsdsMainView extends ItemView {
 			createButton(document, this, {
 				label: "Select all in query",
 				onActivate: () => {
-					void this.run("esds.select_all_query");
+					void this.run("action.selection.select-all-results");
 				},
 			}),
 		);
@@ -187,7 +193,7 @@ export class EsdsMainView extends ItemView {
 			createButton(document, this, {
 				label: "Clear selection",
 				onActivate: () => {
-					void this.run("esds.clear_selection");
+					void this.run("action.selection.clear");
 				},
 			}),
 		);
@@ -196,9 +202,7 @@ export class EsdsMainView extends ItemView {
 				label: kind === "palette" ? "New Palette" : "New Background",
 				onActivate: () => {
 					void this.run(
-						kind === "palette"
-							? "esds.open_palette_editor"
-							: "esds.open_background_editor",
+						kind === "palette" ? "action.object.create" : "action.object.create",
 					);
 				},
 			}),
@@ -257,7 +261,9 @@ export class EsdsMainView extends ItemView {
 				label: "Preview apply (session)",
 				disabled: draft.errors.length > 0,
 				onActivate: () => {
-					void this.run("esds.apply_preview");
+					void this.run(
+						kind === "palette" ? "action.palette.apply" : "action.background.apply",
+					);
 				},
 			}),
 		);
