@@ -21,4 +21,18 @@ describe("SelectionModel", () => {
 		expect(model.count()).toBe(3);
 		expect(model.getSnapshot()?.mode).toBe("query-all");
 	});
+
+	it("can be rebuilt from inverted id lists", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"a",
+			"b",
+		]);
+		expect(model.count()).toBe(2);
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"c",
+		]);
+		expect(model.count()).toBe(1);
+		expect(model.isSelected({ libraryKind: "palette", id: "c" })).toBe(true);
+	});
 });

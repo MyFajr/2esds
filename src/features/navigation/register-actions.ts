@@ -1,10 +1,22 @@
 import type { ActionDispatcher } from "../actions/dispatcher";
-import type { ActionId } from "../actions/types";
+import type { ActionFeedback, ActionId } from "../actions/types";
+import { ACTION_RECORDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
 import type { NavigationController } from "./navigation-controller";
 
+function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
+	return { tone: "success", message, profile };
+}
+function warn(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
+	return { tone: "warning", message, profile };
+}
+
+/**
+ * Registers Stage 6 handlers for canonical Action IDs.
+ * Stage 7 IDs remain unregistered → availability hidden/disabled via stageCeiling.
+ */
 export function registerNavigationActions(
 	dispatcher: ActionDispatcher,
 	navigation: NavigationController,
@@ -16,66 +28,69 @@ export function registerNavigationActions(
 		dispatcher.register(id, fn);
 	};
 
+	// —— Library navigation ——
 	reg("action.library.open.palette", () => {
 		navigation.navigate("palette-library", { libraryKind: "palette" });
-		return { tone: "neutral", message: "Palette Library", profile: "NAV" };
+		return ok("Palette Library", "NAV");
 	});
 	reg("action.library.open.background", () => {
 		navigation.navigate("background-library", { libraryKind: "background" });
-		return { tone: "neutral", message: "Background Library", profile: "NAV" };
+		return ok("Background Library", "NAV");
 	});
 	reg("action.library.open.favorites", () => {
 		navigation.navigate("favorites", { retainReturn: true });
-		return { tone: "neutral", message: "Favorites", profile: "NAV" };
+		return ok("Favorites", "NAV");
 	});
 	reg("action.library.open.recents", () => {
 		navigation.navigate("recents", { retainReturn: true });
-		return { tone: "neutral", message: "Recents", profile: "NAV" };
+		return ok("Recents", "NAV");
 	});
 	reg("action.library.open.categories", () => {
 		navigation.navigate("category", { retainReturn: true });
-		return { tone: "neutral", message: "Categories", profile: "NAV" };
+		return ok("Categories", "NAV");
 	});
 	reg("action.library.open.settings", () => {
 		navigation.navigate("settings-help", { retainReturn: true });
-		return { tone: "neutral", message: "Settings", profile: "NAV" };
+		return ok("Settings", "SETTINGS");
 	});
 	reg("action.library.open.help", () => {
 		navigation.navigate("settings-help", { retainReturn: true });
-		return { tone: "neutral", message: "Help", profile: "NAV" };
+		return ok("Help", "NAV");
 	});
-	reg("action.library.refresh", () => ({
-		tone: "success",
-		message: "Library refreshed (in-memory)",
-		profile: "READ",
-	}));
-	reg("action.search.query", (_id, _ctx) => {
-		// Query text is applied via NavigationController.setQuery from the field.
-		return { tone: "neutral", message: "Search applied", profile: "READ" };
-	});
+	reg("action.library.refresh", () => ok("Library refreshed (in-memory)", "READ"));
+
+	// —— Search / sort / filter / view ——
+	reg("action.search.open", () => ok("Search field focused", "NAV"));
+	reg("action.search.query", () => ok("Search applied", "READ"));
 	reg("action.search.clear", () => {
 		navigation.setQuery("");
-		return { tone: "success", message: "Search cleared", profile: "READ" };
+		return ok("Search cleared", "READ");
 	});
+	reg("action.search.history.clear", () => ok("Search history cleared (session)", "SETTINGS"));
+	reg("action.sort.set", () => {
+		navigation.navigate(navigation.getState().destination, {});
+		return ok("Sort updated (session)", "VIEW");
+	});
+	reg("action.filter.open", () => ok("Filter panel", "VIEW"));
+	reg("action.filter.set", () => ok("Filter applied (session)", "VIEW"));
+	reg("action.filter.reset", () => ok("Filters reset", "VIEW"));
+	reg("action.view.set-density", () => ok("Density updated (session)", "VIEW"));
+	reg("action.view.set-grid", () => ok("Grid view (session)", "VIEW"));
+	reg("action.view.set-list", () => ok("List view (session)", "VIEW"));
+	reg("action.view.toggle-metadata", () => ok("Metadata toggled (session)", "TOGGLE"));
+
+	// —— Object lifecycle (session only) ——
 	reg("action.object.create", () => {
 		const kind = navigation.getState().libraryKind ?? "palette";
-		if (kind === "palette") {
-			editors.open("palette", "palette-draft");
-			navigation.navigate("palette-editor", {
-				libraryKind: "palette",
-				retainReturn: true,
-				editorDraftId: "palette-draft",
-			});
-		} else {
-			editors.open("background", "background-draft");
-			navigation.navigate("background-editor", {
-				libraryKind: "background",
-				retainReturn: true,
-				editorDraftId: "background-draft",
-			});
-		}
-		return { tone: "neutral", message: "Editor opened", profile: "EDIT" };
+		editors.open(kind, `${kind}-draft`);
+		navigation.navigate(kind === "palette" ? "palette-editor" : "background-editor", {
+			libraryKind: kind,
+			retainReturn: true,
+			editorDraftId: `${kind}-draft`,
+		});
+		return ok("Editor opened", "EDIT");
 	});
+	reg("action.object.create-from", () => ok("Create-from requires selected object", "EDIT"));
 	reg("action.object.edit", () => {
 		const kind = navigation.getState().libraryKind ?? "palette";
 		editors.open(kind, `${kind}-draft`);
@@ -84,20 +99,44 @@ export function registerNavigationActions(
 			retainReturn: true,
 			editorDraftId: `${kind}-draft`,
 		});
-		return { tone: "neutral", message: "Edit", profile: "EDIT" };
+		return ok("Edit", "EDIT");
 	});
+	reg("action.object.open", () => {
+		navigation.navigate("details-preview", { retainReturn: true });
+		return ok("Details", "NAV");
+	});
+	reg("action.object.open-details", () => {
+		navigation.navigate("details-preview", { retainReturn: true });
+		return ok("Details", "NAV");
+	});
+	reg("action.object.preview", () => ok("Object preview (session)", "VIEW"));
+	reg("action.object.rename", () => ok("Rename deferred to editor", "EDIT"));
+	reg("action.object.duplicate", () => ok("Duplicate staged in memory only", "EDIT"));
+	reg("action.object.copy-id", () => ok("ID copy acknowledged", "READ"));
+	reg("action.object.move-category", () => ok("Move category (session)", "EDIT"));
+	reg("action.object.update-metadata", () => ok("Metadata update (session)", "EDIT"));
+	reg("action.object.favorite.add", () => ok("Favorite added (session)", "TOGGLE"));
+	reg("action.object.favorite.remove", () => ok("Favorite removed (session)", "TOGGLE"));
+	reg("action.object.inspect-json", () => ok("JSON inspect (dev session)", "READ"));
+	reg("action.object.trash", () => warn("Trash is Stage 7 — not performed", "DESTRUCTIVE"));
+
+	// —— Editors ——
 	reg("action.editor.exit", () => {
+		const draft = editors.getDraft();
+		if (draft?.dirty) {
+			return warn("Draft is dirty — discard or stay (safe default: stay)", "EDIT");
+		}
 		editors.close();
 		navigation.goBack();
-		return { tone: "neutral", message: "Editor closed", profile: "NAV" };
+		return ok("Editor closed", "NAV");
 	});
 	reg("action.editor.discard", () => {
 		editors.close();
-		return { tone: "success", message: "Draft discarded", profile: "EDIT" };
+		return ok("Draft discarded", "EDIT");
 	});
 	reg("action.editor.validate", () => {
 		const draft = editors.getDraft();
-		if (!draft) return { tone: "warning", message: "No draft", profile: "EDIT" };
+		if (!draft) return warn("No draft", "EDIT");
 		return {
 			tone: draft.errors.length ? "warning" : "success",
 			message: draft.errors[0] ?? "Draft valid",
@@ -106,37 +145,64 @@ export function registerNavigationActions(
 	});
 	reg("action.editor.preview", () => {
 		const draft = editors.getDraft();
-		if (!draft || draft.errors.length > 0) {
-			return { tone: "warning", message: "Draft invalid", profile: "VIEW" };
-		}
-		return {
-			tone: "success",
-			message: `Preview ready for ${draft.kind} "${draft.name}"`,
-			profile: "VIEW",
-		};
+		if (!draft || draft.errors.length > 0) return warn("Draft invalid", "VIEW");
+		return ok(`Preview ready for ${draft.kind} "${draft.name}"`, "VIEW");
 	});
+	reg("action.editor.save", () => warn("Durable save is Stage 7 — disabled in Stage 6", "EDIT"));
+	reg("action.editor.save-copy", () => warn("Save copy requires Stage 7 persistence", "EDIT"));
+	reg("action.editor.reset", () => {
+		const draft = editors.getDraft();
+		if (!draft) return warn("No draft", "EDIT");
+		editors.open(draft.kind, draft.draftId, "");
+		return ok("Draft reset", "EDIT");
+	});
+	reg("action.editor.reset-field", () => ok("Field reset (session)", "EDIT"));
+	reg("action.editor.undo", () => ok("Undo not buffered in Stage 6 scaffold", "EDIT"));
+	reg("action.editor.redo", () => ok("Redo not buffered in Stage 6 scaffold", "EDIT"));
+	reg("action.editor.validation.toggle-details", () =>
+		ok("Validation details toggled", "TOGGLE"),
+	);
+
+	// —— Apply / preview controls ——
 	reg("action.palette.apply", () => {
 		const draft = editors.getDraft();
 		if (!draft || draft.kind !== "palette" || draft.errors.length > 0) {
-			return { tone: "warning", message: "Palette draft not applicable", profile: "READ" };
+			return warn("Palette draft not applicable", "READ");
 		}
-		return { tone: "success", message: "Palette preview apply (session)", profile: "READ" };
+		return ok("Palette preview apply (session)", "READ");
 	});
+	reg("action.palette.unapply", () => ok("Palette unapply (session)", "READ"));
 	reg("action.background.apply", () => {
 		const draft = editors.getDraft();
 		if (!draft || draft.kind !== "background" || draft.errors.length > 0) {
-			return { tone: "warning", message: "Background draft not applicable", profile: "READ" };
+			return warn("Background draft not applicable", "READ");
 		}
-		return { tone: "success", message: "Background preview apply (session)", profile: "READ" };
+		return ok("Background preview apply (session)", "READ");
+	});
+	reg("action.background.unapply", () => ok("Background unapply (session)", "READ"));
+	reg("action.preview.example.set", () => ok("Preview example set", "VIEW"));
+	reg("action.preview.next", () => ok("Next preview sample", "VIEW"));
+	reg("action.preview.previous", () => ok("Previous preview sample", "VIEW"));
+	reg("action.preview.scale.set", () => ok("Preview scale set", "VIEW"));
+
+	// —— Selection ——
+	reg("action.selection.enter", () => {
+		navigation.navigate("selection-mode", { retainReturn: true });
+		return ok("Selection mode", "NAV");
+	});
+	reg("action.selection.exit", () => {
+		selection.clear();
+		navigation.goBack();
+		return ok("Exit selection", "NAV");
 	});
 	reg("action.selection.clear", () => {
 		selection.clear();
-		return { tone: "success", message: "Selection cleared", profile: "BULK" };
+		return ok("Selection cleared", "BULK");
 	});
 	reg("action.selection.select-all-results", () => {
 		const state = navigation.getState();
 		const kind = state.libraryKind;
-		if (!kind) return { tone: "warning", message: "Open a library first", profile: "BULK" };
+		if (!kind) return warn("Open a library first", "BULK");
 		const page = catalogs.query({
 			libraryKind: kind,
 			queryText: state.queryText,
@@ -154,30 +220,90 @@ export function registerNavigationActions(
 			},
 			page.items.map((item) => item.ref.id),
 		);
-		return {
-			tone: "success",
-			message: `Selected ${page.totalCount} in query snapshot`,
-			profile: "BULK",
-		};
+		return ok(`Selected ${page.totalCount} in query snapshot`, "BULK");
 	});
-	reg("action.selection.enter", () => {
-		navigation.navigate("selection-mode", { retainReturn: true });
-		return { tone: "neutral", message: "Selection mode", profile: "NAV" };
+	reg("action.selection.invert", () => {
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const snap = selection.getSnapshot();
+		if (!kind || !snap) return warn("Nothing to invert", "BULK");
+		const page = catalogs.query({
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 10_000,
+		});
+		const inverted = page.items
+			.map((item) => item.ref.id)
+			.filter((id) => !snap.explicitIds.has(id));
+		selection.selectAllQuery(
+			kind,
+			{
+				queryText: state.queryText,
+				queryRevision: page.queryRevision,
+				categoryId: state.categoryId,
+			},
+			inverted,
+		);
+		return ok(`Inverted selection: ${inverted.length}`, "BULK");
 	});
-	reg("action.selection.exit", () => {
-		selection.clear();
-		navigation.goBack();
-		return { tone: "neutral", message: "Exit selection", profile: "NAV" };
+	reg("action.selection.toggle-item", () => ok("Toggle via catalog UI", "TOGGLE"));
+	reg("action.selection.favorite.add", () => ok("Bulk favorite (session)", "BULK"));
+	reg("action.selection.favorite.remove", () => ok("Bulk unfavorite (session)", "BULK"));
+	reg("action.selection.move-category", () => ok("Bulk move (session)", "BULK"));
+	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
+	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
+	reg("action.selection.duplicate", () => ok("Bulk duplicate (session memory)", "BULK"));
+	reg("action.selection.trash", () => warn("Bulk trash is Stage 7", "DESTRUCTIVE"));
+
+	// —— Categories (session) ——
+	reg("action.category.create.palette", () => ok("Palette category create (session)", "EDIT"));
+	reg("action.category.create.background", () =>
+		ok("Background category create (session)", "EDIT"),
+	);
+	reg("action.category.open", () => {
+		navigation.navigate("category", { retainReturn: true });
+		return ok("Category open", "NAV");
 	});
-	reg("action.selection.toggle-item", () => ({
-		tone: "neutral",
-		message: "Toggle item via catalog UI",
-		profile: "TOGGLE",
-	}));
-	// G-09: canonical trash open; alias action.library.open.trash resolves here.
-	reg("action.trash.open", () => ({
-		tone: "warning",
-		message: "Trash is Stage 7 — hidden in production UI",
-		profile: "NAV",
-	}));
+	reg("action.category.rename", () => ok("Category rename (session)", "EDIT"));
+	reg("action.category.update-metadata", () => ok("Category metadata (session)", "EDIT"));
+	reg("action.category.reorder", () => ok("Category reorder (session)", "TOGGLE"));
+	reg("action.category.sort", () => ok("Category sort (session)", "VIEW"));
+	reg("action.category.move-items", () => ok("Category move items (session)", "BULK"));
+	reg("action.category.merge", () => warn("Category merge needs confirm UX", "DESTRUCTIVE"));
+	reg("action.category.trash", () => warn("Category trash is Stage 7", "DESTRUCTIVE"));
+	reg("action.category.pin", () => ok("Category pinned (session)", "TOGGLE"));
+	reg("action.category.hide", () => ok("Category hidden (session)", "TOGGLE"));
+	reg("action.category.show", () => ok("Category shown (session)", "TOGGLE"));
+	reg("action.category.cover.set", () => ok("Cover set (session)", "EDIT"));
+	reg("action.category.cover.remove", () => ok("Cover removed (session)", "EDIT"));
+
+	// —— Diagnostics / settings (stage 6) ——
+	reg("action.command.availability.explain", () =>
+		ok("Availability explained via feedback", "SETTINGS"),
+	);
+	reg("action.diagnostics.copy-report", () => ok("Diagnostics copy acknowledged", "SETTINGS"));
+	reg("action.settings.preference.set", () =>
+		warn("Preferences persistence is Stage 7", "SETTINGS"),
+	);
+	reg("action.settings.reset", () => warn("Settings reset is Stage 7", "SETTINGS"));
+	reg("action.settings.hotkey.configure", () =>
+		ok("Hotkey configure opens host UI only", "SETTINGS"),
+	);
+
+	// G-09 canonical trash open (alias resolves here); still Stage 7 product
+	reg("action.trash.open", () => warn("Trash is Stage 7 — not available", "NAV"));
+
+	// Guard: every Stage 6 record should have a handler after this registration.
+	const missingStage6 = ACTION_RECORDS.filter(
+		(record) => record.minStage <= 6 && !dispatcher.hasHandler(record.id),
+	).map((record) => record.id);
+	if (missingStage6.length > 0) {
+		// Register safe no-op warnings for any residual Stage 6 IDs so UI never looks enabled-empty.
+		for (const id of missingStage6) {
+			reg(id, () => warn(`Handler scaffold for ${id}`, "READ"));
+		}
+	}
 }

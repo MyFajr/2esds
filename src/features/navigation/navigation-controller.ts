@@ -59,6 +59,20 @@ export class NavigationController {
 		this.emit();
 	}
 
+	/**
+	 * Back/Close from editor: stay is the safe default when draftDirty is true.
+	 * Caller supplies draftDirty from EditorSession.
+	 */
+	requestExitEditor(draftDirty: boolean, force = false): "stayed" | "left" {
+		if (draftDirty && !force) return "stayed";
+		this.state = {
+			...this.state,
+			editorDraftId: null,
+		};
+		const left = this.goBack();
+		return left ? "left" : "stayed";
+	}
+
 	goBack(): boolean {
 		const ret = this.state.returnDestination;
 		if (!ret) return false;

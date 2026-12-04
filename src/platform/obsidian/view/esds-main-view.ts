@@ -109,6 +109,24 @@ export class EsdsMainView extends ItemView {
 				label: "Back",
 				accessibleName: "Navigate back",
 				onActivate: () => {
+					const draft = this.services.editors.getDraft();
+					const dirty = Boolean(draft?.dirty);
+					if (
+						(state.destination === "palette-editor" ||
+							state.destination === "background-editor") &&
+						dirty
+					) {
+						const outcome = this.services.navigation.requestExitEditor(true);
+						this.feedback = {
+							tone: "warning",
+							message:
+								outcome === "stayed"
+									? "Draft is dirty — stay (safe default). Discard to leave."
+									: "Left editor",
+						};
+						this.render();
+						return;
+					}
 					const ok = this.services.navigation.goBack();
 					this.feedback = {
 						tone: ok ? "neutral" : "warning",

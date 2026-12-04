@@ -27,4 +27,14 @@ describe("NavigationController", () => {
 		expect(nav.goBack()).toBe(true);
 		expect(nav.getState().destination).toBe("palette-library");
 	});
+
+	it("requestExitEditor stays when draft is dirty unless forced", () => {
+		const nav = new NavigationController();
+		nav.navigate("palette-library");
+		nav.navigate("palette-editor", { retainReturn: true, editorDraftId: "d1" });
+		expect(nav.requestExitEditor(true)).toBe("stayed");
+		expect(nav.getState().destination).toBe("palette-editor");
+		expect(nav.requestExitEditor(true, true)).toBe("left");
+		expect(nav.getState().destination).toBe("palette-library");
+	});
 });
