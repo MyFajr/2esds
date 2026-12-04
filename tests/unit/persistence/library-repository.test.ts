@@ -112,3 +112,17 @@ describe("category reorder and rename", () => {
 		expect(repo.listCategoriesOrdered("palette")[0]?.name).toBe("Alpha");
 	});
 });
+
+describe("deleteCategory disposition", () => {
+	it("blocks delete when members exist and reassigns when uncategorized", () => {
+		const repo = new MemoryLibraryRepository();
+		const cat = repo.createCategory({ name: "C", ownerKind: "palette" });
+		const id = cat.value!.id;
+		repo.createPalette({ name: "P", categoryId: id });
+		expect(repo.deleteCategory(id, "block", 1).code).toBe("NOT_EMPTY");
+		const del = repo.deleteCategory(id, "uncategorized", 1);
+		expect(del.ok).toBe(true);
+		expect(del.value?.reassigned).toBe(1);
+		expect(repo.list("palette")[0]?.categoryId).toBeNull();
+	});
+});

@@ -84,6 +84,11 @@ export interface LibraryRepository {
 		targetId: string,
 		previewOnly?: boolean,
 	): OperationOutcome<{ moved: number; preview: boolean }>;
+	deleteCategory(
+		categoryId: string,
+		disposition: "uncategorized" | "block",
+		expectedRevision: number,
+	): OperationOutcome<{ reassigned: number }>;
 	exportSnapshot(): LibrarySnapshot;
 	importSnapshot(
 		snapshot: LibrarySnapshot,
@@ -440,6 +445,50 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			code: "MERGED",
 			message: "Categories merged",
 			value: { moved, preview: false },
+		};
+	}
+
+	deleteCategory(
+		categoryId: string,
+		disposition: "uncategorized" | "block",
+		expectedRevision: number,
+	): OperationOutcome<{ reassigned: number }> {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const members = [...this.records.values()].filter(
+			(record) => record.kind !== "category" && record.categoryId === categoryId,
+		);
+		if (disposition === "block" && members.length > 0) {
+			return {
+				ok: false,
+				code: "NOT_EMPTY",
+				message: "Category has items; choose uncategorized disposition or move first",
+			};
+		}
+		let reassigned = 0;
+		for (const [key, record] of this.records) {
+			if (record.kind === "category") continue;
+			if (record.categoryId === categoryId) {
+				this.records.set(key, {
+					...record,
+					categoryId: null,
+					revision: record.revision + 1,
+					updatedAt: now(),
+				});
+				reassigned += 1;
+			}
+		}
+		this.records.delete(this.key("category", categoryId));
+		return {
+			ok: true,
+			code: "DELETED",
+			message: "Category deleted",
+			value: { reassigned },
 		};
 	}
 
