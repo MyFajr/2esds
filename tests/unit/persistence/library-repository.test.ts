@@ -79,3 +79,22 @@ describe("MemoryLibraryRepository", () => {
 		expect(dup.value!.name).toContain("copy");
 	});
 });
+
+describe("MemoryLibraryRepository category merge", () => {
+	it("previews and merges only within same owner kind", () => {
+		const repo = new MemoryLibraryRepository();
+		const a = repo.createCategory({ name: "A", ownerKind: "palette" });
+		const b = repo.createCategory({ name: "B", ownerKind: "palette" });
+		const bg = repo.createCategory({ name: "BG", ownerKind: "background" });
+		repo.createPalette({ name: "P", categoryId: a.value!.id });
+		const preview = repo.mergeCategories(a.value!.id, b.value!.id, true);
+		expect(preview.ok && preview.value?.preview).toBe(true);
+		expect(preview.value?.moved).toBe(1);
+		expect(repo.mergeCategories(a.value!.id, bg.value!.id).ok).toBe(false);
+		const merged = repo.mergeCategories(a.value!.id, b.value!.id, false);
+		expect(merged.ok).toBe(true);
+		expect(repo.get("category", a.value!.id)).toBeNull();
+		const pal = repo.list("palette")[0];
+		expect(pal?.categoryId).toBe(b.value!.id);
+	});
+});

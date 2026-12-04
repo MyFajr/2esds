@@ -68,6 +68,11 @@ export interface LibraryRepository {
 	recordRecent(event: Omit<RecentEvent, "id" | "at"> & { at?: number }): void;
 	listRecents(kind?: "palette" | "background"): readonly RecentEvent[];
 	clearRecents(): void;
+	mergeCategories(
+		sourceId: string,
+		targetId: string,
+		previewOnly?: boolean,
+	): OperationOutcome<{ moved: number; preview: boolean }>;
 	exportSnapshot(): LibrarySnapshot;
 	importSnapshot(
 		snapshot: LibrarySnapshot,
@@ -320,6 +325,56 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
 	clearRecents(): void {
 		this.recents = [];
+	}
+
+	mergeCategories(
+		sourceId: string,
+		targetId: string,
+		previewOnly = false,
+	): OperationOutcome<{ moved: number; preview: boolean }> {
+		const source = this.get("category", sourceId);
+		const target = this.get("category", targetId);
+		if (!source || source.kind !== "category" || !target || target.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (source.ownerKind !== target.ownerKind) {
+			return {
+				ok: false,
+				code: "KIND_MISMATCH",
+				message: "Cannot merge across Palette/Background",
+			};
+		}
+		let moved = 0;
+		for (const record of this.records.values()) {
+			if (record.kind === "category") continue;
+			if (record.categoryId === sourceId) moved += 1;
+		}
+		if (previewOnly) {
+			return {
+				ok: true,
+				code: "PREVIEW",
+				message: "Merge preview",
+				value: { moved, preview: true },
+			};
+		}
+		for (const [key, record] of this.records) {
+			if (record.kind === "category") continue;
+			if (record.categoryId === sourceId) {
+				this.records.set(key, {
+					...record,
+					categoryId: targetId,
+					revision: record.revision + 1,
+					updatedAt: now(),
+				});
+			}
+		}
+		this.records.delete(this.key("category", sourceId));
+		return {
+			ok: true,
+			code: "MERGED",
+			message: "Categories merged",
+			value: { moved, preview: false },
+		};
 	}
 
 	exportSnapshot(): LibrarySnapshot {
