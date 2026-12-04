@@ -126,3 +126,15 @@ describe("deleteCategory disposition", () => {
 		expect(repo.list("palette")[0]?.categoryId).toBeNull();
 	});
 });
+
+describe("moveToCategory", () => {
+	it("moves only within matching owner kind", () => {
+		const repo = new MemoryLibraryRepository();
+		const cat = repo.createCategory({ name: "C", ownerKind: "palette" });
+		const bgCat = repo.createCategory({ name: "B", ownerKind: "background" });
+		const pal = repo.createPalette({ name: "P" });
+		const id = pal.value!.id;
+		expect(repo.moveToCategory("palette", id, cat.value!.id, 1).ok).toBe(true);
+		expect(repo.moveToCategory("palette", id, bgCat.value!.id, 2).code).toBe("KIND_MISMATCH");
+	});
+});

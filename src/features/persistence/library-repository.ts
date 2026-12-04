@@ -89,6 +89,12 @@ export interface LibraryRepository {
 		disposition: "uncategorized" | "block",
 		expectedRevision: number,
 	): OperationOutcome<{ reassigned: number }>;
+	moveToCategory(
+		kind: "palette" | "background",
+		id: string,
+		categoryId: string | null,
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord>;
 	exportSnapshot(): LibrarySnapshot;
 	importSnapshot(
 		snapshot: LibrarySnapshot,
@@ -490,6 +496,38 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			message: "Category deleted",
 			value: { reassigned },
 		};
+	}
+
+	moveToCategory(
+		kind: "palette" | "background",
+		id: string,
+		categoryId: string | null,
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord> {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt !== null) {
+			return { ok: false, code: "NOT_FOUND", message: "Record not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		if (categoryId !== null) {
+			const category = this.get("category", categoryId);
+			if (!category || category.kind !== "category") {
+				return { ok: false, code: "CATEGORY_NOT_FOUND", message: "Category not found" };
+			}
+			if (category.ownerKind !== kind) {
+				return { ok: false, code: "KIND_MISMATCH", message: "Category kind mismatch" };
+			}
+		}
+		const next = {
+			...current,
+			categoryId,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		} as LibraryRecord;
+		this.records.set(this.key(kind, id), next);
+		return { ok: true, code: "MOVED", message: "Moved", value: next };
 	}
 
 	exportSnapshot(): LibrarySnapshot {

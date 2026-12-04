@@ -6,6 +6,8 @@ import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
+import { buildLibraryPackage } from "../persistence/package-format";
+import type { ActivityLog } from "../persistence/activity-log";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -27,6 +29,7 @@ export function registerNavigationActions(
 	editors: EditorSession,
 	library?: LibraryRepository,
 	session?: LibrarySession,
+	activityLog?: ActivityLog,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, fn);
@@ -407,6 +410,28 @@ export function registerNavigationActions(
 		(record) => record.minStage <= 6 && !dispatcher.hasHandler(record.id),
 	).map((record) => record.id);
 	if (missingStage6.length > 0) {
+		reg("action.library.export", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+		const pkg = buildLibraryPackage(library.exportSnapshot().records, library.listRecents());
+		activityLog?.append({
+			actionId: "action.library.export",
+			code: "EXPORTED",
+			message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
+			ok: true,
+		});
+		return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
+	});
+	reg("action.activity-log.filter", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
+		const count = activityLog?.list().length ?? 0;
+		return ok(`Activity log entries: ${count}`, "VIEW");
+	});
+	reg("action.activity-log.clear", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "READ");
+		activityLog?.clear();
+		return ok("Activity log cleared", "READ");
+	});
+
 		// Register safe no-op warnings for any residual Stage 6 IDs so UI never looks enabled-empty.
 		for (const id of missingStage6) {
 			reg(id, () => warn(`Handler scaffold for ${id}`, "READ"));
