@@ -13,6 +13,7 @@ import {
 	createTextInput,
 } from "../../../features/shared-ui/components";
 import { UI_ROOT_CLASS } from "../../../features/shared-ui/tokens";
+import { semanticClassIds } from "../../../core/semantic-classes/ids";
 
 export const ESDS_VIEW_TYPE = "esds-main-view";
 
@@ -316,9 +317,18 @@ export class EsdsMainView extends ItemView {
 		parent.appendChild(
 			createCard(document, {
 				title: kind === "palette" ? "Palette Editor" : "Background Editor",
-				description: `Draft only — status=${draft.status} · dirty=${draft.dirty} · no Stage 7 persistence.`,
+				description: `status=${draft.status} · dirty=${draft.dirty} · issues=${draft.issues.length} · no Stage 7 write`,
 			}),
 		);
+		if (draft.status === "conflict") {
+			parent.appendChild(
+				createInlineMessage(document, {
+					message: "Revision conflict — store advanced past baseRevision (fixture).",
+					tone: "danger",
+					urgent: true,
+				}),
+			);
+		}
 		const nameField = createTextInput(document, this, {
 			id: `esds-editor-name-${kind}`,
 			label: "Name",
@@ -341,10 +351,53 @@ export class EsdsMainView extends ItemView {
 			},
 		});
 		parent.appendChild(notesField.root);
+		if (kind === "palette") {
+			parent.appendChild(
+				createCard(document, {
+					title: "Semantic roles (30)",
+					description: "Approved IDs only — no invent/rename.",
+				}),
+			);
+			for (const role of semanticClassIds) {
+				const roleField = createTextInput(document, this, {
+					id: `esds-role-${role}`,
+					label: role,
+					value: draft.roleColors[role]?.color ?? "",
+					...(draft.fieldErrors[`role.${role}.color`]
+						? { error: draft.fieldErrors[`role.${role}.color`] }
+						: {}),
+					onValueChange: (value) => {
+						this.services.editors.setRoleColor(role, value);
+						this.render();
+					},
+				});
+				parent.appendChild(roleField.root);
+			}
+		} else {
+			const baseField = createTextInput(document, this, {
+				id: "esds-bg-base",
+				label: "Base color",
+				value: draft.baseColor,
+				...(draft.fieldErrors.baseColor ? { error: draft.fieldErrors.baseColor } : {}),
+				onValueChange: (value) => {
+					this.services.editors.updateBaseColor(value);
+					this.render();
+				},
+			});
+			parent.appendChild(baseField.root);
+			parent.appendChild(
+				createCard(document, {
+					title: "Layers",
+					description: draft.layers
+						.map((layer) => `${layer.id}:${layer.effectType}@${layer.opacity}`)
+						.join(" · "),
+				}),
+			);
+		}
 		parent.appendChild(
 			createButton(document, this, {
 				label: "Preview apply (session)",
-				disabled: draft.errors.length > 0,
+				disabled: draft.errors.length > 0 || draft.status === "conflict",
 				onActivate: () => {
 					void this.run(
 						kind === "palette" ? "action.palette.apply" : "action.background.apply",

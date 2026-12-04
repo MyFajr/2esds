@@ -1,6 +1,7 @@
 import type { SemanticClassId } from "../../core/semantic-classes/ids";
 import {
 	createEmptyDraft,
+	detectRevisionConflict,
 	validateBackgroundDraft,
 	validatePaletteDraft,
 	type BackgroundLayerDraft,
@@ -16,13 +17,21 @@ export class EditorSession {
 		return this.draft;
 	}
 
-	open(kind: EditorKind, draftId: string, name = "", notes = ""): EditorDraft {
+	open(
+		kind: EditorKind,
+		draftId: string,
+		name = "",
+		notes = "",
+		options: { baseRevision?: number | null; knownStoreRevision?: number | null } = {},
+	): EditorDraft {
 		const base = createEmptyDraft(kind, draftId);
 		return this.commit({
 			...base,
 			name,
 			notes,
 			dirty: false,
+			baseRevision: options.baseRevision ?? null,
+			knownStoreRevision: options.knownStoreRevision ?? null,
 		});
 	}
 
@@ -59,6 +68,12 @@ export class EditorSession {
 		return this.patch({ layers, dirty: true });
 	}
 
+	/** Simulate store advancing past baseRevision (fixture conflict). */
+	setKnownStoreRevision(knownStoreRevision: number): EditorDraft {
+		if (!this.draft) throw new Error("No editor draft is open.");
+		return this.commit({ ...this.draft, knownStoreRevision });
+	}
+
 	close(): void {
 		this.draft = null;
 	}
@@ -73,25 +88,20 @@ export class EditorSession {
 			next.kind === "palette"
 				? validatePaletteDraft(next.name, next.notes, next.roleColors)
 				: validateBackgroundDraft(next.name, next.notes, next.baseColor, next.layers);
-		const status = validated.errors.length > 0 ? "invalid" : next.dirty ? "dirty" : "valid";
-		// Preserve invalid-but-dirty as dirty for UX status priority when editing.
-		const resolvedStatus =
-			next.dirty && validated.errors.length > 0
-				? "invalid"
-				: next.dirty
-					? "dirty"
-					: validated.errors.length
-						? "invalid"
-						: next.name
-							? "valid"
-							: "pristine";
+		const conflict = detectRevisionConflict(next.baseRevision, next.knownStoreRevision);
+		let resolvedStatus: EditorDraft["status"];
+		if (conflict) resolvedStatus = "conflict";
+		else if (validated.errors.length > 0) resolvedStatus = "invalid";
+		else if (next.dirty) resolvedStatus = "dirty";
+		else if (next.name) resolvedStatus = "valid";
+		else resolvedStatus = "pristine";
 		this.draft = {
 			...next,
 			errors: validated.errors,
 			fieldErrors: validated.fieldErrors,
+			issues: validated.issues,
 			status: resolvedStatus,
 		};
-		void status;
 		return this.draft;
 	}
 }

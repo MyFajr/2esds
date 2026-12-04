@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { semanticClassIds } from "../../src/core/semantic-classes/ids";
 import { EditorSession } from "../../src/features/editors/editor-session";
+import { detectRevisionConflict } from "../../src/features/editors/types";
 
 describe("EditorSession", () => {
-	it("validates palette roles only for approved semantic IDs", () => {
+	it("validates palette roles only for approved semantic IDs with issue codes", () => {
 		const role = semanticClassIds[0]!;
 		const session = new EditorSession();
 		session.open("palette", "p1", "Named");
 		session.setRoleColor(role, "#112233");
 		expect(session.getDraft()?.roleColors[role]?.color).toBe("#112233");
 		session.setRoleColor(role, "bad");
-		expect(session.getDraft()?.fieldErrors[`role.${role}.color`]).toBeTruthy();
+		const draft = session.getDraft();
+		expect(draft?.fieldErrors[`role.${role}.color`]).toBeTruthy();
+		expect(draft?.issues.some((issue) => issue.code === "PALETTE_ROLE_COLOR_FORMAT")).toBe(
+			true,
+		);
+		expect(semanticClassIds.length).toBe(30);
 	});
 
 	it("rejects background base color and preserves invalid draft values", () => {
@@ -27,5 +33,19 @@ describe("EditorSession", () => {
 		const session = new EditorSession();
 		session.open("background", "b1", "Sky");
 		expect(() => session.setRoleColor(role, "#ffffff")).toThrow(/Palette/);
+	});
+
+	it("flags revision conflict without wiping draft fields", () => {
+		const session = new EditorSession();
+		session.open("palette", "p1", "Named", "", {
+			baseRevision: 1,
+			knownStoreRevision: 1,
+		});
+		session.updateNotes("keep me");
+		session.setKnownStoreRevision(3);
+		const draft = session.getDraft();
+		expect(detectRevisionConflict(1, 3)).toBe(true);
+		expect(draft?.status).toBe("conflict");
+		expect(draft?.notes).toBe("keep me");
 	});
 });
