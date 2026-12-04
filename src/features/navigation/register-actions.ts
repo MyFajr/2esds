@@ -143,7 +143,15 @@ export function registerNavigationActions(
 	reg("action.object.rename", () => ok("Rename deferred to editor", "EDIT"));
 	reg("action.object.duplicate", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Duplicate requires Stage 7", "EDIT");
-		return ok("Duplicate available via LibraryRepository", "EDIT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || kind === null) return warn("Focus an object to duplicate", "EDIT");
+		if (kind !== "palette" && kind !== "background") return warn("Unsupported kind", "EDIT");
+		const result = library.duplicate(kind, id);
+		return result.ok
+			? ok(`Duplicated as ${result.value?.name}`, "EDIT")
+			: warn(result.message, "EDIT");
 	});
 	reg("action.object.copy-id", () => ok("ID copy acknowledged", "READ"));
 	reg("action.object.move-category", () => ok("Move category (session)", "EDIT"));
@@ -186,7 +194,18 @@ export function registerNavigationActions(
 	reg("action.object.inspect-json", () => ok("JSON inspect (dev session)", "READ"));
 	reg("action.object.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
-		return ok("Trash available via LibraryRepository", "DESTRUCTIVE");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id) return warn("Focus an object to trash", "DESTRUCTIVE");
+		if (kind !== "palette" && kind !== "background")
+			return warn("Unsupported kind", "DESTRUCTIVE");
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "DESTRUCTIVE");
+		const result = library.trash(kind, id, current.revision);
+		return result.ok
+			? ok("Moved to trash", "DESTRUCTIVE")
+			: warn(result.message, "DESTRUCTIVE");
 	});
 
 	// —— Editors ——
