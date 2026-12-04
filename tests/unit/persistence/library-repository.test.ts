@@ -98,3 +98,17 @@ describe("MemoryLibraryRepository category merge", () => {
 		expect(pal?.categoryId).toBe(b.value!.id);
 	});
 });
+
+describe("category reorder and rename", () => {
+	it("reorders and renames with revision checks", () => {
+		const repo = new MemoryLibraryRepository();
+		const cat = repo.createCategory({ name: "A", ownerKind: "palette", order: 0 });
+		const id = cat.value!.id;
+		expect(repo.reorderCategory(id, 5, 1).ok).toBe(true);
+		expect((repo.get("category", id) as { order?: number } | null)?.order).toBe(5);
+		expect(repo.reorderCategory(id, 1, 1).code).toBe("REVISION_CONFLICT");
+		const rev = repo.get("category", id)!.revision;
+		expect(repo.renameCategory(id, "Alpha", rev).ok).toBe(true);
+		expect(repo.listCategoriesOrdered("palette")[0]?.name).toBe("Alpha");
+	});
+});

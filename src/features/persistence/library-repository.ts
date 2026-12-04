@@ -18,6 +18,7 @@ export interface LibrarySnapshot {
 /** Stage 7 repository port — fixture memory adapter implements the same contract. */
 export interface LibraryRepository {
 	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[];
+	listCategoriesOrdered(ownerKind: "palette" | "background"): readonly CategoryRecord[];
 	get(kind: RecordKind, id: string): LibraryRecord | null;
 	createPalette(input: {
 		name: string;
@@ -68,6 +69,16 @@ export interface LibraryRepository {
 	recordRecent(event: Omit<RecentEvent, "id" | "at"> & { at?: number }): void;
 	listRecents(kind?: "palette" | "background"): readonly RecentEvent[];
 	clearRecents(): void;
+	reorderCategory(
+		categoryId: string,
+		newOrder: number,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord>;
+	renameCategory(
+		categoryId: string,
+		name: string,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord>;
 	mergeCategories(
 		sourceId: string,
 		targetId: string,
@@ -93,6 +104,15 @@ export class MemoryLibraryRepository implements LibraryRepository {
 	private recents: RecentEvent[] = [];
 	private key(kind: RecordKind, id: string): string {
 		return `${kind}:${id}`;
+	}
+
+	listCategoriesOrdered(ownerKind: "palette" | "background"): readonly CategoryRecord[] {
+		return this.list("category")
+			.filter(
+				(record): record is CategoryRecord =>
+					record.kind === "category" && record.ownerKind === ownerKind,
+			)
+			.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 	}
 
 	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[] {
@@ -325,6 +345,52 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
 	clearRecents(): void {
 		this.recents = [];
+	}
+
+	reorderCategory(
+		categoryId: string,
+		newOrder: number,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: CategoryRecord = {
+			...current,
+			order: newOrder,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return { ok: true, code: "REORDERED", message: "Category reordered", value: next };
+	}
+
+	renameCategory(
+		categoryId: string,
+		name: string,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const trimmed = name.trim();
+		if (!trimmed) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: CategoryRecord = {
+			...current,
+			name: trimmed,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return { ok: true, code: "RENAMED", message: "Category renamed", value: next };
 	}
 
 	mergeCategories(
