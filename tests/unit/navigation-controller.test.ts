@@ -51,4 +51,12 @@ describe("NavigationController", () => {
 		expect(nav.getState().showMetadata).toBe(false);
 		expect(nav.getState().renderGeneration).toBeGreaterThan(gen0);
 	});
+
+	it("tracks focused item for details surface", () => {
+		const nav = new NavigationController();
+		nav.setFocusedItem("pal-1");
+		expect(nav.getState().focusedItemId).toBe("pal-1");
+		nav.setFocusedItem(null);
+		expect(nav.getState().focusedItemId).toBeNull();
+	});
 });

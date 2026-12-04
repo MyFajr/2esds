@@ -96,10 +96,19 @@ export class EsdsMainView extends ItemView {
 				this.renderEditor(shell, state);
 				break;
 			case "details-preview":
+				this.renderDetails(shell, state);
+				break;
+			case "category":
+				this.renderCategories(shell, state);
+				break;
+			case "selection-mode":
+				this.renderSelectionMode(shell, state);
+				break;
+			case "settings-help":
 				shell.appendChild(
 					createCard(document, {
-						title: "Details / Preview",
-						description: "Session detail surface — no note mutation.",
+						title: "Settings / Help",
+						description: "Stage 6 session help — preferences persistence is Stage 7.",
 					}),
 				);
 				break;
@@ -278,12 +287,21 @@ export class EsdsMainView extends ItemView {
 			});
 			card.tabIndex = 0;
 			card.addEventListener("click", () => {
-				this.services.selection.toggle(item.ref, {
-					queryText: state.queryText,
-					queryRevision: page.queryRevision,
-					categoryId: state.categoryId,
+				if (state.destination === "selection-mode") {
+					this.services.selection.toggle(item.ref, {
+						queryText: state.queryText,
+						queryRevision: page.queryRevision,
+						categoryId: state.categoryId,
+					});
+					this.render();
+					return;
+				}
+				this.services.catalogs.markOpened(item.ref.libraryKind, item.ref.id);
+				this.services.navigation.navigate("details-preview", {
+					libraryKind: item.ref.libraryKind,
+					retainReturn: true,
+					focusedItemId: item.ref.id,
 				});
-				this.render();
 			});
 			parent.appendChild(card);
 		}
@@ -339,5 +357,113 @@ export class EsdsMainView extends ItemView {
 	private async run(id: Parameters<ActionDispatcher["dispatch"]>[0]): Promise<void> {
 		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext());
 		this.render();
+	}
+
+	private renderDetails(parent: HTMLElement, state: NavigationState): void {
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id) {
+			parent.appendChild(
+				createCard(document, {
+					title: "Details / Preview",
+					description: "No focused object — open an item from a library.",
+				}),
+			);
+			return;
+		}
+		const item = this.services.catalogs.getById(kind, id);
+		if (!item) {
+			parent.appendChild(
+				createCard(document, {
+					title: "Details / Preview",
+					description: "Object not found in session catalog.",
+				}),
+			);
+			return;
+		}
+		parent.appendChild(
+			createCard(document, {
+				title: item.name,
+				description: `${kind} · ${item.categoryId}${item.favorite ? " · ★" : ""} · id ${item.ref.id}`,
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Edit",
+				onActivate: () => {
+					void this.run("action.object.edit");
+				},
+			}),
+		);
+	}
+
+	private renderCategories(parent: HTMLElement, state: NavigationState): void {
+		const kind = state.libraryKind ?? "palette";
+		const categories = this.services.catalogs.listCategories(kind);
+		parent.appendChild(
+			createCard(document, {
+				title: `${kind} categories`,
+				description: `${categories.length} categories (session)`,
+			}),
+		);
+		for (const categoryId of categories) {
+			const card = createCard(document, {
+				title: categoryId,
+				description: kind,
+			});
+			card.tabIndex = 0;
+			card.addEventListener("click", () => {
+				this.services.navigation.navigate(
+					kind === "palette" ? "palette-library" : "background-library",
+					{ libraryKind: kind, categoryId, retainReturn: true },
+				);
+			});
+			parent.appendChild(card);
+		}
+	}
+
+	private renderSelectionMode(parent: HTMLElement, state: NavigationState): void {
+		const count = this.services.selection.count();
+		parent.appendChild(
+			createCard(document, {
+				title: "Selection mode",
+				description: `${count} selected · query snapshot (not DOM count)`,
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Select all in query",
+				onActivate: () => {
+					void this.run("action.selection.select-all-results");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Invert",
+				onActivate: () => {
+					void this.run("action.selection.invert");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Clear",
+				onActivate: () => {
+					void this.run("action.selection.clear");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Exit selection",
+				onActivate: () => {
+					void this.run("action.selection.exit");
+				},
+			}),
+		);
+		if (state.libraryKind) {
+			this.renderCatalog(parent, state);
+		}
 	}
 }

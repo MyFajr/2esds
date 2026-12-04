@@ -49,6 +49,7 @@ export class NavigationController {
 			retainReturn?: boolean;
 			focusReturnKey?: string | null;
 			editorDraftId?: string | null;
+			focusedItemId?: string | null;
 		} = {},
 	): void {
 		const prev = this.state;
@@ -70,6 +71,8 @@ export class NavigationController {
 				options.focusReturnKey !== undefined ? options.focusReturnKey : prev.focusReturnKey,
 			editorDraftId:
 				options.editorDraftId !== undefined ? options.editorDraftId : prev.editorDraftId,
+			focusedItemId:
+				options.focusedItemId !== undefined ? options.focusedItemId : prev.focusedItemId,
 			overlayId: null,
 			renderGeneration: prev.renderGeneration + 1,
 		};
@@ -132,6 +135,16 @@ export class NavigationController {
 	setLayout(layout: CatalogLayout): void {
 		if (layout === this.state.layout) return;
 		this.state = { ...this.state, layout, renderGeneration: this.state.renderGeneration + 1 };
+		this.emit();
+	}
+
+	setFocusedItem(focusedItemId: string | null): void {
+		if (focusedItemId === this.state.focusedItemId) return;
+		this.state = {
+			...this.state,
+			focusedItemId,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
 		this.emit();
 	}
 

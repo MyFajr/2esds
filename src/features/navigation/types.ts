@@ -33,6 +33,7 @@ export interface NavigationState {
 	readonly scrollAnchor: string | null;
 	readonly returnDestination: NavigationDestination | null;
 	readonly editorDraftId: string | null;
+	readonly focusedItemId: string | null;
 	readonly overlayId: string | null;
 	/** Logical focus key — never a live DOM node. */
 	readonly focusReturnKey: string | null;
@@ -55,6 +56,7 @@ export function createInitialNavigationState(): NavigationState {
 		scrollAnchor: null,
 		returnDestination: null,
 		editorDraftId: null,
+		focusedItemId: null,
 		overlayId: null,
 		focusReturnKey: null,
 		renderGeneration: 0,

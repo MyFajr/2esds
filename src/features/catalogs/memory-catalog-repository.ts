@@ -42,6 +42,15 @@ export class MemoryCatalogRepository {
 		};
 	}
 
+	listCategories(libraryKind: CatalogItem["ref"]["libraryKind"]): readonly string[] {
+		const set = new Set(
+			this.items
+				.filter((item) => item.ref.libraryKind === libraryKind)
+				.map((item) => item.categoryId),
+		);
+		return [...set].sort();
+	}
+
 	getById(libraryKind: CatalogItem["ref"]["libraryKind"], id: string): CatalogItem | null {
 		return (
 			this.items.find((item) => item.ref.libraryKind === libraryKind && item.ref.id === id) ??
