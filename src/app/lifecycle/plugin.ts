@@ -13,6 +13,10 @@ import { EditorSession } from "../../features/editors/editor-session";
 import { NavigationController } from "../../features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../features/navigation/register-actions";
 import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
+import {
+	loadLibraryFromPluginData,
+	saveLibraryToPluginData,
+} from "../../features/persistence/plugin-data-adapter";
 import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
 import type { StyleSession } from "../../core/visualization/apply";
@@ -49,6 +53,7 @@ export class ESDSPlugin extends Plugin {
 		this.navigation = new NavigationController();
 		this.catalogs = new MemoryCatalogRepository(createDemoCatalogSeed());
 		this.library = new MemoryLibraryRepository();
+		await loadLibraryFromPluginData(this, this.library);
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
@@ -89,6 +94,9 @@ export class ESDSPlugin extends Plugin {
 			clearAllEsdsRoots(document);
 		} catch {
 			// document may be unavailable in some test hosts
+		}
+		if (this.library) {
+			void saveLibraryToPluginData(this, this.library);
 		}
 		this.controller?.deactivate();
 		this.controller = null;
