@@ -4,6 +4,7 @@ import { ACTION_RECORDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
+import type { LibraryRepository } from "../persistence/library-repository";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -23,6 +24,7 @@ export function registerNavigationActions(
 	catalogs: MemoryCatalogRepository,
 	selection: SelectionModel,
 	editors: EditorSession,
+	library?: LibraryRepository,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, fn);
@@ -139,7 +141,10 @@ export function registerNavigationActions(
 	});
 	reg("action.object.preview", () => ok("Object preview (session)", "VIEW"));
 	reg("action.object.rename", () => ok("Rename deferred to editor", "EDIT"));
-	reg("action.object.duplicate", () => ok("Duplicate staged in memory only", "EDIT"));
+	reg("action.object.duplicate", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Duplicate requires Stage 7", "EDIT");
+		return ok("Duplicate available via LibraryRepository", "EDIT");
+	});
 	reg("action.object.copy-id", () => ok("ID copy acknowledged", "READ"));
 	reg("action.object.move-category", () => ok("Move category (session)", "EDIT"));
 	reg("action.object.update-metadata", () => ok("Metadata update (session)", "EDIT"));
@@ -179,7 +184,10 @@ export function registerNavigationActions(
 		return ok(`Unfavorited ${first.name}`, "TOGGLE");
 	});
 	reg("action.object.inspect-json", () => ok("JSON inspect (dev session)", "READ"));
-	reg("action.object.trash", () => warn("Trash is Stage 7 — not performed", "DESTRUCTIVE"));
+	reg("action.object.trash", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
+		return ok("Trash available via LibraryRepository", "DESTRUCTIVE");
+	});
 
 	// —— Editors ——
 	reg("action.editor.exit", () => {

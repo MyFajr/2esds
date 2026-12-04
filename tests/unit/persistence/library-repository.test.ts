@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
+
+describe("MemoryLibraryRepository", () => {
+	it("creates palette and background with separate ids and kinds", () => {
+		const repo = new MemoryLibraryRepository();
+		const pal = repo.createPalette({ name: "P1" });
+		const bg = repo.createBackground({ name: "B1" });
+		expect(pal.ok && pal.value?.kind).toBe("palette");
+		expect(bg.ok && bg.value?.kind).toBe("background");
+		expect(repo.list("palette")).toHaveLength(1);
+		expect(repo.list("background")).toHaveLength(1);
+	});
+
+	it("detects revision conflicts and preserves prior state", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "P1" });
+		const id = created.value!.id;
+		const ok = repo.update("palette", id, 1, { name: "P2" });
+		expect(ok.ok).toBe(true);
+		const conflict = repo.update("palette", id, 1, { name: "P3" });
+		expect(conflict.ok).toBe(false);
+		expect(conflict.code).toBe("REVISION_CONFLICT");
+		expect(repo.get("palette", id)?.name).toBe("P2");
+	});
+
+	it("trashes, restores, and permanent-deletes only from trash", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createBackground({ name: "B1" });
+		const id = created.value!.id;
+		expect(repo.permanentDelete("background", id, 1).ok).toBe(false);
+		expect(repo.trash("background", id, 1).ok).toBe(true);
+		const trashed = repo.get("background", id)!;
+		expect(trashed.trashedAt).not.toBeNull();
+		expect(repo.list("background")).toHaveLength(0);
+		expect(repo.list("background", { includeTrashed: true })).toHaveLength(1);
+		expect(repo.restoreFromTrash("background", id, trashed.revision).ok).toBe(true);
+		const live = repo.get("background", id)!;
+		expect(live.trashedAt).toBeNull();
+		repo.trash("background", id, live.revision);
+		const again = repo.get("background", id)!;
+		expect(repo.permanentDelete("background", id, again.revision).ok).toBe(true);
+		expect(repo.get("background", id)).toBeNull();
+	});
+
+	it("persists favorites and recents without clearing library on history clear", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "P1" });
+		const id = created.value!.id;
+		repo.setFavorite("palette", id, true, 1);
+		repo.recordRecent({ recordId: id, kind: "palette", eventType: "open" });
+		repo.recordRecent({ recordId: id, kind: "palette", eventType: "apply" });
+		expect(repo.listRecents("palette")).toHaveLength(2);
+		repo.clearRecents();
+		expect(repo.listRecents()).toHaveLength(0);
+		expect(repo.get("palette", id)?.favorite).toBe(true);
+	});
+
+	it("exports and imports snapshots with merge skip of existing ids", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "P1" });
+		const snap = repo.exportSnapshot();
+		const other = new MemoryLibraryRepository();
+		other.createPalette({ name: "Existing" });
+		const merge = other.importSnapshot(snap, "merge");
+		expect(merge.ok).toBe(true);
+		expect(merge.value!.imported).toBeGreaterThan(0);
+		const replace = other.importSnapshot(snap, "replace");
+		expect(replace.ok).toBe(true);
+		expect(other.list("palette").every((item) => item.name === "P1")).toBe(true);
+	});
+
+	it("duplicates with a new stable id", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "P1", roleColors: { text: "#ffffff" } });
+		const dup = repo.duplicate("palette", created.value!.id);
+		expect(dup.ok).toBe(true);
+		expect(dup.value!.id).not.toBe(created.value!.id);
+		expect(dup.value!.name).toContain("copy");
+	});
+});

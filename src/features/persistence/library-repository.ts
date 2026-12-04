@@ -1,0 +1,377 @@
+import {
+	CURRENT_SCHEMA_VERSION,
+	type BackgroundRecord,
+	type CategoryRecord,
+	type LibraryRecord,
+	type OperationOutcome,
+	type PaletteRecord,
+	type RecentEvent,
+	type RecordKind,
+} from "./types";
+
+export interface LibrarySnapshot {
+	readonly schemaVersion: number;
+	readonly records: readonly LibraryRecord[];
+	readonly recents: readonly RecentEvent[];
+}
+
+/** Stage 7 repository port — fixture memory adapter implements the same contract. */
+export interface LibraryRepository {
+	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[];
+	get(kind: RecordKind, id: string): LibraryRecord | null;
+	createPalette(input: {
+		name: string;
+		notes?: string;
+		categoryId?: string | null;
+		roleColors?: Record<string, string>;
+	}): OperationOutcome<PaletteRecord>;
+	createBackground(input: {
+		name: string;
+		notes?: string;
+		categoryId?: string | null;
+		baseColor?: string;
+	}): OperationOutcome<BackgroundRecord>;
+	createCategory(input: {
+		name: string;
+		ownerKind: "palette" | "background";
+		order?: number;
+	}): OperationOutcome<CategoryRecord>;
+	update(
+		kind: RecordKind,
+		id: string,
+		expectedRevision: number,
+		patch: Partial<{
+			name: string;
+			notes: string;
+			categoryId: string | null;
+			favorite: boolean;
+		}>,
+	): OperationOutcome<LibraryRecord>;
+	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord>;
+	trash(kind: "palette" | "background", id: string, expectedRevision: number): OperationOutcome;
+	restoreFromTrash(
+		kind: "palette" | "background",
+		id: string,
+		expectedRevision: number,
+	): OperationOutcome;
+	permanentDelete(
+		kind: "palette" | "background",
+		id: string,
+		expectedRevision: number,
+	): OperationOutcome;
+	setFavorite(
+		kind: "palette" | "background",
+		id: string,
+		favorite: boolean,
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord>;
+	recordRecent(event: Omit<RecentEvent, "id" | "at"> & { at?: number }): void;
+	listRecents(kind?: "palette" | "background"): readonly RecentEvent[];
+	clearRecents(): void;
+	exportSnapshot(): LibrarySnapshot;
+	importSnapshot(
+		snapshot: LibrarySnapshot,
+		mode: "merge" | "replace",
+	): OperationOutcome<{ imported: number; skipped: number }>;
+}
+
+function now(): number {
+	return Date.now();
+}
+
+function newId(prefix: string): string {
+	return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export class MemoryLibraryRepository implements LibraryRepository {
+	private records = new Map<string, LibraryRecord>();
+	private recents: RecentEvent[] = [];
+	private key(kind: RecordKind, id: string): string {
+		return `${kind}:${id}`;
+	}
+
+	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[] {
+		const includeTrashed = options?.includeTrashed ?? false;
+		return [...this.records.values()]
+			.filter((record) => record.kind === kind)
+			.filter((record) => includeTrashed || record.trashedAt === null)
+			.sort((a, b) => a.name.localeCompare(b.name));
+	}
+
+	get(kind: RecordKind, id: string): LibraryRecord | null {
+		return this.records.get(this.key(kind, id)) ?? null;
+	}
+
+	createPalette(input: {
+		name: string;
+		notes?: string;
+		categoryId?: string | null;
+		roleColors?: Record<string, string>;
+	}): OperationOutcome<PaletteRecord> {
+		const name = input.name.trim();
+		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
+		const id = newId("pal");
+		const ts = now();
+		const record: PaletteRecord = {
+			id,
+			kind: "palette",
+			name,
+			notes: input.notes ?? "",
+			categoryId: input.categoryId ?? null,
+			schemaVersion: CURRENT_SCHEMA_VERSION,
+			revision: 1,
+			createdAt: ts,
+			updatedAt: ts,
+			favorite: false,
+			trashedAt: null,
+			roleColors: input.roleColors ?? {},
+		};
+		this.records.set(this.key("palette", id), record);
+		return { ok: true, code: "CREATED", message: "Created", value: record };
+	}
+
+	createBackground(input: {
+		name: string;
+		notes?: string;
+		categoryId?: string | null;
+		baseColor?: string;
+	}): OperationOutcome<BackgroundRecord> {
+		const name = input.name.trim();
+		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
+		const id = newId("bg");
+		const ts = now();
+		const record: BackgroundRecord = {
+			id,
+			kind: "background",
+			name,
+			notes: input.notes ?? "",
+			categoryId: input.categoryId ?? null,
+			schemaVersion: CURRENT_SCHEMA_VERSION,
+			revision: 1,
+			createdAt: ts,
+			updatedAt: ts,
+			favorite: false,
+			trashedAt: null,
+			baseColor: input.baseColor ?? "#000000",
+			layers: [{ id: "layer-1", effectType: "solid", opacity: 1, order: 0 }],
+		};
+		this.records.set(this.key("background", id), record);
+		return { ok: true, code: "CREATED", message: "Created", value: record };
+	}
+
+	createCategory(input: {
+		name: string;
+		ownerKind: "palette" | "background";
+		order?: number;
+	}): OperationOutcome<CategoryRecord> {
+		const name = input.name.trim();
+		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
+		const id = newId("cat");
+		const ts = now();
+		const record: CategoryRecord = {
+			id: id,
+			kind: "category",
+			name,
+			categoryId: null,
+			schemaVersion: CURRENT_SCHEMA_VERSION,
+			revision: 1,
+			createdAt: ts,
+			updatedAt: ts,
+			favorite: false,
+			trashedAt: null,
+			ownerKind: input.ownerKind,
+			order: input.order ?? 0,
+		};
+		this.records.set(this.key("category", id), record);
+		return { ok: true, code: "CREATED", message: "Created", value: record };
+	}
+
+	update(
+		kind: RecordKind,
+		id: string,
+		expectedRevision: number,
+		patch: Partial<{
+			name: string;
+			notes: string;
+			categoryId: string | null;
+			favorite: boolean;
+		}>,
+	): OperationOutcome<LibraryRecord> {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt !== null) {
+			return { ok: false, code: "NOT_FOUND", message: "Record not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: LibraryRecord = {
+			...current,
+			...patch,
+			name: patch.name !== undefined ? patch.name.trim() || current.name : current.name,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		} as LibraryRecord;
+		this.records.set(this.key(kind, id), next);
+		return { ok: true, code: "UPDATED", message: "Updated", value: next };
+	}
+
+	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord> {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt !== null) {
+			return { ok: false, code: "NOT_FOUND", message: "Record not found" };
+		}
+		if (current.kind === "palette") {
+			return this.createPalette({
+				name: `${current.name} copy`,
+				notes: current.notes,
+				categoryId: current.categoryId,
+				roleColors: { ...current.roleColors },
+			});
+		}
+		if (current.kind === "background") {
+			return this.createBackground({
+				name: `${current.name} copy`,
+				notes: current.notes,
+				categoryId: current.categoryId,
+				baseColor: current.baseColor,
+			});
+		}
+		return { ok: false, code: "UNSUPPORTED", message: "Cannot duplicate" };
+	}
+
+	trash(kind: "palette" | "background", id: string, expectedRevision: number): OperationOutcome {
+		const current = this.get(kind, id);
+		if (!current) return { ok: false, code: "NOT_FOUND", message: "Record not found" };
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next = {
+			...current,
+			trashedAt: now(),
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key(kind, id), next as LibraryRecord);
+		return { ok: true, code: "TRASHED", message: "Moved to trash" };
+	}
+
+	restoreFromTrash(
+		kind: "palette" | "background",
+		id: string,
+		expectedRevision: number,
+	): OperationOutcome {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt === null) {
+			return { ok: false, code: "NOT_FOUND", message: "Not in trash" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next = {
+			...current,
+			trashedAt: null,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key(kind, id), next as LibraryRecord);
+		return { ok: true, code: "RESTORED", message: "Restored" };
+	}
+
+	permanentDelete(
+		kind: "palette" | "background",
+		id: string,
+		expectedRevision: number,
+	): OperationOutcome {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt === null) {
+			return { ok: false, code: "NOT_IN_TRASH", message: "Permanent delete requires trash" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		this.records.delete(this.key(kind, id));
+		return { ok: true, code: "DELETED", message: "Permanently deleted" };
+	}
+
+	setFavorite(
+		kind: "palette" | "background",
+		id: string,
+		favorite: boolean,
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord> {
+		return this.update(kind, id, expectedRevision, { favorite });
+	}
+
+	recordRecent(event: Omit<RecentEvent, "id" | "at"> & { at?: number }): void {
+		this.recents.unshift({
+			id: newId("evt"),
+			recordId: event.recordId,
+			kind: event.kind,
+			eventType: event.eventType,
+			at: event.at ?? now(),
+		});
+		// Cap log; history is not full payload copies.
+		if (this.recents.length > 200) this.recents = this.recents.slice(0, 200);
+	}
+
+	listRecents(kind?: "palette" | "background"): readonly RecentEvent[] {
+		return kind ? this.recents.filter((event) => event.kind === kind) : [...this.recents];
+	}
+
+	clearRecents(): void {
+		this.recents = [];
+	}
+
+	exportSnapshot(): LibrarySnapshot {
+		return {
+			schemaVersion: CURRENT_SCHEMA_VERSION,
+			records: [...this.records.values()],
+			recents: [...this.recents],
+		};
+	}
+
+	importSnapshot(
+		snapshot: LibrarySnapshot,
+		mode: "merge" | "replace",
+	): OperationOutcome<{ imported: number; skipped: number }> {
+		if (snapshot.schemaVersion > CURRENT_SCHEMA_VERSION) {
+			return {
+				ok: false,
+				code: "SCHEMA_TOO_NEW",
+				message: "Snapshot schema newer than runtime",
+			};
+		}
+		if (mode === "replace") {
+			this.records.clear();
+			this.recents = [];
+		}
+		let imported = 0;
+		let skipped = 0;
+		for (const record of snapshot.records) {
+			if (
+				record.kind !== "palette" &&
+				record.kind !== "background" &&
+				record.kind !== "category"
+			) {
+				skipped += 1;
+				continue;
+			}
+			const key = this.key(record.kind, record.id);
+			if (mode === "merge" && this.records.has(key)) {
+				skipped += 1;
+				continue;
+			}
+			this.records.set(key, record);
+			imported += 1;
+		}
+		if (mode === "replace") {
+			this.recents = [...snapshot.recents];
+		}
+		return {
+			ok: true,
+			code: "IMPORTED",
+			message: "Import complete",
+			value: { imported, skipped },
+		};
+	}
+}
