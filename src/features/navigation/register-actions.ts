@@ -411,26 +411,29 @@ export function registerNavigationActions(
 	).map((record) => record.id);
 	if (missingStage6.length > 0) {
 		reg("action.library.export", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
-		const pkg = buildLibraryPackage(library.exportSnapshot().records, library.listRecents());
-		activityLog?.append({
-			actionId: "action.library.export",
-			code: "EXPORTED",
-			message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
-			ok: true,
+			if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+			const pkg = buildLibraryPackage(
+				library.exportSnapshot().records,
+				library.listRecents(),
+			);
+			activityLog?.append({
+				actionId: "action.library.export",
+				code: "EXPORTED",
+				message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
+				ok: true,
+			});
+			return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
 		});
-		return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
-	});
-	reg("action.activity-log.filter", (_id, ctx) => {
-		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
-		const count = activityLog?.list().length ?? 0;
-		return ok(`Activity log entries: ${count}`, "VIEW");
-	});
-	reg("action.activity-log.clear", (_id, ctx) => {
-		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "READ");
-		activityLog?.clear();
-		return ok("Activity log cleared", "READ");
-	});
+		reg("action.activity-log.filter", (_id, ctx) => {
+			if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
+			const count = activityLog?.list().length ?? 0;
+			return ok(`Activity log entries: ${count}`, "VIEW");
+		});
+		reg("action.activity-log.clear", (_id, ctx) => {
+			if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "READ");
+			activityLog?.clear();
+			return ok("Activity log cleared", "READ");
+		});
 
 		// Register safe no-op warnings for any residual Stage 6 IDs so UI never looks enabled-empty.
 		for (const id of missingStage6) {
