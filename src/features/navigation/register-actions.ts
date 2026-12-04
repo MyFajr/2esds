@@ -68,16 +68,30 @@ export function registerNavigationActions(
 	});
 	reg("action.search.history.clear", () => ok("Search history cleared (session)", "SETTINGS"));
 	reg("action.sort.set", () => {
-		navigation.navigate(navigation.getState().destination, {});
-		return ok("Sort updated (session)", "VIEW");
+		const current = navigation.getState().sortKey;
+		navigation.setSortKey(current === "name" ? "updatedAt" : "name");
+		return ok(`Sort: ${navigation.getState().sortKey}`, "VIEW");
 	});
 	reg("action.filter.open", () => ok("Filter panel", "VIEW"));
 	reg("action.filter.set", () => ok("Filter applied (session)", "VIEW"));
 	reg("action.filter.reset", () => ok("Filters reset", "VIEW"));
-	reg("action.view.set-density", () => ok("Density updated (session)", "VIEW"));
-	reg("action.view.set-grid", () => ok("Grid view (session)", "VIEW"));
-	reg("action.view.set-list", () => ok("List view (session)", "VIEW"));
-	reg("action.view.toggle-metadata", () => ok("Metadata toggled (session)", "TOGGLE"));
+	reg("action.view.set-density", () => {
+		const d = navigation.getState().density;
+		navigation.setDensity(d === "comfortable" ? "compact" : "comfortable");
+		return ok(`Density: ${navigation.getState().density}`, "VIEW");
+	});
+	reg("action.view.set-grid", () => {
+		navigation.setLayout("grid");
+		return ok("Grid view", "VIEW");
+	});
+	reg("action.view.set-list", () => {
+		navigation.setLayout("list");
+		return ok("List view", "VIEW");
+	});
+	reg("action.view.toggle-metadata", () => {
+		navigation.toggleMetadata();
+		return ok(`Metadata: ${navigation.getState().showMetadata ? "on" : "off"}`, "TOGGLE");
+	});
 
 	// —— Object lifecycle (session only) ——
 	reg("action.object.create", () => {
@@ -115,8 +129,41 @@ export function registerNavigationActions(
 	reg("action.object.copy-id", () => ok("ID copy acknowledged", "READ"));
 	reg("action.object.move-category", () => ok("Move category (session)", "EDIT"));
 	reg("action.object.update-metadata", () => ok("Metadata update (session)", "EDIT"));
-	reg("action.object.favorite.add", () => ok("Favorite added (session)", "TOGGLE"));
-	reg("action.object.favorite.remove", () => ok("Favorite removed (session)", "TOGGLE"));
+	reg("action.object.favorite.add", () => {
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		if (!kind) return warn("Open a library first", "TOGGLE");
+		const page = catalogs.query({
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: state.sortKey,
+			pageIndex: 0,
+			pageSize: 1,
+		});
+		const first = page.items[0];
+		if (!first) return warn("No items", "TOGGLE");
+		catalogs.setFavorite(kind, first.ref.id, true);
+		return ok(`Favorited ${first.name}`, "TOGGLE");
+	});
+	reg("action.object.favorite.remove", () => {
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		if (!kind) return warn("Open a library first", "TOGGLE");
+		const page = catalogs.query({
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: state.sortKey,
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: true,
+		});
+		const first = page.items[0];
+		if (!first) return warn("No favorites", "TOGGLE");
+		catalogs.setFavorite(kind, first.ref.id, false);
+		return ok(`Unfavorited ${first.name}`, "TOGGLE");
+	});
 	reg("action.object.inspect-json", () => ok("JSON inspect (dev session)", "READ"));
 	reg("action.object.trash", () => warn("Trash is Stage 7 — not performed", "DESTRUCTIVE"));
 
@@ -207,7 +254,7 @@ export function registerNavigationActions(
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
-			sortKey: "name",
+			sortKey: state.sortKey,
 			pageIndex: 0,
 			pageSize: 10_000,
 		});
@@ -231,7 +278,7 @@ export function registerNavigationActions(
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
-			sortKey: "name",
+			sortKey: state.sortKey,
 			pageIndex: 0,
 			pageSize: 10_000,
 		});

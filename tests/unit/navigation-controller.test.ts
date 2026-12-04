@@ -37,4 +37,18 @@ describe("NavigationController", () => {
 		expect(nav.requestExitEditor(true, true)).toBe("left");
 		expect(nav.getState().destination).toBe("palette-library");
 	});
+
+	it("updates sort density layout and generation", () => {
+		const nav = new NavigationController();
+		const gen0 = nav.getState().renderGeneration;
+		nav.setSortKey("updatedAt");
+		nav.setDensity("compact");
+		nav.setLayout("list");
+		nav.toggleMetadata();
+		expect(nav.getState().sortKey).toBe("updatedAt");
+		expect(nav.getState().density).toBe("compact");
+		expect(nav.getState().layout).toBe("list");
+		expect(nav.getState().showMetadata).toBe(false);
+		expect(nav.getState().renderGeneration).toBeGreaterThan(gen0);
+	});
 });

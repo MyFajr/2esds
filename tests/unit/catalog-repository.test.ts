@@ -42,4 +42,31 @@ describe("MemoryCatalogRepository", () => {
 		expect(page.items.length).toBe(10);
 		expect(page.totalCount).toBe(24);
 	});
+
+	it("filters favoritesOnly and recentsOnly without mixing kinds", () => {
+		const repo = new MemoryCatalogRepository(createDemoCatalogSeed());
+		const fav = repo.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: true,
+		});
+		expect(fav.items.every((item) => item.favorite && item.ref.libraryKind === "palette")).toBe(
+			true,
+		);
+		const recent = repo.query({
+			libraryKind: "background",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			recentsOnly: true,
+		});
+		expect(recent.items.every((item) => item.lastOpenedAt !== null)).toBe(true);
+		expect(recent.items.every((item) => item.ref.libraryKind === "background")).toBe(true);
+	});
 });

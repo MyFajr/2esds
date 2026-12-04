@@ -1,5 +1,8 @@
 import {
 	createInitialNavigationState,
+	type CatalogDensity,
+	type CatalogLayout,
+	type CatalogSortKey,
 	type LibraryKind,
 	type NavigationDestination,
 	type NavigationState,
@@ -15,6 +18,19 @@ export class NavigationController {
 
 	getState(): NavigationState {
 		return this.state;
+	}
+
+	/** Bump generation so in-flight async work can detect staleness. */
+	nextRenderGeneration(): number {
+		this.state = {
+			...this.state,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		return this.state.renderGeneration;
+	}
+
+	isStale(generation: number): boolean {
+		return generation !== this.state.renderGeneration;
 	}
 
 	subscribe(listener: (state: NavigationState) => void): () => void {
@@ -55,13 +71,13 @@ export class NavigationController {
 			editorDraftId:
 				options.editorDraftId !== undefined ? options.editorDraftId : prev.editorDraftId,
 			overlayId: null,
+			renderGeneration: prev.renderGeneration + 1,
 		};
 		this.emit();
 	}
 
 	/**
 	 * Back/Close from editor: stay is the safe default when draftDirty is true.
-	 * Caller supplies draftDirty from EditorSession.
 	 */
 	requestExitEditor(draftDirty: boolean, force = false): "stayed" | "left" {
 		if (draftDirty && !force) return "stayed";
@@ -82,6 +98,7 @@ export class NavigationController {
 			returnDestination: null,
 			editorDraftId: null,
 			overlayId: null,
+			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();
 		return true;
@@ -94,6 +111,34 @@ export class NavigationController {
 			queryText,
 			queryRevision: this.state.queryRevision + 1,
 			scrollAnchor: null,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	setSortKey(sortKey: CatalogSortKey): void {
+		if (sortKey === this.state.sortKey) return;
+		this.state = { ...this.state, sortKey, renderGeneration: this.state.renderGeneration + 1 };
+		this.emit();
+	}
+
+	setDensity(density: CatalogDensity): void {
+		if (density === this.state.density) return;
+		this.state = { ...this.state, density, renderGeneration: this.state.renderGeneration + 1 };
+		this.emit();
+	}
+
+	setLayout(layout: CatalogLayout): void {
+		if (layout === this.state.layout) return;
+		this.state = { ...this.state, layout, renderGeneration: this.state.renderGeneration + 1 };
+		this.emit();
+	}
+
+	toggleMetadata(): void {
+		this.state = {
+			...this.state,
+			showMetadata: !this.state.showMetadata,
+			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();
 	}

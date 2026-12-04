@@ -86,6 +86,9 @@ export class EsdsMainView extends ItemView {
 				break;
 			case "palette-library":
 			case "background-library":
+			case "favorites":
+			case "recents":
+			case "search-results":
 				this.renderCatalog(shell, state);
 				break;
 			case "palette-editor":
@@ -176,13 +179,17 @@ export class EsdsMainView extends ItemView {
 
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
 		const kind = state.libraryKind ?? "palette";
+		const favoritesOnly = state.destination === "favorites";
+		const recentsOnly = state.destination === "recents";
 		const page = this.services.catalogs.query({
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
-			sortKey: "name",
+			sortKey: state.sortKey,
 			pageIndex: 0,
 			pageSize: 12,
+			favoritesOnly,
+			recentsOnly,
 		});
 		const search = createTextInput(document, this, {
 			id: `esds-search-${kind}`,
@@ -196,7 +203,7 @@ export class EsdsMainView extends ItemView {
 		parent.appendChild(
 			createCard(document, {
 				title: kind === "palette" ? "Palette Library" : "Background Library",
-				description: `${page.totalCount} items · revision ${page.queryRevision}`,
+				description: `${page.totalCount} items · rev ${page.queryRevision} · ${state.layout}/${state.density} · sort=${state.sortKey}`,
 			}),
 		);
 		parent.appendChild(
@@ -234,9 +241,14 @@ export class EsdsMainView extends ItemView {
 		);
 		for (const item of page.items) {
 			const selectedMark = this.services.selection.isSelected(item.ref) ? "✓ " : "";
+			const meta = state.showMetadata
+				? `${item.categoryId}${item.favorite ? " · ★" : ""}`
+				: item.favorite
+					? "★"
+					: "";
 			const card = createCard(document, {
 				title: `${selectedMark}${item.name}`,
-				description: item.categoryId,
+				description: meta,
 			});
 			card.tabIndex = 0;
 			card.addEventListener("click", () => {
@@ -267,13 +279,24 @@ export class EsdsMainView extends ItemView {
 			id: `esds-editor-name-${kind}`,
 			label: "Name",
 			value: draft.name,
-			...(draft.errors[0] ? { error: draft.errors[0] } : {}),
+			...(draft.fieldErrors.name ? { error: draft.fieldErrors.name } : {}),
 			onValueChange: (value) => {
 				this.services.editors.updateName(value);
 				this.render();
 			},
 		});
 		parent.appendChild(nameField.root);
+		const notesField = createTextInput(document, this, {
+			id: `esds-editor-notes-${kind}`,
+			label: "Notes",
+			value: draft.notes,
+			...(draft.fieldErrors.notes ? { error: draft.fieldErrors.notes } : {}),
+			onValueChange: (value) => {
+				this.services.editors.updateNotes(value);
+				this.render();
+			},
+		});
+		parent.appendChild(notesField.root);
 		parent.appendChild(
 			createButton(document, this, {
 				label: "Preview apply (session)",

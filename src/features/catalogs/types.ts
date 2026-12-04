@@ -10,6 +10,8 @@ export interface CatalogItem {
 	readonly name: string;
 	readonly categoryId: string;
 	readonly updatedAt: number;
+	favorite: boolean;
+	lastOpenedAt: number | null;
 }
 
 export interface CatalogQuery {
@@ -19,6 +21,8 @@ export interface CatalogQuery {
 	readonly sortKey: "name" | "updatedAt";
 	readonly pageIndex: number;
 	readonly pageSize: number;
+	readonly favoritesOnly?: boolean;
+	readonly recentsOnly?: boolean;
 }
 
 export interface CatalogPage {

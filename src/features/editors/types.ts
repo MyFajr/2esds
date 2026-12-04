@@ -6,8 +6,11 @@ export interface EditorDraft {
 	readonly kind: EditorKind;
 	readonly draftId: string;
 	readonly name: string;
+	/** Free-text notes — not Background layers / not Palette semantic roles. */
+	readonly notes: string;
 	readonly dirty: boolean;
 	readonly errors: readonly string[];
+	readonly fieldErrors: Readonly<Record<string, string>>;
 }
 
 export function createEmptyDraft(kind: EditorKind, draftId: string): EditorDraft {
@@ -15,23 +18,39 @@ export function createEmptyDraft(kind: EditorKind, draftId: string): EditorDraft
 		kind,
 		draftId,
 		name: "",
+		notes: "",
 		dirty: false,
 		errors: [],
+		fieldErrors: {},
 	};
 }
 
-/** Palette draft never accepts Background layer fields. */
-export function validatePaletteDraft(name: string): string[] {
-	const errors: string[] = [];
-	if (!name.trim()) errors.push("Palette name is required.");
-	if (name.length > 80) errors.push("Palette name must be at most 80 characters.");
-	return errors;
+export function validatePaletteDraft(
+	name: string,
+	notes: string,
+): {
+	errors: string[];
+	fieldErrors: Record<string, string>;
+} {
+	const fieldErrors: Record<string, string> = {};
+	if (!name.trim()) fieldErrors.name = "Palette name is required.";
+	else if (name.length > 80) fieldErrors.name = "Palette name must be at most 80 characters.";
+	if (notes.length > 500) fieldErrors.notes = "Notes must be at most 500 characters.";
+	// Explicit: Background layer payloads are rejected by absence of API.
+	return { errors: Object.values(fieldErrors), fieldErrors };
 }
 
-/** Background draft never accepts Palette semantic roles. */
-export function validateBackgroundDraft(name: string): string[] {
-	const errors: string[] = [];
-	if (!name.trim()) errors.push("Background name is required.");
-	if (name.length > 80) errors.push("Background name must be at most 80 characters.");
-	return errors;
+export function validateBackgroundDraft(
+	name: string,
+	notes: string,
+): {
+	errors: string[];
+	fieldErrors: Record<string, string>;
+} {
+	const fieldErrors: Record<string, string> = {};
+	if (!name.trim()) fieldErrors.name = "Background name is required.";
+	else if (name.length > 80) fieldErrors.name = "Background name must be at most 80 characters.";
+	if (notes.length > 500) fieldErrors.notes = "Notes must be at most 500 characters.";
+	// Explicit: Palette semantic role fields are not part of this draft model.
+	return { errors: Object.values(fieldErrors), fieldErrors };
 }

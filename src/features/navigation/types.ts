@@ -15,19 +15,28 @@ export type NavigationDestination =
 	| "selection-mode"
 	| "settings-help";
 
+export type CatalogDensity = "comfortable" | "compact";
+export type CatalogLayout = "grid" | "list";
+export type CatalogSortKey = "name" | "updatedAt";
+
 export interface NavigationState {
 	readonly destination: NavigationDestination;
 	readonly libraryKind: LibraryKind | null;
 	readonly categoryId: string | null;
 	readonly queryText: string;
 	readonly queryRevision: number;
-	readonly sortKey: string;
+	readonly sortKey: CatalogSortKey;
+	readonly density: CatalogDensity;
+	readonly layout: CatalogLayout;
+	readonly showMetadata: boolean;
 	readonly scrollAnchor: string | null;
 	readonly returnDestination: NavigationDestination | null;
 	readonly editorDraftId: string | null;
 	readonly overlayId: string | null;
 	/** Logical focus key — never a live DOM node. */
 	readonly focusReturnKey: string | null;
+	/** Monotonic token to drop stale async UI responses. */
+	readonly renderGeneration: number;
 }
 
 export function createInitialNavigationState(): NavigationState {
@@ -38,10 +47,14 @@ export function createInitialNavigationState(): NavigationState {
 		queryText: "",
 		queryRevision: 0,
 		sortKey: "name",
+		density: "comfortable",
+		layout: "grid",
+		showMetadata: true,
 		scrollAnchor: null,
 		returnDestination: null,
 		editorDraftId: null,
 		overlayId: null,
 		focusReturnKey: null,
+		renderGeneration: 0,
 	};
 }
