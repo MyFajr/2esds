@@ -60,7 +60,7 @@ describe("Stage 6.7 integration pipeline (host-independent)", () => {
 	});
 
 	it("select-all snapshot survives paging and invert requires complete scope", async () => {
-		const { navigation, catalogs, selection, actions, ctx } = harness();
+		const { catalogs, selection, actions, ctx } = harness();
 		await actions.dispatch("action.library.open.palette", ctx);
 		await actions.dispatch("action.selection.select-all-results", ctx);
 		expect(selection.count()).toBeGreaterThan(12);
