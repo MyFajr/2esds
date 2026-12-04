@@ -1,20 +1,39 @@
 /**
- * G-07 action visual metadata — Stage 5.6A crosswalk.
- * Icon keys are Lucide names consumed via Obsidian setIcon; no extra dependency.
- * Do not invent Action IDs or rename icons without Stage 5 evidence.
+ * G-07 action visual + interaction metadata — Stage 5.6A complete crosswalk.
+ * Icon keys: Lucide names for Obsidian setIcon (no extra dependency).
+ * Message keys: ui.message.<id-without-action-prefix>.<outcome>.
  */
 import type { ActionId, FeedbackProfileId } from "./canonical-registry";
-import { ACTION_ID_SET } from "./canonical-registry";
+import { ACTION_ID_SET, ACTION_RECORDS } from "./canonical-registry";
+
+export type MessageOutcome =
+	| "success"
+	| "partial"
+	| "failed"
+	| "cancelled"
+	| "conflict"
+	| "outcome-unknown"
+	| "confirm-title"
+	| "confirm-body";
 
 export interface ActionVisualMetadata {
 	readonly id: ActionId;
 	readonly label: string;
 	readonly accessibleName: string;
-	/** Lucide icon id as proposed in Stage 5.6A / resolved for Obsidian setIcon. */
 	readonly iconKey: string;
 	readonly iconSource: "stage5-proposal";
 	readonly placement: string;
 	readonly feedbackProfile: FeedbackProfileId;
+	readonly priority: "primary" | "secondary" | "tertiary";
+	readonly destructive: boolean;
+	/** 6 = Stage 6 surface; 7 = hidden until Stage 7. */
+	readonly minStage: 6 | 7;
+	readonly messageOutcomes: readonly MessageOutcome[];
+}
+
+function messageKey(id: ActionId, outcome: MessageOutcome): string {
+	const stem = id.startsWith("action.") ? id.slice("action.".length) : id;
+	return `ui.message.${stem}.${outcome}`;
 }
 
 export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
@@ -26,6 +45,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.background",
@@ -35,6 +58,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.favorites",
@@ -44,6 +71,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.recents",
@@ -53,6 +84,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.categories",
@@ -62,6 +97,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.settings",
@@ -71,6 +110,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.help",
@@ -80,6 +123,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.activity-log",
@@ -89,6 +136,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Menu → Журнал операций",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.refresh",
@@ -98,6 +149,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Context-specific menu",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.search.open",
@@ -107,6 +162,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.search.query",
@@ -116,6 +175,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.search.clear",
@@ -125,6 +188,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.search.history.clear",
@@ -134,6 +201,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.sort.set",
@@ -143,6 +214,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.filter.open",
@@ -152,6 +227,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.filter.set",
@@ -161,6 +240,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.filter.reset",
@@ -170,6 +253,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.view.set-grid",
@@ -179,6 +266,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.view.set-list",
@@ -188,6 +279,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.view.set-density",
@@ -197,6 +292,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "SETTINGS",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.view.toggle-metadata",
@@ -206,6 +305,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
 		feedbackProfile: "SETTINGS",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.enter",
@@ -215,6 +318,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.toggle-item",
@@ -224,6 +331,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.select-all-results",
@@ -233,6 +344,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.clear",
@@ -242,6 +357,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.invert",
@@ -251,6 +370,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.exit",
@@ -260,6 +383,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.open",
@@ -269,6 +396,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "NAV",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.open-details",
@@ -278,6 +409,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "NAV",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.preview",
@@ -287,6 +422,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.palette.apply",
@@ -296,6 +435,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.background.apply",
@@ -305,6 +448,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.palette.unapply",
@@ -314,6 +461,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.background.unapply",
@@ -323,6 +474,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.favorite.add",
@@ -332,6 +487,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.favorite.remove",
@@ -341,6 +500,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.create",
@@ -350,6 +513,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.create-from",
@@ -359,6 +526,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.edit",
@@ -368,6 +539,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "NAV",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.duplicate",
@@ -377,6 +552,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.rename",
@@ -386,6 +565,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.update-metadata",
@@ -395,6 +578,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.move-category",
@@ -404,6 +591,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.trash",
@@ -413,6 +604,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.copy-id",
@@ -422,6 +617,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.inspect-json",
@@ -431,6 +630,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.move-category",
@@ -440,6 +643,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.favorite.add",
@@ -449,6 +656,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.favorite.remove",
@@ -458,6 +669,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.tags.add",
@@ -467,6 +682,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.tags.remove",
@@ -476,6 +695,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.duplicate",
@@ -485,6 +708,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.trash",
@@ -494,6 +721,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.create.palette",
@@ -503,6 +734,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.create.background",
@@ -512,6 +747,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.open",
@@ -521,6 +760,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "NAV",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.rename",
@@ -530,6 +773,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.update-metadata",
@@ -539,6 +786,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.reorder",
@@ -548,6 +799,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.sort",
@@ -557,6 +812,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.move-items",
@@ -566,6 +825,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "BULK",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.merge",
@@ -575,6 +838,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.trash",
@@ -584,6 +851,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.pin",
@@ -593,6 +864,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.hide",
@@ -602,6 +877,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.show",
@@ -611,6 +890,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.save",
@@ -620,6 +903,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.save-copy",
@@ -629,6 +916,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.discard",
@@ -638,6 +929,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.undo",
@@ -647,6 +942,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.redo",
@@ -656,6 +955,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.reset-field",
@@ -665,6 +968,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.reset",
@@ -674,6 +981,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.validate",
@@ -683,6 +994,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.validation.toggle-details",
@@ -692,6 +1007,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.preview",
@@ -701,6 +1020,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.exit",
@@ -710,6 +1033,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.open",
@@ -719,6 +1046,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
 		feedbackProfile: "NAV",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.restore",
@@ -728,6 +1059,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.delete-permanently",
@@ -737,6 +1072,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.empty",
@@ -746,6 +1085,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.export",
@@ -755,6 +1098,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
 		feedbackProfile: "EXPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.export",
@@ -764,6 +1111,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "EXPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.export",
@@ -773,6 +1124,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "EXPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.export",
@@ -782,6 +1137,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Context-specific menu",
 		feedbackProfile: "EXPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.inspect",
@@ -791,6 +1150,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "IMPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.choose-entries",
@@ -800,6 +1163,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.palette",
@@ -809,6 +1176,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "IMPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.background",
@@ -818,6 +1189,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "IMPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.bundle",
@@ -827,6 +1202,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "IMPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.resolve-conflict",
@@ -836,6 +1215,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "CONFLICT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.commit",
@@ -845,6 +1228,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "IMPORT",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.cancel",
@@ -854,6 +1241,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
 		feedbackProfile: "LONG",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.create",
@@ -863,6 +1254,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
 		feedbackProfile: "LONG",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.restore.inspect",
@@ -872,6 +1267,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.restore.commit",
@@ -881,6 +1280,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
 		feedbackProfile: "RESTORE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.migration.run",
@@ -890,6 +1293,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Maintenance screen (Stage 7)",
 		feedbackProfile: "RESTORE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.report.open",
@@ -899,6 +1306,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.report.copy",
@@ -908,6 +1319,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.activity-log.filter",
@@ -917,6 +1332,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.activity-log.event.open",
@@ -926,6 +1345,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.activity-log.clear",
@@ -935,6 +1358,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.settings.preference.set",
@@ -944,6 +1371,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Settings",
 		feedbackProfile: "SETTINGS",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.settings.reset",
@@ -953,6 +1384,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Settings",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 6,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.settings.hotkey.configure",
@@ -962,6 +1397,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Settings",
 		feedbackProfile: "SETTINGS",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.diagnostics.copy-report",
@@ -971,6 +1410,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Diagnostics / Help",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.command.availability.explain",
@@ -980,6 +1423,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Disabled command helper / contextual hint",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.open.trash",
@@ -989,6 +1436,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
 		feedbackProfile: "NAV",
+		priority: "primary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.preview.previous",
@@ -998,6 +1449,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.preview.next",
@@ -1007,6 +1462,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.preview.example.set",
@@ -1016,6 +1475,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.preview.scale.set",
@@ -1025,6 +1488,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
 		feedbackProfile: "VIEW",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.cover.set",
@@ -1034,6 +1501,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "EDIT",
+		priority: "secondary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.cover.remove",
@@ -1043,6 +1514,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
 		feedbackProfile: "TOGGLE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 6,
+		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.undo",
@@ -1052,6 +1527,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.redo",
@@ -1061,6 +1540,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.export.cancel",
@@ -1070,6 +1553,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Export progress (Stage 7)",
 		feedbackProfile: "LONG",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.cancel",
@@ -1079,6 +1566,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
 		feedbackProfile: "LONG",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.activity-log.rotate",
@@ -1088,6 +1579,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
 		feedbackProfile: "DESTRUCTIVE",
+		priority: "secondary",
+		destructive: true,
+		minStage: 7,
+		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.versions.open",
@@ -1097,6 +1592,10 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "READ",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: ["failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.version.restore",
@@ -1106,10 +1605,14 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
 		feedbackProfile: "RESTORE",
+		priority: "tertiary",
+		destructive: false,
+		minStage: 7,
+		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
 	},
 ];
 
-const BY_ID = new Map(ACTION_VISUAL_METADATA.map((row) => [row.id, row]));
+const BY_ID = new Map(ACTION_VISUAL_METADATA.map((row) => [row.id, row] as const));
 
 export function getActionVisualMetadata(id: string): ActionVisualMetadata | null {
 	if (!ACTION_ID_SET.has(id)) return null;
@@ -1118,4 +1621,18 @@ export function getActionVisualMetadata(id: string): ActionVisualMetadata | null
 
 export function listActionIconKeys(): readonly string[] {
 	return [...new Set(ACTION_VISUAL_METADATA.map((row) => row.iconKey))].sort();
+}
+
+export function listMessageKeys(id: ActionId): readonly string[] {
+	const row = getActionVisualMetadata(id);
+	if (!row) return [];
+	return row.messageOutcomes.map((outcome) => messageKey(id, outcome));
+}
+
+/** True when every canonical Action ID has a visual metadata row. */
+export function isVisualMetadataComplete(): boolean {
+	return (
+		ACTION_VISUAL_METADATA.length === 121 &&
+		ACTION_RECORDS.every((record) => BY_ID.has(record.id))
+	);
 }
