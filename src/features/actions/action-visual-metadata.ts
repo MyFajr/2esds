@@ -4,7 +4,7 @@
  * Do not invent Action IDs or rename icons without Stage 5 evidence.
  */
 import type { ActionId, FeedbackProfileId } from "./canonical-registry";
-import { CANONICAL_ACTION_IDS, ACTION_ID_SET } from "./canonical-registry";
+import { ACTION_ID_SET } from "./canonical-registry";
 
 export interface ActionVisualMetadata {
 	readonly id: ActionId;
@@ -25,7 +25,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "palette",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.background",
@@ -34,7 +34,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "image",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.favorites",
@@ -43,7 +43,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "heart",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.recents",
@@ -52,7 +52,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "clock",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.categories",
@@ -61,7 +61,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.settings",
@@ -70,7 +70,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "settings",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.help",
@@ -79,7 +79,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "circle-help",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.open.activity-log",
@@ -88,7 +88,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "activity",
 		iconSource: "stage5-proposal",
 		placement: "Menu → Журнал операций",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.library.refresh",
@@ -97,7 +97,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "refresh-cw",
 		iconSource: "stage5-proposal",
 		placement: "Context-specific menu",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.search.open",
@@ -106,7 +106,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "search",
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.search.query",
@@ -115,7 +115,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "search",
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.search.clear",
@@ -124,7 +124,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "search",
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.search.history.clear",
@@ -133,7 +133,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "search",
 		iconSource: "stage5-proposal",
 		placement: "Top bar / поле поиска",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.sort.set",
@@ -142,7 +142,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "arrow-up-down",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.filter.open",
@@ -151,7 +151,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-filter",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.filter.set",
@@ -160,7 +160,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-filter",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.filter.reset",
@@ -169,7 +169,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-filter",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.view.set-grid",
@@ -178,7 +178,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "layout-grid",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.view.set-list",
@@ -187,7 +187,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.view.set-density",
@@ -196,7 +196,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "sliders-horizontal",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "SETTINGS" as FeedbackProfileId,
+		feedbackProfile: "SETTINGS",
 	},
 	{
 		id: "action.view.toggle-metadata",
@@ -205,7 +205,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "sliders-horizontal",
 		iconSource: "stage5-proposal",
 		placement: "Overflow / Sort-Filter / View sheet",
-		feedbackProfile: "SETTINGS" as FeedbackProfileId,
+		feedbackProfile: "SETTINGS",
 	},
 	{
 		id: "action.selection.enter",
@@ -214,7 +214,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-checks",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.selection.toggle-item",
@@ -223,7 +223,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-checks",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.selection.select-all-results",
@@ -232,7 +232,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-checks",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.selection.clear",
@@ -241,7 +241,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-checks",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.selection.invert",
@@ -250,7 +250,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "flip-horizontal",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.selection.exit",
@@ -259,7 +259,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "x",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.object.open",
@@ -268,7 +268,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "circle",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.object.open-details",
@@ -277,7 +277,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "circle",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.object.preview",
@@ -286,7 +286,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "eye",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.palette.apply",
@@ -295,7 +295,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "paintbrush",
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.background.apply",
@@ -304,7 +304,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "image",
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.palette.unapply",
@@ -313,7 +313,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "circle-x",
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.background.unapply",
@@ -322,7 +322,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "circle-x",
 		iconSource: "stage5-proposal",
 		placement: "Typed Details → primary",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.object.favorite.add",
@@ -331,7 +331,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "star",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.object.favorite.remove",
@@ -340,7 +340,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "star",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.object.create",
@@ -349,7 +349,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "plus",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.object.create-from",
@@ -358,7 +358,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "plus",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.object.edit",
@@ -367,7 +367,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "paintbrush",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.object.duplicate",
@@ -376,7 +376,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "copy",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.object.rename",
@@ -385,7 +385,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "pencil",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.object.update-metadata",
@@ -394,7 +394,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "sliders-horizontal",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.object.move-category",
@@ -403,7 +403,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder-input",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.object.trash",
@@ -412,7 +412,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.object.copy-id",
@@ -421,7 +421,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "copy",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.object.inspect-json",
@@ -430,7 +430,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "braces",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.selection.move-category",
@@ -439,7 +439,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder-input",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.selection.favorite.add",
@@ -448,7 +448,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "star",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.selection.favorite.remove",
@@ -457,7 +457,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "star",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.selection.tags.add",
@@ -466,7 +466,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "tags",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.selection.tags.remove",
@@ -475,7 +475,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "tags",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.selection.duplicate",
@@ -484,7 +484,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "copy",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.selection.trash",
@@ -493,7 +493,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.category.create.palette",
@@ -502,7 +502,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "plus",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.category.create.background",
@@ -511,7 +511,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "plus",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.category.open",
@@ -520,7 +520,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder-open",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.category.rename",
@@ -529,7 +529,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "pencil",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.category.update-metadata",
@@ -538,7 +538,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "sliders-horizontal",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.category.reorder",
@@ -547,7 +547,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "grip-vertical",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.category.sort",
@@ -556,7 +556,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "arrow-up-down",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.category.move-items",
@@ -565,7 +565,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder-input",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "BULK" as FeedbackProfileId,
+		feedbackProfile: "BULK",
 	},
 	{
 		id: "action.category.merge",
@@ -574,7 +574,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "git-merge",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.category.trash",
@@ -583,7 +583,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.category.pin",
@@ -592,7 +592,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "pin",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.category.hide",
@@ -601,7 +601,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "eye-off",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.category.show",
@@ -610,7 +610,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "eye",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.editor.save",
@@ -619,7 +619,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "save",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.editor.save-copy",
@@ -628,7 +628,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "copy",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.editor.discard",
@@ -637,7 +637,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "undo-2",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.editor.undo",
@@ -646,7 +646,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "undo-2",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.editor.redo",
@@ -655,7 +655,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "redo-2",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.editor.reset-field",
@@ -664,7 +664,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "rotate-ccw",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.editor.reset",
@@ -673,7 +673,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "rotate-ccw",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.editor.validate",
@@ -682,7 +682,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "shield-check",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.editor.validation.toggle-details",
@@ -691,7 +691,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "clipboard-list",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.editor.preview",
@@ -700,7 +700,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "eye",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.editor.exit",
@@ -709,7 +709,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "log-out",
 		iconSource: "stage5-proposal",
 		placement: "Editor toolbar / field / exit dialog",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.trash.open",
@@ -718,7 +718,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.trash.restore",
@@ -727,7 +727,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.trash.delete-permanently",
@@ -736,7 +736,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.trash.empty",
@@ -745,7 +745,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Trash screen (Stage 7)",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.selection.export",
@@ -754,7 +754,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-output",
 		iconSource: "stage5-proposal",
 		placement: "Selection toolbar / bulk menu",
-		feedbackProfile: "EXPORT" as FeedbackProfileId,
+		feedbackProfile: "EXPORT",
 	},
 	{
 		id: "action.object.export",
@@ -763,7 +763,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-output",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "EXPORT" as FeedbackProfileId,
+		feedbackProfile: "EXPORT",
 	},
 	{
 		id: "action.category.export",
@@ -772,7 +772,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-output",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "EXPORT" as FeedbackProfileId,
+		feedbackProfile: "EXPORT",
 	},
 	{
 		id: "action.library.export",
@@ -781,7 +781,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-output",
 		iconSource: "stage5-proposal",
 		placement: "Context-specific menu",
-		feedbackProfile: "EXPORT" as FeedbackProfileId,
+		feedbackProfile: "EXPORT",
 	},
 	{
 		id: "action.import.inspect",
@@ -790,7 +790,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder-search",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "IMPORT" as FeedbackProfileId,
+		feedbackProfile: "IMPORT",
 	},
 	{
 		id: "action.import.choose-entries",
@@ -799,7 +799,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "list-checks",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.import.palette",
@@ -808,7 +808,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-up",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "IMPORT" as FeedbackProfileId,
+		feedbackProfile: "IMPORT",
 	},
 	{
 		id: "action.import.background",
@@ -817,7 +817,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "image-up",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "IMPORT" as FeedbackProfileId,
+		feedbackProfile: "IMPORT",
 	},
 	{
 		id: "action.import.bundle",
@@ -826,7 +826,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "package",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "IMPORT" as FeedbackProfileId,
+		feedbackProfile: "IMPORT",
 	},
 	{
 		id: "action.import.resolve-conflict",
@@ -835,7 +835,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "git-merge",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "CONFLICT" as FeedbackProfileId,
+		feedbackProfile: "CONFLICT",
 	},
 	{
 		id: "action.import.commit",
@@ -844,7 +844,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "git-merge",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "IMPORT" as FeedbackProfileId,
+		feedbackProfile: "IMPORT",
 	},
 	{
 		id: "action.import.cancel",
@@ -853,7 +853,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "x-circle",
 		iconSource: "stage5-proposal",
 		placement: "Import wizard (Stage 7)",
-		feedbackProfile: "LONG" as FeedbackProfileId,
+		feedbackProfile: "LONG",
 	},
 	{
 		id: "action.backup.create",
@@ -862,7 +862,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "plus",
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
-		feedbackProfile: "LONG" as FeedbackProfileId,
+		feedbackProfile: "LONG",
 	},
 	{
 		id: "action.backup.restore.inspect",
@@ -871,7 +871,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "archive-restore",
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.backup.restore.commit",
@@ -880,7 +880,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "archive-restore",
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
-		feedbackProfile: "RESTORE" as FeedbackProfileId,
+		feedbackProfile: "RESTORE",
 	},
 	{
 		id: "action.migration.run",
@@ -889,7 +889,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "database",
 		iconSource: "stage5-proposal",
 		placement: "Maintenance screen (Stage 7)",
-		feedbackProfile: "RESTORE" as FeedbackProfileId,
+		feedbackProfile: "RESTORE",
 	},
 	{
 		id: "action.operation.report.open",
@@ -898,7 +898,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-text",
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.operation.report.copy",
@@ -907,7 +907,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "copy",
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.activity-log.filter",
@@ -916,7 +916,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "activity",
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.activity-log.event.open",
@@ -925,7 +925,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "activity",
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.activity-log.clear",
@@ -934,7 +934,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "activity",
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.settings.preference.set",
@@ -943,7 +943,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "settings",
 		iconSource: "stage5-proposal",
 		placement: "Settings",
-		feedbackProfile: "SETTINGS" as FeedbackProfileId,
+		feedbackProfile: "SETTINGS",
 	},
 	{
 		id: "action.settings.reset",
@@ -952,7 +952,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "settings",
 		iconSource: "stage5-proposal",
 		placement: "Settings",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.settings.hotkey.configure",
@@ -961,7 +961,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "settings",
 		iconSource: "stage5-proposal",
 		placement: "Settings",
-		feedbackProfile: "SETTINGS" as FeedbackProfileId,
+		feedbackProfile: "SETTINGS",
 	},
 	{
 		id: "action.diagnostics.copy-report",
@@ -970,7 +970,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "copy",
 		iconSource: "stage5-proposal",
 		placement: "Diagnostics / Help",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.command.availability.explain",
@@ -979,7 +979,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "circle-help",
 		iconSource: "stage5-proposal",
 		placement: "Disabled command helper / contextual hint",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.library.open.trash",
@@ -988,7 +988,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "trash-2",
 		iconSource: "stage5-proposal",
 		placement: "Основная навигация / Меню",
-		feedbackProfile: "NAV" as FeedbackProfileId,
+		feedbackProfile: "NAV",
 	},
 	{
 		id: "action.preview.previous",
@@ -997,7 +997,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "arrow-left",
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.preview.next",
@@ -1006,7 +1006,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "arrow-right",
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.preview.example.set",
@@ -1015,7 +1015,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-text",
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.preview.scale.set",
@@ -1024,7 +1024,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "zoom-in",
 		iconSource: "stage5-proposal",
 		placement: "Preview toolbar / preview controls",
-		feedbackProfile: "VIEW" as FeedbackProfileId,
+		feedbackProfile: "VIEW",
 	},
 	{
 		id: "action.category.cover.set",
@@ -1033,7 +1033,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "image-plus",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "EDIT" as FeedbackProfileId,
+		feedbackProfile: "EDIT",
 	},
 	{
 		id: "action.category.cover.remove",
@@ -1042,7 +1042,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "folder-input",
 		iconSource: "stage5-proposal",
 		placement: "Category index / category overflow",
-		feedbackProfile: "TOGGLE" as FeedbackProfileId,
+		feedbackProfile: "TOGGLE",
 	},
 	{
 		id: "action.operation.undo",
@@ -1051,7 +1051,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "undo-2",
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.operation.redo",
@@ -1060,7 +1060,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "redo-2",
 		iconSource: "stage5-proposal",
 		placement: "Operation report / history (Stage 7)",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.export.cancel",
@@ -1069,7 +1069,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "file-output",
 		iconSource: "stage5-proposal",
 		placement: "Export progress (Stage 7)",
-		feedbackProfile: "LONG" as FeedbackProfileId,
+		feedbackProfile: "LONG",
 	},
 	{
 		id: "action.backup.cancel",
@@ -1078,7 +1078,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "x-circle",
 		iconSource: "stage5-proposal",
 		placement: "Backup/restore wizard (Stage 7)",
-		feedbackProfile: "LONG" as FeedbackProfileId,
+		feedbackProfile: "LONG",
 	},
 	{
 		id: "action.activity-log.rotate",
@@ -1087,7 +1087,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "activity",
 		iconSource: "stage5-proposal",
 		placement: "Activity Log (Stage 7)",
-		feedbackProfile: "DESTRUCTIVE" as FeedbackProfileId,
+		feedbackProfile: "DESTRUCTIVE",
 	},
 	{
 		id: "action.object.versions.open",
@@ -1096,7 +1096,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "history",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "READ" as FeedbackProfileId,
+		feedbackProfile: "READ",
 	},
 	{
 		id: "action.object.version.restore",
@@ -1105,7 +1105,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		iconKey: "history",
 		iconSource: "stage5-proposal",
 		placement: "Карточка / Details → overflow",
-		feedbackProfile: "RESTORE" as FeedbackProfileId,
+		feedbackProfile: "RESTORE",
 	},
 ];
 
