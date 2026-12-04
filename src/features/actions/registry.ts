@@ -36,3 +36,5 @@ export function availabilityFor(
 
 export { resolveActionId };
 export type { ActionId, ActionRecord };
+export { getActionVisualMetadata, listActionIconKeys } from "./action-visual-metadata";
+export type { ActionVisualMetadata } from "./action-visual-metadata";
