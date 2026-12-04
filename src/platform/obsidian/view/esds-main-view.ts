@@ -1,0 +1,270 @@
+import { ItemView, WorkspaceLeaf } from "obsidian";
+import type { ActionDispatcher } from "../../../features/actions/dispatcher";
+import type { ActionContext, ActionFeedback } from "../../../features/actions/types";
+import type { MemoryCatalogRepository } from "../../../features/catalogs/memory-catalog-repository";
+import type { EditorSession } from "../../../features/editors/editor-session";
+import type { NavigationController } from "../../../features/navigation/navigation-controller";
+import type { NavigationState } from "../../../features/navigation/types";
+import type { SelectionModel } from "../../../features/selection/selection-model";
+import {
+	createButton,
+	createCard,
+	createInlineMessage,
+	createTextInput,
+} from "../../../features/shared-ui/components";
+import { UI_ROOT_CLASS } from "../../../features/shared-ui/tokens";
+
+export const ESDS_VIEW_TYPE = "esds-main-view";
+
+export interface EsdsViewServices {
+	readonly navigation: NavigationController;
+	readonly catalogs: MemoryCatalogRepository;
+	readonly actions: ActionDispatcher;
+	readonly editors: EditorSession;
+	readonly selection: SelectionModel;
+	readonly getActionContext: () => ActionContext;
+}
+
+/**
+ * Single plugin-owned ItemView host for Stage 6 navigation surfaces.
+ */
+export class EsdsMainView extends ItemView {
+	private readonly services: EsdsViewServices;
+	private rootEl: HTMLElement | null = null;
+	private unsubscribe: (() => void) | null = null;
+	private feedback: ActionFeedback | null = null;
+
+	constructor(leaf: WorkspaceLeaf, services: EsdsViewServices) {
+		super(leaf);
+		this.services = services;
+	}
+
+	getViewType(): string {
+		return ESDS_VIEW_TYPE;
+	}
+
+	getDisplayText(): string {
+		return "2ESDS";
+	}
+
+	override async onOpen(): Promise<void> {
+		const container = this.containerEl.children[1] as HTMLElement;
+		container.empty();
+		this.rootEl = container.createDiv({ cls: UI_ROOT_CLASS });
+		this.rootEl.setAttribute("data-esds-ui", "true");
+		// CSS is loaded from plugin styles.css (Obsidian-managed); scoped under .esds-ui.
+		this.unsubscribe = this.services.navigation.subscribe(() => {
+			this.render();
+		});
+		this.render();
+	}
+
+	override async onClose(): Promise<void> {
+		this.unsubscribe?.();
+		this.unsubscribe = null;
+		this.rootEl = null;
+	}
+
+	private render(): void {
+		const root = this.rootEl;
+		if (!root) return;
+		root.empty();
+		const state = this.services.navigation.getState();
+		const shell = root.createDiv({ cls: "esds-ui-responsive-grid" });
+		this.renderChrome(shell, state);
+		if (this.feedback) {
+			const feedbackProps = {
+				message: this.feedback.message,
+				tone: this.feedback.tone,
+				...(this.feedback.urgent !== undefined ? { urgent: this.feedback.urgent } : {}),
+			};
+			shell.appendChild(createInlineMessage(document, feedbackProps));
+		}
+		switch (state.destination) {
+			case "library-home":
+				this.renderHome(shell);
+				break;
+			case "palette-library":
+			case "background-library":
+				this.renderCatalog(shell, state);
+				break;
+			case "palette-editor":
+			case "background-editor":
+				this.renderEditor(shell, state);
+				break;
+			default:
+				shell.appendChild(
+					createCard(document, {
+						title: state.destination,
+						description: "This destination is registered for later Stage 6 wiring.",
+					}),
+				);
+		}
+	}
+
+	private renderChrome(parent: HTMLElement, state: NavigationState): void {
+		const bar = parent.createDiv({ cls: "esds-ui-field" });
+		bar.appendChild(
+			createButton(document, this, {
+				label: "Back",
+				accessibleName: "Navigate back",
+				onActivate: () => {
+					void this.run("esds.navigate_back");
+				},
+			}),
+		);
+		bar.appendChild(
+			createButton(document, this, {
+				label: "Home",
+				onActivate: () => {
+					void this.run("esds.open_home");
+				},
+			}),
+		);
+		const title = parent.createEl("h2", { cls: "esds-ui-card-title" });
+		title.textContent = `2ESDS · ${state.destination}`;
+	}
+
+	private renderHome(parent: HTMLElement): void {
+		parent.appendChild(
+			createCard(document, {
+				title: "Library Home",
+				description: "Open Palette and Background libraries separately.",
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Palette Library",
+				onActivate: () => {
+					void this.run("esds.open_palette_library");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Background Library",
+				onActivate: () => {
+					void this.run("esds.open_background_library");
+				},
+			}),
+		);
+	}
+
+	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
+		const kind = state.libraryKind ?? "palette";
+		const page = this.services.catalogs.query({
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 12,
+		});
+		const search = createTextInput(document, this, {
+			id: `esds-search-${kind}`,
+			label: "Search",
+			value: state.queryText,
+			onValueChange: (value) => {
+				this.services.navigation.setQuery(value);
+			},
+		});
+		parent.appendChild(search.root);
+		parent.appendChild(
+			createCard(document, {
+				title: kind === "palette" ? "Palette Library" : "Background Library",
+				description: `${page.totalCount} items · revision ${page.queryRevision}`,
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Select all in query",
+				onActivate: () => {
+					void this.run("esds.select_all_query");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Clear selection",
+				onActivate: () => {
+					void this.run("esds.clear_selection");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: kind === "palette" ? "New Palette" : "New Background",
+				onActivate: () => {
+					void this.run(
+						kind === "palette"
+							? "esds.open_palette_editor"
+							: "esds.open_background_editor",
+					);
+				},
+			}),
+		);
+		const selected = this.services.selection.count();
+		parent.appendChild(
+			createInlineMessage(document, {
+				message: `Selected: ${selected} (query snapshot, not DOM count)`,
+				tone: "neutral",
+			}),
+		);
+		for (const item of page.items) {
+			const selectedMark = this.services.selection.isSelected(item.ref) ? "✓ " : "";
+			const card = createCard(document, {
+				title: `${selectedMark}${item.name}`,
+				description: item.categoryId,
+			});
+			card.tabIndex = 0;
+			card.addEventListener("click", () => {
+				this.services.selection.toggle(item.ref, {
+					queryText: state.queryText,
+					queryRevision: page.queryRevision,
+					categoryId: state.categoryId,
+				});
+				this.render();
+			});
+			parent.appendChild(card);
+		}
+	}
+
+	private renderEditor(parent: HTMLElement, state: NavigationState): void {
+		const kind = state.destination === "background-editor" ? "background" : "palette";
+		let draft = this.services.editors.getDraft();
+		if (!draft || draft.kind !== kind) {
+			draft = this.services.editors.open(kind, `${kind}-draft`);
+		}
+		parent.appendChild(
+			createCard(document, {
+				title: kind === "palette" ? "Palette Editor" : "Background Editor",
+				description: "Draft only — no Stage 7 persistence.",
+			}),
+		);
+		const nameField = createTextInput(document, this, {
+			id: `esds-editor-name-${kind}`,
+			label: "Name",
+			value: draft.name,
+			...(draft.errors[0] ? { error: draft.errors[0] } : {}),
+			onValueChange: (value) => {
+				this.services.editors.updateName(value);
+				this.render();
+			},
+		});
+		parent.appendChild(nameField.root);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Preview apply (session)",
+				disabled: draft.errors.length > 0,
+				onActivate: () => {
+					void this.run("esds.apply_preview");
+				},
+			}),
+		);
+	}
+
+	private async run(id: Parameters<ActionDispatcher["dispatch"]>[0]): Promise<void> {
+		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext());
+		this.render();
+	}
+}
