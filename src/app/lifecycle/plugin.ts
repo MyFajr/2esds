@@ -1,5 +1,5 @@
 /**
- * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell (6.2–6.6).
+ * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
 
 import { Plugin, WorkspaceLeaf } from "obsidian";
@@ -12,6 +12,7 @@ import {
 import { EditorSession } from "../../features/editors/editor-session";
 import { NavigationController } from "../../features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../features/navigation/register-actions";
+import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
 import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
 import type { StyleSession } from "../../core/visualization/apply";
@@ -30,6 +31,7 @@ export class ESDSPlugin extends Plugin {
 	private controller: StylingController | null = null;
 	private navigation: NavigationController | null = null;
 	private catalogs: MemoryCatalogRepository | null = null;
+	private library: MemoryLibraryRepository | null = null;
 	private actions: ActionDispatcher | null = null;
 	private editors: EditorSession | null = null;
 	private selection: SelectionModel | null = null;
@@ -46,6 +48,7 @@ export class ESDSPlugin extends Plugin {
 
 		this.navigation = new NavigationController();
 		this.catalogs = new MemoryCatalogRepository(createDemoCatalogSeed());
+		this.library = new MemoryLibraryRepository();
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
@@ -55,6 +58,7 @@ export class ESDSPlugin extends Plugin {
 			this.catalogs,
 			this.selection,
 			this.editors,
+			this.library,
 		);
 
 		const services: EsdsViewServices = {
@@ -90,6 +94,7 @@ export class ESDSPlugin extends Plugin {
 		this.controller = null;
 		this.navigation = null;
 		this.catalogs = null;
+		this.library = null;
 		this.actions = null;
 		this.editors = null;
 		this.selection = null;
@@ -97,6 +102,10 @@ export class ESDSPlugin extends Plugin {
 
 	getStylingController(): StylingController | null {
 		return this.controller;
+	}
+
+	getLibraryRepository(): MemoryLibraryRepository | null {
+		return this.library;
 	}
 
 	private buildActionContext(): ActionContext {
@@ -109,7 +118,7 @@ export class ESDSPlugin extends Plugin {
 			canApplyPreview: Boolean(
 				this.editors?.getDraft() && (this.editors?.getDraft()?.errors.length ?? 1) === 0,
 			),
-			stageCeiling: 6,
+			stageCeiling: 7,
 		};
 	}
 
