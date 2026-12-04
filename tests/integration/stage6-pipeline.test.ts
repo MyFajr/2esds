@@ -159,3 +159,34 @@ describe("Stage 6.7 cross-cutting invariants", () => {
 		expect(isVisualMetadataComplete()).toBe(true);
 	});
 });
+
+describe("Stage 6.7 selection bulk report and stale query", () => {
+	it("emits OperationReport for session bulk favorite", async () => {
+		const { selection, actions, ctx, catalogs } = harness();
+		await actions.dispatch("action.library.open.palette", ctx);
+		await actions.dispatch("action.selection.select-all-results", ctx);
+		const report = selection.bulkFavoriteSession("action.selection.favorite.add", (id) => {
+			const ok = catalogs.setFavorite("palette", id, true);
+			return ok ? "succeeded" : "failed";
+		});
+		expect(report.attempted).toBe(selection.count());
+		expect(report.succeeded + report.failed + report.unchanged).toBe(report.attempted);
+		expect(report.outcomeUnknown).toBe(false);
+	});
+
+	it("marks selection stale after query change without retargeting ids", async () => {
+		const { navigation, selection, actions, ctx } = harness();
+		await actions.dispatch("action.library.open.palette", ctx);
+		await actions.dispatch("action.selection.select-all-results", ctx);
+		const before = selection.count();
+		navigation.setQuery("changed-query");
+		expect(
+			selection.isStaleFor({
+				queryText: navigation.getState().queryText,
+				queryRevision: navigation.getState().queryRevision,
+				categoryId: navigation.getState().categoryId,
+			}),
+		).toBe(true);
+		expect(selection.count()).toBe(before);
+	});
+});

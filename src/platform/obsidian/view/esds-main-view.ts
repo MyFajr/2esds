@@ -13,6 +13,7 @@ import {
 	createTextInput,
 } from "../../../features/shared-ui/components";
 import { UI_ROOT_CLASS } from "../../../features/shared-ui/tokens";
+import { getActionVisualMetadata } from "../../../features/actions/action-visual-metadata";
 import { semanticClassIds } from "../../../core/semantic-classes/ids";
 
 export const ESDS_VIEW_TYPE = "esds-main-view";
@@ -160,6 +161,7 @@ export class EsdsMainView extends ItemView {
 		bar.appendChild(
 			createButton(document, this, {
 				label: "Home",
+				iconKey: getActionVisualMetadata("action.library.open.palette")?.iconKey ?? "home",
 				onActivate: () => {
 					this.services.navigation.navigate("library-home", { libraryKind: null });
 					this.render();
