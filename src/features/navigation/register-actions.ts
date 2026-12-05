@@ -280,7 +280,20 @@ export function registerNavigationActions(
 		if (!draft || draft.errors.length > 0) return warn("Draft invalid", "VIEW");
 		return ok(`Preview ready for ${draft.kind} "${draft.name}"`, "VIEW");
 	});
-	reg("action.editor.save", () => warn("Durable save is Stage 7 — disabled in Stage 6", "EDIT"));
+	reg("action.editor.save", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Durable save requires Stage 7", "EDIT");
+		const draft = editors.getDraft();
+		if (!draft) return warn("No active draft", "EDIT");
+		if ((draft.errors?.length ?? 0) > 0) return warn("Draft has validation errors", "EDIT");
+		void session?.afterMutation();
+		activityLog?.append({
+			actionId: "action.editor.save",
+			code: "SAVED",
+			message: "Library snapshot persisted after editor save",
+			ok: true,
+		});
+		return ok("Library persisted (plugin data path)", "EDIT");
+	});
 	reg("action.editor.save-copy", () => warn("Save copy requires Stage 7 persistence", "EDIT"));
 	reg("action.editor.reset", () => {
 		const draft = editors.getDraft();
@@ -413,7 +426,18 @@ export function registerNavigationActions(
 	});
 	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
 	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
-	reg("action.selection.duplicate", () => ok("Bulk duplicate (session memory)", "BULK"));
+	reg("action.selection.duplicate", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Bulk duplicate requires Stage 7", "BULK");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "BULK");
+		const report = selection.bulkFavoriteSession("action.selection.duplicate", (id) => {
+			const outcome = library.duplicate(snap.libraryKind, id);
+			return outcome.ok ? "succeeded" : "failed";
+		});
+		void session?.afterMutation();
+		return ok(`Duplicate bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+	});
 	reg("action.selection.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Bulk trash is Stage 7", "DESTRUCTIVE");
 		const snap = selection.getSnapshot();
@@ -489,7 +513,33 @@ export function registerNavigationActions(
 		return result.ok ? ok("Category reordered", "TOGGLE") : warn(result.message, "TOGGLE");
 	});
 	reg("action.category.sort", () => ok("Category sort (session)", "VIEW"));
-	reg("action.category.move-items", () => ok("Category move items (session)", "BULK"));
+	reg("action.category.move-items", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Move items requires Stage 7", "BULK");
+		const state = navigation.getState();
+		const categoryId = state.categoryId;
+		const kind = state.libraryKind;
+		if (!kind || (kind !== "palette" && kind !== "background")) {
+			return warn("Open a library", "BULK");
+		}
+		const snap = selection.getSnapshot();
+		const ids = snap && snap.libraryKind === kind ? [...snap.explicitIds] : [];
+		if (ids.length === 0 && state.focusedItemId) ids.push(state.focusedItemId);
+		if (ids.length === 0) return warn("Nothing to move", "BULK");
+		let okCount = 0;
+		let failCount = 0;
+		for (const id of ids) {
+			const current = library.get(kind, id);
+			if (!current) {
+				failCount += 1;
+				continue;
+			}
+			const outcome = library.moveToCategory(kind, id, categoryId, current.revision);
+			if (outcome.ok) okCount += 1;
+			else failCount += 1;
+		}
+		void session?.afterMutation();
+		return ok(`Moved ${okCount}, failed ${failCount}`, "BULK");
+	});
 	reg("action.category.merge", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Merge requires Stage 7", "DESTRUCTIVE");
 		const state = navigation.getState();
@@ -650,7 +700,17 @@ export function registerNavigationActions(
 	});
 	reg("action.import.palette", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
-		return ok("Import port ready — supply logical package via repository import", "IMPORT");
+		// Host file-picker is residual; service accepts logical package via importLibraryPackage.
+		activityLog?.append({
+			actionId: "action.import.palette",
+			code: "IMPORT_PORT",
+			message: "Logical package import port ready (host picker residual)",
+			ok: true,
+		});
+		return ok(
+			"Import service ready — host file picker residual; use logical package import API",
+			"IMPORT",
+		);
 	});
 	reg("action.library.export", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");

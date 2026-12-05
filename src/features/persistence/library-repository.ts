@@ -307,6 +307,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			updatedAt: now(),
 		};
 		this.records.set(this.key(kind, id), next);
+		// Drop cover references to the trashed item
+		for (const [key, record] of this.records) {
+			if (record.kind === "category" && record.coverItemId === id) {
+				this.records.set(key, {
+					...record,
+					coverItemId: null,
+					revision: record.revision + 1,
+					updatedAt: now(),
+				});
+			}
+		}
 		return { ok: true, code: "TRASHED", message: "Moved to trash" };
 	}
 

@@ -157,3 +157,15 @@ describe("category pin hide cover", () => {
 		expect(repo.setCategoryCover(id, other.value!.id, rev3).code).toBe("COVER_KIND");
 	});
 });
+
+describe("cover cleared when cover item trashed", () => {
+	it("nulls coverItemId", () => {
+		const repo = new MemoryLibraryRepository();
+		const cat = repo.createCategory({ name: "C", ownerKind: "palette" });
+		const pal = repo.createPalette({ name: "P", categoryId: cat.value!.id });
+		repo.setCategoryCover(cat.value!.id, pal.value!.id, 1);
+		repo.trash("palette", pal.value!.id, 1);
+		const category = repo.get("category", cat.value!.id);
+		expect(category && category.kind === "category" && category.coverItemId).toBeNull();
+	});
+});
