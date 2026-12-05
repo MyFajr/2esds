@@ -85,9 +85,7 @@ export class ESDSPlugin extends Plugin {
 				);
 				if (saved.ok) {
 					recoveryPoint = null;
-					new Notice(
-						"Import recovery completed: the pre-import library was restored.",
-					);
+					new Notice("Import recovery completed: the pre-import library was restored.");
 				} else {
 					this.libraryLoadOk = false;
 					new Notice(
