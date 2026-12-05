@@ -200,6 +200,7 @@ export function importPreparedLibraryPackageBestEffort(
 			groupResolutions,
 		);
 		if (!result.ok) {
+			if (sourceCategory) processedCategories.add(sourceCategory.id);
 			failed.push({
 				kind: item.kind,
 				id: item.id,
