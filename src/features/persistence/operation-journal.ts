@@ -1,3 +1,5 @@
+import type { ImportConflictResolutions, LibrarySnapshot } from "./library-repository";
+
 export type JournalPhase = "started" | "committed" | "rolled_back" | "failed";
 export type JournalRecordStatus = "committed" | "failed" | "skipped";
 
@@ -16,6 +18,14 @@ export interface JournalProgress {
 	readonly records?: readonly JournalRecordProgress[];
 }
 
+export interface ImportOperationIntent {
+	readonly mode: "merge" | "replace";
+	readonly snapshot: LibrarySnapshot;
+	readonly resolutions: ImportConflictResolutions;
+	readonly selectedKeys: readonly string[];
+	readonly categoryDestinations: Readonly<Record<string, string | null>>;
+}
+
 export interface JournalEntry {
 	readonly id: string;
 	readonly operation: string;
@@ -23,6 +33,7 @@ export interface JournalEntry {
 	readonly at: number;
 	readonly detail: string;
 	readonly progress?: JournalProgress;
+	readonly importIntent?: ImportOperationIntent;
 }
 
 /** In-process durable intent log for recovery-aware Stage 7 operations. */
@@ -30,13 +41,18 @@ export class OperationJournal {
 	private entries: JournalEntry[] = [];
 	private seq = 0;
 
-	start(operation: string, detail = ""): JournalEntry {
+	start(
+		operation: string,
+		detail = "",
+		importIntent?: ImportOperationIntent,
+	): JournalEntry {
 		const entry: JournalEntry = {
 			id: `j-${++this.seq}`,
 			operation,
 			phase: "started",
 			at: Date.now(),
 			detail,
+			...(importIntent ? { importIntent } : {}),
 		};
 		this.entries.unshift(entry);
 		return entry;

@@ -1101,6 +1101,13 @@ export function registerNavigationActions(
 			const intent = journal?.start(
 				"package.import",
 				`${mode}; records=${preview.snapshot.records.length}; conflicts=${preview.conflicts.length}`,
+				{
+					mode,
+					snapshot: preview.snapshot,
+					resolutions,
+					selectedKeys: selection.selectedKeys,
+					categoryDestinations: selection.categoryDestinations,
+				},
 			);
 			const intentPersistence = await session?.persist();
 			if (intentPersistence && !intentPersistence.ok) {

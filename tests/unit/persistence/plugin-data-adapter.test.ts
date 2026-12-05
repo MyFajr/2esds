@@ -71,6 +71,30 @@ describe("plugin data envelope lastBackup", () => {
 });
 
 describe("plugin data journal envelope", () => {
+	it("persists the complete import intent needed for a later safe resume", async () => {
+		const host = new FakeHost();
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Import source" });
+		const { OperationJournal } =
+			await import("../../../src/features/persistence/operation-journal");
+		const journal = new OperationJournal();
+		const snapshot = repo.exportSnapshot();
+		const intent = {
+			mode: "merge" as const,
+			snapshot,
+			resolutions: {},
+			selectedKeys: ["palette:source-1"],
+			categoryDestinations: { "palette:source-1": null },
+		};
+		journal.start("package.import", "merge; records=1", intent);
+		const save = await saveLibraryToPluginData(host, repo, null, journal.list());
+		expect(save.ok).toBe(true);
+		const other = new MemoryLibraryRepository();
+		const load = await loadLibraryFromPluginData(host, other);
+		expect(load.ok).toBe(true);
+		expect(load.journalEntries[0]?.importIntent).toEqual(intent);
+	});
+
 	it("persists and reloads journal entries", async () => {
 		const host = new FakeHost();
 		const repo = new MemoryLibraryRepository();
