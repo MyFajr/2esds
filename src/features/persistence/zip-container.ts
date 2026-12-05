@@ -49,8 +49,8 @@ function crc32(bytes: Uint8Array): number {
 	return (crc ^ 0xffffffff) >>> 0;
 }
 async function sha256(bytes: Uint8Array): Promise<string> {
-	if (!globalThis.crypto?.subtle) throw new Error("Web Crypto SHA-256 is unavailable");
-	const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+	if (!crypto?.subtle) throw new Error("Web Crypto SHA-256 is unavailable");
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
 	return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 function concat(parts: readonly Uint8Array[]): Uint8Array {
@@ -80,7 +80,12 @@ function makeLocal(name: Uint8Array, data: Uint8Array, checksum: number): Uint8A
 	header.set(name, 30);
 	return concat([header, data]);
 }
-function makeCentral(name: Uint8Array, data: Uint8Array, checksum: number, offset: number): Uint8Array {
+function makeCentral(
+	name: Uint8Array,
+	data: Uint8Array,
+	checksum: number,
+	offset: number,
+): Uint8Array {
 	const header = new Uint8Array(46 + name.length);
 	const view = new DataView(header.buffer);
 	write32(view, 0, 0x02014b50);
@@ -121,11 +126,15 @@ function makeEnd(count: number, centralSize: number, centralOffset: number): Uin
  * Produces a standards-compliant STORE-only ZIP. No third-party code or runtime
  * dependencies are required; SHA-256 is supplied by the platform Web Crypto API.
  */
-export async function encodeLibraryZip(pkg: EsdsLibraryPackage): Promise<ZipPackageSuccess | ZipPackageError> {
+export async function encodeLibraryZip(
+	pkg: EsdsLibraryPackage,
+): Promise<ZipPackageSuccess | ZipPackageError> {
 	const validated = parseLibraryPackage(pkg);
 	if (!validated.ok) return fail(validated.code, validated.message);
 	const payload = encoder.encode(JSON.stringify(validated.value));
-	if (payload.length > MAX_UNCOMPRESSED_BYTES) return fail("PACKAGE_TOO_LARGE", "Package exceeds the uncompressed size limit");
+	if (payload.length > MAX_UNCOMPRESSED_BYTES) {
+		return fail("PACKAGE_TOO_LARGE", "Package exceeds the uncompressed size limit");
+	}
 	const manifest = encoder.encode(JSON.stringify({
 		format: "2esds-zip",
 		version: 1,
@@ -150,7 +159,9 @@ export async function encodeLibraryZip(pkg: EsdsLibraryPackage): Promise<ZipPack
 	}
 	const centralBytes = concat(central);
 	const bytes = concat([...local, centralBytes, makeEnd(files.length, centralBytes.length, offset)]);
-	if (bytes.length > MAX_ARCHIVE_BYTES) return fail("ARCHIVE_TOO_LARGE", "ZIP archive exceeds 50 MiB");
+	if (bytes.length > MAX_ARCHIVE_BYTES) {
+		return fail("ARCHIVE_TOO_LARGE", "ZIP archive exceeds 50 MiB");
+	}
 	return { ok: true, bytes };
 }
 
@@ -177,9 +188,13 @@ function findEnd(view: DataView): number {
 }
 
 /** Strict reader for STORE-only ESDS ZIPs; rejects unsupported compression and unsafe paths. */
-export async function decodeLibraryZip(input: ArrayBuffer | Uint8Array): Promise<ParsedZipPackage | ZipPackageError> {
+export async function decodeLibraryZip(
+	input: ArrayBuffer | Uint8Array,
+): Promise<ParsedZipPackage | ZipPackageError> {
 	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-	if (bytes.length < 22 || bytes.length > MAX_ARCHIVE_BYTES) return fail("ARCHIVE_SIZE", "ZIP size is outside the supported limits");
+	if (bytes.length < 22 || bytes.length > MAX_ARCHIVE_BYTES) {
+		return fail("ARCHIVE_SIZE", "ZIP size is outside the supported limits");
+	}
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const endOffset = findEnd(view);
 	if (endOffset < 0) return fail("ZIP_END", "ZIP end record was not found");
@@ -187,8 +202,12 @@ export async function decodeLibraryZip(input: ArrayBuffer | Uint8Array): Promise
 	const centralSize = read32(view, endOffset + 12);
 	const centralOffset = read32(view, endOffset + 16);
 	const commentLength = read16(view, endOffset + 20);
-	if (entryCount < 1 || entryCount > MAX_ENTRIES || endOffset + 22 + commentLength !== bytes.length ||
-		centralOffset + centralSize !== endOffset) {
+	if (
+		entryCount < 1 ||
+		entryCount > MAX_ENTRIES ||
+		endOffset + 22 + commentLength !== bytes.length ||
+		centralOffset + centralSize !== endOffset
+	) {
 		return fail("ZIP_DIRECTORY", "ZIP directory metadata is invalid");
 	}
 	let cursor = centralOffset;
@@ -196,7 +215,9 @@ export async function decodeLibraryZip(input: ArrayBuffer | Uint8Array): Promise
 	const entries = new Map<string, CentralEntry>();
 	try {
 		for (let index = 0; index < entryCount; index += 1) {
-			if (cursor + 46 > endOffset || read32(view, cursor) !== 0x02014b50) return fail("ZIP_CENTRAL", "Invalid central directory entry");
+			if (cursor + 46 > endOffset || read32(view, cursor) !== 0x02014b50) {
+				return fail("ZIP_CENTRAL", "Invalid central directory entry");
+			}
 			const flags = read16(view, cursor + 8);
 			const method = read16(view, cursor + 10);
 			const checksum = read32(view, cursor + 16);
@@ -209,23 +230,42 @@ export async function decodeLibraryZip(input: ArrayBuffer | Uint8Array): Promise
 			const next = cursor + 46 + nameLength + extraLength + entryCommentLength;
 			if (next > endOffset || (flags & 1) !== 0 || (flags & 0x0008) !== 0 || method !== 0 ||
 				compressedSize !== uncompressedSize || uncompressedSize > MAX_UNCOMPRESSED_BYTES) {
-				return fail("ZIP_FEATURE", "Encrypted, compressed, descriptor-based or oversized ZIP entries are not supported");
+				return fail(
+					"ZIP_FEATURE",
+					"Encrypted, compressed, descriptor-based or oversized ZIP entries are not supported",
+				);
 			}
 			const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
-			if (!safeName(name) || entries.has(name)) return fail("ZIP_PATH", "ZIP contains an unsafe or duplicate path");
+			if (!safeName(name) || entries.has(name)) {
+				return fail("ZIP_PATH", "ZIP contains an unsafe or duplicate path");
+			}
 			totalSize += uncompressedSize;
-			if (totalSize > MAX_UNCOMPRESSED_BYTES) return fail("ZIP_BOMB", "ZIP exceeds the total uncompressed size limit");
-			entries.set(name, { name, method, flags, checksum, compressedSize, uncompressedSize, localOffset });
+			if (totalSize > MAX_UNCOMPRESSED_BYTES) {
+				return fail("ZIP_BOMB", "ZIP exceeds the total uncompressed size limit");
+			}
+			entries.set(name, {
+				name,
+				method,
+				flags,
+				checksum,
+				compressedSize,
+				uncompressedSize,
+				localOffset,
+			});
 			cursor = next;
 		}
-		if (cursor !== endOffset || entries.size !== entryCount) return fail("ZIP_DIRECTORY", "ZIP central directory size mismatch");
+		if (cursor !== endOffset || entries.size !== entryCount) {
+			return fail("ZIP_DIRECTORY", "ZIP central directory size mismatch");
+		}
 		const expected = new Set([MANIFEST_PATH, PACKAGE_PATH]);
 		if (entries.size !== expected.size || [...entries.keys()].some((name) => !expected.has(name))) {
 			return fail("ZIP_CONTENTS", "ZIP must contain exactly manifest.json and library.json");
 		}
 		const readEntry = (entry: CentralEntry): Uint8Array => {
 			const offset = entry.localOffset;
-			if (offset + 30 > centralOffset || read32(view, offset) !== 0x04034b50) throw new Error("Invalid local ZIP header");
+			if (offset + 30 > centralOffset || read32(view, offset) !== 0x04034b50) {
+				throw new Error("Invalid local ZIP header");
+			}
 			const flags = read16(view, offset + 6);
 			const method = read16(view, offset + 8);
 			const nameLength = read16(view, offset + 26);
@@ -233,15 +273,27 @@ export async function decodeLibraryZip(input: ArrayBuffer | Uint8Array): Promise
 			const name = decoder.decode(bytes.subarray(offset + 30, offset + 30 + nameLength));
 			const start = offset + 30 + nameLength + extraLength;
 			const finish = start + entry.compressedSize;
-			if (flags !== entry.flags || method !== entry.method || name !== entry.name || finish > centralOffset) throw new Error("Local ZIP header does not match central directory");
+			if (
+				flags !== entry.flags ||
+				method !== entry.method ||
+				name !== entry.name ||
+				finish > centralOffset
+			) {
+				throw new Error("Local ZIP header does not match central directory");
+			}
 			const data = bytes.slice(start, finish);
-			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) throw new Error("ZIP CRC or size validation failed");
+			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) {
+				throw new Error("ZIP CRC or size validation failed");
+			}
 			return data;
 		};
 		const manifestBytes = readEntry(entries.get(MANIFEST_PATH)!);
 		const payloadBytes = readEntry(entries.get(PACKAGE_PATH)!);
 		const manifest = JSON.parse(decoder.decode(manifestBytes)) as Record<string, unknown>;
-		if (manifest.format !== "2esds-zip" || manifest.version !== 1 || manifest.payload !== PACKAGE_PATH ||
+		if (
+			manifest.format !== "2esds-zip" ||
+			manifest.version !== 1 ||
+			manifest.payload !== PACKAGE_PATH ||
 			manifest.byteSize !== payloadBytes.length || typeof manifest.sha256 !== "string" ||
 			manifest.sha256 !== await sha256(payloadBytes)) {
 			return fail("ZIP_INTEGRITY", "ZIP manifest or SHA-256 payload integrity check failed");
