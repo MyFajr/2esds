@@ -393,6 +393,7 @@ export async function importPreparedLibraryPackageBestEffort(
 					sourceCategoryKey,
 				);
 				if (categoryAction === "skip" && hasExplicitCategoryResolution && !targetCategory) {
+					const skippedSourceCategory = sourceCategory;
 					const matchingCategory = library
 						.list("category")
 						.find(
@@ -400,7 +401,7 @@ export async function importPreparedLibraryPackageBestEffort(
 								record.kind === "category" &&
 								record.ownerKind === item.kind &&
 								record.name.trim().toLowerCase() ===
-									sourceCategory.name.trim().toLowerCase(),
+									skippedSourceCategory.name.trim().toLowerCase(),
 						);
 					if (!matchingCategory) {
 						failedCount += 1;
