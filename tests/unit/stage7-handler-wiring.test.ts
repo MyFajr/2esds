@@ -160,7 +160,7 @@ describe("Stage 7 handler wiring", () => {
 			hasPaletteSelection: false,
 			hasBackgroundSelection: false,
 			canApplyPreview: false,
-			stageCeiling: 7,
+			stageCeiling: 7 as const,
 		};
 		const imported = await dispatcher.dispatch("action.import.palette", context);
 		const exported = await dispatcher.dispatch("action.library.export", context);
