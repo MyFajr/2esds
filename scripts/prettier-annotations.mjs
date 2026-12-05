@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 // gate strict while making format failures visible in the PR view.
 const [, , reportPath] = process.argv;
 const text = readFileSync(reportPath, "utf8");
+console.log(text);
 let failed = false;
 for (const line of text.split("\n")) {
 	const match = line.match(/^\[warn\]\s+(.+?)\s*$/);
