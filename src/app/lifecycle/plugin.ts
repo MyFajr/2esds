@@ -2,7 +2,7 @@
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
 
-import { Plugin, WorkspaceLeaf } from "obsidian";
+import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { ActionDispatcher } from "../../features/actions/dispatcher";
 import type { ActionContext } from "../../features/actions/types";
 import {
@@ -13,10 +13,7 @@ import { EditorSession } from "../../features/editors/editor-session";
 import { NavigationController } from "../../features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../features/navigation/register-actions";
 import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
-import {
-	loadLibraryFromPluginData,
-	saveLibraryToPluginData,
-} from "../../features/persistence/plugin-data-adapter";
+import { loadLibraryFromPluginData } from "../../features/persistence/plugin-data-adapter";
 import { LibrarySession } from "../../features/persistence/library-session";
 import { ActivityLog } from "../../features/persistence/activity-log";
 import { OperationJournal } from "../../features/persistence/operation-journal";
@@ -40,6 +37,7 @@ export class ESDSPlugin extends Plugin {
 	private catalogs: MemoryCatalogRepository | null = null;
 	private library: MemoryLibraryRepository | null = null;
 	private librarySession: LibrarySession | null = null;
+	private libraryLoadOk = true;
 	private activityLog: ActivityLog | null = null;
 	private journal: OperationJournal | null = null;
 	private actions: ActionDispatcher | null = null;
@@ -60,17 +58,23 @@ export class ESDSPlugin extends Plugin {
 		this.catalogs = new MemoryCatalogRepository(createDemoCatalogSeed());
 		this.library = new MemoryLibraryRepository();
 		const loaded = await loadLibraryFromPluginData(this, this.library);
+		this.libraryLoadOk = loaded.ok;
+		if (!loaded.ok) {
+			new Notice(
+				`2ESDS library could not be loaded: ${loaded.message}. Stage 7 actions are disabled to protect existing data.`,
+			);
+		}
 		this.activityLog = new ActivityLog();
 		this.journal = new OperationJournal();
-		if (loaded.journalEntries.length > 0) {
+		if (loaded.ok && loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
 			this.journal.failIncomplete("recovered-after-restart");
 		}
 		this.librarySession = new LibrarySession(this.library, this.catalogs, this, this.journal);
-		if (loaded.lastBackup) {
+		if (loaded.ok && loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
 		}
-		if (loaded.recoveryPoint) {
+		if (loaded.ok && loaded.recoveryPoint) {
 			this.librarySession.setRecoveryPoint(loaded.recoveryPoint);
 		}
 		this.librarySession.syncCatalogFromLibrary();
@@ -118,8 +122,8 @@ export class ESDSPlugin extends Plugin {
 		} catch {
 			// document may be unavailable in some test hosts
 		}
-		if (this.library) {
-			void saveLibraryToPluginData(this, this.library);
+		if (this.libraryLoadOk && this.librarySession) {
+			void this.librarySession.persist();
 		}
 		this.controller?.deactivate();
 		this.controller = null;
@@ -152,7 +156,7 @@ export class ESDSPlugin extends Plugin {
 			canApplyPreview: Boolean(
 				this.editors?.getDraft() && (this.editors?.getDraft()?.errors.length ?? 1) === 0,
 			),
-			stageCeiling: 7,
+			stageCeiling: this.libraryLoadOk ? 7 : 6,
 		};
 	}
 

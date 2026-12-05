@@ -29,6 +29,20 @@ describe("plugin data adapter", () => {
 		expect(other.list("palette")[0]?.name).toBe("Persisted");
 	});
 
+	it("preserves the existing repository when persisted data is corrupt", async () => {
+		const host = new FakeHost();
+		host.data = {
+			schemaVersion: 1,
+			records: [{ kind: "palette", id: "broken" }],
+			recents: [],
+		};
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Existing" });
+		const load = await loadLibraryFromPluginData(host, repo);
+		expect(load.ok).toBe(false);
+		expect(repo.list("palette").map((record) => record.name)).toEqual(["Existing"]);
+	});
+
 	it("treats empty plugin data as empty library", async () => {
 		const host = new FakeHost();
 		const repo = new MemoryLibraryRepository();
