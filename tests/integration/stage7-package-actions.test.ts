@@ -66,6 +66,60 @@ describe("Stage 7 ZIP host actions", () => {
 		}
 	});
 
+	it("exports only reviewed Palette records and their category dependencies", async () => {
+		const library = new MemoryLibraryRepository();
+		const category = library.createCategory({ name: "Export category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const selected = library.createPalette({ name: "Selected", categoryId: category.value.id });
+		const omitted = library.createPalette({ name: "Omitted", categoryId: category.value.id });
+		const background = library.createBackground({ name: "Other section" });
+		if (!selected.ok || !selected.value || !omitted.ok || !omitted.value || !background.ok) {
+			throw new Error("Export fixtures failed");
+		}
+		library.recordRecent({
+			recordId: selected.value.id,
+			kind: "palette",
+			eventType: "open",
+		});
+		library.recordRecent({
+			recordId: omitted.value.id,
+			kind: "palette",
+			eventType: "open",
+		});
+		let saved: Uint8Array | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				saved = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewExportEntries: async (_records, ownerKind) => ({
+				ownerKind,
+				selectedKeys: [`palette:${selected.value.id}`],
+			}),
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => undefined,
+		};
+		const result = await dispatcherFor(library, fileIO).dispatch(
+			"action.library.export",
+			context,
+		);
+		expect(result.tone).toBe("success");
+		expect(saved).not.toBeNull();
+		if (!saved) return;
+		const decoded = await decodeLibraryZip(saved);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			expect(decoded.value.records.map((record) => record.name)).toEqual([
+				"Export category",
+				"Selected",
+			]);
+			expect(decoded.value.recents.map((event) => event.recordId)).toEqual([
+				selected.value.id,
+			]);
+		}
+	});
+
 	it("imports a ZIP and applies the selected per-record conflict action", async () => {
 		const target = new MemoryLibraryRepository();
 		const existing = target.createPalette({ name: "Before import" });
