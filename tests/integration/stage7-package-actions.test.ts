@@ -72,6 +72,7 @@ describe("Stage 7 ZIP host actions", () => {
 		const target = new MemoryLibraryRepository();
 		const existing = target.createPalette({ name: "Before import" });
 		if (!existing.ok || !existing.value) throw new Error("Palette fixture failed");
+		const existingId = existing.value.id;
 		const pkg = buildLibraryPackage(
 			[{ ...existing.value, name: "After import" }],
 			[],
@@ -79,12 +80,13 @@ describe("Stage 7 ZIP host actions", () => {
 		const encoded = await encodeLibraryZip(pkg);
 		expect(encoded.ok).toBe(true);
 		if (!encoded.ok) return;
+		const encodedBytes = encoded.bytes;
 		const fileIO: PackageFileIO = {
-			pickZipFile: async () => encoded.bytes,
+			pickZipFile: async () => encodedBytes,
 			saveZipFile: async () => undefined,
 			chooseImportMode: async () => "merge",
 			reviewConflicts: async () => ({
-				[`palette:${existing.value.id}`]: "replace",
+				[`palette:${existingId}`]: "replace",
 			}),
 		};
 		const result = await dispatcherFor(target, fileIO).dispatch(
@@ -92,7 +94,7 @@ describe("Stage 7 ZIP host actions", () => {
 			context,
 		);
 		expect(result.tone).toBe("success");
-		expect(target.get("palette", existing.value.id)?.name).toBe("After import");
+		expect(target.get("palette", existingId)?.name).toBe("After import");
 	});
 
 	it("does not mutate the library when the file picker is cancelled", async () => {
