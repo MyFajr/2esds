@@ -40,14 +40,14 @@ describe("SelectionModel", () => {
 			{ queryText: "", queryRevision: 1, categoryId: null },
 		);
 		expect(model.canInvert()).toBe(false);
-		expect(model.invert(["a", "b"])).toBe(false);
+		expect(model.invert(["a", "b"], { queryText: "", queryRevision: 1, categoryId: null })).toBe(false);
 		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
 			"a",
 			"b",
 			"c",
 		]);
 		expect(model.canInvert()).toBe(true);
-		expect(model.invert(["a", "b", "c"])).toBe(true);
+		expect(model.invert(["a", "b", "c"], { queryText: "", queryRevision: 1, categoryId: null })).toBe(true);
 		expect(model.count()).toBe(0);
 	});
 
