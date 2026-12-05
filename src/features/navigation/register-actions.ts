@@ -1108,8 +1108,8 @@ export function registerNavigationActions(
 				resultCode = result.code;
 				resultMessage = result.message;
 				if (result.ok) {
-					importedCount = result.imported;
-					skippedCount = result.skipped;
+					importedCount = result.imported ?? 0;
+					skippedCount = result.skipped ?? 0;
 				}
 			}
 			if (!resultOk) {
