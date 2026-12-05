@@ -84,8 +84,8 @@ export class SelectionModel {
 	 * Invert requires complete query scope (select-all or known full id set).
 	 * Returns false when invert is disabled.
 	 */
-	invert(allMatchingIds: readonly string[]): boolean {
-		if (!this.snapshot?.completeScope) return false;
+	invert(allMatchingIds: readonly string[], query: QueryScope): boolean {
+		if (!this.snapshot?.completeScope || this.isStaleFor(query)) return false;
 		const current = this.snapshot.explicitIds;
 		const inverted = allMatchingIds.filter((id) => !current.has(id));
 		this.snapshot = {

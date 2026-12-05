@@ -59,6 +59,40 @@ export class MemoryCatalogRepository {
 		};
 	}
 
+	/**
+	 * Reads the complete matching snapshot in bounded pages.
+	 * This is used only when a caller explicitly needs the full query scope
+	 * (for example Select All); it never mounts the full result set in the DOM.
+	 */
+	queryAll(input: CatalogQuery): {
+		items: readonly CatalogItem[];
+		queryRevision: number;
+		totalCount: number;
+		complete: boolean;
+	} {
+		const pageSize = 50;
+		const first = this.query({ ...input, pageIndex: 0, pageSize });
+		const items: CatalogItem[] = [...first.items];
+		for (let pageIndex = 1; pageIndex < first.pageCount; pageIndex += 1) {
+			const page = this.query({ ...input, pageIndex, pageSize });
+			if (page.queryRevision !== first.queryRevision || page.totalCount !== first.totalCount) {
+				return {
+					items: [],
+					queryRevision: page.queryRevision,
+					totalCount: page.totalCount,
+					complete: false,
+				};
+			}
+			items.push(...page.items);
+		}
+		return {
+			items,
+			queryRevision: first.queryRevision,
+			totalCount: first.totalCount,
+			complete: items.length === first.totalCount,
+		};
+	}
+
 	listCategories(libraryKind: CatalogItem["ref"]["libraryKind"]): readonly string[] {
 		const set = new Set(
 			this.items

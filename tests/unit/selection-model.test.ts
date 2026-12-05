@@ -51,6 +51,22 @@ describe("SelectionModel", () => {
 		expect(model.count()).toBe(0);
 	});
 
+	it("refuses to invert a stale query snapshot", () => {
+		const model = new SelectionModel();
+		const original = { queryText: "old", queryRevision: 7, categoryId: "grammar" };
+		model.selectAllQuery("palette", original, ["a", "b"]);
+		expect(
+			model.invert(["a", "b", "c"], {
+				queryText: "new",
+				queryRevision: 7,
+				categoryId: "grammar",
+			}),
+		).toBe(false);
+		expect(model.getSnapshot()?.explicitIds).toEqual(new Set(["a", "b"]));
+		expect(model.invert(["a", "b", "c"], original)).toBe(true);
+		expect(model.getSnapshot()?.explicitIds).toEqual(new Set(["c"]));
+	});
+
 	it("rejects cross-kind category moves", () => {
 		const model = new SelectionModel();
 		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
