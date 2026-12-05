@@ -18,6 +18,7 @@ import type { ImportObjectFailure, ImportProgress } from "../persistence/package
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
+import type { CategoryRecord } from "../persistence/types";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -1074,7 +1075,7 @@ export function registerNavigationActions(
 							preview.snapshot.records,
 							library
 								.list("category")
-								.filter((record): record is import("./../persistence/types").CategoryRecord =>
+								.filter((record): record is CategoryRecord =>
 									record.kind === "category" && record.trashedAt === null,
 							),
 						)
@@ -1084,8 +1085,12 @@ export function registerNavigationActions(
 						};
 			if (selection === null) return warn("Import cancelled", "IMPORT");
 			if (selection.selectedKeys.length === 0) return warn("No package records selected", "IMPORT");
+			const selectedKeySet = new Set(selection.selectedKeys);
+			const selectedConflicts = preview.conflicts.filter((conflict) =>
+				selectedKeySet.has(conflict.key),
+			);
 			const resolutions =
-				mode === "merge" ? await fileIO.reviewConflicts(preview.conflicts) : {};
+				mode === "merge" ? await fileIO.reviewConflicts(selectedConflicts) : {};
 			if (resolutions === null) return warn("Import cancelled", "IMPORT");
 			const recoveryPoint = createBackup(library);
 			session?.setRecoveryPoint(recoveryPoint);
