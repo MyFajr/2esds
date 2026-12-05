@@ -71,6 +71,22 @@ describe("SelectionModel", () => {
 		expect(model.getSnapshot()?.explicitIds).toEqual(new Set(["c"]));
 	});
 
+	it("continues after an individual bulk operation throws", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"a",
+			"b",
+		]);
+		const report = model.bulkFavoriteSession("action.selection.favorite.add", (id) => {
+			if (id === "a") throw new Error("fixture failure");
+			return "succeeded";
+		});
+		expect(report.attempted).toBe(2);
+		expect(report.failed).toBe(1);
+		expect(report.succeeded).toBe(1);
+		expect(report.items[0]?.reason).toBe("Session operation failed.");
+	});
+
 	it("rejects cross-kind category moves", () => {
 		const model = new SelectionModel();
 		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [

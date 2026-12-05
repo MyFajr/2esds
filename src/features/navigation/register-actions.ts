@@ -326,8 +326,48 @@ export function registerNavigationActions(
 		return ok("Move category staged in session (no Stage 7 write)", "BULK");
 	});
 	reg("action.selection.toggle-item", () => ok("Toggle via catalog UI", "TOGGLE"));
-	reg("action.selection.favorite.add", () => ok("Bulk favorite (session)", "BULK"));
-	reg("action.selection.favorite.remove", () => ok("Bulk unfavorite (session)", "BULK"));
+	const runBulkFavorite = (favorite: boolean): ActionFeedback => {
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		if (!kind) return warn("Open a library first", "BULK");
+		const selected = selection.getSnapshot();
+		if (!selected || selected.libraryKind !== kind) {
+			return warn("Select items in the current library first", "BULK");
+		}
+		const current = catalogs.query({
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: state.sortKey,
+			pageIndex: 0,
+			pageSize: 50,
+		});
+		if (
+			selection.isStaleFor({
+				queryText: state.queryText,
+				queryRevision: current.queryRevision,
+				categoryId: state.categoryId,
+			})
+		) {
+			return warn("Selection scope changed; select the results again", "BULK");
+		}
+		const report = selection.bulkFavoriteSession(
+			favorite ? "action.selection.favorite.add" : "action.selection.favorite.remove",
+			(id) => {
+				const item = catalogs.getById(kind, id);
+				if (!item) return "failed";
+				if (item.favorite === favorite) return "unchanged";
+				return catalogs.setFavorite(kind, id, favorite) ? "succeeded" : "failed";
+			},
+		);
+		const details = report.items
+			.map((item) => `${item.id}: ${item.status}`)
+			.join("; ");
+		const summary = `${favorite ? "Favorite" : "Unfavorite"} — ${report.succeeded} updated, ${report.unchanged} unchanged, ${report.failed} failed. ${details}`;
+		return report.failed > 0 ? warn(summary, "BULK") : ok(summary, "BULK");
+	};
+	reg("action.selection.favorite.add", () => runBulkFavorite(true));
+	reg("action.selection.favorite.remove", () => runBulkFavorite(false));
 	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
 	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
 	reg("action.selection.duplicate", () => ok("Bulk duplicate (session memory)", "BULK"));
