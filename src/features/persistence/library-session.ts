@@ -2,6 +2,7 @@ import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-reposit
 import { catalogItemsFromLibrary } from "../catalogs/library-catalog-bridge";
 import type { BackupArtifact } from "./backup-restore";
 import type { LibraryRepository } from "./library-repository";
+import type { OperationJournal } from "./operation-journal";
 import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adapter";
 
 /**
@@ -15,6 +16,7 @@ export class LibrarySession {
 		private readonly library: LibraryRepository,
 		private readonly catalogs: MemoryCatalogRepository,
 		private readonly host: PluginDataHost | null = null,
+		private readonly journal: OperationJournal | null = null,
 	) {}
 
 	setLastBackup(artifact: BackupArtifact | null): void {
@@ -36,7 +38,12 @@ export class LibrarySession {
 		if (!this.host) {
 			return { ok: true, code: "NO_HOST", message: "No plugin data host; skipped" };
 		}
-		return saveLibraryToPluginData(this.host, this.library, this.lastBackup);
+		return saveLibraryToPluginData(
+			this.host,
+			this.library,
+			this.lastBackup,
+			this.journal?.list() ?? [],
+		);
 	}
 
 	async afterMutation(): Promise<void> {

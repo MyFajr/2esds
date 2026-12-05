@@ -8,7 +8,8 @@ export interface PackageManifestEntry {
 	readonly schemaVersion: number;
 	readonly relativePath: string;
 	readonly byteSize: number;
-	readonly sha256: string;
+	/** FNV-1a integrity token — not cryptographic SHA-256. */
+	readonly integrityToken: string;
 }
 
 export interface PackageManifest {
@@ -48,7 +49,7 @@ export function buildLibraryPackage(
 			schemaVersion: record.schemaVersion,
 			relativePath: `${record.kind}/${record.id}.json`,
 			byteSize: body.length,
-			sha256: integrityHash(body),
+			integrityToken: integrityHash(body),
 		};
 	});
 	return {
@@ -90,8 +91,17 @@ export function parseLibraryPackage(
 		const record = (root.records as LibraryRecord[]).find((item) => item.id === entry.stableId);
 		if (!record) continue;
 		const body = JSON.stringify(record);
-		if (integrityHash(body) !== entry.sha256) {
-			return { ok: false, code: "INTEGRITY", message: `Hash mismatch for ${entry.stableId}` };
+		const token =
+			"integrityToken" in entry &&
+			typeof (entry as { integrityToken?: string }).integrityToken === "string"
+				? (entry as { integrityToken: string }).integrityToken
+				: (entry as { sha256?: string }).sha256;
+		if (token !== undefined && integrityHash(body) !== token) {
+			return {
+				ok: false,
+				code: "INTEGRITY",
+				message: `Integrity mismatch for ${entry.stableId}`,
+			};
 		}
 	}
 	return {

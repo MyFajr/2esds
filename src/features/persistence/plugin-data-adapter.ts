@@ -2,6 +2,7 @@ import type { LibraryRepository, LibrarySnapshot } from "./library-repository";
 import { parseSnapshot, serializeSnapshot } from "./json-library-io";
 import { migrateSnapshot } from "./migrations";
 import type { BackupArtifact } from "./backup-restore";
+import type { JournalEntry } from "./operation-journal";
 
 /** Minimal host surface — Obsidian Plugin exposes compatible methods. */
 export interface PluginDataHost {
@@ -13,6 +14,7 @@ export interface PluginDataEnvelope {
 	readonly schemaVersion: number;
 	readonly library: LibrarySnapshot;
 	readonly lastBackup: BackupArtifact | null;
+	readonly journalEntries: readonly JournalEntry[];
 }
 
 export interface LoadLibraryResult {
@@ -21,6 +23,7 @@ export interface LoadLibraryResult {
 	readonly message: string;
 	readonly appliedMigrations: readonly string[];
 	readonly lastBackup: BackupArtifact | null;
+	readonly journalEntries: readonly JournalEntry[];
 }
 
 function isBackupArtifact(value: unknown): value is BackupArtifact {
@@ -32,24 +35,28 @@ function isBackupArtifact(value: unknown): value is BackupArtifact {
 function extractEnvelope(raw: unknown): {
 	libraryRaw: unknown;
 	lastBackup: BackupArtifact | null;
+	journalEntries: readonly JournalEntry[];
 } {
 	if (!raw || typeof raw === "string") {
-		return { libraryRaw: raw, lastBackup: null };
+		return { libraryRaw: raw, lastBackup: null, journalEntries: [] };
 	}
 	if (typeof raw === "object") {
 		const root = raw as Record<string, unknown>;
+		const journalEntries = Array.isArray(root.journalEntries)
+			? (root.journalEntries as JournalEntry[])
+			: [];
 		if (root.library && typeof root.library === "object") {
 			return {
 				libraryRaw: root.library,
 				lastBackup: isBackupArtifact(root.lastBackup) ? root.lastBackup : null,
+				journalEntries,
 			};
 		}
-		// Legacy: snapshot stored at root
 		if ("schemaVersion" in root && "records" in root) {
-			return { libraryRaw: root, lastBackup: null };
+			return { libraryRaw: root, lastBackup: null, journalEntries };
 		}
 	}
-	return { libraryRaw: raw, lastBackup: null };
+	return { libraryRaw: raw, lastBackup: null, journalEntries: [] };
 }
 
 /**
@@ -68,9 +75,10 @@ export async function loadLibraryFromPluginData(
 			message: "No stored library; starting empty",
 			appliedMigrations: [],
 			lastBackup: null,
+			journalEntries: [],
 		};
 	}
-	const { libraryRaw, lastBackup } = extractEnvelope(raw);
+	const { libraryRaw, lastBackup, journalEntries } = extractEnvelope(raw);
 	const text = typeof libraryRaw === "string" ? libraryRaw : JSON.stringify(libraryRaw);
 	const parsed = parseSnapshot(
 		text.includes("schemaVersion") ? text : JSON.stringify(libraryRaw),
@@ -82,6 +90,7 @@ export async function loadLibraryFromPluginData(
 			message: parsed.message,
 			appliedMigrations: [],
 			lastBackup,
+			journalEntries,
 		};
 	}
 	const migrated = migrateSnapshot(parsed.value);
@@ -92,6 +101,7 @@ export async function loadLibraryFromPluginData(
 			message: migrated.message,
 			appliedMigrations: [],
 			lastBackup,
+			journalEntries,
 		};
 	}
 	const imported = library.importSnapshot(migrated.value, "replace");
@@ -102,6 +112,7 @@ export async function loadLibraryFromPluginData(
 			message: imported.message,
 			appliedMigrations: migrated.applied,
 			lastBackup,
+			journalEntries,
 		};
 	}
 	return {
@@ -110,6 +121,7 @@ export async function loadLibraryFromPluginData(
 		message: "Library loaded",
 		appliedMigrations: migrated.applied,
 		lastBackup,
+		journalEntries,
 	};
 }
 
@@ -117,6 +129,7 @@ export async function saveLibraryToPluginData(
 	host: PluginDataHost,
 	library: LibraryRepository,
 	lastBackup: BackupArtifact | null = null,
+	journalEntries: readonly JournalEntry[] = [],
 ): Promise<{ ok: boolean; code: string; message: string }> {
 	const snapshot: LibrarySnapshot = library.exportSnapshot();
 	const text = serializeSnapshot(snapshot);
@@ -128,6 +141,7 @@ export async function saveLibraryToPluginData(
 		schemaVersion: 1,
 		library: parsed.value,
 		lastBackup,
+		journalEntries: [...journalEntries].slice(0, 50),
 	};
 	await host.saveData(envelope);
 	return { ok: true, code: "SAVED", message: "Library saved to plugin data" };

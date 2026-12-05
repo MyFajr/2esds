@@ -40,4 +40,13 @@ export class OperationJournal {
 	list(): readonly JournalEntry[] {
 		return [...this.entries];
 	}
+
+	hydrate(entries: readonly JournalEntry[]): void {
+		this.entries = [...entries].slice(0, 100);
+		const maxSeq = this.entries.reduce((max, entry) => {
+			const n = Number(entry.id.replace(/^j-/, ""));
+			return Number.isFinite(n) ? Math.max(max, n) : max;
+		}, 0);
+		this.seq = maxSeq;
+	}
 }

@@ -23,3 +23,7 @@
 Approve one of: (1) remain on logical JSON package, (2) authorize a specific ZIP library, (3) authorize STORE-only minimal ZIP implementation in-tree.
 
 Until then `zipContainerStatus().implemented === false`.
+
+## Integrity token
+
+Package entries use FNV-1a `integrityToken` (not cryptographic SHA-256). Binary ZIP remains blocked pending owner package policy.

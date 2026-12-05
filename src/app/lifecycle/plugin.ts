@@ -60,12 +60,15 @@ export class ESDSPlugin extends Plugin {
 		this.catalogs = new MemoryCatalogRepository(createDemoCatalogSeed());
 		this.library = new MemoryLibraryRepository();
 		const loaded = await loadLibraryFromPluginData(this, this.library);
-		this.librarySession = new LibrarySession(this.library, this.catalogs, this);
+		this.activityLog = new ActivityLog();
+		this.journal = new OperationJournal();
+		if (loaded.journalEntries.length > 0) {
+			this.journal.hydrate(loaded.journalEntries);
+		}
+		this.librarySession = new LibrarySession(this.library, this.catalogs, this, this.journal);
 		if (loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
 		}
-		this.activityLog = new ActivityLog();
-		this.journal = new OperationJournal();
 		this.librarySession.syncCatalogFromLibrary();
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
