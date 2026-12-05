@@ -86,6 +86,7 @@ describe("Stage 7 ZIP host actions", () => {
 			kind: "palette",
 			eventType: "open",
 		});
+		const selectedId = selected.value.id;
 		let saved: Uint8Array | null = null;
 		const fileIO: PackageFileIO = {
 			pickZipFile: async () => null,
@@ -95,7 +96,7 @@ describe("Stage 7 ZIP host actions", () => {
 			chooseImportMode: async () => null,
 			reviewExportEntries: async (_records, ownerKind) => ({
 				ownerKind,
-				selectedKeys: [`palette:${selected.value.id}`],
+				selectedKeys: [`palette:${selectedId}`],
 			}),
 			reviewConflicts: async () => ({}),
 			showImportReport: async () => undefined,
