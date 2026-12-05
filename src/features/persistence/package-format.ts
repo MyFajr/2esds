@@ -37,6 +37,85 @@ export function integrityHash(text: string): string {
 	return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isInteger(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && Number.isFinite(value);
+}
+
+function isRecord(value: unknown): value is LibraryRecord {
+	if (!isObject(value)) return false;
+	if (
+		typeof value.id !== "string" ||
+		value.id.length === 0 ||
+		/[\\/\u0000-\u001f]/.test(value.id) ||
+		typeof value.name !== "string" ||
+		(value.categoryId !== null && typeof value.categoryId !== "string") ||
+		!isInteger(value.schemaVersion) ||
+		value.schemaVersion < 0 ||
+		!isInteger(value.revision) ||
+		value.revision < 0 ||
+		!isInteger(value.createdAt) ||
+		!isInteger(value.updatedAt) ||
+		typeof value.favorite !== "boolean" ||
+		(value.trashedAt !== null && !isInteger(value.trashedAt))
+	) {
+		return false;
+	}
+	if (value.kind === "palette") {
+		return (
+			typeof value.notes === "string" &&
+			isObject(value.roleColors) &&
+			Array.isArray(value.tags) &&
+			value.tags.every((tag) => typeof tag === "string")
+		);
+	}
+	if (value.kind === "background") {
+		return (
+			typeof value.notes === "string" &&
+			typeof value.baseColor === "string" &&
+			Array.isArray(value.layers) &&
+			value.layers.every(
+				(layer) =>
+					isObject(layer) &&
+					typeof layer.id === "string" &&
+					typeof layer.effectType === "string" &&
+					typeof layer.opacity === "number" &&
+					Number.isFinite(layer.opacity) &&
+					isInteger(layer.order),
+			) &&
+			Array.isArray(value.tags) &&
+			value.tags.every((tag) => typeof tag === "string")
+		);
+	}
+	if (value.kind === "category") {
+		return (
+			(value.ownerKind === "palette" || value.ownerKind === "background") &&
+			isInteger(value.order) &&
+			typeof value.isPinned === "boolean" &&
+			isInteger(value.pinOrder) &&
+			typeof value.isHidden === "boolean" &&
+			(value.coverItemId === null || typeof value.coverItemId === "string")
+		);
+	}
+	return false;
+}
+
+function isRecentEvent(value: unknown): value is RecentEvent {
+	return (
+		isObject(value) &&
+		typeof value.id === "string" &&
+		value.id.length > 0 &&
+		typeof value.recordId === "string" &&
+		value.recordId.length > 0 &&
+		(value.kind === "palette" || value.kind === "background") &&
+		(value.eventType === "open" || value.eventType === "apply" || value.eventType === "use") &&
+		isInteger(value.at)
+	);
+}
+
 export function buildLibraryPackage(
 	records: readonly LibraryRecord[],
 	recents: readonly RecentEvent[] = [],
@@ -69,48 +148,117 @@ export function buildLibraryPackage(
 export function parseLibraryPackage(
 	raw: unknown,
 ): { ok: true; value: EsdsLibraryPackage } | { ok: false; code: string; message: string } {
-	if (!raw || typeof raw !== "object") {
+	if (!isObject(raw)) {
 		return { ok: false, code: "SHAPE", message: "Package must be an object" };
 	}
-	const root = raw as Record<string, unknown>;
-	if (root.format !== "esds-library-package") {
+	if (raw.format !== "esds-library-package") {
 		return { ok: false, code: "FORMAT", message: "Unknown package format" };
 	}
-	if (!root.manifest || typeof root.manifest !== "object") {
-		return { ok: false, code: "MANIFEST", message: "Missing manifest" };
+	if (!isObject(raw.manifest)) {
+		return { ok: false, code: "MANIFEST", message: "Missing or invalid manifest" };
 	}
-	if (!Array.isArray(root.records)) {
-		return { ok: false, code: "RECORDS", message: "Missing records array" };
+	if (!Array.isArray(raw.records) || !Array.isArray(raw.recents)) {
+		return { ok: false, code: "PAYLOAD", message: "records and recents must be arrays" };
 	}
-	const manifest = root.manifest as PackageManifest;
+
+	const manifest = raw.manifest;
+	if (
+		typeof manifest.packageId !== "string" ||
+		manifest.packageId.length === 0 ||
+		manifest.packageVersion !== 1 ||
+		!isInteger(manifest.schemaVersion) ||
+		manifest.schemaVersion < 0 ||
+		!isInteger(manifest.createdAt) ||
+		!Array.isArray(manifest.entries)
+	) {
+		return { ok: false, code: "MANIFEST", message: "Manifest fields are missing or invalid" };
+	}
 	if (manifest.schemaVersion > CURRENT_SCHEMA_VERSION) {
 		return { ok: false, code: "SCHEMA_TOO_NEW", message: "Package schema too new" };
 	}
-	// Verify entry hashes when present
-	for (const entry of manifest.entries ?? []) {
-		const record = (root.records as LibraryRecord[]).find((item) => item.id === entry.stableId);
-		if (!record) continue;
+	if (!raw.records.every(isRecord)) {
+		return { ok: false, code: "RECORD_SHAPE", message: "Package contains an invalid record" };
+	}
+	if (!raw.recents.every(isRecentEvent)) {
+		return { ok: false, code: "RECENTS_SHAPE", message: "Package contains an invalid recent event" };
+	}
+
+	const records = raw.records;
+	const entries = manifest.entries;
+	if (entries.length !== records.length) {
+		return {
+			ok: false,
+			code: "MANIFEST_ENTRIES",
+			message: "Manifest entry count does not match payload record count",
+		};
+	}
+
+	const recordByKey = new Map<string, LibraryRecord>();
+	for (const record of records) {
+		const key = `${record.kind}:${record.id}`;
+		if (recordByKey.has(key)) {
+			return { ok: false, code: "DUPLICATE_RECORD", message: `Duplicate record ${key}` };
+		}
+		recordByKey.set(key, record);
+	}
+
+	const seenEntries = new Set<string>();
+	for (const rawEntry of entries) {
+		if (!isObject(rawEntry)) {
+			return { ok: false, code: "MANIFEST_ENTRY", message: "Manifest contains an invalid entry" };
+		}
+		const entry = rawEntry;
+		if (
+			typeof entry.stableId !== "string" ||
+			typeof entry.type !== "string" ||
+			(entry.type !== "palette" && entry.type !== "background" && entry.type !== "category") ||
+			!isInteger(entry.schemaVersion) ||
+			!isInteger(entry.byteSize) ||
+			entry.byteSize < 0 ||
+			typeof entry.relativePath !== "string"
+		) {
+			return { ok: false, code: "MANIFEST_ENTRY", message: "Manifest entry fields are invalid" };
+		}
+		const key = `${entry.type}:${entry.stableId}`;
+		if (seenEntries.has(key)) {
+			return { ok: false, code: "DUPLICATE_ENTRY", message: `Duplicate manifest entry ${key}` };
+		}
+		seenEntries.add(key);
+		const record = recordByKey.get(key);
+		if (!record) {
+			return { ok: false, code: "ORPHAN_ENTRY", message: `Manifest entry has no payload: ${key}` };
+		}
+		if (
+			entry.schemaVersion !== record.schemaVersion ||
+			entry.relativePath !== `${record.kind}/${record.id}.json`
+		) {
+			return { ok: false, code: "MANIFEST_MISMATCH", message: `Manifest metadata mismatch for ${key}` };
+		}
 		const body = JSON.stringify(record);
+		if (entry.byteSize !== body.length) {
+			return { ok: false, code: "SIZE_MISMATCH", message: `Payload size mismatch for ${key}` };
+		}
 		const token =
-			"integrityToken" in entry &&
-			typeof (entry as { integrityToken?: string }).integrityToken === "string"
-				? (entry as { integrityToken: string }).integrityToken
-				: (entry as { sha256?: string }).sha256;
-		if (token !== undefined && integrityHash(body) !== token) {
-			return {
-				ok: false,
-				code: "INTEGRITY",
-				message: `Integrity mismatch for ${entry.stableId}`,
-			};
+			typeof entry.integrityToken === "string"
+				? entry.integrityToken
+				: typeof entry.sha256 === "string"
+					? entry.sha256
+					: null;
+		if (!token || integrityHash(body) !== token) {
+			return { ok: false, code: "INTEGRITY", message: `Integrity mismatch for ${key}` };
 		}
 	}
+	if (seenEntries.size !== recordByKey.size) {
+		return { ok: false, code: "MANIFEST_ENTRIES", message: "Manifest does not cover every payload record" };
+	}
+
 	return {
 		ok: true,
 		value: {
 			format: "esds-library-package",
-			manifest,
-			records: root.records as LibraryRecord[],
-			recents: Array.isArray(root.recents) ? (root.recents as RecentEvent[]) : [],
+			manifest: manifest as unknown as PackageManifest,
+			records,
+			recents: raw.recents,
 		},
 	};
 }

@@ -31,6 +31,68 @@ describe("library package format", () => {
 		expect(parsed.ok).toBe(false);
 	});
 
+	it("rejects a manifest that omits a payload record", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "P1" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		const malformed = {
+			...pkg,
+			manifest: { ...pkg.manifest, entries: [] },
+		};
+		expect(parseLibraryPackage(malformed)).toMatchObject({
+			ok: false,
+			code: "MANIFEST_ENTRIES",
+		});
+	});
+
+	it("rejects a manifest entry whose path does not match its record", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "P1" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		const malformed = {
+			...pkg,
+			manifest: {
+				...pkg.manifest,
+				entries: pkg.manifest.entries.map((entry) => ({
+					...entry,
+					relativePath: "../outside.json",
+				})),
+			},
+		};
+		expect(parseLibraryPackage(malformed)).toMatchObject({
+			ok: false,
+			code: "MANIFEST_MISMATCH",
+		});
+	});
+
+	it("rejects duplicate payload records of the same kind and ID", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "P1" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		const record = pkg.records[0];
+		const malformed = {
+			...pkg,
+			records: [record, record],
+		};
+		expect(parseLibraryPackage(malformed)).toMatchObject({
+			ok: false,
+			code: "MANIFEST_ENTRIES",
+		});
+	});
+
+	it("rejects malformed recent-event payloads", () => {
+		const repo = new MemoryLibraryRepository();
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		const malformed = {
+			...pkg,
+			recents: [{ id: "evt-1", recordId: "p-1", kind: "palette", eventType: "open", at: "yesterday" }],
+		};
+		expect(parseLibraryPackage(malformed)).toMatchObject({
+			ok: false,
+			code: "RECENTS_SHAPE",
+		});
+	});
+
 	it("reports ZIP container not implemented without approved dependency", () => {
 		expect(zipContainerStatus().implemented).toBe(false);
 	});
