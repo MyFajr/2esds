@@ -8,7 +8,11 @@ import { ActivityLog } from "../../src/features/persistence/activity-log";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
-import { encodeLibraryZip, decodeLibraryZip } from "../../src/features/persistence/zip-container";
+import {
+	decodeLibraryZip,
+	encodeLibraryZip,
+	openNestedLibraryZip,
+} from "../../src/features/persistence/zip-container";
 import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
 import { SelectionModel } from "../../src/features/selection/selection-model";
 
@@ -180,6 +184,48 @@ describe("Stage 7 ZIP host actions", () => {
 		expect(result.tone).toBe("success");
 		expect(target.get("palette", firstId)?.name).toBe("Selected palette");
 		expect(target.get("palette", secondId)).toBeNull();
+	});
+
+	it("lets the owner inspect and import a selected nested ZIP archive", async () => {
+		const nestedSource = new MemoryLibraryRepository();
+		const nestedPalette = nestedSource.createPalette({ name: "Nested archive palette" });
+		if (!nestedPalette.ok || !nestedPalette.value) throw new Error("Nested fixture failed");
+		const nestedPackage = buildLibraryPackage(nestedSource.exportSnapshot().records, []);
+		const nestedZip = await encodeLibraryZip(nestedPackage);
+		expect(nestedZip.ok).toBe(true);
+		if (!nestedZip.ok) return;
+
+		const rootSource = new MemoryLibraryRepository();
+		rootSource.createPalette({ name: "Root archive palette" });
+		const rootPackage = buildLibraryPackage(rootSource.exportSnapshot().records, []);
+		const rootZip = await encodeLibraryZip(rootPackage, [
+			{ path: "archives/nested.zip", bytes: nestedZip.bytes },
+		]);
+		expect(rootZip.ok).toBe(true);
+		if (!rootZip.ok) return;
+
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => rootZip.bytes,
+			saveZipFile: async () => undefined,
+			reviewNestedArchives: async (root) => {
+				const selected = await openNestedLibraryZip(root, "archives/nested.zip");
+				if (!selected.ok) throw new Error(selected.message);
+				return selected;
+			},
+			chooseImportMode: async () => "merge",
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => undefined,
+		};
+		const result = await dispatcherFor(target, fileIO).dispatch(
+			"action.import.palette",
+			context,
+		);
+		expect(result.tone).toBe("success");
+		expect(target.get("palette", nestedPalette.value.id)?.name).toBe("Nested archive palette");
+		expect(target.list("palette").map((record) => record.name)).toEqual([
+			"Nested archive palette",
+		]);
 	});
 
 	it("does not mutate the library when the file picker is cancelled", async () => {

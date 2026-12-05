@@ -1064,7 +1064,8 @@ export function registerNavigationActions(
 				return warn(`ZIP rejected [${decoded.code}]: ${decoded.message}`, "IMPORT");
 			}
 			const inspectedArchive = await fileIO.reviewNestedArchives?.(decoded);
-			if (inspectedArchive === null) return warn("Nested archive inspection cancelled", "IMPORT");
+			if (inspectedArchive === null)
+				return warn("Nested archive inspection cancelled", "IMPORT");
 			const selectedArchive = inspectedArchive ?? decoded;
 			const mode = await fileIO.chooseImportMode();
 			if (!mode) return warn("Import cancelled", "IMPORT");

@@ -74,17 +74,19 @@ class NestedZipBrowserModal extends Modal {
 						.setDisabled(this.opening)
 						.onClick(() => {
 							this.opening = true;
-						this.errorMessage = null;
-						this.render();
-						void openNestedLibraryZip(current.archive, nested.path).then((opened) => {
-							this.opening = false;
-							if (!opened.ok) {
-								this.errorMessage = `[${opened.code}] ${opened.message}`;
-							} else {
-								this.stack.push({ path: nested.path, archive: opened });
-							}
+							this.errorMessage = null;
 							this.render();
-						});
+							void openNestedLibraryZip(current.archive, nested.path).then(
+								(opened) => {
+									this.opening = false;
+									if (!opened.ok) {
+										this.errorMessage = `[${opened.code}] ${opened.message}`;
+									} else {
+										this.stack.push({ path: nested.path, archive: opened });
+									}
+									this.render();
+								},
+							);
 					}),
 				);
 		}
@@ -635,7 +637,7 @@ class ImportReportModal extends Modal {
 			})),
 			...report.nestedArchives.map((path) => ({
 				title: path,
-				description: "Nested ZIP found; open it separately to inspect its contents",
+				description: "Nested ZIP was available in the pre-import archive browser.",
 			})),
 		];
 	}

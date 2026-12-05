@@ -352,7 +352,11 @@ export class ESDSPlugin extends Plugin {
 				);
 				return;
 			}
-			journal.complete(entry.id, "rolled_back", `Resume attempt rolled back: ${storageFailure}`);
+			journal.complete(
+				entry.id,
+				"rolled_back",
+				`Resume attempt rolled back: ${storageFailure}`,
+			);
 			const rollbackJournalSaved = await session.persist();
 			if (!rollbackJournalSaved.ok) {
 				this.libraryLoadOk = false;
@@ -363,7 +367,9 @@ export class ESDSPlugin extends Plugin {
 			}
 			this.pendingImportIntent = intent;
 			this.pendingImportEntryId = entry.id;
-			new Notice("The import was rolled back safely. Fix the storage problem, then run Resume interrupted import again.");
+			new Notice(
+				"The import was rolled back safely. Fix the storage problem, then run Resume interrupted import again.",
+			);
 			return;
 		}
 

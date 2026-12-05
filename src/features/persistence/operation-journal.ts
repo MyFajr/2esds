@@ -104,7 +104,7 @@ export class OperationJournal {
 		return (
 			this.entries.find(
 				(entry) => entry.phase === "rolled_back" && entry.importIntent !== undefined,
-				) ?? null
+			) ?? null
 		);
 	}
 
