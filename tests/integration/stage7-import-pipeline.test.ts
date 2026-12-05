@@ -388,7 +388,6 @@ describe("best-effort object import", () => {
 	});
 });
 
-
 describe("Stage 7 conflict classification", () => {
 	it("distinguishes identical and changed content for the same ID", () => {
 		const source = new MemoryLibraryRepository();
@@ -445,7 +444,6 @@ describe("Stage 7 conflict classification", () => {
 	});
 });
 
-
 describe("Stage 7 explicit conflict skip", () => {
 	it("honors an explicit skip for a different-ID duplicate", async () => {
 		const source = new MemoryLibraryRepository();
@@ -464,7 +462,6 @@ describe("Stage 7 explicit conflict skip", () => {
 		expect(target.list("palette")).toHaveLength(1);
 	});
 });
-
 
 describe("Stage 7 category conflict mapping", () => {
 	it("maps selected items to an existing same-name category when the package category is skipped", async () => {
@@ -493,7 +490,10 @@ describe("Stage 7 category conflict mapping", () => {
 		expect(result.failed).toHaveLength(0);
 		expect(target.get("palette", item.value.id)?.categoryId).toBe(existingCategory.value.id);
 		expect(target.list("category")).toHaveLength(1);
-		expect(target.get("category", existingCategory.value.id)?.kind).toBe("category");
-		expect(target.get("category", existingCategory.value.id)?.order).toBe(42);
+		const preservedCategory = target.get("category", existingCategory.value.id);
+		expect(preservedCategory?.kind).toBe("category");
+		if (preservedCategory?.kind === "category") {
+			expect(preservedCategory.order).toBe(42);
+		}
 	});
 });
