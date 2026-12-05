@@ -14,7 +14,10 @@ import {
 	importPreparedLibraryPackageBestEffort,
 	previewLibraryPackage,
 } from "../persistence/package-import";
-import type { ImportObjectFailure } from "../persistence/package-import";
+import type {
+	ImportObjectFailure,
+	ImportProgress,
+} from "../persistence/package-import";
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
@@ -1071,10 +1074,22 @@ export function registerNavigationActions(
 			const resolutions =
 				mode === "merge" ? await fileIO.reviewConflicts(preview.conflicts) : {};
 			if (resolutions === null) return warn("Import cancelled", "IMPORT");
+			const recoveryPoint = createBackup(library);
+			session?.setRecoveryPoint(recoveryPoint);
 			const intent = journal?.start(
 				"package.import",
 				`${mode}; records=${preview.snapshot.records.length}; conflicts=${preview.conflicts.length}`,
 			);
+			const intentPersistence = await session?.persist();
+			if (intentPersistence && !intentPersistence.ok) {
+				if (intent) journal?.complete(intent.id, "failed", intentPersistence.message);
+				await session?.persist();
+				return warn(
+					`Import was not started because its recovery point could not be saved: ${intentPersistence.message}`,
+					"IMPORT",
+				);
+			}
+			let alreadyPersisted = false;
 			let resultOk = true;
 			let resultCode = "IMPORT_COMMITTED";
 			let resultMessage = "";
@@ -1082,15 +1097,61 @@ export function registerNavigationActions(
 			let skippedCount = 0;
 			let failures: ImportObjectFailure[] = [];
 			if (mode === "merge") {
-				const result = importPreparedLibraryPackageBestEffort(
+				const result = await importPreparedLibraryPackageBestEffort(
 					library,
 					preview.snapshot,
 					resolutions,
+					{
+						onCommit: async (progress: ImportProgress) => {
+							if (intent) journal?.updateProgress(intent.id, progress);
+							return (
+								(await session?.afterMutation()) ?? {
+									ok: true,
+									code: "NO_SESSION",
+									message: "No persistence session",
+								}
+							);
+						},
+						onFailure: async (progress: ImportProgress) => {
+							if (intent) journal?.updateProgress(intent.id, progress);
+							return (
+								(await session?.persist()) ?? {
+									ok: true,
+									code: "NO_SESSION",
+									message: "No persistence session",
+								}
+							);
+						},
+						onRollback: async (progress: ImportProgress) => {
+							if (intent) journal?.updateProgress(intent.id, progress);
+							return (
+								(await session?.afterMutation()) ?? {
+									ok: true,
+									code: "NO_SESSION",
+									message: "No persistence session",
+								}
+							);
+						},
+					},
 				);
-				importedCount = result.imported ?? 0;
-				skippedCount = result.skipped ?? 0;
+				alreadyPersisted = result.persisted;
+				importedCount = result.imported;
+				skippedCount = result.skipped;
 				failures = [...result.failed];
-				resultCode = failures.length > 0 ? "IMPORT_PARTIAL" : "IMPORT_COMMITTED";
+				if (result.storageFailure && !failures.some((failure) => failure.code === "SAVE_FAILED")) {
+					failures.push({
+						kind: "recents",
+						id: "persistence",
+						name: "Persistence",
+						code: "SAVE_FAILED",
+						message: result.storageFailure,
+					});
+				}
+				resultCode = result.storageFailure
+					? "IMPORT_STORAGE_PARTIAL"
+					: failures.length > 0
+						? "IMPORT_PARTIAL"
+						: "IMPORT_COMMITTED";
 				resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
 			} else {
 				const result = importPreparedLibraryPackage(
@@ -1118,9 +1179,17 @@ export function registerNavigationActions(
 				});
 				return warn(`Import failed [${resultCode}]: ${resultMessage}`, "IMPORT");
 			}
-			const persistence = await session?.afterMutation();
+			const persistence = alreadyPersisted ? null : await session?.afterMutation();
 			if (persistence && !persistence.ok) {
-				if (intent) journal?.complete(intent.id, "failed", persistence.message);
+				const rollback = restoreBackup(library, recoveryPoint, "replace");
+				const rollbackPersistence = await session?.afterMutation();
+				const rollbackMessage = rollback.ok
+					? rollbackPersistence && !rollbackPersistence.ok
+						? `Memory restored; durable rollback failed: ${rollbackPersistence.message}`
+						: "Previous library snapshot restored"
+					: `Rollback failed: ${rollback.message}`;
+				if (intent) journal?.complete(intent.id, "rolled_back", rollbackMessage);
+				await session?.persist();
 				activityLog?.append({
 					actionId: "action.import.palette",
 					code: "SAVE_FAILED",
@@ -1128,11 +1197,17 @@ export function registerNavigationActions(
 					ok: false,
 				});
 				return warn(
-					`Import is in memory but was not saved: ${persistence.message}`,
+					`Import could not be saved. ${rollbackMessage}. Cause: ${persistence.message}`,
 					"IMPORT",
 				);
 			}
-			if (intent) journal?.complete(intent.id, "committed", resultCode);
+			if (intent) {
+				journal?.complete(
+					intent.id,
+					resultCode === "IMPORT_STORAGE_PARTIAL" ? "failed" : "committed",
+					resultMessage,
+				);
+			}
 			const journalPersistence = await session?.persist();
 			activityLog?.append({
 				actionId: "action.import.palette",
