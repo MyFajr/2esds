@@ -119,7 +119,7 @@ export class ESDSPlugin extends Plugin {
 			} else {
 				this.journal.failIncomplete("recovered-after-restart");
 			}
-			if (!this.pendingImportIntent) {
+			if (this.libraryLoadOk && !this.pendingImportIntent) {
 				const resumable = this.journal.latestResumableImport();
 				if (resumable?.importIntent) {
 					this.pendingImportIntent = resumable.importIntent;
@@ -151,7 +151,7 @@ export class ESDSPlugin extends Plugin {
 			this.journal,
 			this.packageFileIO,
 		);
-		if (this.pendingImportIntent) {
+		if (this.pendingImportIntent && this.libraryLoadOk) {
 			this.addCommand({
 				id: "esds-resume-interrupted-import",
 				name: "Resume interrupted import",
@@ -233,7 +233,14 @@ export class ESDSPlugin extends Plugin {
 		const session = this.librarySession;
 		const journal = this.journal;
 		const intent = this.pendingImportIntent;
-		if (!library || !session || !journal || !intent || !this.packageFileIO) {
+		if (
+			!this.libraryLoadOk ||
+			!library ||
+			!session ||
+			!journal ||
+			!intent ||
+			!this.packageFileIO
+		) {
 			new Notice("There is no recovered import available to resume.");
 			return;
 		}

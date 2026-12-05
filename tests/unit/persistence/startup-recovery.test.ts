@@ -54,6 +54,9 @@ describe("interrupted import startup recovery", () => {
 			expect(result.importIntent).toEqual(intent);
 		}
 		expect(library.list("palette").map((record) => record.name)).toEqual(["Before import"]);
+		const reloadedJournal = new OperationJournal();
+		reloadedJournal.hydrate(journal.list());
+		expect(reloadedJournal.latestResumableImport()?.importIntent).toEqual(intent);
 	});
 
 	it("does nothing when no import is incomplete", () => {
