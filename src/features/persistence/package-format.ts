@@ -151,6 +151,67 @@ export function isRecentEvent(value: unknown): value is RecentEvent {
 	);
 }
 
+export interface LibraryExportSelection {
+	readonly ownerKind: "palette" | "background";
+	readonly selectedKeys: readonly string[];
+}
+
+/**
+ * Select a single library section for export. Referenced categories are included
+ * automatically; dangling category and cover references are cleared in the
+ * exported copy only. The source library records are never mutated.
+ */
+export function selectLibraryExportRecords(
+	records: readonly LibraryRecord[],
+	selection: LibraryExportSelection,
+): readonly LibraryRecord[] {
+	const eligible = records.filter(
+		(record) =>
+			record.trashedAt === null &&
+			(record.kind === selection.ownerKind ||
+				(record.kind === "category" && record.ownerKind === selection.ownerKind)),
+	);
+	const byKey = new Map(eligible.map((record) => [`${record.kind}:${record.id}`, record]));
+	const selectedKeys = new Set(selection.selectedKeys.filter((key) => byKey.has(key)));
+
+	for (const record of eligible) {
+		if (
+			record.kind === selection.ownerKind &&
+			selectedKeys.has(`${record.kind}:${record.id}`) &&
+			record.categoryId !== null
+		) {
+			const categoryKey = `category:${record.categoryId}`;
+			if (byKey.has(categoryKey)) selectedKeys.add(categoryKey);
+		}
+	}
+
+	const selected = eligible.filter((record) =>
+		selectedKeys.has(`${record.kind}:${record.id}`),
+	);
+	const includedItemIds = new Set(
+		selected
+			.filter((record) => record.kind === selection.ownerKind)
+			.map((record) => record.id),
+	);
+	const includedCategoryIds = new Set(
+		selected
+			.filter((record) => record.kind === "category")
+			.map((record) => record.id),
+	);
+
+	return selected.map((record) => {
+		if (record.kind === "category") {
+			return record.coverItemId !== null && !includedItemIds.has(record.coverItemId)
+				? { ...record, coverItemId: null }
+				: record;
+		}
+		if (record.categoryId !== null && !includedCategoryIds.has(record.categoryId)) {
+			return { ...record, categoryId: null };
+		}
+		return record;
+	});
+}
+
 export function buildLibraryPackage(
 	records: readonly LibraryRecord[],
 	recents: readonly RecentEvent[] = [],
