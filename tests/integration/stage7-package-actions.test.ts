@@ -102,6 +102,7 @@ describe("Stage 7 ZIP host actions", () => {
 			throw new Error("Palette fixtures failed");
 		}
 		const firstId = first.value.id;
+		const secondId = second.value.id;
 		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
 		const encoded = await encodeLibraryZip(pkg);
 		expect(encoded.ok).toBe(true);
@@ -124,7 +125,7 @@ describe("Stage 7 ZIP host actions", () => {
 		);
 		expect(result.tone).toBe("success");
 		expect(target.get("palette", firstId)?.name).toBe("Selected palette");
-		expect(target.get("palette", second.value.id)).toBeNull();
+		expect(target.get("palette", secondId)).toBeNull();
 	});
 
 	it("does not mutate the library when the file picker is cancelled", async () => {
