@@ -95,6 +95,12 @@ export interface LibraryRepository {
 		categoryId: string | null,
 		expectedRevision: number,
 	): OperationOutcome<LibraryRecord>;
+	updateTags(
+		kind: "palette" | "background",
+		id: string,
+		tags: readonly string[],
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord>;
 	setCategoryPinned(
 		categoryId: string,
 		pinned: boolean,
@@ -176,6 +182,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			favorite: false,
 			trashedAt: null,
 			roleColors: input.roleColors ?? {},
+			tags: [],
 		};
 		this.records.set(this.key("palette", id), record);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
@@ -205,6 +212,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			trashedAt: null,
 			baseColor: input.baseColor ?? "#000000",
 			layers: [{ id: "layer-1", effectType: "solid", opacity: 1, order: 0 }],
+			tags: [],
 		};
 		this.records.set(this.key("background", id), record);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
@@ -558,6 +566,36 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		} as LibraryRecord;
 		this.records.set(this.key(kind, id), next);
 		return { ok: true, code: "MOVED", message: "Moved", value: next };
+	}
+
+	updateTags(
+		kind: "palette" | "background",
+		id: string,
+		tags: readonly string[],
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord>;
+	updateTags(
+		kind: "palette" | "background",
+		id: string,
+		tags: readonly string[],
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord> {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt !== null) {
+			return { ok: false, code: "NOT_FOUND", message: "Record not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const normalized = [...new Set(tags.map((tag) => tag.trim()).filter(Boolean))].slice(0, 32);
+		const next = {
+			...current,
+			tags: normalized,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		} as LibraryRecord;
+		this.records.set(this.key(kind, id), next);
+		return { ok: true, code: "TAGS_UPDATED", message: "Tags updated", value: next };
 	}
 
 	setCategoryPinned(

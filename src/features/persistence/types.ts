@@ -17,6 +17,7 @@ export interface PaletteRecord extends LibraryRecordMeta {
 	readonly kind: "palette";
 	readonly notes: string;
 	readonly roleColors: Readonly<Record<string, string>>;
+	readonly tags: readonly string[];
 }
 
 export interface BackgroundRecord extends LibraryRecordMeta {
@@ -24,6 +25,7 @@ export interface BackgroundRecord extends LibraryRecordMeta {
 	readonly notes: string;
 	readonly baseColor: string;
 	readonly layers: readonly { id: string; effectType: string; opacity: number; order: number }[];
+	readonly tags: readonly string[];
 }
 
 export interface CategoryRecord extends LibraryRecordMeta {

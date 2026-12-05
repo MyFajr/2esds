@@ -19,6 +19,7 @@ describe("migrateSnapshot", () => {
 					favorite: undefined as unknown as boolean,
 					trashedAt: undefined as unknown as null,
 					roleColors: {},
+					tags: [],
 				},
 			],
 			recents: [],

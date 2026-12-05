@@ -285,14 +285,27 @@ export function registerNavigationActions(
 		const draft = editors.getDraft();
 		if (!draft) return warn("No active draft", "EDIT");
 		if ((draft.errors?.length ?? 0) > 0) return warn("Draft has validation errors", "EDIT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (kind && id && (kind === "palette" || kind === "background")) {
+			const current = library.get(kind, id);
+			if (current) {
+				const updated = library.update(kind, id, current.revision, {
+					name: draft.name,
+					notes: draft.notes,
+				});
+				if (!updated.ok) return warn(updated.message, "EDIT");
+			}
+		}
 		void session?.afterMutation();
 		activityLog?.append({
 			actionId: "action.editor.save",
 			code: "SAVED",
-			message: "Library snapshot persisted after editor save",
+			message: "Record + library snapshot persisted",
 			ok: true,
 		});
-		return ok("Library persisted (plugin data path)", "EDIT");
+		return ok("Saved to library", "EDIT");
 	});
 	reg("action.editor.save-copy", () => warn("Save copy requires Stage 7 persistence", "EDIT"));
 	reg("action.editor.reset", () => {
@@ -424,8 +437,41 @@ export function registerNavigationActions(
 		void session?.afterMutation();
 		return ok(`Unfavorite bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
 	});
-	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
-	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
+	reg("action.selection.tags.add", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Bulk tags require Stage 7", "BULK");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "BULK");
+		const report = selection.bulkFavoriteSession("action.selection.tags.add", (id) => {
+			const current = library.get(snap.libraryKind, id);
+			if (!current || (current.kind !== "palette" && current.kind !== "background")) {
+				return "failed";
+			}
+			const tags = current.tags.includes("tagged")
+				? current.tags
+				: [...current.tags, "tagged"];
+			const outcome = library.updateTags(snap.libraryKind, id, tags, current.revision);
+			return outcome.ok ? "succeeded" : "failed";
+		});
+		void session?.afterMutation();
+		return ok(`Tags add bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+	});
+	reg("action.selection.tags.remove", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Bulk tags require Stage 7", "BULK");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "BULK");
+		const report = selection.bulkFavoriteSession("action.selection.tags.remove", (id) => {
+			const current = library.get(snap.libraryKind, id);
+			if (!current || (current.kind !== "palette" && current.kind !== "background")) {
+				return "failed";
+			}
+			if (!current.tags.includes("tagged")) return "unchanged";
+			const tags = current.tags.filter((tag) => tag !== "tagged");
+			const outcome = library.updateTags(snap.libraryKind, id, tags, current.revision);
+			return outcome.ok ? "succeeded" : "failed";
+		});
+		void session?.afterMutation();
+		return ok(`Tags remove bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+	});
 	reg("action.selection.duplicate", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Bulk duplicate requires Stage 7", "BULK");
