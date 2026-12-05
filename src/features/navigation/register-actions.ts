@@ -1119,7 +1119,8 @@ export function registerNavigationActions(
 						onFailure: async (progress: ImportProgress) => {
 							if (intent) {
 								journal?.updateProgress(intent.id, progress);
-								const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+								const status =
+									progress.failed > lastFailedCount ? "failed" : "skipped";
 								lastFailedCount = progress.failed;
 								journal?.updateRecord(intent.id, {
 									key: progress.lastRecordKey,

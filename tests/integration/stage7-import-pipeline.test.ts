@@ -256,7 +256,6 @@ describe("best-effort object import", () => {
 		expect(target.get("palette", second.value.id)).toBeNull();
 	});
 
-
 	it("persists a replayable status for every imported or skipped object", async () => {
 		const source = new MemoryLibraryRepository();
 		const first = source.createPalette({ name: "Existing object" });
@@ -275,26 +274,31 @@ describe("best-effort object import", () => {
 		const journal = new OperationJournal();
 		const intent = journal.start("package.import", "package-2");
 		let lastFailedCount = 0;
-		const result = await importPreparedLibraryPackageBestEffort(target, snapshot, {}, {
-			onCommit: async (progress) => {
-				journal.updateProgress(intent.id, progress);
-				journal.updateRecord(intent.id, {
-					key: progress.lastRecordKey,
-					status: "committed",
-				});
-				return { ok: true, code: "SAVED", message: "saved" };
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			snapshot,
+			{},
+			{
+				onCommit: async (progress) => {
+					journal.updateProgress(intent.id, progress);
+					journal.updateRecord(intent.id, {
+						key: progress.lastRecordKey,
+						status: "committed",
+					});
+					return { ok: true, code: "SAVED", message: "saved" };
+				},
+				onFailure: async (progress) => {
+					journal.updateProgress(intent.id, progress);
+					const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+					lastFailedCount = progress.failed;
+					journal.updateRecord(intent.id, {
+						key: progress.lastRecordKey,
+						status,
+					});
+					return { ok: true, code: "SAVED", message: "saved" };
+				},
 			},
-			onFailure: async (progress) => {
-				journal.updateProgress(intent.id, progress);
-				const status = progress.failed > lastFailedCount ? "failed" : "skipped";
-				lastFailedCount = progress.failed;
-				journal.updateRecord(intent.id, {
-					key: progress.lastRecordKey,
-					status,
-				});
-				return { ok: true, code: "SAVED", message: "saved" };
-			},
-		});
+		);
 
 		expect(result.imported).toBe(1);
 		expect(result.skipped).toBe(1);

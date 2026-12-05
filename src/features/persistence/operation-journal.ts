@@ -64,10 +64,7 @@ export class OperationJournal {
 		};
 	}
 
-	updateRecord(
-		id: string,
-		result: Pick<JournalRecordProgress, "key" | "status">,
-	): void {
+	updateRecord(id: string, result: Pick<JournalRecordProgress, "key" | "status">): void {
 		const index = this.entries.findIndex((entry) => entry.id === id);
 		if (index < 0) return;
 		const previous = this.entries[index]!;
