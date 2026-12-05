@@ -4,10 +4,7 @@ import type {
 	ImportConflictResolutions,
 } from "../../../features/persistence/library-repository";
 import type { ImportConflict } from "../../../features/persistence/package-import";
-import type {
-	ImportReport,
-	PackageFileIO,
-} from "../../../features/persistence/package-file-io";
+import type { ImportReport, PackageFileIO } from "../../../features/persistence/package-file-io";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
@@ -213,7 +210,10 @@ class ImportReportModal extends Modal {
 			}
 		}
 		new Setting(this.contentEl).addButton((button) =>
-			button.setButtonText("Close").setCta().onClick(() => this.finish()),
+			button
+				.setButtonText("Close")
+				.setCta()
+				.onClick(() => this.finish()),
 		);
 	}
 
