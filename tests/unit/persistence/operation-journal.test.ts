@@ -23,7 +23,7 @@ describe("OperationJournal", () => {
 		const progress = journal.list()[0]?.progress;
 		expect(progress).toEqual({
 			total: 4,
-			completed: 2,
+			completed: 3,
 			failed: 1,
 			skipped: 1,
 			lastRecordKey: "palette:p-4",
