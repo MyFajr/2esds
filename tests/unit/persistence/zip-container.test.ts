@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
-import { buildLibraryPackage } from "../../src/features/persistence/package-format";
-import { decodeLibraryZip, encodeLibraryZip } from "../../src/features/persistence/zip-container";
+import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
+import { buildLibraryPackage } from "../../../src/features/persistence/package-format";
+import { decodeLibraryZip, encodeLibraryZip } from "../../../src/features/persistence/zip-container";
 
 function packageFixture() {
 	const library = new MemoryLibraryRepository();
