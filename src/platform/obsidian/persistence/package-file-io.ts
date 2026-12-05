@@ -9,7 +9,6 @@ import type { PackageFileIO } from "../../../features/persistence/package-file-i
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
 
-
 class ImportModeModal extends Modal {
 	private settled = false;
 
@@ -128,9 +127,7 @@ class ImportConflictModal extends Modal {
 					.setCta()
 					.onClick(() => this.finish(Object.fromEntries(this.choices))),
 			)
-			.addButton((button) =>
-				button.setButtonText("Cancel").onClick(() => this.finish(null)),
-			);
+			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.finish(null)));
 	}
 
 	private finish(value: ImportConflictResolutions | null): void {
