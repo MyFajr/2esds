@@ -314,7 +314,23 @@ export function registerNavigationActions(
 		}
 		return ok(`Unfavorited ${id}`, "TOGGLE");
 	});
-	reg("action.object.inspect-json", () => ok("JSON inspect (dev session)", "READ"));
+	reg("action.object.inspect-json", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Inspect requires Stage 7", "READ");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id) return warn("Focus an object", "READ");
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "READ");
+		const json = JSON.stringify(current);
+		activityLog?.append({
+			actionId: "action.object.inspect-json",
+			code: "INSPECT",
+			message: `${current.kind}:${current.id} (${json.length} bytes)`,
+			ok: true,
+		});
+		return ok(`Inspect ${current.kind} ${current.id} (${json.length} bytes)`, "READ");
+	});
 	reg("action.object.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
 		const state = navigation.getState();
@@ -836,14 +852,24 @@ export function registerNavigationActions(
 		const artifact = session?.getLastBackup() ?? null;
 		if (!artifact) return warn("No backup artifact stored", "RESTORE");
 		const journalEntry = journal?.start("backup.restore");
+		// Recovery point: capture pre-restore library so a failed session can inspect prior state via activity log id.
+		const recovery = createBackup(library);
+		activityLog?.append({
+			actionId: "action.backup.restore.commit",
+			code: "RECOVERY_POINT",
+			message: `Pre-restore recovery ${recovery.package.manifest.packageId}`,
+			ok: true,
+		});
 		const result = restoreBackup(library, artifact, "replace");
 		if (!result.ok) {
 			if (journalEntry) journal?.complete(journalEntry.id, "failed", result.code);
 			return warn(result.message, "RESTORE");
 		}
+		// Keep original restore artifact; recovery point is logged for diagnostics.
 		void session?.afterMutation();
-		if (journalEntry) journal?.complete(journalEntry.id, "committed");
-		return ok("Backup restored (replace)", "RESTORE");
+		if (journalEntry)
+			journal?.complete(journalEntry.id, "committed", recovery.package.manifest.packageId);
+		return ok("Backup restored (replace); pre-restore recovery point logged", "RESTORE");
 	});
 	reg("action.backup.cancel", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");

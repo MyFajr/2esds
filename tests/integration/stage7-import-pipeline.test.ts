@@ -21,3 +21,17 @@ describe("Stage 7 host-agnostic import pipeline", () => {
 		expect(journal.incomplete()).toHaveLength(0);
 	});
 });
+
+describe("import merge mode", () => {
+	it("merges without wiping existing unrelated records", () => {
+		const target = new MemoryLibraryRepository();
+		target.createPalette({ name: "Existing" });
+		const source = new MemoryLibraryRepository();
+		source.createBackground({ name: "Incoming" });
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+		const result = importLibraryPackage(target, pkg, "merge");
+		expect(result.ok).toBe(true);
+		expect(target.list("palette")).toHaveLength(1);
+		expect(target.list("background")).toHaveLength(1);
+	});
+});
