@@ -75,7 +75,8 @@ export class OperationJournal {
 				...progress,
 				...(previous.progress?.records ? { records: previous.progress.records } : {}),
 			},
-			detail: `${progress.completed}/${progress.total} committed; ${progress.failed} failed; ${progress.skipped} skipped; last=${progress.lastRecordKey}`,
+			detail:
+				`${progress.completed}/${progress.total} committed; ${progress.failed} failed; ${progress.skipped} skipped; last=${progress.lastRecordKey}`,
 			at: Date.now(),
 		};
 	}

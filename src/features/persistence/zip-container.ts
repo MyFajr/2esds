@@ -427,7 +427,7 @@ export async function decodeLibraryZip(
 				throw new Error("Local ZIP header does not match central directory");
 			}
 			ranges.push({ start: offset, end: finish, name: entry.name });
-			const data = bytes.slice(start, finish);
+			const data = bytes.subarray(start, finish);
 			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) {
 				throw new Error(`ZIP CRC or size validation failed for ${entry.name}`);
 			}
