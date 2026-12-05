@@ -84,7 +84,7 @@ describe("per-record import conflict resolution", () => {
 		expect(result.imported).toBe(1);
 		expect(result.skipped).toBe(1);
 		expect(target.get("palette", first.value.id)?.name).toBe("First incoming");
-		expect(target.get("palette", secondId)?.name).toBe("Second");
+		expect(target.get("palette", second.value.id)?.name).toBe("Second");
 	});
 
 	it("duplicates colliding categories and items while remapping their references", () => {
