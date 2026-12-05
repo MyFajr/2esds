@@ -70,7 +70,9 @@ function comparableRecord(record: LibraryRecord): Record<string, unknown> {
 function stableValue(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(stableValue).join(",")}]`;
 	if (value && typeof value === "object") {
-		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+		const entries = Object.entries(value as Record<string, unknown>).sort(
+			([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+		);
 		return `{${entries
 			.map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`)
 			.join(",")}}`;
@@ -160,6 +162,7 @@ export function previewLibraryPackage(
 								candidate.ownerKind === record.ownerKind)),
 			);
 		if (sameName) {
+			const fieldDiffs = recordFieldDiffs(record, sameName);
 			conflicts.push({
 				key,
 				kind: record.kind,
@@ -168,8 +171,8 @@ export function previewLibraryPackage(
 				incomingName: record.name,
 				existingName: sameName.name,
 				classification: "same-name-different-id",
-				changedFields: recordFieldDiffs(record, sameName).map((diff) => diff.field),
-				fieldDiffs: recordFieldDiffs(record, sameName),
+				changedFields: fieldDiffs.map((diff) => diff.field),
+				fieldDiffs,
 			});
 		}
 	}
