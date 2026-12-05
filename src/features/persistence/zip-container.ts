@@ -322,7 +322,6 @@ export async function decodeLibraryZip(
 			if (cursor + 46 > endOffset || read32(view, cursor) !== 0x02014b50) {
 				return fail("ZIP_CENTRAL", "Invalid central directory entry");
 			}
-			const versionMadeBy = read16(view, cursor + 4);
 			const flags = read16(view, cursor + 8);
 			const method = read16(view, cursor + 10);
 			const diskStart = read16(view, cursor + 34);
@@ -353,20 +352,13 @@ export async function decodeLibraryZip(
 			if (!safeName(name) || entries.has(name)) {
 				return fail("ZIP_PATH", "ZIP contains an unsafe or duplicate path");
 			}
-			const hostPlatform = versionMadeBy >>> 8;
-			if (hostPlatform === 3) {
 				const fileType = (externalAttributes >>> 16) & 0xf000;
-				if (fileType !== 0 && fileType !== 0x8000 && fileType !== 0x4000) {
-					return fail("ZIP_FILE_TYPE", "ZIP contains a symbolic link or special file");
-				}
+			if (fileType !== 0 && fileType !== 0x8000 && fileType !== 0x4000) {
+				return fail("ZIP_FILE_TYPE", "ZIP contains a symbolic link or special file");
 			}
 			const isDirectory = name.endsWith("/");
 			if (isDirectory && uncompressedSize !== 0) {
 				return fail("ZIP_DIRECTORY_ENTRY", "ZIP directory entries must be empty");
-			}
-			archiveSize += uncompressedSize;
-			if (archiveSize > MAX_ARCHIVE_BYTES) {
-				return fail("ZIP_ARCHIVE_BUDGET", "ZIP exceeds the 50 MiB uncompressed archive limit");
 			}
 			budget.uncompressedBytes += uncompressedSize;
 			if (budget.uncompressedBytes > MAX_UNCOMPRESSED_BYTES) {
@@ -598,6 +590,7 @@ export async function decodeLibraryZip(
 			}
 		}
 		for (const path of dataEntries.keys()) {
+			if (entries.get(path)?.isDirectory) continue;
 			if (!expectedPaths.has(path) && !path.toLowerCase().endsWith(".zip")) {
 				diagnostics.push({
 					path,
