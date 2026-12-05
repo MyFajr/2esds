@@ -387,3 +387,60 @@ describe("best-effort object import", () => {
 		).toEqual([copiedCategoryId, copiedCategoryId]);
 	});
 });
+
+
+describe("Stage 7 conflict classification", () => {
+	it("distinguishes identical and changed content for the same ID", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Shared palette", notes: "Original" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const target = new MemoryLibraryRepository();
+		const seeded = target.importSnapshot(
+			{ schemaVersion: 1, records: [created.value], recents: [] },
+			"replace",
+		);
+		expect(seeded.ok).toBe(true);
+		const identical = previewLibraryPackage(target, buildLibraryPackage([created.value], []));
+		expect(identical.ok).toBe(true);
+		if (identical.ok) {
+			expect(identical.conflicts[0]?.classification).toBe("same-id-same-content");
+		}
+		const changed = previewLibraryPackage(
+			target,
+			buildLibraryPackage([{ ...created.value, notes: "Updated" }], []),
+		);
+		expect(changed.ok).toBe(true);
+		if (changed.ok) {
+			expect(changed.conflicts[0]?.classification).toBe("same-id-changed-content");
+			expect(changed.conflicts[0]?.changedFields).toContain("notes");
+		}
+	});
+
+	it("detects identical content and same-name records with different IDs", () => {
+		const source = new MemoryLibraryRepository();
+		const incoming = source.createPalette({ name: "Duplicate candidate", notes: "Same payload" });
+		if (!incoming.ok || !incoming.value) throw new Error("Source fixture failed");
+		const target = new MemoryLibraryRepository();
+		const identical = target.createPalette({ name: "Duplicate candidate", notes: "Same payload" });
+		if (!identical.ok || !identical.value) throw new Error("Target fixture failed");
+		const sameContent = previewLibraryPackage(
+			target,
+			buildLibraryPackage([incoming.value], []),
+		);
+		expect(sameContent.ok).toBe(true);
+		if (sameContent.ok) {
+			expect(sameContent.conflicts[0]?.classification).toBe("different-id-same-content");
+			expect(sameContent.conflicts[0]?.existingId).toBe(identical.value.id);
+		}
+
+		const different = previewLibraryPackage(
+			target,
+			buildLibraryPackage([{ ...incoming.value, notes: "Different payload" }], []),
+		);
+		expect(different.ok).toBe(true);
+		if (different.ok) {
+			expect(different.conflicts[0]?.classification).toBe("same-name-different-id");
+			expect(different.conflicts[0]?.changedFields).toContain("notes");
+		}
+	});
+});
