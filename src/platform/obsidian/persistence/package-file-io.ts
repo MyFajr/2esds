@@ -22,9 +22,9 @@ class ImportModeModal extends Modal {
 
 	override onOpen(): void {
 		this.contentEl.empty();
-		this.contentEl.createEl("h2", { text: "Import ESDS library" });
+		this.contentEl.createEl("h2", { text: "Import library" });
 		this.contentEl.createEl("p", {
-			text: "Choose how this ZIP should be applied. Merge keeps unrelated records; Replace removes records not present in the package.",
+			text: "Choose how this zip should be applied. Merge keeps unrelated records; replace removes records not present in the package.",
 		});
 		new Setting(this.contentEl).addButton((button) =>
 			button
@@ -121,7 +121,7 @@ class ImportConflictModal extends Modal {
 			);
 		}
 		new Setting(this.contentEl)
-			.setDesc("Unchanged choices default to Keep existing.")
+			.setDesc("Unchanged choices default to keep existing.")
 			.addButton((button) =>
 				button
 					.setButtonText("Apply import")
@@ -155,7 +155,7 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 			const input = this.doc.body.createEl("input");
 			input.type = "file";
 			input.accept = ".zip,application/zip";
-			input.style.display = "none";
+			input.addClass("esds-hidden-file-input");
 			let settled = false;
 			const cleanup = () => {
 				input.removeEventListener("change", onChange);
@@ -170,7 +170,7 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 				else resolve(value);
 			};
 			const onCancel = () => finish(null);
-			const onChange = async () => {
+			const onChange = () => {
 				const file = input.files?.[0];
 				if (!file) {
 					finish(null);
@@ -184,14 +184,17 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 					finish(null, new Error("Choose an ESDS .zip package"));
 					return;
 				}
-				try {
-					finish(new Uint8Array(await file.arrayBuffer()));
-				} catch (error) {
-					finish(
-						null,
-						error instanceof Error ? error : new Error("Could not read the selected ZIP"),
+				void file
+					.arrayBuffer()
+					.then((buffer) => finish(new Uint8Array(buffer)))
+					.catch((error: unknown) =>
+						finish(
+							null,
+							error instanceof Error
+								? error
+								: new Error("Could not read the selected ZIP"),
+						),
 					);
-				}
 			};
 			input.addEventListener("change", onChange);
 			input.addEventListener("cancel", onCancel);
@@ -203,14 +206,14 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 	async saveZipFile(bytes: Uint8Array, filename: string): Promise<void> {
 		const view = this.doc.defaultView;
 		if (!view) throw new Error("Obsidian document window is unavailable");
-		const blob = new Blob([bytes.slice().buffer as ArrayBuffer], {
+		const blob = new Blob([bytes.slice().buffer], {
 			type: "application/zip",
 		});
 		const url = view.URL.createObjectURL(blob);
 		const anchor = this.doc.body.createEl("a");
 		anchor.href = url;
 		anchor.download = filename;
-		anchor.style.display = "none";
+		anchor.addClass("esds-hidden-file-input");
 		this.doc.body.appendChild(anchor);
 		try {
 			anchor.click();
