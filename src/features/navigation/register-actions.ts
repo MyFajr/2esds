@@ -8,14 +8,8 @@ import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
 import { buildLibraryPackage } from "../persistence/package-format";
-import {
-	decodeLibraryZip,
-	encodeLibraryZip,
-} from "../persistence/zip-container";
-import {
-	importPreparedLibraryPackage,
-	previewLibraryPackage,
-} from "../persistence/package-import";
+import { decodeLibraryZip, encodeLibraryZip } from "../persistence/zip-container";
+import { importPreparedLibraryPackage, previewLibraryPackage } from "../persistence/package-import";
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
@@ -1150,10 +1144,7 @@ export function registerNavigationActions(
 				message: `records=${snapshot.records.length}`,
 				ok: true,
 			});
-			return ok(
-				`ZIP download requested: ${snapshot.records.length} records`,
-				"EXPORT",
-			);
+			return ok(`ZIP download requested: ${snapshot.records.length} records`, "EXPORT");
 		} catch (error) {
 			return warn(
 				`Export failed: ${error instanceof Error ? error.message : "unknown error"}`,
