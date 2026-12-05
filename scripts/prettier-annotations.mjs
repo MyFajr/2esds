@@ -9,9 +9,13 @@ console.log(text);
 let failed = false;
 for (const line of text.split("\n")) {
 	const match = line.match(/^\[warn\]\s+(.+?)\s*$/);
-	if (!match) continue;
+	if (!match || !/\.(?:ts|tsx|js|mjs|json|md)$/.test(match[1])) continue;
 	failed = true;
 	console.log(`::error file=${match[1]}::prettier: file would be reformatted`);
+	const formatted = await prettier.format(readFileSync(match[1], "utf8"), { filepath: match[1] });
+	console.log(`--- FORMATTED START: ${match[1]} ---`);
+	console.log(formatted);
+	console.log(`--- FORMATTED END: ${match[1]} ---`);
 }
 if (/\[error\]/.test(text)) {
 	failed = true;
