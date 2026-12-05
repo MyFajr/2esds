@@ -199,14 +199,14 @@ export function importPreparedLibraryPackageBestEffort(
 			"merge",
 			groupResolutions,
 		);
-		if (!result.ok) {
+		if (!result.ok || !result.value) {
 			if (sourceCategory) processedCategories.add(sourceCategory.id);
 			failed.push({
 				kind: item.kind,
 				id: item.id,
 				name: item.name,
-				code: result.code,
-				message: result.message,
+				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
+				message: result.ok ? "Repository import returned no result payload" : result.message,
 			});
 			continue;
 		}
@@ -252,13 +252,13 @@ export function importPreparedLibraryPackageBestEffort(
 			"merge",
 			categoryResolutions,
 		);
-		if (!result.ok) {
+		if (!result.ok || !result.value) {
 			failed.push({
 				kind: "category",
 				id: category.id,
 				name: category.name,
-				code: result.code,
-				message: result.message,
+				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
+				message: result.ok ? "Repository import returned no result payload" : result.message,
 			});
 			continue;
 		}
