@@ -151,7 +151,6 @@ describe("per-record import conflict resolution", () => {
 });
 
 describe("best-effort object import", () => {
-
 	it("honors an explicit uncategorized destination instead of importing the package category", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({ name: "Package category", ownerKind: "palette" });
