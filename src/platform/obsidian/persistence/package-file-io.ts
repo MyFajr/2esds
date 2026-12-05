@@ -214,13 +214,23 @@ class ImportConflictModal extends Modal {
 				"different-id-same-content": "Different ID · identical content",
 				"same-name-different-id": "Same name · different ID",
 			};
+			const fieldDiffSummary = conflict.fieldDiffs
+				.slice(0, 4)
+				.map(
+					(diff) =>
+						`${diff.field}: ${diff.existingValue} → ${diff.incomingValue}`,
+				)
+				.join("; ");
 			const detail = [
 				classificationLabels[conflict.classification] ?? conflict.classification,
 				`Existing ID: ${conflict.existingId}`,
-				conflict.changedFields.length
-					? `Changed fields: ${conflict.changedFields.join(", ")}`
-					: "No content-field differences detected",
-			].join(" · ");
+				fieldDiffSummary || "No content-field differences detected",
+				conflict.fieldDiffs.length > 4
+					? `and ${conflict.fieldDiffs.length - 4} more changed fields`
+					: "",
+			]
+				.filter(Boolean)
+				.join(" · ");
 			const options: Record<string, string> = {
 				skip: "Keep existing",
 				duplicate: "Import as copy",
