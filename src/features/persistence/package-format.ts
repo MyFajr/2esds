@@ -238,7 +238,11 @@ export function parseLibraryPackage(
 			entry.schemaVersion !== record.schemaVersion ||
 			entry.relativePath !== `${record.kind}/${record.id}.json`
 		) {
-			return { ok: false, code: "MANIFEST_MISMATCH", message: `Manifest metadata mismatch for ${key}` };
+			return {
+				ok: false,
+				code: "MANIFEST_MISMATCH",
+				message: `Manifest metadata mismatch for ${key}`,
+			};
 		}
 		const body = JSON.stringify(record);
 		if (entry.byteSize !== body.length) {
@@ -255,7 +259,11 @@ export function parseLibraryPackage(
 		}
 	}
 	if (seenEntries.size !== recordByKey.size) {
-		return { ok: false, code: "MANIFEST_ENTRIES", message: "Manifest does not cover every payload record" };
+		return {
+			ok: false,
+			code: "MANIFEST_ENTRIES",
+			message: "Manifest does not cover every payload record",
+		};
 	}
 
 	return {
