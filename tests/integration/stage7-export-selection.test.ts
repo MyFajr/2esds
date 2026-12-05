@@ -34,10 +34,7 @@ describe("Stage 7 export selection", () => {
 
 		const records = selectLibraryExportRecords(library.exportSnapshot().records, {
 			ownerKind: "palette",
-			selectedKeys: [
-				`palette:${palette.value.id}`,
-					`background:${background.value.id}`,
-			],
+			selectedKeys: [`palette:${palette.value.id}`, `background:${background.value.id}`],
 		});
 
 		expect(records).toHaveLength(1);
@@ -50,7 +47,11 @@ describe("Stage 7 export selection", () => {
 		if (!category.ok || !category.value) throw new Error("Category fixture failed");
 		const item = library.createPalette({ name: "Cover", categoryId: category.value.id });
 		if (!item.ok || !item.value) throw new Error("Palette fixture failed");
-		const linked = library.setCategoryCover(category.value.id, item.value.id, category.value.revision);
+		const linked = library.setCategoryCover(
+			category.value.id,
+			item.value.id,
+			category.value.revision,
+		);
 		if (!linked.ok) throw new Error("Category cover fixture failed");
 
 		const records = selectLibraryExportRecords(library.exportSnapshot().records, {
