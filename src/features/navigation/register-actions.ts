@@ -16,7 +16,7 @@ import {
 	importPreparedLibraryPackage,
 	previewLibraryPackage,
 } from "../persistence/package-import";
-import type { PackageFileIO } from "../../platform/obsidian/persistence/package-file-io";
+import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
 import type { NavigationController } from "./navigation-controller";
