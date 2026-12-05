@@ -223,6 +223,39 @@ describe("best-effort object import", () => {
 		expect(importedCategory.coverItemId).toBe(cover.value.id);
 	});
 
+
+	it("persists each object and rolls back only the object whose save fails", async () => {
+		const source = new MemoryLibraryRepository();
+		const first = source.createPalette({ name: "First object" });
+		const second = source.createPalette({ name: "Second object" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const target = new MemoryLibraryRepository();
+		const snapshot = source.exportSnapshot();
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			snapshot,
+			{},
+			{
+				onCommit: async (progress) =>
+					progress.lastRecordKey === `palette:${second.value.id}`
+						? { ok: false, code: "SAVE_FAILED", message: "simulated storage failure" }
+						: { ok: true, code: "SAVED", message: "saved" },
+				onRollback: async () => ({
+					ok: true,
+					code: "SAVED",
+					message: "previous object state restored",
+				}),
+			},
+		);
+		expect(result.imported).toBe(1);
+		expect(result.storageFailure).toContain("simulated storage failure");
+		expect(result.failed.some((failure) => failure.id === second.value.id)).toBe(true);
+		expect(target.get("palette", first.value.id)).not.toBeNull();
+		expect(target.get("palette", second.value.id)).toBeNull();
+	});
+
 	it("duplicates a conflicting category once and reuses its remapped ID for later objects", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
