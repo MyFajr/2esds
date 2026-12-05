@@ -503,7 +503,6 @@ describe("Stage 7 category conflict mapping", () => {
 	});
 });
 
-
 describe("Stage 7 category owner separation in conflict preview", () => {
 	it("does not classify a same-name category owned by the other library as a conflict", () => {
 		const source = new MemoryLibraryRepository();
