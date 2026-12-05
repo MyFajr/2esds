@@ -138,3 +138,22 @@ describe("moveToCategory", () => {
 		expect(repo.moveToCategory("palette", id, bgCat.value!.id, 2).code).toBe("KIND_MISMATCH");
 	});
 });
+
+describe("category pin hide cover", () => {
+	it("pins hides and validates cover membership", () => {
+		const repo = new MemoryLibraryRepository();
+		const cat = repo.createCategory({ name: "C", ownerKind: "palette" });
+		const id = cat.value!.id;
+		const pal = repo.createPalette({ name: "P", categoryId: id });
+		expect(repo.setCategoryPinned(id, true, 1).ok).toBe(true);
+		const pinned = repo.get("category", id);
+		expect(pinned && pinned.kind === "category" && pinned.isPinned).toBe(true);
+		const rev = (repo.get("category", id) as { revision: number }).revision;
+		expect(repo.setCategoryHidden(id, true, rev).ok).toBe(true);
+		const rev2 = (repo.get("category", id) as { revision: number }).revision;
+		expect(repo.setCategoryCover(id, pal.value!.id, rev2).ok).toBe(true);
+		const other = repo.createPalette({ name: "Other" });
+		const rev3 = (repo.get("category", id) as { revision: number }).revision;
+		expect(repo.setCategoryCover(id, other.value!.id, rev3).code).toBe("COVER_KIND");
+	});
+});

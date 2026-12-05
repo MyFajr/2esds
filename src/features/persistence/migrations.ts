@@ -16,12 +16,24 @@ export const MIGRATIONS: readonly Migration[] = [
 		to: 1,
 		id: "2026-12-04-normalize-meta",
 		migrate(snapshot) {
-			const records: LibraryRecord[] = snapshot.records.map((record) => ({
-				...record,
-				favorite: record.favorite ?? false,
-				trashedAt: record.trashedAt ?? null,
-				schemaVersion: 1,
-			}));
+			const records: LibraryRecord[] = snapshot.records.map((record) => {
+				const base = {
+					...record,
+					favorite: record.favorite ?? false,
+					trashedAt: record.trashedAt ?? null,
+					schemaVersion: 1,
+				};
+				if (record.kind === "category") {
+					return {
+						...base,
+						isPinned: record.isPinned ?? false,
+						pinOrder: record.pinOrder ?? 0,
+						isHidden: record.isHidden ?? false,
+						coverItemId: record.coverItemId ?? null,
+					};
+				}
+				return base;
+			});
 			const recents: RecentEvent[] = snapshot.recents.map((event) => ({ ...event }));
 			return { schemaVersion: 1, records, recents };
 		},

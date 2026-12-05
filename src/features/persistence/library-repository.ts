@@ -95,6 +95,21 @@ export interface LibraryRepository {
 		categoryId: string | null,
 		expectedRevision: number,
 	): OperationOutcome<LibraryRecord>;
+	setCategoryPinned(
+		categoryId: string,
+		pinned: boolean,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord>;
+	setCategoryHidden(
+		categoryId: string,
+		hidden: boolean,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord>;
+	setCategoryCover(
+		categoryId: string,
+		coverItemId: string | null,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord>;
 	exportSnapshot(): LibrarySnapshot;
 	importSnapshot(
 		snapshot: LibrarySnapshot,
@@ -217,6 +232,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			trashedAt: null,
 			ownerKind: input.ownerKind,
 			order: input.order ?? 0,
+			isPinned: false,
+			pinOrder: 0,
+			isHidden: false,
+			coverItemId: null,
 		};
 		this.records.set(this.key("category", id), record);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
@@ -528,6 +547,82 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		} as LibraryRecord;
 		this.records.set(this.key(kind, id), next);
 		return { ok: true, code: "MOVED", message: "Moved", value: next };
+	}
+
+	setCategoryPinned(
+		categoryId: string,
+		pinned: boolean,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: CategoryRecord = {
+			...current,
+			isPinned: pinned,
+			pinOrder: pinned ? current.pinOrder || current.order : 0,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return { ok: true, code: "PINNED", message: pinned ? "Pinned" : "Unpinned", value: next };
+	}
+
+	setCategoryHidden(
+		categoryId: string,
+		hidden: boolean,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: CategoryRecord = {
+			...current,
+			isHidden: hidden,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return { ok: true, code: "HIDDEN", message: hidden ? "Hidden" : "Shown", value: next };
+	}
+
+	setCategoryCover(
+		categoryId: string,
+		coverItemId: string | null,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		if (coverItemId !== null) {
+			const item = this.get(current.ownerKind, coverItemId);
+			if (!item || item.trashedAt !== null) {
+				return { ok: false, code: "COVER_INVALID", message: "Cover item not found" };
+			}
+			if (item.categoryId !== categoryId) {
+				return { ok: false, code: "COVER_KIND", message: "Cover must belong to category" };
+			}
+		}
+		const next: CategoryRecord = {
+			...current,
+			coverItemId,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return { ok: true, code: "COVER", message: "Cover updated", value: next };
 	}
 
 	exportSnapshot(): LibrarySnapshot {

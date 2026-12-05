@@ -382,8 +382,35 @@ export function registerNavigationActions(
 		return ok("Move category staged in session (no Stage 7 write)", "BULK");
 	});
 	reg("action.selection.toggle-item", () => ok("Toggle via catalog UI", "TOGGLE"));
-	reg("action.selection.favorite.add", () => ok("Bulk favorite (session)", "BULK"));
-	reg("action.selection.favorite.remove", () => ok("Bulk unfavorite (session)", "BULK"));
+	reg("action.selection.favorite.add", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Bulk favorite requires Stage 7", "BULK");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "BULK");
+		const report = selection.bulkFavoriteSession("action.selection.favorite.add", (id) => {
+			const current = library.get(snap.libraryKind, id);
+			if (!current) return "failed";
+			if (current.favorite) return "unchanged";
+			const outcome = library.setFavorite(snap.libraryKind, id, true, current.revision);
+			return outcome.ok ? "succeeded" : "failed";
+		});
+		void session?.afterMutation();
+		return ok(`Favorite bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+	});
+	reg("action.selection.favorite.remove", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Bulk unfavorite requires Stage 7", "BULK");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "BULK");
+		const report = selection.bulkFavoriteSession("action.selection.favorite.remove", (id) => {
+			const current = library.get(snap.libraryKind, id);
+			if (!current) return "failed";
+			if (!current.favorite) return "unchanged";
+			const outcome = library.setFavorite(snap.libraryKind, id, false, current.revision);
+			return outcome.ok ? "succeeded" : "failed";
+		});
+		void session?.afterMutation();
+		return ok(`Unfavorite bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+	});
 	reg("action.selection.tags.add", () => ok("Bulk tags add (session)", "BULK"));
 	reg("action.selection.tags.remove", () => ok("Bulk tags remove (session)", "BULK"));
 	reg("action.selection.duplicate", () => ok("Bulk duplicate (session memory)", "BULK"));
@@ -498,11 +525,58 @@ export function registerNavigationActions(
 			? ok(`Category deleted (${result.value?.reassigned ?? 0} reassigned)`, "DESTRUCTIVE")
 			: warn(result.message, "DESTRUCTIVE");
 	});
-	reg("action.category.pin", () => ok("Category pinned (session)", "TOGGLE"));
-	reg("action.category.hide", () => ok("Category hidden (session)", "TOGGLE"));
-	reg("action.category.show", () => ok("Category shown (session)", "TOGGLE"));
-	reg("action.category.cover.set", () => ok("Cover set (session)", "EDIT"));
-	reg("action.category.cover.remove", () => ok("Cover removed (session)", "EDIT"));
+	reg("action.category.pin", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Pin requires Stage 7", "TOGGLE");
+		const categoryId = navigation.getState().categoryId;
+		if (!categoryId) return warn("Select a category", "TOGGLE");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "TOGGLE");
+		const result = library.setCategoryPinned(categoryId, !current.isPinned, current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok(result.message, "TOGGLE") : warn(result.message, "TOGGLE");
+	});
+	reg("action.category.hide", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Hide requires Stage 7", "TOGGLE");
+		const categoryId = navigation.getState().categoryId;
+		if (!categoryId) return warn("Select a category", "TOGGLE");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "TOGGLE");
+		const result = library.setCategoryHidden(categoryId, true, current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Category hidden", "TOGGLE") : warn(result.message, "TOGGLE");
+	});
+	reg("action.category.show", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Show requires Stage 7", "TOGGLE");
+		const categoryId = navigation.getState().categoryId;
+		if (!categoryId) return warn("Select a category", "TOGGLE");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "TOGGLE");
+		const result = library.setCategoryHidden(categoryId, false, current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Category shown", "TOGGLE") : warn(result.message, "TOGGLE");
+	});
+	reg("action.category.cover.set", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Cover requires Stage 7", "EDIT");
+		const state = navigation.getState();
+		const categoryId = state.categoryId;
+		const focused = state.focusedItemId;
+		if (!categoryId || !focused) return warn("Select category and cover item", "EDIT");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "EDIT");
+		const result = library.setCategoryCover(categoryId, focused, current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Cover set", "EDIT") : warn(result.message, "EDIT");
+	});
+	reg("action.category.cover.remove", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Cover requires Stage 7", "EDIT");
+		const categoryId = navigation.getState().categoryId;
+		if (!categoryId) return warn("Select a category", "EDIT");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "EDIT");
+		const result = library.setCategoryCover(categoryId, null, current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Cover removed", "EDIT") : warn(result.message, "EDIT");
+	});
 
 	// —— Diagnostics / settings (stage 6) ——
 	reg("action.command.availability.explain", () =>

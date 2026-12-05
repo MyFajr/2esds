@@ -30,6 +30,10 @@ export interface CategoryRecord extends LibraryRecordMeta {
 	readonly kind: "category";
 	readonly ownerKind: "palette" | "background";
 	readonly order: number;
+	readonly isPinned: boolean;
+	readonly pinOrder: number;
+	readonly isHidden: boolean;
+	readonly coverItemId: string | null;
 }
 
 export type LibraryRecord = PaletteRecord | BackgroundRecord | CategoryRecord;
