@@ -200,6 +200,30 @@ describe("best-effort object import", () => {
 		expect(target.get("palette", goodPalette.value.id)).not.toBeNull();
 	});
 
+
+	it("restores a category cover link in the same transaction as its cover item", () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({
+			name: "Cover category",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const first = source.createPalette({ name: "First", categoryId: category.value.id });
+		const cover = source.createPalette({ name: "Cover", categoryId: category.value.id });
+		if (!first.ok || !first.value || !cover.ok || !cover.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		source.setCategoryCover(category.value.id, cover.value.id, category.value.revision);
+		const snapshot = source.exportSnapshot();
+		const target = new MemoryLibraryRepository();
+		const result = importPreparedLibraryPackageBestEffort(target, snapshot);
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("category", category.value.id)?.kind).toBe("category");
+		const importedCategory = target.get("category", category.value.id);
+		if (importedCategory?.kind !== "category") throw new Error("Category was not imported");
+		expect(importedCategory.coverItemId).toBe(cover.value.id);
+	});
+
 	it("duplicates a conflicting category once and reuses its remapped ID for later objects", () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
