@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { OperationJournal } from "../../../src/features/persistence/operation-journal";
 
 describe("OperationJournal", () => {
-
 	it("persists per-object progress until the operation is finalized", () => {
 		const journal = new OperationJournal();
 		const started = journal.start("package.import", "package-1");
