@@ -1,5 +1,10 @@
 import type { EsdsLibraryPackage, PackageManifest } from "./package-format";
-import { buildLibraryPackage, parseLibraryPackage } from "./package-format";
+import {
+	buildLibraryPackage,
+	isLibraryRecord,
+	isRecentEvent,
+	parseLibraryPackage,
+} from "./package-format";
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;
@@ -70,7 +75,6 @@ interface CentralEntry {
 	readonly uncompressedSize: number;
 	readonly localOffset: number;
 	readonly externalAttributes: number;
-	readonly hostPlatform: number;
 	readonly isDirectory: boolean;
 }
 
@@ -393,7 +397,6 @@ export async function decodeLibraryZip(
 				uncompressedSize,
 				localOffset,
 				externalAttributes,
-				hostPlatform,
 				isDirectory,
 			});
 			cursor = next;
@@ -435,7 +438,9 @@ export async function decodeLibraryZip(
 		}
 		ranges.sort((a, b) => a.start - b.start);
 		for (let index = 1; index < ranges.length; index += 1) {
-			if (ranges[index].start < ranges[index - 1].end) {
+			const current = ranges[index];
+			const previous = ranges[index - 1];
+			if (current && previous && current.start < previous.end) {
 				return fail("ZIP_OVERLAP", "ZIP local entries overlap");
 			}
 		}
@@ -557,15 +562,16 @@ export async function decodeLibraryZip(
 				continue;
 			}
 			try {
-				const record = JSON.parse(decoder.decode(data)) as Record<string, unknown>;
+				const record: unknown = JSON.parse(decoder.decode(data));
 				if (
+					!isLibraryRecord(record) ||
 					record.kind !== entry.kind ||
 					record.id !== entry.id ||
 					record.schemaVersion !== entry.schemaVersion
 				) {
-					throw new Error("Record identity or schema version does not match the manifest");
+					throw new Error("Record shape, identity or schema version does not match the manifest");
 				}
-				records.push(record as EsdsLibraryPackage["records"][number]);
+				records.push(record);
 			} catch (error) {
 				diagnostics.push({
 					path: entry.path,
@@ -599,7 +605,11 @@ export async function decodeLibraryZip(
 			recentsInvalid = true;
 		} else {
 			try {
-				recents = JSON.parse(decoder.decode(recentsBytes)) as EsdsLibraryPackage["recents"];
+				const parsedRecents: unknown = JSON.parse(decoder.decode(recentsBytes));
+				if (!Array.isArray(parsedRecents) || !parsedRecents.every(isRecentEvent)) {
+					throw new Error("Recents payload contains an invalid event");
+				}
+				recents = parsedRecents;
 			} catch {
 				diagnostics.push({
 					path: RECENTS_PATH,
@@ -622,6 +632,7 @@ export async function decodeLibraryZip(
 		let packageCandidate: EsdsLibraryPackage;
 		if (recordErrors === 0 && !recentsInvalid) {
 			packageCandidate = {
+				format: "esds-library-package",
 				manifest: sourceManifest,
 				records,
 				recents,
