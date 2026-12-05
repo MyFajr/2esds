@@ -4,7 +4,9 @@ import type {
 	ImportConflictResolutions,
 } from "../../../features/persistence/library-repository";
 import type { ImportConflict } from "../../../features/persistence/package-import";
-import type { ImportReport, PackageFileIO } from "../../../features/persistence/package-file-io";
+import { importRecordKey } from "../../../features/persistence/package-import";
+import type { CategoryRecord, LibraryRecord } from "../../../features/persistence/types";
+import type { ImportReport, ImportSelection, PackageFileIO } from "../../../features/persistence/package-file-io";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
@@ -51,6 +53,113 @@ class ImportModeModal extends Modal {
 		if (this.settled) return;
 		this.settled = true;
 		this.resolveChoice(mode);
+		this.close();
+	}
+}
+
+
+class ImportSelectionModal extends Modal {
+	private readonly selected = new Set<string>();
+	private readonly destinations = new Map<string, string | null>();
+	private page = 0;
+	private settled = false;
+
+	constructor(
+		app: App,
+		private readonly records: readonly LibraryRecord[],
+		private readonly categories: readonly CategoryRecord[],
+		private readonly resolveSelection: (value: ImportSelection | null) => void,
+	) {
+		super(app);
+		for (const record of records) this.selected.add(importRecordKey(record));
+	}
+
+	override onOpen(): void {
+		this.render();
+	}
+
+	override onClose(): void {
+		this.contentEl.empty();
+		this.finish(null);
+	}
+
+	private render(): void {
+		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: "Choose package records" });
+		const pageCount = Math.max(1, Math.ceil(this.records.length / CONFLICTS_PER_PAGE));
+		this.contentEl.createEl("p", {
+			text: `Select the Palette, Background and category records to import · ${this.selected.size} selected · page ${this.page + 1} of ${pageCount}`,
+		});
+		this.contentEl.createEl("p", {
+			text: "A package category required by a selected item is included automatically. Palette and Background categories remain separate.",
+		});
+		const start = this.page * CONFLICTS_PER_PAGE;
+		for (const record of this.records.slice(start, start + CONFLICTS_PER_PAGE)) {
+			const key = importRecordKey(record);
+			const setting = new Setting(this.contentEl)
+				.setName(`${record.kind}: ${record.name}`)
+				.addToggle((toggle) =>
+					toggle.setValue(this.selected.has(key)).onChange((value) => {
+						if (value) this.selected.add(key);
+						else this.selected.delete(key);
+					}),
+				);
+			if (record.kind === "palette" || record.kind === "background") {
+				const options: Record<string, string> = {
+					__package__: "Keep package category",
+					__uncategorized__: "No category",
+				};
+				for (const category of this.categories) {
+					if (category.ownerKind === record.kind) options[category.id] = category.name;
+				}
+				const current = this.destinations.has(key)
+					? this.destinations.get(key) === null
+						? "__uncategorized__"
+						: (this.destinations.get(key) as string)
+					: "__package__";
+				setting.addDropdown((dropdown) =>
+					dropdown.addOptions(options).setValue(current).onChange((value) => {
+						this.destinations.set(
+							key,
+							value === "__package__" ? "package" : value === "__uncategorized__" ? null : value,
+						);
+					}),
+				);
+			}
+		}
+		const navigation = new Setting(this.contentEl);
+		if (this.page > 0) {
+			navigation.addButton((button) =>
+				button.setButtonText("Previous").onClick(() => {
+					this.page -= 1;
+					this.render();
+				}),
+			);
+		}
+		if (this.page + 1 < pageCount) {
+			navigation.addButton((button) =>
+				button.setButtonText("Next").onClick(() => {
+					this.page += 1;
+					this.render();
+				}),
+			);
+		}
+		new Setting(this.contentEl)
+			.addButton((button) =>
+				button.setButtonText("Import selected").setCta().onClick(() =>
+					this.finish({
+						selectedKeys: [...this.selected],
+						categoryDestinations: Object.fromEntries(this.destinations),
+					}),
+				),
+			)
+			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.finish(null)));
+	}
+
+	private finish(value: ImportSelection | null): void {
+		if (this.settled) return;
+		this.settled = true;
+		this.resolveSelection(value);
 		this.close();
 	}
 }
@@ -316,6 +425,16 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 	showImportReport(report: ImportReport): Promise<void> {
 		return new Promise((resolve) => {
 			new ImportReportModal(this.app, report, resolve).open();
+		});
+	}
+
+
+	reviewImportEntries(
+		records: readonly LibraryRecord[],
+		categories: readonly CategoryRecord[],
+	): Promise<ImportSelection | null> {
+		return new Promise((resolve) => {
+			new ImportSelectionModal(this.app, records, categories, resolve).open();
 		});
 	}
 
