@@ -7,6 +7,16 @@ import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
+import { buildLibraryPackage } from "../persistence/package-format";
+import {
+	decodeLibraryZip,
+	encodeLibraryZip,
+} from "../persistence/zip-container";
+import {
+	importPreparedLibraryPackage,
+	previewLibraryPackage,
+} from "../persistence/package-import";
+import type { PackageFileIO } from "../../platform/obsidian/persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
 import type { NavigationController } from "./navigation-controller";
@@ -32,6 +42,7 @@ export function registerNavigationActions(
 	session?: LibrarySession,
 	activityLog?: ActivityLog,
 	journal?: OperationJournal,
+	fileIO?: PackageFileIO,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, async (actionId, ctx) => {
@@ -1042,19 +1053,85 @@ export function registerNavigationActions(
 			? ok("Permanently deleted", "DESTRUCTIVE")
 			: warn(result.message, "DESTRUCTIVE");
 	});
-	reg("action.import.palette", (_id, ctx) => {
+	reg("action.import.palette", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
-		return warn(
-			"Import was not performed: host file-picker integration is not available in this build",
-			"IMPORT",
-		);
+		if (!fileIO) return warn("Obsidian file integration is unavailable", "IMPORT");
+		try {
+			const bytes = await fileIO.pickZipFile();
+			if (!bytes) return warn("Import cancelled", "IMPORT");
+			const decoded = await decodeLibraryZip(bytes);
+			if (!decoded.ok) {
+				return warn(`ZIP rejected [${decoded.code}]: ${decoded.message}`, "IMPORT");
+			}
+			const mode = await fileIO.chooseImportMode();
+			if (!mode) return warn("Import cancelled", "IMPORT");
+			const preview = previewLibraryPackage(library, decoded.value);
+			if (!preview.ok) {
+				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
+			}
+			const resolutions =
+				mode === "merge" ? await fileIO.reviewConflicts(preview.conflicts) : {};
+			if (resolutions === null) return warn("Import cancelled", "IMPORT");
+			const intent = journal?.start(
+				"package.import",
+				`${mode}; records=${preview.snapshot.records.length}; conflicts=${preview.conflicts.length}`,
+			);
+			const result = importPreparedLibraryPackage(
+				library,
+				preview.snapshot,
+				mode,
+				resolutions,
+			);
+			if (intent) {
+				journal?.complete(intent.id, result.ok ? "committed" : "failed", result.code);
+			}
+			activityLog?.append({
+				actionId: "action.import.palette",
+				code: result.code,
+				message: result.message,
+				ok: result.ok,
+			});
+			if (!result.ok) return warn(`Import failed [${result.code}]: ${result.message}`, "IMPORT");
+			void session?.afterMutation();
+			return ok(
+				`Import complete: ${result.imported ?? 0} imported, ${result.skipped ?? 0} kept existing`,
+				"IMPORT",
+			);
+		} catch (error) {
+			return warn(
+				`Import failed: ${error instanceof Error ? error.message : "unknown error"}`,
+				"IMPORT",
+			);
+		}
 	});
-	reg("action.library.export", (_id, ctx) => {
+	reg("action.library.export", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
-		return warn(
-			"Export file was not created: host save/file-picker integration is not available in this build",
-			"EXPORT",
-		);
+		if (!fileIO) return warn("Obsidian file integration is unavailable", "EXPORT");
+		try {
+			const snapshot = library.exportSnapshot();
+			const pkg = buildLibraryPackage(snapshot.records, snapshot.recents);
+			const encoded = await encodeLibraryZip(pkg);
+			if (!encoded.ok) {
+				return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
+			}
+			const date = new Date().toISOString().slice(0, 10);
+			await fileIO.saveZipFile(encoded.bytes, `2ESDS-library-${date}.zip`);
+			activityLog?.append({
+				actionId: "action.library.export",
+				code: "ZIP_DOWNLOAD_REQUESTED",
+				message: `records=${snapshot.records.length}`,
+				ok: true,
+			});
+			return ok(
+				`ZIP download requested: ${snapshot.records.length} records`,
+				"EXPORT",
+			);
+		} catch (error) {
+			return warn(
+				`Export failed: ${error instanceof Error ? error.message : "unknown error"}`,
+				"EXPORT",
+			);
+		}
 	});
 	reg("action.activity-log.filter", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
