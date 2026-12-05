@@ -7,10 +7,7 @@ import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
-import {
-	buildLibraryPackage,
-	selectLibraryExportRecords,
-} from "../persistence/package-format";
+import { buildLibraryPackage, selectLibraryExportRecords } from "../persistence/package-format";
 import { decodeLibraryZip, encodeLibraryZip } from "../persistence/zip-container";
 import {
 	importPreparedLibraryPackage,
@@ -1342,9 +1339,7 @@ export function registerNavigationActions(
 			const records = selectLibraryExportRecords(snapshot.records, exportSelection);
 			if (records.length === 0) return warn("No records selected for export", "EXPORT");
 			const exportedItemIds = new Set(
-				records
-					.filter((record) => record.kind === ownerKind)
-					.map((record) => record.id),
+				records.filter((record) => record.kind === ownerKind).map((record) => record.id),
 			);
 			const recents = snapshot.recents.filter(
 				(event) => event.kind === ownerKind && exportedItemIds.has(event.recordId),
@@ -1355,10 +1350,7 @@ export function registerNavigationActions(
 				return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
 			}
 			const date = new Date().toISOString().slice(0, 10);
-			await fileIO.saveZipFile(
-				encoded.bytes,
-				`2ESDS-${ownerKind}-${date}.zip`,
-			);
+			await fileIO.saveZipFile(encoded.bytes, `2ESDS-${ownerKind}-${date}.zip`);
 			activityLog?.append({
 				actionId: "action.library.export",
 				code: "ZIP_DOWNLOAD_REQUESTED",
