@@ -84,7 +84,7 @@ describe("Stage 7 backup actions", () => {
 				};
 				return (
 					envelope.library?.records?.some((record) => record.name === "Extra") &&
-					envelope.recoveryPoint?.package.records?.some(
+					envelope.recoveryPoint?.package?.records?.some(
 					(record) => record.name === "Extra",
 				)
 				);
