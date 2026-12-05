@@ -1,11 +1,20 @@
 export type JournalPhase = "started" | "committed" | "rolled_back" | "failed";
 
+export interface JournalProgress {
+	readonly total: number;
+	readonly completed: number;
+	readonly failed: number;
+	readonly skipped: number;
+	readonly lastRecordKey: string;
+}
+
 export interface JournalEntry {
 	readonly id: string;
 	readonly operation: string;
 	readonly phase: JournalPhase;
 	readonly at: number;
 	readonly detail: string;
+	readonly progress?: JournalProgress;
 }
 
 /** In-process durable intent log for recovery-aware Stage 7 operations. */
@@ -30,6 +39,18 @@ export class OperationJournal {
 		if (idx < 0) return;
 		const prev = this.entries[idx]!;
 		this.entries[idx] = { ...prev, phase, detail: detail || prev.detail, at: Date.now() };
+	}
+
+	updateProgress(id: string, progress: JournalProgress): void {
+		const index = this.entries.findIndex((entry) => entry.id === id);
+		if (index < 0) return;
+		const previous = this.entries[index]!;
+		this.entries[index] = {
+			...previous,
+			progress: { ...progress },
+			detail: `${progress.completed}/${progress.total} committed; ${progress.failed} failed; ${progress.skipped} skipped; last=${progress.lastRecordKey}`,
+			at: Date.now(),
+		};
 	}
 
 	/** Incomplete operations that must not be blindly retried. */
