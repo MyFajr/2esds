@@ -7,7 +7,10 @@ import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
-import { buildLibraryPackage } from "../persistence/package-format";
+import {
+	buildLibraryPackage,
+	selectLibraryExportRecords,
+} from "../persistence/package-format";
 import { decodeLibraryZip, encodeLibraryZip } from "../persistence/zip-container";
 import {
 	importPreparedLibraryPackage,
@@ -1307,20 +1310,62 @@ export function registerNavigationActions(
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
 		try {
 			const snapshot = library.exportSnapshot();
-			const pkg = buildLibraryPackage(snapshot.records, snapshot.recents);
+			const currentSelection = selection.getSnapshot();
+			const currentSection = navigation.getState().libraryKind;
+			const ownerKind =
+				currentSelection?.libraryKind === "background" || currentSection === "background"
+					? "background"
+					: "palette";
+			const preselectedKeys =
+				currentSelection?.libraryKind === ownerKind
+					? [...currentSelection.explicitIds].map((id) => `${ownerKind}:${id}`)
+					: [];
+			const reviewed = await fileIO.reviewExportEntries?.(
+				snapshot.records,
+				ownerKind,
+				preselectedKeys,
+			);
+			if (fileIO.reviewExportEntries && !reviewed) {
+				return warn("Export cancelled", "EXPORT");
+			}
+			const exportSelection = reviewed ?? {
+				ownerKind,
+				selectedKeys: snapshot.records
+					.filter(
+						(record) =>
+							record.trashedAt === null &&
+							(record.kind === ownerKind ||
+								(record.kind === "category" && record.ownerKind === ownerKind)),
+					)
+					.map((record) => `${record.kind}:${record.id}`),
+			};
+			const records = selectLibraryExportRecords(snapshot.records, exportSelection);
+			if (records.length === 0) return warn("No records selected for export", "EXPORT");
+			const exportedItemIds = new Set(
+				records
+					.filter((record) => record.kind === ownerKind)
+					.map((record) => record.id),
+			);
+			const recents = snapshot.recents.filter(
+				(event) => event.kind === ownerKind && exportedItemIds.has(event.recordId),
+			);
+			const pkg = buildLibraryPackage(records, recents);
 			const encoded = await encodeLibraryZip(pkg);
 			if (!encoded.ok) {
 				return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
 			}
 			const date = new Date().toISOString().slice(0, 10);
-			await fileIO.saveZipFile(encoded.bytes, `2ESDS-library-${date}.zip`);
+			await fileIO.saveZipFile(
+				encoded.bytes,
+				`2ESDS-${ownerKind}-${date}.zip`,
+			);
 			activityLog?.append({
 				actionId: "action.library.export",
 				code: "ZIP_DOWNLOAD_REQUESTED",
-				message: `records=${snapshot.records.length}`,
+				message: `section=${ownerKind}; records=${records.length}`,
 				ok: true,
 			});
-			return ok(`ZIP download requested: ${snapshot.records.length} records`, "EXPORT");
+			return ok(`ZIP download requested: ${records.length} ${ownerKind} records`, "EXPORT");
 		} catch (error) {
 			return warn(
 				`Export failed: ${error instanceof Error ? error.message : "unknown error"}`,
