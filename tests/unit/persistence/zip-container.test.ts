@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import { buildLibraryPackage } from "../../../src/features/persistence/package-format";
-import { decodeLibraryZip, encodeLibraryZip } from "../../../src/features/persistence/zip-container";
+import {
+	decodeLibraryZip,
+	encodeLibraryZip,
+} from "../../../src/features/persistence/zip-container";
 
 function packageFixture() {
 	const library = new MemoryLibraryRepository();
@@ -17,7 +20,9 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		if (!encoded.ok) return;
 		const decoded = await decodeLibraryZip(encoded.bytes);
 		expect(decoded.ok).toBe(true);
-		if (decoded.ok) expect(decoded.value.records.map((record) => record.name)).toContain("Русский / English");
+		if (decoded.ok) {
+			expect(decoded.value.records.map((record) => record.name)).toContain("Русский / English");
+		}
 	});
 
 	it("rejects a tampered archive", async () => {
