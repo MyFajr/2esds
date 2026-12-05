@@ -179,6 +179,7 @@ class ImportSelectionModal extends Modal {
 
 class ImportConflictModal extends Modal {
 	private readonly choices = new Map<string, ImportConflictAction>();
+	private defaultChoice: ImportConflictAction = "skip";
 	private page = 0;
 	private settled = false;
 
@@ -206,6 +207,30 @@ class ImportConflictModal extends Modal {
 		this.contentEl.createEl("p", {
 			text: `${this.conflicts.length} conflicting records · page ${this.page + 1} of ${pageCount}`,
 		});
+		const globalOptions: Record<string, string> = {
+			skip: "Keep existing",
+			duplicate: "Import as copy",
+		};
+		if (
+			this.conflicts.every(
+				(conflict) =>
+					conflict.classification === "same-id-same-content" ||
+					conflict.classification === "same-id-changed-content",
+			)
+		) {
+			globalOptions.replace = "Replace after review";
+		}
+		new Setting(this.contentEl)
+			.setName("Apply to all conflicts")
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOptions(globalOptions)
+					.setValue(this.defaultChoice)
+					.onChange((value) => {
+						this.defaultChoice = value as ImportConflictAction;
+						this.render();
+					}),
+			);
 		const start = this.page * CONFLICTS_PER_PAGE;
 		for (const conflict of this.conflicts.slice(start, start + CONFLICTS_PER_PAGE)) {
 			const classificationLabels: Record<string, string> = {
@@ -247,9 +272,11 @@ class ImportConflictModal extends Modal {
 				.addDropdown((dropdown) =>
 					dropdown
 						.addOptions(options)
-						.setValue(this.choices.get(conflict.key) ?? "skip")
+						.setValue(this.choices.get(conflict.key) ?? this.defaultChoice)
 						.onChange((value) => {
-							this.choices.set(conflict.key, value as ImportConflictAction);
+							const choice = value as ImportConflictAction;
+							if (choice === this.defaultChoice) this.choices.delete(conflict.key);
+							else this.choices.set(conflict.key, choice);
 						}),
 				);
 		}
@@ -276,7 +303,16 @@ class ImportConflictModal extends Modal {
 				button
 					.setButtonText("Apply import")
 					.setCta()
-					.onClick(() => this.finish(Object.fromEntries(this.choices))),
+					.onClick(() =>
+						this.finish(
+							Object.fromEntries(
+								this.conflicts.map((conflict) => [
+									conflict.key,
+									this.choices.get(conflict.key) ?? this.defaultChoice,
+								]),
+							),
+						),
+					),
 			)
 			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.finish(null)));
 	}
@@ -285,6 +321,62 @@ class ImportConflictModal extends Modal {
 		if (this.settled) return;
 		this.settled = true;
 		this.resolveChoices(value);
+		this.close();
+	}
+}
+
+class ImportReplaceConfirmModal extends Modal {
+	private settled = false;
+
+	constructor(
+		app: App,
+		private readonly conflicts: readonly ImportConflict[],
+		private readonly resolveConfirmation: (confirmed: boolean) => void,
+	) {
+		super(app);
+	}
+
+	override onOpen(): void {
+		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: "Confirm replacement" });
+		this.contentEl.createEl("p", {
+			text: `${this.conflicts.length} existing records will be replaced by the reviewed incoming versions.`,
+		});
+		for (const conflict of this.conflicts.slice(0, 10)) {
+			new Setting(this.contentEl)
+				.setName(`${conflict.kind}: ${conflict.existingName}`)
+				.setDesc(
+					conflict.fieldDiffs.length
+						? `Changes: ${conflict.fieldDiffs.map((diff) => diff.field).join(", ")}`
+						: "Content is identical; only the selected replacement action will be applied",
+				);
+		}
+		if (this.conflicts.length > 10) {
+			this.contentEl.createEl("p", {
+				text: `And ${this.conflicts.length - 10} more replacements.`,
+			});
+		}
+		new Setting(this.contentEl)
+			.addButton((button) =>
+				button
+					.setButtonText("Confirm replacement")
+					.setWarning()
+					.onClick(() => this.finish(true)),
+			)
+			.addButton((button) =>
+				button.setButtonText("Cancel").onClick(() => this.finish(false)),
+			);
+	}
+
+	override onClose(): void {
+		this.contentEl.empty();
+		this.finish(false);
+	}
+
+	private finish(confirmed: boolean): void {
+		if (this.settled) return;
+		this.settled = true;
+		this.resolveConfirmation(confirmed);
 		this.close();
 	}
 }
@@ -484,7 +576,22 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 	): Promise<ImportConflictResolutions | null> {
 		if (conflicts.length === 0) return Promise.resolve({});
 		return new Promise((resolve) => {
-			new ImportConflictModal(this.app, conflicts, resolve).open();
+			new ImportConflictModal(this.app, conflicts, (choices) => {
+				if (!choices) {
+					resolve(null);
+					return;
+				}
+				const replacements = conflicts.filter(
+					(conflict) => choices[conflict.key] === "replace",
+				);
+				if (replacements.length === 0) {
+					resolve(choices);
+					return;
+				}
+				new ImportReplaceConfirmModal(this.app, replacements, (confirmed) =>
+					resolve(confirmed ? choices : null),
+				).open();
+			}).open();
 		});
 	}
 }
