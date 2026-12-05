@@ -14,10 +14,7 @@ import {
 	importPreparedLibraryPackageBestEffort,
 	previewLibraryPackage,
 } from "../persistence/package-import";
-import type {
-	ImportObjectFailure,
-	ImportProgress,
-} from "../persistence/package-import";
+import type { ImportObjectFailure, ImportProgress } from "../persistence/package-import";
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
@@ -1138,7 +1135,10 @@ export function registerNavigationActions(
 				importedCount = result.imported;
 				skippedCount = result.skipped;
 				failures = [...result.failed];
-				if (result.storageFailure && !failures.some((failure) => failure.code === "SAVE_FAILED")) {
+				if (
+					result.storageFailure &&
+					!failures.some((failure) => failure.code === "SAVE_FAILED")
+				) {
 					failures.push({
 						kind: "recents",
 						id: "persistence",
