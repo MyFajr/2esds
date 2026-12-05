@@ -208,16 +208,35 @@ class ImportConflictModal extends Modal {
 		});
 		const start = this.page * CONFLICTS_PER_PAGE;
 		for (const conflict of this.conflicts.slice(start, start + CONFLICTS_PER_PAGE)) {
+			const classificationLabels: Record<string, string> = {
+				"same-id-same-content": "Same ID · identical content",
+				"same-id-changed-content": "Same ID · content changed",
+				"different-id-same-content": "Different ID · identical content",
+				"same-name-different-id": "Same name · different ID",
+			};
+			const detail = [
+				classificationLabels[conflict.classification] ?? conflict.classification,
+				`Existing ID: ${conflict.existingId}`,
+				conflict.changedFields.length
+					? `Changed fields: ${conflict.changedFields.join(", ")}`
+					: "No content-field differences detected",
+			].join(" · ");
+			const options: Record<string, string> = {
+				skip: "Keep existing",
+				duplicate: "Import as copy",
+			};
+			if (
+				conflict.classification === "same-id-same-content" ||
+				conflict.classification === "same-id-changed-content"
+			) {
+				options.replace = "Replace existing after review";
+			}
 			new Setting(this.contentEl)
 				.setName(`${conflict.kind}: ${conflict.incomingName}`)
-				.setDesc(`Existing: ${conflict.existingName}`)
+				.setDesc(`Existing: ${conflict.existingName} · ${detail}`)
 				.addDropdown((dropdown) =>
 					dropdown
-						.addOptions({
-							skip: "Keep existing",
-							replace: "Replace existing",
-							duplicate: "Import as copy",
-						})
+						.addOptions(options)
 						.setValue(this.choices.get(conflict.key) ?? "skip")
 						.onChange((value) => {
 							this.choices.set(conflict.key, value as ImportConflictAction);
