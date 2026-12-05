@@ -3,6 +3,7 @@ import { MemoryLibraryRepository } from "../../src/features/persistence/library-
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
 import {
 	importLibraryPackage,
+	importPreparedLibraryPackageBestEffort,
 	previewLibraryPackage,
 } from "../../src/features/persistence/package-import";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
@@ -146,5 +147,107 @@ describe("per-record import conflict resolution", () => {
 		expect(target.list("category")).toHaveLength(1);
 		expect(target.list("palette")).toHaveLength(1);
 		expect(target.get("palette", paletteId)?.name).toBe("Original palette");
+	});
+});
+
+
+describe("best-effort object import", () => {
+	it("commits valid object groups while rolling back an invalid object and its category", () => {
+		const source = new MemoryLibraryRepository();
+		const badCategory = source.createCategory({
+			name: "Wrong owner",
+			ownerKind: "background",
+		});
+		const badPalette = source.createPalette({ name: "Invalid item" });
+		const goodCategory = source.createCategory({
+			name: "Palette category",
+			ownerKind: "palette",
+		});
+		const goodPalette = source.createPalette({
+			name: "Valid item",
+			categoryId: goodCategory.ok && goodCategory.value ? goodCategory.value.id : null,
+		});
+		if (
+			!badCategory.ok ||
+			!badCategory.value ||
+			!badPalette.ok ||
+			!badPalette.value ||
+			!goodCategory.ok ||
+			!goodCategory.value ||
+			!goodPalette.ok ||
+			!goodPalette.value
+		) {
+			throw new Error("Import fixtures failed");
+		}
+		const invalidPalette = {
+			...badPalette.value,
+			categoryId: badCategory.value.id,
+		};
+		const pkg = buildLibraryPackage(
+			[badCategory.value, invalidPalette, goodCategory.value, goodPalette.value],
+			[],
+		);
+		const target = new MemoryLibraryRepository();
+		const result = importPreparedLibraryPackageBestEffort(target, {
+			schemaVersion: pkg.manifest.schemaVersion,
+			records: pkg.records,
+			recents: pkg.recents,
+		});
+		expect(result.failed).toHaveLength(1);
+		expect(result.failed[0]?.id).toBe(invalidPalette.id);
+		expect(target.get("category", badCategory.value.id)).toBeNull();
+		expect(target.get("palette", invalidPalette.id)).toBeNull();
+		expect(target.get("category", goodCategory.value.id)).not.toBeNull();
+		expect(target.get("palette", goodPalette.value.id)).not.toBeNull();
+	});
+
+	it("duplicates a conflicting category once and reuses its remapped ID for later objects", () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({
+			name: "Source category",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const first = source.createPalette({
+			name: "First",
+			categoryId: category.value.id,
+		});
+		const second = source.createPalette({
+			name: "Second",
+			categoryId: category.value.id,
+		});
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+		const target = new MemoryLibraryRepository();
+		const setup = target.importSnapshot(
+			{
+				schemaVersion: pkg.manifest.schemaVersion,
+				records: [{ ...category.value, name: "Existing category" }],
+				recents: [],
+			},
+			"replace",
+		);
+		expect(setup.ok).toBe(true);
+		const categoryKey = `category:${category.value.id}`;
+		const result = importPreparedLibraryPackageBestEffort(
+			target,
+			{
+				schemaVersion: pkg.manifest.schemaVersion,
+				records: pkg.records,
+				recents: pkg.recents,
+			},
+			{ [categoryKey]: "duplicate" },
+		);
+		const copiedCategoryId = result.idMap[categoryKey];
+		expect(result.failed).toHaveLength(0);
+		expect(copiedCategoryId).toBeDefined();
+		expect(target.list("category")).toHaveLength(2);
+		expect(target.get("category", category.value.id)?.name).toBe("Existing category");
+		expect(target.list("palette").map((record) => record.categoryId)).toEqual([
+			copiedCategoryId,
+			copiedCategoryId,
+		]);
 	});
 });
