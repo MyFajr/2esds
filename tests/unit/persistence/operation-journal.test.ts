@@ -2,6 +2,29 @@ import { describe, expect, it } from "vitest";
 import { OperationJournal } from "../../../src/features/persistence/operation-journal";
 
 describe("OperationJournal", () => {
+
+	it("persists per-object progress until the operation is finalized", () => {
+		const journal = new OperationJournal();
+		const started = journal.start("package.import", "package-1");
+		journal.updateProgress(started.id, {
+			total: 4,
+			completed: 2,
+			failed: 1,
+			skipped: 1,
+			lastRecordKey: "palette:p-3",
+		});
+		const progress = journal.list()[0]?.progress;
+		expect(progress).toEqual({
+			total: 4,
+			completed: 2,
+			failed: 1,
+			skipped: 1,
+			lastRecordKey: "palette:p-3",
+		});
+		journal.complete(started.id, "committed");
+		expect(journal.list()[0]?.progress?.completed).toBe(2);
+	});
+
 	it("tracks incomplete operations until committed", () => {
 		const journal = new OperationJournal();
 		const started = journal.start("import", "pkg");
