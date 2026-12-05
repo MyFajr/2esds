@@ -13,7 +13,7 @@ import { LibrarySession } from "../../src/features/persistence/library-session";
 import { SelectionModel } from "../../src/features/selection/selection-model";
 
 describe("Stage 7 handler wiring", () => {
-	it("registers trash restore/export outside Stage 6 missing-handler guard", () => {
+	it("registers Stage 7 handlers outside the Stage 6 missing-handler guard", () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository(createDemoCatalogSeed());
@@ -64,14 +64,13 @@ describe("Stage 7 handler wiring", () => {
 		expect(library.list("palette")).toHaveLength(1);
 	});
 
-	it("creates a palette category through Stage 7 action", async () => {
+	it("creates a palette category through a Stage 7 action", async () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository([]);
-		const nav = new NavigationController();
 		registerNavigationActions(
 			dispatcher,
-			nav,
+			new NavigationController(),
 			catalogs,
 			new SelectionModel(),
 			new EditorSession(),
@@ -88,72 +87,71 @@ describe("Stage 7 handler wiring", () => {
 		expect(feedback.tone).toBe("success");
 		expect(library.list("category").length).toBe(1);
 	});
-});
 
+	it("does not fake object or category metadata updates without input fields", async () => {
+		const dispatcher = new ActionDispatcher();
+		const library = new MemoryLibraryRepository();
+		const catalogs = new MemoryCatalogRepository([]);
+		const nav = new NavigationController();
+		registerNavigationActions(
+			dispatcher,
+			nav,
+			catalogs,
+			new SelectionModel(),
+			new EditorSession(),
+			library,
+			new LibrarySession(library, catalogs, null),
+			new ActivityLog(),
+		);
+		const palette = library.createPalette({ name: "Palette", notes: "Original notes" });
+		nav.navigate("palette-library", {
+			libraryKind: "palette",
+			focusedItemId: palette.value!.id,
+		});
+		const objectResult = await dispatcher.dispatch("action.object.update-metadata", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+		expect(objectResult.tone).toBe("warning");
+		const updatedPalette = library.get("palette", palette.value!.id);
+		expect(
+			updatedPalette?.kind === "palette" ? updatedPalette.notes : null,
+		).toBe("Original notes");
 
-it("does not fake object or category metadata updates without input fields", async () => {
-	const dispatcher = new ActionDispatcher();
-	const library = new MemoryLibraryRepository();
-	const catalogs = new MemoryCatalogRepository([]);
-	const nav = new NavigationController();
-	registerNavigationActions(
-		dispatcher,
-		nav,
-		catalogs,
-		new SelectionModel(),
-		new EditorSession(),
-		library,
-		new LibrarySession(library, catalogs, null),
-		new ActivityLog(),
-	);
-	const palette = library.createPalette({ name: "Palette", notes: "Original notes" });
-	nav.navigate("palette-library", {
-		libraryKind: "palette",
-		focusedItemId: palette.value!.id,
+		const category = library.createCategory({ name: "Study", ownerKind: "palette" });
+		nav.navigate("palette-library", { libraryKind: "palette", categoryId: category.value!.id });
+		const categoryResult = await dispatcher.dispatch("action.category.update-metadata", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+		expect(categoryResult.tone).toBe("warning");
+		expect(library.get("category", category.value!.id)?.name).toBe("Study");
 	});
-	const objectResult = await dispatcher.dispatch("action.object.update-metadata", {
-		hasPaletteSelection: false,
-		hasBackgroundSelection: false,
-		canApplyPreview: false,
-		stageCeiling: 7,
-	});
-	expect(objectResult.tone).toBe("warning");
-	const updatedPalette = library.get("palette", palette.value!.id);
-	expect(
-		updatedPalette?.kind === "palette" ? updatedPalette.notes : null,
-	).toBe("Original notes");
 
-	const category = library.createCategory({ name: "Study", ownerKind: "palette" });
-	nav.navigate("palette-library", { libraryKind: "palette", categoryId: category.value!.id });
-	const categoryResult = await dispatcher.dispatch("action.category.update-metadata", {
-		hasPaletteSelection: false,
-		hasBackgroundSelection: false,
-		canApplyPreview: false,
-		stageCeiling: 7,
+	it("does not acknowledge preference writes without a preference payload", async () => {
+		const dispatcher = new ActionDispatcher();
+		const library = new MemoryLibraryRepository();
+		const catalogs = new MemoryCatalogRepository([]);
+		registerNavigationActions(
+			dispatcher,
+			new NavigationController(),
+			catalogs,
+			new SelectionModel(),
+			new EditorSession(),
+			library,
+			new LibrarySession(library, catalogs, null),
+			new ActivityLog(),
+		);
+		const result = await dispatcher.dispatch("action.settings.preference.set", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+		expect(result.tone).toBe("warning");
 	});
-	expect(categoryResult.tone).toBe("warning");
-	expect(library.get("category", category.value!.id)?.name).toBe("Study");
-});
-
-it("does not acknowledge preference writes without a preference payload", async () => {
-	const dispatcher = new ActionDispatcher();
-	const library = new MemoryLibraryRepository();
-	const catalogs = new MemoryCatalogRepository([]);
-	registerNavigationActions(
-		dispatcher,
-		new NavigationController(),
-		catalogs,
-		new SelectionModel(),
-		new EditorSession(),
-		library,
-		new LibrarySession(library, catalogs, null),
-		new ActivityLog(),
-	);
-	const result = await dispatcher.dispatch("action.settings.preference.set", {
-		hasPaletteSelection: false,
-		hasBackgroundSelection: false,
-		canApplyPreview: false,
-		stageCeiling: 7,
-	});
-	expect(result.tone).toBe("warning");
 });
