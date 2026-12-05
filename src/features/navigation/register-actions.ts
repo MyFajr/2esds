@@ -35,7 +35,18 @@ export function registerNavigationActions(
 	journal?: OperationJournal,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
-		dispatcher.register(id, fn);
+		dispatcher.register(id, async (actionId, ctx) => {
+			const result = await fn(actionId, ctx);
+			const persistence = await session?.flushPending();
+			if (persistence && !persistence.ok) {
+				const profile = result && result.profile ? result.profile : "EDIT";
+				return warn(
+					`Changes remain in memory but were not saved: ${persistence.message}`,
+					profile,
+				);
+			}
+			return result;
+		});
 	};
 
 	// —— Library navigation ——

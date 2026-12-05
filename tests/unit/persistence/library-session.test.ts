@@ -4,6 +4,22 @@ import { MemoryLibraryRepository } from "../../../src/features/persistence/libra
 import { LibrarySession } from "../../../src/features/persistence/library-session";
 
 describe("LibrarySession", () => {
+	it("reports plugin-data persistence failures", async () => {
+		const library = new MemoryLibraryRepository();
+		const catalogs = new MemoryCatalogRepository([]);
+		const host = {
+			loadData: async () => null,
+			saveData: async () => {
+				throw new Error("quota exceeded");
+			},
+		};
+		const session = new LibrarySession(library, catalogs, host);
+		library.createPalette({ name: "Unsaved" });
+		const result = await session.afterMutation();
+		expect(result).toMatchObject({ ok: false, code: "SAVE_FAILED" });
+		expect(result.message).toContain("quota exceeded");
+	});
+
 	it("projects library records into catalog after mutation sync", async () => {
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository([]);

@@ -12,6 +12,7 @@ import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adap
 export class LibrarySession {
 	private lastBackup: BackupArtifact | null = null;
 	private recoveryPoint: BackupArtifact | null = null;
+	private pendingPersistence: Promise<{ ok: boolean; code: string; message: string }> | null = null;
 
 	constructor(
 		private readonly library: LibraryRepository,
@@ -47,17 +48,41 @@ export class LibrarySession {
 		if (!this.host) {
 			return { ok: true, code: "NO_HOST", message: "No plugin data host; skipped" };
 		}
-		return saveLibraryToPluginData(
-			this.host,
-			this.library,
-			this.lastBackup,
-			this.journal?.list() ?? [],
-			this.recoveryPoint,
-		);
+		try {
+			return await saveLibraryToPluginData(
+				this.host,
+				this.library,
+				this.lastBackup,
+				this.journal?.list() ?? [],
+				this.recoveryPoint,
+			);
+		} catch (error) {
+			return {
+				ok: false,
+				code: "SAVE_FAILED",
+				message: error instanceof Error ? error.message : "Plugin data save failed",
+			};
+		}
 	}
 
-	async afterMutation(): Promise<void> {
+	afterMutation(): Promise<{ ok: boolean; code: string; message: string }> {
 		this.syncCatalogFromLibrary();
-		await this.persist();
+		const previous = this.pendingPersistence;
+		const pending = previous
+			? previous.then(
+					() => this.persist(),
+					() => this.persist(),
+				)
+			: this.persist();
+		this.pendingPersistence = pending;
+		return pending;
+	}
+
+	async flushPending(): Promise<{ ok: boolean; code: string; message: string } | null> {
+		const pending = this.pendingPersistence;
+		if (!pending) return null;
+		const result = await pending;
+		if (this.pendingPersistence === pending) this.pendingPersistence = null;
+		return result;
 	}
 }

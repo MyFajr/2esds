@@ -154,6 +154,14 @@ export async function saveLibraryToPluginData(
 		recoveryPoint,
 		journalEntries: [...journalEntries].slice(0, 50),
 	};
-	await host.saveData(envelope);
+	try {
+		await host.saveData(envelope);
+	} catch (error) {
+		return {
+			ok: false,
+			code: "SAVE_FAILED",
+			message: error instanceof Error ? error.message : "Plugin data save failed",
+		};
+	}
 	return { ok: true, code: "SAVED", message: "Library saved to plugin data" };
 }

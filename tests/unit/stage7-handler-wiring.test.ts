@@ -33,6 +33,37 @@ describe("Stage 7 handler wiring", () => {
 		expect(dispatcher.hasHandler("action.category.create.palette")).toBe(true);
 	});
 
+	it("does not report a Stage 7 mutation as saved when plugin-data write fails", async () => {
+		const dispatcher = new ActionDispatcher();
+		const library = new MemoryLibraryRepository();
+		const catalogs = new MemoryCatalogRepository([]);
+		const session = new LibrarySession(library, catalogs, {
+			loadData: async () => null,
+			saveData: async () => {
+				throw new Error("quota exceeded");
+			},
+		});
+		registerNavigationActions(
+			dispatcher,
+			new NavigationController(),
+			catalogs,
+			new SelectionModel(),
+			new EditorSession(),
+			library,
+			session,
+			new ActivityLog(),
+		);
+		const feedback = await dispatcher.dispatch("action.object.create", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+		expect(feedback.tone).toBe("warning");
+		expect(feedback.message).toContain("quota exceeded");
+		expect(library.list("palette")).toHaveLength(1);
+	});
+
 	it("creates a palette category through Stage 7 action", async () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();
