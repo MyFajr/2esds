@@ -200,7 +200,6 @@ describe("best-effort object import", () => {
 		expect(target.get("palette", goodPalette.value.id)).not.toBeNull();
 	});
 
-
 	it("restores a category cover link in the same transaction as its cover item", () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
