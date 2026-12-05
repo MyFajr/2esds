@@ -256,6 +256,57 @@ describe("best-effort object import", () => {
 		expect(target.get("palette", second.value.id)).toBeNull();
 	});
 
+
+	it("persists a replayable status for every imported or skipped object", async () => {
+		const source = new MemoryLibraryRepository();
+		const first = source.createPalette({ name: "Existing object" });
+		const second = source.createPalette({ name: "New object" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const snapshot = source.exportSnapshot();
+		const target = new MemoryLibraryRepository();
+		const seeded = target.importSnapshot(
+			{ schemaVersion: snapshot.schemaVersion, records: [first.value], recents: [] },
+			"replace",
+		);
+		expect(seeded.ok).toBe(true);
+
+		const journal = new OperationJournal();
+		const intent = journal.start("package.import", "package-2");
+		let lastFailedCount = 0;
+		const result = await importPreparedLibraryPackageBestEffort(target, snapshot, {}, {
+			onCommit: async (progress) => {
+				journal.updateProgress(intent.id, progress);
+				journal.updateRecord(intent.id, {
+					key: progress.lastRecordKey,
+					status: "committed",
+				});
+				return { ok: true, code: "SAVED", message: "saved" };
+			},
+			onFailure: async (progress) => {
+				journal.updateProgress(intent.id, progress);
+				const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+				lastFailedCount = progress.failed;
+				journal.updateRecord(intent.id, {
+					key: progress.lastRecordKey,
+					status,
+				});
+				return { ok: true, code: "SAVED", message: "saved" };
+			},
+		});
+
+		expect(result.imported).toBe(1);
+		expect(result.skipped).toBe(1);
+		expect(journal.list()[0]?.progress?.records).toMatchObject([
+			{ key: `palette:${first.value.id}`, status: "skipped" },
+			{ key: `palette:${second.value.id}`, status: "committed" },
+		]);
+		const hydrated = new OperationJournal();
+		hydrated.hydrate(journal.list());
+		expect(hydrated.list()[0]?.progress?.records).toHaveLength(2);
+	});
+
 	it("duplicates a conflicting category once and reuses its remapped ID for later objects", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({

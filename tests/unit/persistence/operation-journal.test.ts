@@ -12,13 +12,22 @@ describe("OperationJournal", () => {
 			skipped: 1,
 			lastRecordKey: "palette:p-3",
 		});
+		journal.updateRecord(started.id, { key: "palette:p-3", status: "committed" });
+		journal.updateProgress(started.id, {
+			total: 4,
+			completed: 3,
+			failed: 1,
+			skipped: 1,
+			lastRecordKey: "palette:p-4",
+		});
 		const progress = journal.list()[0]?.progress;
 		expect(progress).toEqual({
 			total: 4,
 			completed: 2,
 			failed: 1,
 			skipped: 1,
-			lastRecordKey: "palette:p-3",
+			lastRecordKey: "palette:p-4",
+			records: [{ key: "palette:p-3", status: "committed", at: expect.any(Number) }],
 		});
 		journal.complete(started.id, "committed");
 		expect(journal.list()[0]?.progress?.completed).toBe(2);

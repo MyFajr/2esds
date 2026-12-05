@@ -1093,6 +1093,7 @@ export function registerNavigationActions(
 			let importedCount = 0;
 			let skippedCount = 0;
 			let failures: ImportObjectFailure[] = [];
+			let lastFailedCount = 0;
 			if (mode === "merge") {
 				const result = await importPreparedLibraryPackageBestEffort(
 					library,
@@ -1100,7 +1101,13 @@ export function registerNavigationActions(
 					resolutions,
 					{
 						onCommit: async (progress: ImportProgress) => {
-							if (intent) journal?.updateProgress(intent.id, progress);
+							if (intent) {
+								journal?.updateProgress(intent.id, progress);
+								journal?.updateRecord(intent.id, {
+									key: progress.lastRecordKey,
+									status: "committed",
+								});
+							}
 							return (
 								(await session?.afterMutation()) ?? {
 									ok: true,
@@ -1110,7 +1117,15 @@ export function registerNavigationActions(
 							);
 						},
 						onFailure: async (progress: ImportProgress) => {
-							if (intent) journal?.updateProgress(intent.id, progress);
+							if (intent) {
+								journal?.updateProgress(intent.id, progress);
+								const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+								lastFailedCount = progress.failed;
+								journal?.updateRecord(intent.id, {
+									key: progress.lastRecordKey,
+									status,
+								});
+							}
 							return (
 								(await session?.persist()) ?? {
 									ok: true,
@@ -1120,7 +1135,13 @@ export function registerNavigationActions(
 							);
 						},
 						onRollback: async (progress: ImportProgress) => {
-							if (intent) journal?.updateProgress(intent.id, progress);
+							if (intent) {
+								journal?.updateProgress(intent.id, progress);
+								journal?.updateRecord(intent.id, {
+									key: progress.lastRecordKey,
+									status: "failed",
+								});
+							}
 							return (
 								(await session?.afterMutation()) ?? {
 									ok: true,

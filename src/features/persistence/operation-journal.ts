@@ -1,4 +1,11 @@
 export type JournalPhase = "started" | "committed" | "rolled_back" | "failed";
+export type JournalRecordStatus = "committed" | "failed" | "skipped";
+
+export interface JournalRecordProgress {
+	readonly key: string;
+	readonly status: JournalRecordStatus;
+	readonly at: number;
+}
 
 export interface JournalProgress {
 	readonly total: number;
@@ -6,6 +13,7 @@ export interface JournalProgress {
 	readonly failed: number;
 	readonly skipped: number;
 	readonly lastRecordKey: string;
+	readonly records?: readonly JournalRecordProgress[];
 }
 
 export interface JournalEntry {
@@ -47,10 +55,39 @@ export class OperationJournal {
 		const previous = this.entries[index]!;
 		this.entries[index] = {
 			...previous,
-			progress: { ...progress },
+			progress: {
+				...progress,
+				...(previous.progress?.records ? { records: previous.progress.records } : {}),
+			},
 			detail: `${progress.completed}/${progress.total} committed; ${progress.failed} failed; ${progress.skipped} skipped; last=${progress.lastRecordKey}`,
 			at: Date.now(),
 		};
+	}
+
+	updateRecord(
+		id: string,
+		result: Pick<JournalRecordProgress, "key" | "status">,
+	): void {
+		const index = this.entries.findIndex((entry) => entry.id === id);
+		if (index < 0) return;
+		const previous = this.entries[index]!;
+		const records = [...(previous.progress?.records ?? [])];
+		const record: JournalRecordProgress = { ...result, at: Date.now() };
+		const existingIndex = records.findIndex((item) => item.key === result.key);
+		if (existingIndex >= 0) records[existingIndex] = record;
+		else records.push(record);
+		if (records.length > 10_000) records.splice(0, records.length - 10_000);
+		const progress = previous.progress
+			? { ...previous.progress, records }
+			: {
+					total: records.length,
+					completed: 0,
+					failed: 0,
+					skipped: 0,
+					lastRecordKey: result.key,
+					records,
+				};
+		this.entries[index] = { ...previous, progress, at: Date.now() };
 	}
 
 	/** Incomplete operations that must not be blindly retried. */
