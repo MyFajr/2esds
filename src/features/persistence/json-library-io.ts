@@ -44,7 +44,11 @@ export function parseSnapshot(
 		return { ok: false, code: "RECORD_SHAPE", message: "Snapshot contains an invalid record" };
 	}
 	if (!root.recents.every(isRecentEvent)) {
-		return { ok: false, code: "RECENTS_SHAPE", message: "Snapshot contains an invalid recent event" };
+		return {
+			ok: false,
+			code: "RECENTS_SHAPE",
+			message: "Snapshot contains an invalid recent event",
+		};
 	}
 	return {
 		ok: true,
