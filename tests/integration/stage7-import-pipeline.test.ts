@@ -151,7 +151,7 @@ describe("per-record import conflict resolution", () => {
 });
 
 describe("best-effort object import", () => {
-	it("commits valid object groups while rolling back an invalid object and its category", () => {
+	it("commits valid object groups while rolling back an invalid object and its category", async () => {
 		const source = new MemoryLibraryRepository();
 		const badCategory = source.createCategory({
 			name: "Wrong owner",
@@ -187,7 +187,7 @@ describe("best-effort object import", () => {
 			[],
 		);
 		const target = new MemoryLibraryRepository();
-		const result = importPreparedLibraryPackageBestEffort(target, {
+		const result = await importPreparedLibraryPackageBestEffort(target, {
 			schemaVersion: pkg.manifest.schemaVersion,
 			records: pkg.records,
 			recents: pkg.recents,
@@ -200,7 +200,7 @@ describe("best-effort object import", () => {
 		expect(target.get("palette", goodPalette.value.id)).not.toBeNull();
 	});
 
-	it("restores a category cover link in the same transaction as its cover item", () => {
+	it("restores a category cover link in the same transaction as its cover item", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
 			name: "Cover category",
@@ -223,7 +223,7 @@ describe("best-effort object import", () => {
 		expect(importedCategory.coverItemId).toBe(cover.value.id);
 	});
 
-	it("duplicates a conflicting category once and reuses its remapped ID for later objects", () => {
+	it("duplicates a conflicting category once and reuses its remapped ID for later objects", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
 			name: "Source category",
@@ -253,7 +253,7 @@ describe("best-effort object import", () => {
 		);
 		expect(setup.ok).toBe(true);
 		const categoryKey = `category:${category.value.id}`;
-		const result = importPreparedLibraryPackageBestEffort(
+		const result = await importPreparedLibraryPackageBestEffort(
 			target,
 			{
 				schemaVersion: pkg.manifest.schemaVersion,
