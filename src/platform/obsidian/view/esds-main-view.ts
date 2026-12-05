@@ -195,6 +195,22 @@ export class EsdsMainView extends ItemView {
 				},
 			}),
 		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Import ESDS ZIP",
+				onActivate: () => {
+					void this.run("action.import.palette");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(document, this, {
+				label: "Export ESDS ZIP",
+				onActivate: () => {
+					void this.run("action.library.export");
+				},
+			}),
+		);
 	}
 
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
