@@ -366,14 +366,40 @@ export function registerNavigationActions(
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
+		const journalEntry = journal?.start("editor.save", id ?? "draft");
 		if (kind && id && (kind === "palette" || kind === "background")) {
 			const current = library.get(kind, id);
-			if (current) {
-				const updated = library.update(kind, id, current.revision, {
-					name: draft.name,
-					notes: draft.notes,
-				});
-				if (!updated.ok) return warn(updated.message, "EDIT");
+			if (!current) {
+				if (journalEntry) journal?.complete(journalEntry.id, "failed", "NOT_FOUND");
+				return warn("Record not found", "EDIT");
+			}
+			const expected =
+				draft.baseRevision !== null && draft.baseRevision !== undefined
+					? draft.baseRevision
+					: current.revision;
+			if (current.revision !== expected) {
+				if (journalEntry) journal?.complete(journalEntry.id, "failed", "REVISION_CONFLICT");
+				return warn("Revision conflict — reload before save", "CONFLICT");
+			}
+			const updated = library.update(kind, id, expected, {
+				name: draft.name,
+				notes: draft.notes,
+			});
+			if (!updated.ok) {
+				if (journalEntry) journal?.complete(journalEntry.id, "failed", updated.code);
+				return warn(updated.message, "EDIT");
+			}
+			if (updated.value) {
+				editors.open(
+					kind,
+					id,
+					updated.value.name,
+					"notes" in updated.value ? updated.value.notes : draft.notes,
+					{
+						baseRevision: updated.value.revision,
+						knownStoreRevision: updated.value.revision,
+					},
+				);
 			}
 		}
 		void session?.afterMutation();
@@ -383,6 +409,7 @@ export function registerNavigationActions(
 			message: "Record + library snapshot persisted",
 			ok: true,
 		});
+		if (journalEntry) journal?.complete(journalEntry.id, "committed");
 		return ok("Saved to library", "EDIT");
 	});
 	reg("action.editor.save-copy", (_id, ctx) => {
@@ -788,7 +815,16 @@ export function registerNavigationActions(
 		});
 		return ok("Preference acknowledged (library persist boundary)", "SETTINGS");
 	});
-	reg("action.settings.reset", () => warn("Settings reset is Stage 7", "SETTINGS"));
+	reg("action.settings.reset", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Settings reset requires Stage 7", "SETTINGS");
+		const journalEntry = journal?.start("settings.reset");
+		library.clearRecents();
+		activityLog?.clear();
+		void session?.afterMutation();
+		if (journalEntry) journal?.complete(journalEntry.id, "committed");
+		return ok("Session settings cleared (recents/activity)", "SETTINGS");
+	});
 	reg("action.settings.hotkey.configure", () =>
 		ok("Hotkey configure opens host UI only", "SETTINGS"),
 	);
@@ -852,6 +888,7 @@ export function registerNavigationActions(
 	});
 	reg("action.import.palette", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+		const journalEntry = journal?.start("import.palette");
 		// Host file-picker is residual; service accepts logical package via importLibraryPackage.
 		activityLog?.append({
 			actionId: "action.import.palette",
@@ -859,6 +896,7 @@ export function registerNavigationActions(
 			message: "Logical package import port ready (host picker residual)",
 			ok: true,
 		});
+		if (journalEntry) journal?.complete(journalEntry.id, "committed", "port-ready");
 		return ok(
 			"Import service ready — host file picker residual; use logical package import API",
 			"IMPORT",
