@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { ActionDispatcher } from "../../src/features/actions/dispatcher";
+import { MemoryCatalogRepository } from "../../src/features/catalogs/memory-catalog-repository";
+import { EditorSession } from "../../src/features/editors/editor-session";
+import { NavigationController } from "../../src/features/navigation/navigation-controller";
+import { registerNavigationActions } from "../../src/features/navigation/register-actions";
+import { ActivityLog } from "../../src/features/persistence/activity-log";
+import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { buildLibraryPackage } from "../../src/features/persistence/package-format";
+import { OperationJournal } from "../../src/features/persistence/operation-journal";
+import { encodeLibraryZip, decodeLibraryZip } from "../../src/features/persistence/zip-container";
+import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
+import { SelectionModel } from "../../src/features/selection/selection-model";
+
+const context = {
+	hasPaletteSelection: false,
+	hasBackgroundSelection: false,
+	canApplyPreview: false,
+	stageCeiling: 7 as const,
+};
+
+function dispatcherFor(
+	library: MemoryLibraryRepository,
+	fileIO: PackageFileIO,
+): ActionDispatcher {
+	const dispatcher = new ActionDispatcher();
+	registerNavigationActions(
+		dispatcher,
+		new NavigationController(),
+		new MemoryCatalogRepository([]),
+		new SelectionModel(),
+		new EditorSession(),
+		library,
+		undefined,
+		new ActivityLog(),
+		new OperationJournal(),
+		fileIO,
+	);
+	return dispatcher;
+}
+
+describe("Stage 7 ZIP host actions", () => {
+	it("exports the current library as a validated ZIP package", async () => {
+		const library = new MemoryLibraryRepository();
+		library.createPalette({ name: "Exported palette" });
+		let saved: Uint8Array | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				saved = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+		};
+		const result = await dispatcherFor(library, fileIO).dispatch(
+			"action.library.export",
+			context,
+		);
+		expect(result.tone).toBe("success");
+		expect(saved).not.toBeNull();
+		if (!saved) return;
+		const decoded = await decodeLibraryZip(saved);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			expect(decoded.value.records.map((record) => record.name)).toContain(
+				"Exported palette",
+			);
+		}
+	});
+
+	it("imports a ZIP and applies the selected per-record conflict action", async () => {
+		const target = new MemoryLibraryRepository();
+		const existing = target.createPalette({ name: "Before import" });
+		if (!existing.ok || !existing.value) throw new Error("Palette fixture failed");
+		const pkg = buildLibraryPackage(
+			[{ ...existing.value, name: "After import" }],
+			[],
+		);
+		const encoded = await encodeLibraryZip(pkg);
+		expect(encoded.ok).toBe(true);
+		if (!encoded.ok) return;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => undefined,
+			chooseImportMode: async () => "merge",
+			reviewConflicts: async () => ({
+				[`palette:${existing.value.id}`]: "replace",
+			}),
+		};
+		const result = await dispatcherFor(target, fileIO).dispatch(
+			"action.import.palette",
+			context,
+		);
+		expect(result.tone).toBe("success");
+		expect(target.get("palette", existing.value.id)?.name).toBe("After import");
+	});
+
+	it("does not mutate the library when the file picker is cancelled", async () => {
+		const target = new MemoryLibraryRepository();
+		target.createPalette({ name: "Keep" });
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async () => undefined,
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+		};
+		const result = await dispatcherFor(target, fileIO).dispatch(
+			"action.import.palette",
+			context,
+		);
+		expect(result.tone).toBe("warning");
+		expect(target.list("palette").map((record) => record.name)).toEqual(["Keep"]);
+	});
+});
