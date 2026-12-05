@@ -502,3 +502,29 @@ describe("Stage 7 category conflict mapping", () => {
 		}
 	});
 });
+
+
+describe("Stage 7 category owner separation in conflict preview", () => {
+	it("does not classify a same-name category owned by the other library as a conflict", () => {
+		const source = new MemoryLibraryRepository();
+		const paletteCategory = source.createCategory({
+			name: "Shared name",
+			ownerKind: "palette",
+		});
+		if (!paletteCategory.ok || !paletteCategory.value) {
+			throw new Error("Palette category fixture failed");
+		}
+		const target = new MemoryLibraryRepository();
+		const backgroundCategory = target.createCategory({
+			name: "Shared name",
+			ownerKind: "background",
+		});
+		expect(backgroundCategory.ok).toBe(true);
+		const preview = previewLibraryPackage(
+			target,
+			buildLibraryPackage([paletteCategory.value], []),
+		);
+		expect(preview.ok).toBe(true);
+		if (preview.ok) expect(preview.conflicts).toHaveLength(0);
+	});
+});
