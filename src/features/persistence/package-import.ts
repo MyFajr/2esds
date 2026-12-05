@@ -216,12 +216,8 @@ export async function importPreparedLibraryPackageBestEffort(
 		const group: LibraryRecord[] = [];
 		const groupResolutions: Record<string, ImportConflictAction> = {};
 		let targetCategoryId = item.categoryId;
-		let sourceCategory:
-			| Extract<LibraryRecord, { kind: "category" }>
-			| undefined;
-		let targetCategory:
-			| Extract<LibraryRecord, { kind: "category" }>
-			| undefined;
+		let sourceCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
+		let targetCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
 		const destination = options.categoryDestinations?.[itemKey] ?? "package";
 
 		if (destination === null) {
@@ -238,7 +234,8 @@ export async function importPreparedLibraryPackageBestEffort(
 					id: item.id,
 					name: item.name,
 					code: "CATEGORY_DESTINATION",
-					message: "Selected destination category is missing or belongs to another record type",
+					message:
+						"Selected destination category is missing or belongs to another record type",
 				});
 				if (!(await notify(options.onFailure, progress(itemKey)))) {
 					stop = true;
@@ -277,8 +274,7 @@ export async function importPreparedLibraryPackageBestEffort(
 				const mappedCategory = targetCategoryId !== sourceCategory.id;
 				const duplicateRequested = categoryAction === "duplicate" && !mappedCategory;
 				const replaceRequested = categoryAction === "replace" || mappedCategory;
-				const includeCategory =
-					!targetCategory || duplicateRequested || replaceRequested;
+				const includeCategory = !targetCategory || duplicateRequested || replaceRequested;
 				if (includeCategory) {
 					const coverItemId =
 						sourceCategory.coverItemId === item.id
@@ -329,7 +325,9 @@ export async function importPreparedLibraryPackageBestEffort(
 		}
 
 		const itemRecord: LibraryRecord =
-			targetCategoryId === null ? { ...item, categoryId: null } : { ...item, categoryId: targetCategoryId };
+			targetCategoryId === null
+				? { ...item, categoryId: null }
+				: { ...item, categoryId: targetCategoryId };
 		group.push(itemRecord);
 		if (existingItem) groupResolutions[itemKey] = itemAction;
 		const before = library.exportSnapshot();
@@ -350,7 +348,9 @@ export async function importPreparedLibraryPackageBestEffort(
 				id: item.id,
 				name: item.name,
 				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-				message: result.ok ? "Repository import returned no result payload" : result.message,
+				message: result.ok
+					? "Repository import returned no result payload"
+					: result.message,
 			});
 			if (!(await notify(options.onFailure, progress(itemKey)))) {
 				stop = true;
@@ -436,7 +436,9 @@ export async function importPreparedLibraryPackageBestEffort(
 					id: category.id,
 					name: category.name,
 					code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-					message: result.ok ? "Repository import returned no result payload" : result.message,
+					message: result.ok
+						? "Repository import returned no result payload"
+						: result.message,
 				});
 				if (!(await notify(options.onFailure, progress(categoryKey)))) {
 					stop = true;
