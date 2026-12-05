@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import prettier from "prettier";
 
 // Emits prettier --check results as GitHub Actions annotations, then exits
 // with a non-zero code when any file would be reformatted. Keeps the quality
@@ -12,6 +13,10 @@ for (const line of text.split("\n")) {
 	if (!match) continue;
 	failed = true;
 	console.log(`::error file=${match[1]}::prettier: file would be reformatted`);
+		const formatted = await prettier.format(readFileSync(match[1], "utf8"), { filepath: match[1] });
+		console.log(`--- FORMATTED START: ${match[1]} ---`);
+		console.log(formatted);
+		console.log(`--- FORMATTED END: ${match[1]} ---`);
 }
 if (/\[error\]/.test(text)) {
 	failed = true;
