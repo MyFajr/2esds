@@ -49,4 +49,15 @@ export class OperationJournal {
 		}, 0);
 		this.seq = maxSeq;
 	}
+
+	/** On restart, incomplete intents must not be blindly retried. */
+	failIncomplete(detail = "interrupted"): number {
+		let count = 0;
+		this.entries = this.entries.map((entry) => {
+			if (entry.phase !== "started") return entry;
+			count += 1;
+			return { ...entry, phase: "failed" as const, detail, at: Date.now() };
+		});
+		return count;
+	}
 }

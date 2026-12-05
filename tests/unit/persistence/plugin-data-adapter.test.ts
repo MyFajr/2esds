@@ -55,3 +55,22 @@ describe("plugin data envelope lastBackup", () => {
 		expect(load.lastBackup?.package.records.some((r) => r.kind === "category")).toBe(true);
 	});
 });
+
+describe("plugin data journal envelope", () => {
+	it("persists and reloads journal entries", async () => {
+		const host = new FakeHost();
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "J" });
+		const { OperationJournal } =
+			await import("../../../src/features/persistence/operation-journal");
+		const journal = new OperationJournal();
+		const entry = journal.start("editor.save", "x");
+		journal.complete(entry.id, "committed");
+		const save = await saveLibraryToPluginData(host, repo, null, journal.list());
+		expect(save.ok).toBe(true);
+		const other = new MemoryLibraryRepository();
+		const load = await loadLibraryFromPluginData(host, other);
+		expect(load.journalEntries.length).toBeGreaterThan(0);
+		expect(load.journalEntries[0]?.operation).toBe("editor.save");
+	});
+});

@@ -64,6 +64,7 @@ export class ESDSPlugin extends Plugin {
 		this.journal = new OperationJournal();
 		if (loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
+			this.journal.failIncomplete("recovered-after-restart");
 		}
 		this.librarySession = new LibrarySession(this.library, this.catalogs, this, this.journal);
 		if (loaded.lastBackup) {
