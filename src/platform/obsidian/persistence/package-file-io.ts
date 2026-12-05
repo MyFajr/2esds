@@ -4,7 +4,10 @@ import type {
 	ImportConflictResolutions,
 } from "../../../features/persistence/library-repository";
 import type { ImportConflict } from "../../../features/persistence/package-import";
-import type { PackageFileIO } from "../../../features/persistence/package-file-io";
+import type {
+	ImportReport,
+	PackageFileIO,
+} from "../../../features/persistence/package-file-io";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
@@ -138,6 +141,90 @@ class ImportConflictModal extends Modal {
 	}
 }
 
+class ImportReportModal extends Modal {
+	private page = 0;
+	private settled = false;
+	private readonly rows: { title: string; description: string }[];
+
+	constructor(
+		app: App,
+		private readonly report: ImportReport,
+		private readonly resolveReport: () => void,
+	) {
+		super(app);
+		this.rows = [
+			...report.failed.map((failure) => ({
+				title: `${failure.kind}: ${failure.name}`,
+				description: `[${failure.code}] ${failure.message}`,
+			})),
+			...report.diagnostics.map((diagnostic) => ({
+				title: diagnostic.path || "Archive entry",
+				description: `[${diagnostic.code}] ${diagnostic.message}`,
+			})),
+			...report.nestedArchives.map((path) => ({
+				title: path,
+				description: "Nested ZIP found; open it separately to inspect its contents",
+			})),
+		];
+	}
+
+	override onOpen(): void {
+		this.render();
+	}
+
+	override onClose(): void {
+		this.contentEl.empty();
+		this.finish();
+	}
+
+	private render(): void {
+		this.contentEl.empty();
+		this.contentEl.createEl("h2", { text: "Import report" });
+		this.contentEl.createEl("p", {
+			text: `${this.report.imported} imported · ${this.report.skipped} kept existing · ${this.report.failed.length} failed · ${this.report.diagnostics.length} archive warnings · ${this.report.nestedArchives.length} nested ZIPs`,
+		});
+		if (this.rows.length === 0) {
+			this.contentEl.createEl("p", { text: "No failed records or archive warnings." });
+		} else {
+			const pageCount = Math.ceil(this.rows.length / CONFLICTS_PER_PAGE);
+			this.contentEl.createEl("p", {
+				text: `Details · page ${this.page + 1} of ${pageCount}`,
+			});
+			const start = this.page * CONFLICTS_PER_PAGE;
+			for (const row of this.rows.slice(start, start + CONFLICTS_PER_PAGE)) {
+				new Setting(this.contentEl).setName(row.title).setDesc(row.description);
+			}
+			const navigation = new Setting(this.contentEl);
+			if (this.page > 0) {
+				navigation.addButton((button) =>
+					button.setButtonText("Previous").onClick(() => {
+						this.page -= 1;
+						this.render();
+					}),
+				);
+			}
+			if (this.page + 1 < pageCount) {
+				navigation.addButton((button) =>
+					button.setButtonText("Next").onClick(() => {
+						this.page += 1;
+						this.render();
+					}),
+				);
+			}
+		}
+		new Setting(this.contentEl).addButton((button) =>
+			button.setButtonText("Close").setCta().onClick(() => this.finish()),
+		);
+	}
+
+	private finish(): void {
+		if (this.settled) return;
+		this.settled = true;
+		this.resolveReport();
+		this.close();
+	}
+}
+
 /** Browser-backed file handoff supported by Obsidian Desktop and Android WebViews. */
 export class ObsidianPackageFileIO implements PackageFileIO {
 	constructor(
@@ -223,6 +310,12 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 	chooseImportMode(): Promise<"merge" | "replace" | null> {
 		return new Promise((resolve) => {
 			new ImportModeModal(this.app, resolve).open();
+		});
+	}
+
+	showImportReport(report: ImportReport): Promise<void> {
+		return new Promise((resolve) => {
+			new ImportReportModal(this.app, report, resolve).open();
 		});
 	}
 
