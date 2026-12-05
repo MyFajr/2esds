@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import prettier from "prettier";
 
 // Emits prettier --check results as GitHub Actions annotations, then exits
 // with a non-zero code when any file would be reformatted. Keeps the quality
