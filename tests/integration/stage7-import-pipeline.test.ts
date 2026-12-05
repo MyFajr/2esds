@@ -151,6 +151,27 @@ describe("per-record import conflict resolution", () => {
 });
 
 describe("best-effort object import", () => {
+
+	it("honors an explicit uncategorized destination instead of importing the package category", async () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({ name: "Package category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const palette = source.createPalette({
+			name: "Selected palette",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const snapshot = source.exportSnapshot();
+		const target = new MemoryLibraryRepository();
+		const result = await importPreparedLibraryPackageBestEffort(target, snapshot, {}, {
+			selectedKeys: [`palette:${palette.value.id}`],
+			categoryDestinations: { [`palette:${palette.value.id}`]: null },
+		});
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("palette", palette.value.id)?.categoryId).toBeNull();
+		expect(target.get("category", category.value.id)).toBeNull();
+	});
+
 	it("commits valid object groups while rolling back an invalid object and its category", async () => {
 		const source = new MemoryLibraryRepository();
 		const badCategory = source.createCategory({
