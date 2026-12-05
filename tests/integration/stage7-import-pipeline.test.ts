@@ -39,7 +39,6 @@ describe("import merge mode", () => {
 	});
 });
 
-
 describe("per-record import conflict resolution", () => {
 	it("previews collisions without mutating the library", () => {
 		const target = new MemoryLibraryRepository();
@@ -118,10 +117,7 @@ describe("per-record import conflict resolution", () => {
 		const copiedPaletteRecord = target
 			.list("palette")
 			.find((record) => record.id !== paletteId);
-		if (
-			copiedCategoryRecord?.kind !== "category" ||
-			copiedPaletteRecord?.kind !== "palette"
-		) {
+		if (copiedCategoryRecord?.kind !== "category" || copiedPaletteRecord?.kind !== "palette") {
 			throw new Error("Copied records were not created");
 		}
 		expect(copiedCategoryRecord.coverItemId).toBe(copiedPaletteRecord.id);
