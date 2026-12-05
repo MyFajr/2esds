@@ -412,6 +412,11 @@ describe("Stage 7 conflict classification", () => {
 		if (changed.ok) {
 			expect(changed.conflicts[0]?.classification).toBe("same-id-changed-content");
 			expect(changed.conflicts[0]?.changedFields).toContain("notes");
+			expect(changed.conflicts[0]?.fieldDiffs).toContainEqual({
+				field: "notes",
+				existingValue: '"Original"',
+				incomingValue: '"Updated"',
+			});
 		}
 	});
 
