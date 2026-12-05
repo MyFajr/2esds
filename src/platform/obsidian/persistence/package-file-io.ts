@@ -6,7 +6,11 @@ import type {
 import type { ImportConflict } from "../../../features/persistence/package-import";
 import { importRecordKey } from "../../../features/persistence/package-import";
 import type { CategoryRecord, LibraryRecord } from "../../../features/persistence/types";
-import type { ImportReport, ImportSelection, PackageFileIO } from "../../../features/persistence/package-file-io";
+import type {
+	ImportReport,
+	ImportSelection,
+	PackageFileIO,
+} from "../../../features/persistence/package-file-io";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
@@ -56,7 +60,6 @@ class ImportModeModal extends Modal {
 		this.close();
 	}
 }
-
 
 class ImportSelectionModal extends Modal {
 	private readonly selected = new Set<string>();
@@ -118,12 +121,19 @@ class ImportSelectionModal extends Modal {
 						: (this.destinations.get(key) as string)
 					: "__package__";
 				setting.addDropdown((dropdown) =>
-					dropdown.addOptions(options).setValue(current).onChange((value) => {
-						this.destinations.set(
-							key,
-							value === "__package__" ? "package" : value === "__uncategorized__" ? null : value,
-						);
-					}),
+					dropdown
+						.addOptions(options)
+						.setValue(current)
+						.onChange((value) => {
+							this.destinations.set(
+								key,
+								value === "__package__"
+									? "package"
+									: value === "__uncategorized__"
+										? null
+										: value,
+							);
+						}),
 				);
 			}
 		}
@@ -146,12 +156,15 @@ class ImportSelectionModal extends Modal {
 		}
 		new Setting(this.contentEl)
 			.addButton((button) =>
-				button.setButtonText("Import selected").setCta().onClick(() =>
-					this.finish({
-						selectedKeys: [...this.selected],
-						categoryDestinations: Object.fromEntries(this.destinations),
-					}),
-				),
+				button
+					.setButtonText("Import selected")
+					.setCta()
+					.onClick(() =>
+						this.finish({
+							selectedKeys: [...this.selected],
+							categoryDestinations: Object.fromEntries(this.destinations),
+						}),
+					),
 			)
 			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.finish(null)));
 	}
@@ -427,7 +440,6 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 			new ImportReportModal(this.app, report, resolve).open();
 		});
 	}
-
 
 	reviewImportEntries(
 		records: readonly LibraryRecord[],
