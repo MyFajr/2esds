@@ -39,10 +39,9 @@ export class LibrarySession {
 		return this.recoveryPoint;
 	}
 
-	/** Rebuild catalog from durable library; fall back to leaving demo seed if empty. */
+	/** The persisted library is authoritative, including when it is empty. */
 	syncCatalogFromLibrary(): void {
 		const projected = catalogItemsFromLibrary(this.library);
-		if (projected.length === 0) return;
 		this.catalogs.replaceAll(projected);
 	}
 
