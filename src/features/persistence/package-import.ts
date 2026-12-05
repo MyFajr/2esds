@@ -348,6 +348,40 @@ export async function importPreparedLibraryPackageBestEffort(
 
 			if (sourceCategory) {
 				const categoryAction = resolutions[sourceCategoryKey] ?? "skip";
+				const hasExplicitCategoryResolution = Object.prototype.hasOwnProperty.call(
+					resolutions,
+					sourceCategoryKey,
+				);
+				if (categoryAction === "skip" && hasExplicitCategoryResolution && !targetCategory) {
+					const matchingCategory = library
+						.list("category")
+						.find(
+							(record): record is Extract<LibraryRecord, { kind: "category" }> =>
+								record.kind === "category" &&
+								record.ownerKind === item.kind &&
+								record.name.trim().toLocaleLowerCase() ===
+									sourceCategory.name.trim().toLocaleLowerCase(),
+						);
+					if (!matchingCategory) {
+						failedCount += 1;
+						failed.push({
+							kind: item.kind,
+							id: item.id,
+							name: item.name,
+							code: "CATEGORY_CONFLICT_SKIPPED",
+							message:
+								"The package category was skipped and no existing same-name category can receive this item",
+						});
+						if (!(await notify(options.onFailure, progress(itemKey)))) {
+							stop = true;
+							break;
+						}
+						continue;
+					}
+					targetCategory = matchingCategory;
+					targetCategoryId = matchingCategory.id;
+					importedIds[sourceCategoryKey] = matchingCategory.id;
+				}
 				const mappedCategory = targetCategoryId !== sourceCategory.id;
 				const duplicateRequested = categoryAction === "duplicate" && !mappedCategory;
 				const replaceRequested = categoryAction === "replace" || mappedCategory;
