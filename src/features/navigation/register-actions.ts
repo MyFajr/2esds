@@ -7,6 +7,7 @@ import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { buildLibraryPackage } from "../persistence/package-format";
+import { createBackup, restoreBackup, type BackupArtifact } from "../persistence/backup-restore";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
 import type { NavigationController } from "./navigation-controller";
@@ -33,6 +34,7 @@ export function registerNavigationActions(
 	activityLog?: ActivityLog,
 	journal?: OperationJournal,
 ): void {
+	let lastBackup: BackupArtifact | null = null;
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, fn);
 	};
@@ -804,6 +806,48 @@ export function registerNavigationActions(
 		ok("Availability explained via feedback", "SETTINGS"),
 	);
 	reg("action.diagnostics.copy-report", () => ok("Diagnostics copy acknowledged", "SETTINGS"));
+	reg("action.backup.create", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Backup requires Stage 7", "EDIT");
+		const journalEntry = journal?.start("backup.create");
+		lastBackup = createBackup(library);
+		activityLog?.append({
+			actionId: "action.backup.create",
+			code: "BACKUP",
+			message: `Backup ${lastBackup.package.manifest.packageId}`,
+			ok: true,
+		});
+		if (journalEntry)
+			journal?.complete(journalEntry.id, "committed", lastBackup.package.manifest.packageId);
+		return ok(`Backup created (${lastBackup.package.manifest.entries.length} entries)`, "EDIT");
+	});
+	reg("action.backup.restore.inspect", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Backup restore requires Stage 7", "RESTORE");
+		if (!lastBackup) return warn("No backup artifact in session", "RESTORE");
+		return ok(
+			`Inspect backup ${lastBackup.package.manifest.packageId}: ${lastBackup.package.manifest.entries.length} entries`,
+			"RESTORE",
+		);
+	});
+	reg("action.backup.restore.commit", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Backup restore requires Stage 7", "RESTORE");
+		if (!lastBackup) return warn("No backup artifact in session", "RESTORE");
+		const journalEntry = journal?.start("backup.restore");
+		const result = restoreBackup(library, lastBackup, "replace");
+		if (!result.ok) {
+			if (journalEntry) journal?.complete(journalEntry.id, "failed", result.code);
+			return warn(result.message, "RESTORE");
+		}
+		void session?.afterMutation();
+		if (journalEntry) journal?.complete(journalEntry.id, "committed");
+		return ok("Backup restored (replace)", "RESTORE");
+	});
+	reg("action.backup.cancel", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");
+		lastBackup = null;
+		return ok("Backup session cleared", "LONG");
+	});
+
 	reg("action.settings.preference.set", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Preferences persistence is Stage 7", "SETTINGS");
 		void session?.afterMutation();
