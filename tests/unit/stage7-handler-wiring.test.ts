@@ -1,8 +1,3 @@
-node:fs:487
-    return binding.readFileUtf8(path, stringToFlags(options.flag));
-                   ^
-
-Error: ENOENT: no such file or directory, open 'Code style issues found in 3 files. Run Prettier with --write to fix.'
 import { describe, expect, it } from "vitest";
     at readFileSync (node:fs:487:20)
     at file:///home/runner/work/2esds/2esds/scripts/prettier-annotations.mjs:16:43 {
