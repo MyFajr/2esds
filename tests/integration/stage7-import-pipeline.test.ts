@@ -123,4 +123,28 @@ describe("per-record import conflict resolution", () => {
 		expect(copiedCategoryRecord.coverItemId).toBe(copiedPaletteRecord.id);
 		expect(copiedPaletteRecord.categoryId).toBe(copiedCategoryRecord.id);
 	});
+
+	it("rejects incompatible copy and replace choices without partial mutation", () => {
+		const target = new MemoryLibraryRepository();
+		const category = target.createCategory({ name: "Original category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const categoryId = category.value.id;
+		const palette = target.createPalette({ name: "Original palette", categoryId });
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const paletteId = palette.value.id;
+		target.setCategoryCover(categoryId, paletteId, category.value.revision);
+		const incoming = target.exportSnapshot().records.map((record) => ({
+			...record,
+			name: `Incoming ${record.name}`,
+		}));
+		const pkg = buildLibraryPackage(incoming, []);
+		const result = importLibraryPackage(target, pkg, "merge", {
+			[`category:${categoryId}`]: "duplicate",
+			[`palette:${paletteId}`]: "replace",
+		});
+		expect(result.ok).toBe(false);
+		expect(target.list("category")).toHaveLength(1);
+		expect(target.list("palette")).toHaveLength(1);
+		expect(target.get("palette", paletteId)?.name).toBe("Original palette");
+	});
 });
