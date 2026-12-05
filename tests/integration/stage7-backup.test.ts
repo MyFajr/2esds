@@ -66,7 +66,6 @@ describe("Stage 7 backup actions", () => {
 		expect(library.list("palette")[0]?.name).toBe("Keep");
 	});
 
-
 	it("previews restore changes without mutating the library", async () => {
 		const { dispatcher, library } = setup(new BackupPluginDataHost());
 		library.createPalette({ name: "Original" });
