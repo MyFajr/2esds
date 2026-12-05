@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { selectLibraryExportRecords } from "../../src/features/persistence/package-format";
 
