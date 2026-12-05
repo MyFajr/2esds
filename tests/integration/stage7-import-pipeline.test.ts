@@ -469,7 +469,9 @@ describe("Stage 7 explicit conflict skip", () => {
 });
 
 describe("Stage 7 category conflict mapping", () => {
-	it("maps selected items to an existing same-name category when the package category is skipped", async () => {
+	it(
+		"maps selected items to an existing same-name category when the package category is skipped",
+		async () => {
 		const source = new MemoryLibraryRepository();
 		const sourceCategory = source.createCategory({ name: "Shared category", ownerKind: "palette" });
 		if (!sourceCategory.ok || !sourceCategory.value) {
@@ -504,7 +506,8 @@ describe("Stage 7 category conflict mapping", () => {
 		if (preservedCategory?.kind === "category") {
 			expect(preservedCategory.order).toBe(42);
 		}
-	});
+		},
+	);
 });
 
 describe("Stage 7 category owner separation in conflict preview", () => {
