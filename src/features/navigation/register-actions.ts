@@ -165,37 +165,55 @@ export function registerNavigationActions(
 	reg("action.object.favorite.add", () => {
 		const state = navigation.getState();
 		const kind = state.libraryKind;
+		const focused = state.focusedItemId;
 		if (!kind) return warn("Open a library first", "TOGGLE");
-		const page = catalogs.query({
-			libraryKind: kind,
-			queryText: state.queryText,
-			categoryId: state.categoryId,
-			sortKey: state.sortKey,
-			pageIndex: 0,
-			pageSize: 1,
-		});
-		const first = page.items[0];
-		if (!first) return warn("No items", "TOGGLE");
-		catalogs.setFavorite(kind, first.ref.id, true);
-		return ok(`Favorited ${first.name}`, "TOGGLE");
+		const id =
+			focused ??
+			catalogs.query({
+				libraryKind: kind,
+				queryText: state.queryText,
+				categoryId: state.categoryId,
+				sortKey: state.sortKey,
+				pageIndex: 0,
+				pageSize: 1,
+			}).items[0]?.ref.id;
+		if (!id) return warn("No items", "TOGGLE");
+		catalogs.setFavorite(kind, id, true);
+		if (library && (kind === "palette" || kind === "background")) {
+			const current = library.get(kind, id);
+			if (current) {
+				library.setFavorite(kind, id, true, current.revision);
+				void session?.afterMutation();
+			}
+		}
+		return ok(`Favorited ${id}`, "TOGGLE");
 	});
 	reg("action.object.favorite.remove", () => {
 		const state = navigation.getState();
 		const kind = state.libraryKind;
+		const focused = state.focusedItemId;
 		if (!kind) return warn("Open a library first", "TOGGLE");
-		const page = catalogs.query({
-			libraryKind: kind,
-			queryText: state.queryText,
-			categoryId: state.categoryId,
-			sortKey: state.sortKey,
-			pageIndex: 0,
-			pageSize: 50,
-			favoritesOnly: true,
-		});
-		const first = page.items[0];
-		if (!first) return warn("No favorites", "TOGGLE");
-		catalogs.setFavorite(kind, first.ref.id, false);
-		return ok(`Unfavorited ${first.name}`, "TOGGLE");
+		const id =
+			focused ??
+			catalogs.query({
+				libraryKind: kind,
+				queryText: state.queryText,
+				categoryId: state.categoryId,
+				sortKey: state.sortKey,
+				pageIndex: 0,
+				pageSize: 50,
+				favoritesOnly: true,
+			}).items[0]?.ref.id;
+		if (!id) return warn("No favorites", "TOGGLE");
+		catalogs.setFavorite(kind, id, false);
+		if (library && (kind === "palette" || kind === "background")) {
+			const current = library.get(kind, id);
+			if (current) {
+				library.setFavorite(kind, id, false, current.revision);
+				void session?.afterMutation();
+			}
+		}
+		return ok(`Unfavorited ${id}`, "TOGGLE");
 	});
 	reg("action.object.inspect-json", () => ok("JSON inspect (dev session)", "READ"));
 	reg("action.object.trash", (_id, ctx) => {
@@ -410,6 +428,56 @@ export function registerNavigationActions(
 		(record) => record.minStage <= 6 && !dispatcher.hasHandler(record.id),
 	).map((record) => record.id);
 	if (missingStage6.length > 0) {
+		reg("action.trash.restore", (_id, ctx) => {
+			if (ctx.stageCeiling < 7 || !library)
+				return warn("Restore requires Stage 7", "DESTRUCTIVE");
+			const state = navigation.getState();
+			const kind = state.libraryKind;
+			const id = state.focusedItemId;
+			if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+				return warn("Focus a trashed object", "DESTRUCTIVE");
+			}
+			const current = library.get(kind, id);
+			if (!current) return warn("Record not found", "DESTRUCTIVE");
+			const result = library.restoreFromTrash(kind, id, current.revision);
+			if (result.ok) void session?.afterMutation();
+			activityLog?.append({
+				actionId: "action.trash.restore",
+				code: result.code,
+				message: result.message,
+				ok: result.ok,
+			});
+			return result.ok
+				? ok("Restored from trash", "DESTRUCTIVE")
+				: warn(result.message, "DESTRUCTIVE");
+		});
+		reg("action.trash.delete-permanently", (_id, ctx) => {
+			if (ctx.stageCeiling < 7 || !library)
+				return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
+			const state = navigation.getState();
+			const kind = state.libraryKind;
+			const id = state.focusedItemId;
+			if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+				return warn("Focus a trashed object", "DESTRUCTIVE");
+			}
+			const current = library.get(kind, id);
+			if (!current) return warn("Record not found", "DESTRUCTIVE");
+			const result = library.permanentDelete(kind, id, current.revision);
+			if (result.ok) void session?.afterMutation();
+			activityLog?.append({
+				actionId: "action.trash.delete-permanently",
+				code: result.code,
+				message: result.message,
+				ok: result.ok,
+			});
+			return result.ok
+				? ok("Permanently deleted", "DESTRUCTIVE")
+				: warn(result.message, "DESTRUCTIVE");
+		});
+		reg("action.import.palette", (_id, ctx) => {
+			if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+			return ok("Import port ready — supply logical package via repository import", "IMPORT");
+		});
 		reg("action.library.export", (_id, ctx) => {
 			if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 			const pkg = buildLibraryPackage(
