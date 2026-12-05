@@ -9,7 +9,11 @@ import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
 import { buildLibraryPackage } from "../persistence/package-format";
 import { decodeLibraryZip, encodeLibraryZip } from "../persistence/zip-container";
-import { importPreparedLibraryPackage, previewLibraryPackage } from "../persistence/package-import";
+import {
+	importPreparedLibraryPackage,
+	importPreparedLibraryPackageBestEffort,
+	previewLibraryPackage,
+} from "../persistence/package-import";
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
@@ -1070,22 +1074,54 @@ export function registerNavigationActions(
 				"package.import",
 				`${mode}; records=${preview.snapshot.records.length}; conflicts=${preview.conflicts.length}`,
 			);
-			const result = importPreparedLibraryPackage(
-				library,
-				preview.snapshot,
-				mode,
-				resolutions,
-			);
-			if (!result.ok) {
-				if (intent) journal?.complete(intent.id, "failed", result.code);
+			let resultOk = true;
+			let resultCode = "IMPORT_COMMITTED";
+			let resultMessage = "";
+			let importedCount = 0;
+			let skippedCount = 0;
+			let failures: {
+				kind: string;
+				id: string;
+				name: string;
+				code: string;
+				message: string;
+			}[] = [];
+			if (mode === "merge") {
+				const result = importPreparedLibraryPackageBestEffort(
+					library,
+					preview.snapshot,
+					resolutions,
+				);
+				importedCount = result.imported;
+				skippedCount = result.skipped;
+				failures = [...result.failed];
+				resultCode = failures.length > 0 ? "IMPORT_PARTIAL" : "IMPORT_COMMITTED";
+				resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
+			} else {
+				const result = importPreparedLibraryPackage(
+					library,
+					preview.snapshot,
+					mode,
+					resolutions,
+				);
+				resultOk = result.ok;
+				resultCode = result.code;
+				resultMessage = result.message;
+				if (result.ok) {
+					importedCount = result.imported;
+					skippedCount = result.skipped;
+				}
+			}
+			if (!resultOk) {
+				if (intent) journal?.complete(intent.id, "failed", resultCode);
 				await session?.persist();
 				activityLog?.append({
 					actionId: "action.import.palette",
-					code: result.code,
-					message: result.message,
+					code: resultCode,
+					message: resultMessage,
 					ok: false,
 				});
-				return warn(`Import failed [${result.code}]: ${result.message}`, "IMPORT");
+				return warn(`Import failed [${resultCode}]: ${resultMessage}`, "IMPORT");
 			}
 			const persistence = await session?.afterMutation();
 			if (persistence && !persistence.ok) {
@@ -1101,13 +1137,13 @@ export function registerNavigationActions(
 					"IMPORT",
 				);
 			}
-			if (intent) journal?.complete(intent.id, "committed", result.code);
+			if (intent) journal?.complete(intent.id, "committed", resultCode);
 			const journalPersistence = await session?.persist();
 			activityLog?.append({
 				actionId: "action.import.palette",
-				code: result.code,
-				message: result.message,
-				ok: true,
+				code: resultCode,
+				message: resultMessage,
+				ok: failures.length === 0,
 			});
 			if (journalPersistence && !journalPersistence.ok) {
 				return warn(
@@ -1115,8 +1151,15 @@ export function registerNavigationActions(
 					"IMPORT",
 				);
 			}
+			if (failures.length > 0) {
+				const firstFailure = failures[0];
+				return warn(
+					`Import partially complete: ${importedCount} imported, ${skippedCount} kept existing, ${failures.length} failed. First failure: ${firstFailure?.name ?? "unknown"} — ${firstFailure?.message ?? "unknown error"}`,
+					"IMPORT",
+				);
+			}
 			return ok(
-				`Import complete: ${result.imported ?? 0} imported, ${result.skipped ?? 0} kept existing`,
+				`Import complete: ${importedCount} imported, ${skippedCount} kept existing`,
 				"IMPORT",
 			);
 		} catch (error) {
