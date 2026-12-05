@@ -84,7 +84,7 @@ describe("per-record import conflict resolution", () => {
 		expect(result.imported).toBe(1);
 		expect(result.skipped).toBe(1);
 		expect(target.get("palette", first.value.id)?.name).toBe("First incoming");
-		expect(target.get("palette", second.value.id)?.name).toBe("Second");
+		expect(target.get("palette", secondId)?.name).toBe("Second");
 	});
 
 	it("duplicates colliding categories and items while remapping their references", () => {
@@ -231,6 +231,7 @@ describe("best-effort object import", () => {
 		if (!first.ok || !first.value || !second.ok || !second.value) {
 			throw new Error("Palette fixtures failed");
 		}
+		const secondId = second.value.id;
 		const target = new MemoryLibraryRepository();
 		const snapshot = source.exportSnapshot();
 		const result = await importPreparedLibraryPackageBestEffort(
@@ -239,7 +240,7 @@ describe("best-effort object import", () => {
 			{},
 			{
 				onCommit: async (progress) =>
-					progress.lastRecordKey === `palette:${second.value.id}`
+					progress.lastRecordKey === `palette:${secondId}`
 						? { ok: false, code: "SAVE_FAILED", message: "simulated storage failure" }
 						: { ok: true, code: "SAVED", message: "saved" },
 				onRollback: async () => ({
@@ -251,7 +252,7 @@ describe("best-effort object import", () => {
 		);
 		expect(result.imported).toBe(1);
 		expect(result.storageFailure).toContain("simulated storage failure");
-		expect(result.failed.some((failure) => failure.id === second.value.id)).toBe(true);
+		expect(result.failed.some((failure) => failure.id === secondId)).toBe(true);
 		expect(target.get("palette", first.value.id)).not.toBeNull();
 		expect(target.get("palette", second.value.id)).toBeNull();
 	});
