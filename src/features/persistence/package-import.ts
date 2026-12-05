@@ -172,6 +172,15 @@ export function importPreparedLibraryPackageBestEffort(
 						groupResolutions[importRecordKey(categoryRecord)] = "replace";
 					}
 					processedCategories.add(sourceCategory.id);
+				} else if (
+					targetCategory &&
+					sourceCategory.coverItemId === item.id &&
+					resolutions[sourceCategoryKey] !== "skip" &&
+					itemAction !== "duplicate"
+				) {
+					group.push({ ...targetCategory, coverItemId: item.id });
+					groupResolutions[importRecordKey(targetCategory)] = "replace";
+					processedCategories.add(sourceCategory.id);
 				} else if (isSelected(sourceCategoryKey) && targetCategory) {
 					skipped += 1;
 					processedCategories.add(sourceCategory.id);
