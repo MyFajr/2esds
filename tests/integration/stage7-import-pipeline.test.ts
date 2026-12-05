@@ -464,3 +464,30 @@ describe("Stage 7 explicit conflict skip", () => {
 		expect(target.list("palette")).toHaveLength(1);
 	});
 });
+
+
+describe("Stage 7 category conflict mapping", () => {
+	it("maps selected items to an existing same-name category when the package category is skipped", async () => {
+		const source = new MemoryLibraryRepository();
+		const sourceCategory = source.createCategory({ name: "Shared category", ownerKind: "palette" });
+		if (!sourceCategory.ok || !sourceCategory.value) throw new Error("Source category fixture failed");
+		const item = source.createPalette({ name: "Incoming", categoryId: sourceCategory.value.id });
+		if (!item.ok || !item.value) throw new Error("Source item fixture failed");
+
+		const target = new MemoryLibraryRepository();
+		const existingCategory = target.createCategory({ name: "Shared category", ownerKind: "palette" });
+		if (!existingCategory.ok || !existingCategory.value) throw new Error("Target category fixture failed");
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			{
+				schemaVersion: 1,
+				records: [sourceCategory.value, item.value],
+				recents: [],
+			},
+			{ [`category:${sourceCategory.value.id}`]: "skip" },
+		);
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("palette", item.value.id)?.categoryId).toBe(existingCategory.value.id);
+		expect(target.list("category")).toHaveLength(1);
+	});
+});
