@@ -360,9 +360,7 @@ export function registerNavigationActions(
 				return catalogs.setFavorite(kind, id, favorite) ? "succeeded" : "failed";
 			},
 		);
-		const details = report.items
-			.map((item) => `${item.id}: ${item.status}`)
-			.join("; ");
+		const details = report.items.map((item) => `${item.id}: ${item.status}`).join("; ");
 		const summary = [
 			favorite ? "Favorite" : "Unfavorite",
 			`${report.succeeded} updated`,
