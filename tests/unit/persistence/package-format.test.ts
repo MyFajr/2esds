@@ -88,7 +88,12 @@ describe("library package format", () => {
 		repo.createPalette({ name: "Legacy" });
 		const current = repo.exportSnapshot().records[0];
 		if (!current || current.kind !== "palette") throw new Error("Expected palette fixture");
-		const { favorite: _favorite, trashedAt: _trashedAt, tags: _tags, ...legacyFields } = current;
+		const {
+			favorite: _favorite,
+			trashedAt: _trashedAt,
+			tags: _tags,
+			...legacyFields
+		} = current;
 		const legacyRecord = { ...legacyFields, schemaVersion: 0 } as LibraryRecord;
 		const pkg = buildLibraryPackage([legacyRecord], []);
 		expect(parseLibraryPackage(pkg).ok).toBe(true);
@@ -99,7 +104,15 @@ describe("library package format", () => {
 		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
 		const malformed = {
 			...pkg,
-			recents: [{ id: "evt-1", recordId: "p-1", kind: "palette", eventType: "open", at: "yesterday" }],
+			recents: [
+				{
+					id: "evt-1",
+					recordId: "p-1",
+					kind: "palette",
+					eventType: "open",
+					at: "yesterday",
+				},
+			],
 		};
 		expect(parseLibraryPackage(malformed)).toMatchObject({
 			ok: false,

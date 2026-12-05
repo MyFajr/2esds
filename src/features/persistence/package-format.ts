@@ -186,7 +186,11 @@ export function parseLibraryPackage(
 		return { ok: false, code: "RECORD_SHAPE", message: "Package contains an invalid record" };
 	}
 	if (!raw.recents.every(isRecentEvent)) {
-		return { ok: false, code: "RECENTS_SHAPE", message: "Package contains an invalid recent event" };
+		return {
+			ok: false,
+			code: "RECENTS_SHAPE",
+			message: "Package contains an invalid recent event",
+		};
 	}
 
 	const records = raw.records;
@@ -211,28 +215,46 @@ export function parseLibraryPackage(
 	const seenEntries = new Set<string>();
 	for (const rawEntry of entries) {
 		if (!isObject(rawEntry)) {
-			return { ok: false, code: "MANIFEST_ENTRY", message: "Manifest contains an invalid entry" };
+			return {
+				ok: false,
+				code: "MANIFEST_ENTRY",
+				message: "Manifest contains an invalid entry",
+			};
 		}
 		const entry = rawEntry;
 		if (
 			typeof entry.stableId !== "string" ||
 			typeof entry.type !== "string" ||
-			(entry.type !== "palette" && entry.type !== "background" && entry.type !== "category") ||
+			(entry.type !== "palette" &&
+				entry.type !== "background" &&
+				entry.type !== "category") ||
 			!isInteger(entry.schemaVersion) ||
 			!isInteger(entry.byteSize) ||
 			entry.byteSize < 0 ||
 			typeof entry.relativePath !== "string"
 		) {
-			return { ok: false, code: "MANIFEST_ENTRY", message: "Manifest entry fields are invalid" };
+			return {
+				ok: false,
+				code: "MANIFEST_ENTRY",
+				message: "Manifest entry fields are invalid",
+			};
 		}
 		const key = `${entry.type}:${entry.stableId}`;
 		if (seenEntries.has(key)) {
-			return { ok: false, code: "DUPLICATE_ENTRY", message: `Duplicate manifest entry ${key}` };
+			return {
+				ok: false,
+				code: "DUPLICATE_ENTRY",
+				message: `Duplicate manifest entry ${key}`,
+			};
 		}
 		seenEntries.add(key);
 		const record = recordByKey.get(key);
 		if (!record) {
-			return { ok: false, code: "ORPHAN_ENTRY", message: `Manifest entry has no payload: ${key}` };
+			return {
+				ok: false,
+				code: "ORPHAN_ENTRY",
+				message: `Manifest entry has no payload: ${key}`,
+			};
 		}
 		if (
 			entry.schemaVersion !== record.schemaVersion ||
@@ -246,7 +268,11 @@ export function parseLibraryPackage(
 		}
 		const body = JSON.stringify(record);
 		if (entry.byteSize !== body.length) {
-			return { ok: false, code: "SIZE_MISMATCH", message: `Payload size mismatch for ${key}` };
+			return {
+				ok: false,
+				code: "SIZE_MISMATCH",
+				message: `Payload size mismatch for ${key}`,
+			};
 		}
 		const token =
 			typeof entry.integrityToken === "string"
@@ -287,6 +313,9 @@ export function zipContainerStatus(): {
 } {
 	return {
 		implemented: false,
-		reason: "Binary ZIP adapter deferred — no approved zip dependency; logical package format is active",
+		reason: [
+			"Binary ZIP adapter deferred — no approved zip dependency;",
+			"logical package format is active",
+		].join(" "),
 	};
 }
