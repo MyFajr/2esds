@@ -245,7 +245,11 @@ describe("best-effort object import", () => {
 		expect(copiedCategoryId).toBeDefined();
 		expect(target.list("category")).toHaveLength(2);
 		expect(target.get("category", category.value.id)?.name).toBe("Existing category");
-		expect(target.list("palette").map((record) => record.categoryId)).toEqual([
+		expect(
+			target.list("palette").map((record) =>
+				record.kind === "palette" ? record.categoryId : null,
+			),
+		).toEqual([
 			copiedCategoryId,
 			copiedCategoryId,
 		]);
