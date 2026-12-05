@@ -12,6 +12,7 @@ import {
 import { EditorSession } from "../../features/editors/editor-session";
 import { NavigationController } from "../../features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../features/navigation/register-actions";
+import { ObsidianPackageFileIO } from "../../platform/obsidian/persistence/package-file-io";
 import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
 import { loadLibraryFromPluginData } from "../../features/persistence/plugin-data-adapter";
 import { LibrarySession } from "../../features/persistence/library-session";
@@ -91,6 +92,7 @@ export class ESDSPlugin extends Plugin {
 			this.librarySession,
 			this.activityLog,
 			this.journal,
+			new ObsidianPackageFileIO(this.app, document),
 		);
 
 		const services: EsdsViewServices = {
