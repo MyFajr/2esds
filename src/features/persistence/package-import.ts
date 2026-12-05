@@ -253,7 +253,9 @@ export function importPreparedLibraryPackageBestEffort(
 				id: category.id,
 				name: category.name,
 				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-				message: result.ok ? "Repository import returned no result payload" : result.message,
+				message: result.ok
+					? "Repository import returned no result payload"
+					: result.message,
 			});
 			continue;
 		}
