@@ -70,9 +70,7 @@ function comparableRecord(record: LibraryRecord): Record<string, unknown> {
 function stableValue(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(stableValue).join(",")}]`;
 	if (value && typeof value === "object") {
-		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
-			a.localeCompare(b),
-		);
+		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 		return `{${entries
 			.map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`)
 			.join(",")}}`;
@@ -155,8 +153,11 @@ export function previewLibraryPackage(
 			.list(record.kind, { includeTrashed: true })
 			.find(
 				(candidate) =>
-					candidate.name.trim().toLocaleLowerCase() ===
-					record.name.trim().toLocaleLowerCase(),
+					candidate.name.trim().toLowerCase() ===
+						record.name.trim().toLowerCase() &&
+						(record.kind !== "category" ||
+							(candidate.kind === "category" &&
+								candidate.ownerKind === record.ownerKind)),
 			);
 		if (sameName) {
 			conflicts.push({
@@ -395,8 +396,8 @@ export async function importPreparedLibraryPackageBestEffort(
 							(record): record is Extract<LibraryRecord, { kind: "category" }> =>
 								record.kind === "category" &&
 								record.ownerKind === item.kind &&
-								record.name.trim().toLocaleLowerCase() ===
-									sourceCategory.name.trim().toLocaleLowerCase(),
+								record.name.trim().toLowerCase() ===
+									sourceCategory.name.trim().toLowerCase(),
 						);
 					if (!matchingCategory) {
 						failedCount += 1;
