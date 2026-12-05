@@ -93,7 +93,6 @@ describe("Stage 7 ZIP host actions", () => {
 		expect(target.get("palette", existingId)?.name).toBe("After import");
 	});
 
-
 	it("imports only the records selected in the import review", async () => {
 		const source = new MemoryLibraryRepository();
 		const first = source.createPalette({ name: "Selected palette" });
