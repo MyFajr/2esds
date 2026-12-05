@@ -85,17 +85,19 @@ export class ESDSPlugin extends Plugin {
 				);
 				if (saved.ok) {
 					recoveryPoint = null;
-					new Notice("2ESDS recovered an interrupted import and restored the pre-import library.");
+					new Notice(
+						"Import recovery completed: the pre-import library was restored.",
+					);
 				} else {
 					this.libraryLoadOk = false;
 					new Notice(
-						`2ESDS restored the pre-import library in memory, but could not persist recovery: ${saved.message}. Stage 7 actions are disabled until storage is safe.`,
+						`Import recovery restored the pre-import library in memory, but saving it failed: ${saved.message}. Stage 7 actions are disabled until storage is safe.`,
 					);
 				}
 			} else if (recovery.status === "blocked") {
 				this.libraryLoadOk = false;
 				new Notice(
-					`2ESDS could not safely recover an interrupted import [${recovery.code}]: ${recovery.message}. Stage 7 actions are disabled to protect existing data.`,
+					`Import recovery was blocked [${recovery.code}]: ${recovery.message}. Stage 7 actions are disabled to protect existing data.`,
 				);
 			} else {
 				this.journal.failIncomplete("recovered-after-restart");

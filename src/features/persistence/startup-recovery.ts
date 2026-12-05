@@ -35,7 +35,8 @@ export function recoverInterruptedImport(
 		return {
 			status: "blocked",
 			code: "MULTIPLE_INTERRUPTED_IMPORTS",
-			message: "More than one import is marked as interrupted; automatic rollback is ambiguous",
+			message:
+				"More than one import is marked as interrupted; automatic rollback is ambiguous",
 		};
 	}
 	const [entry] = pending;
