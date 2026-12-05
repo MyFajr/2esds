@@ -109,9 +109,7 @@ function crc32(bytes: Uint8Array): number {
 async function sha256(bytes: Uint8Array): Promise<string> {
 	if (!crypto?.subtle) throw new Error("Web Crypto SHA-256 is unavailable");
 	const digest = await crypto.subtle.digest("SHA-256", bytes);
-	return [...new Uint8Array(digest)]
-		.map((value) => value.toString(16).padStart(2, "0"))
-		.join("");
+	return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
 }
 function concat(parts: readonly Uint8Array[]): Uint8Array {
 	const size = parts.reduce((total, part) => total + part.length, 0);
@@ -375,7 +373,7 @@ export async function decodeLibraryZip(
 			if (!safeName(name) || entries.has(name)) {
 				return fail("ZIP_PATH", "ZIP contains an unsafe or duplicate path");
 			}
-				const fileType = (externalAttributes >>> 16) & 0xf000;
+			const fileType = (externalAttributes >>> 16) & 0xf000;
 			if (fileType !== 0 && fileType !== 0x8000 && fileType !== 0x4000) {
 				return fail("ZIP_FILE_TYPE", "ZIP contains a symbolic link or special file");
 			}
@@ -568,7 +566,9 @@ export async function decodeLibraryZip(
 					record.id !== entry.id ||
 					record.schemaVersion !== entry.schemaVersion
 				) {
-					throw new Error("Record shape, identity or schema version does not match the manifest");
+					throw new Error(
+						"Record shape, identity or schema version does not match the manifest",
+					);
 				}
 				records.push(record);
 			} catch (error) {
@@ -668,6 +668,7 @@ export function openNestedLibraryZip(
 	path: string,
 ): Promise<ParsedZipPackage | ZipPackageError> {
 	const nested = parent.nestedArchives.find((entry) => entry.path === path);
-	if (!nested) return Promise.resolve(fail("ZIP_NESTED_MISSING", "Nested ZIP entry was not found"));
+	if (!nested)
+		return Promise.resolve(fail("ZIP_NESTED_MISSING", "Nested ZIP entry was not found"));
 	return decodeLibraryZip(nested.bytes, parent.budget, parent.depth + 1);
 }
