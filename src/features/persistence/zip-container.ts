@@ -136,7 +136,7 @@ function makeLocal(name: Uint8Array, data: Uint8Array, checksum: number): Uint8A
 	write16(view, 26, name.length);
 	write16(view, 28, 0);
 	header.set(name, 30);
-	return concat([header, data]);
+	return header;
 }
 function makeCentral(
 	name: Uint8Array,
@@ -281,10 +281,10 @@ export async function encodeLibraryZip(
 	for (const file of files) {
 		const name = encoder.encode(file.name);
 		const checksum = crc32(file.data);
-		const localPart = makeLocal(name, file.data, checksum);
-		local.push(localPart);
+		const localHeader = makeLocal(name, file.data, checksum);
+		local.push(localHeader, file.data);
 		central.push(makeCentral(name, file.data, checksum, offset));
-		offset += localPart.length;
+		offset += localHeader.length + file.data.length;
 	}
 	const centralBytes = concat(central);
 	const bytes = concat([
