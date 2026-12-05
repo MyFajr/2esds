@@ -41,11 +41,7 @@ export class OperationJournal {
 	private entries: JournalEntry[] = [];
 	private seq = 0;
 
-	start(
-		operation: string,
-		detail = "",
-		importIntent?: ImportOperationIntent,
-	): JournalEntry {
+	start(operation: string, detail = "", importIntent?: ImportOperationIntent): JournalEntry {
 		const entry: JournalEntry = {
 			id: `j-${++this.seq}`,
 			operation,
@@ -75,8 +71,7 @@ export class OperationJournal {
 				...progress,
 				...(previous.progress?.records ? { records: previous.progress.records } : {}),
 			},
-			detail:
-				`${progress.completed}/${progress.total} committed; ${progress.failed} failed; ${progress.skipped} skipped; last=${progress.lastRecordKey}`,
+			detail: `${progress.completed}/${progress.total} committed; ${progress.failed} failed; ${progress.skipped} skipped; last=${progress.lastRecordKey}`,
 			at: Date.now(),
 		};
 	}
@@ -102,6 +97,29 @@ export class OperationJournal {
 					records,
 				};
 		this.entries[index] = { ...previous, progress, at: Date.now() };
+	}
+
+	/** Most recent rolled-back import that can be explicitly resumed. */
+	latestResumableImport(): JournalEntry | null {
+		return (
+			this.entries.find(
+				(entry) => entry.phase === "rolled_back" && entry.importIntent !== undefined,
+				) ?? null
+		);
+	}
+
+	clearImportIntent(id: string): void {
+		const index = this.entries.findIndex((entry) => entry.id === id);
+		if (index < 0) return;
+		const previous = this.entries[index]!;
+		this.entries[index] = {
+			id: previous.id,
+			operation: previous.operation,
+			phase: previous.phase,
+			at: previous.at,
+			detail: previous.detail,
+			...(previous.progress ? { progress: previous.progress } : {}),
+		};
 	}
 
 	/** Incomplete operations that must not be blindly retried. */

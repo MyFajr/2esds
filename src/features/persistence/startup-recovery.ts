@@ -30,9 +30,12 @@ export function recoverInterruptedImport(
 	journal: OperationJournal,
 	recoveryPoint: BackupArtifact | null,
 ): InterruptedImportRecoveryResult {
-	const pending = journal.incomplete().filter(
-		(entry) => entry.operation === "package.import" || entry.operation === "package.import.resume",
-	);
+	const pending = journal
+		.incomplete()
+		.filter(
+			(entry) =>
+				entry.operation === "package.import" || entry.operation === "package.import.resume",
+		);
 	if (pending.length === 0) return { status: "not-needed" };
 	if (pending.length !== 1) {
 		return {
