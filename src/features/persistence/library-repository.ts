@@ -782,4 +782,5 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			message: "Import complete",
 			value: { imported, skipped },
 		};
-	}}
+	}
+}
