@@ -39,7 +39,6 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(false);
 	});
 
-
 	it("writes per-object payload entries and exposes nested ZIPs with shared budgets", async () => {
 		const pkg = packageFixture();
 		const inner = await encodeLibraryZip(pkg);
@@ -54,9 +53,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const decoded = await decodeLibraryZip(outer.bytes);
 		expect(decoded.ok).toBe(true);
 		if (!decoded.ok) return;
-		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain(
-			"archives/inner.zip",
-		);
+		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain("archives/inner.zip");
 		const beforeEntries = decoded.budget.entries;
 		const nested = await openNestedLibraryZip(decoded, "archives/inner.zip");
 		expect(nested.ok).toBe(true);
@@ -72,19 +69,13 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const first = await encodeLibraryZip(pkg);
 		expect(first.ok).toBe(true);
 		if (!first.ok) return;
-		const second = await encodeLibraryZip(pkg, [
-			{ path: "nested-1.zip", bytes: first.bytes },
-		]);
+		const second = await encodeLibraryZip(pkg, [{ path: "nested-1.zip", bytes: first.bytes }]);
 		expect(second.ok).toBe(true);
 		if (!second.ok) return;
-		const third = await encodeLibraryZip(pkg, [
-			{ path: "nested-2.zip", bytes: second.bytes },
-		]);
+		const third = await encodeLibraryZip(pkg, [{ path: "nested-2.zip", bytes: second.bytes }]);
 		expect(third.ok).toBe(true);
 		if (!third.ok) return;
-		const root = await encodeLibraryZip(pkg, [
-			{ path: "nested-3.zip", bytes: third.bytes },
-		]);
+		const root = await encodeLibraryZip(pkg, [{ path: "nested-3.zip", bytes: third.bytes }]);
 		expect(root.ok).toBe(true);
 		if (!root.ok) return;
 		const level1 = await decodeLibraryZip(root.bytes);
