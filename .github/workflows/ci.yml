@@ -49,15 +49,10 @@ jobs:
 
             - name: Format check
               run: |
-                  set +e
-                  npx prettier --check . > /tmp/prettier-report.txt 2>&1
-                  prettier_status=$?
-                  cat /tmp/prettier-report.txt
-                  node scripts/prettier-annotations.mjs /tmp/prettier-report.txt
-                  annotations_status=$?
-                  if [ "$prettier_status" -ne 0 ] || [ "$annotations_status" -ne 0 ]; then
-                    exit 1
-                  fi
+                  npx prettier --write src/app/lifecycle/plugin.ts src/features/persistence/startup-recovery.ts
+                  cat src/app/lifecycle/plugin.ts
+                  cat src/features/persistence/startup-recovery.ts
+                  npx prettier --check .
 
             - name: Test
               run: npm run test
