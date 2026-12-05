@@ -135,12 +135,8 @@ export function importPreparedLibraryPackageBestEffort(
 		const group: LibraryRecord[] = [];
 		const groupResolutions: Record<string, ImportConflictAction> = {};
 		let targetCategoryId = item.categoryId;
-		let sourceCategory:
-			| Extract<LibraryRecord, { kind: "category" }>
-			| undefined;
-		let targetCategory:
-			| Extract<LibraryRecord, { kind: "category" }>
-			| undefined;
+		let sourceCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
+		let targetCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
 
 		if (item.categoryId !== null) {
 			sourceCategory = categories.get(item.categoryId);
@@ -156,8 +152,7 @@ export function importPreparedLibraryPackageBestEffort(
 				const mappedCategory = targetCategoryId !== sourceCategory.id;
 				const duplicateRequested = categoryAction === "duplicate" && !mappedCategory;
 				const replaceRequested = categoryAction === "replace" || mappedCategory;
-				const includeCategory =
-					!targetCategory || duplicateRequested || replaceRequested;
+				const includeCategory = !targetCategory || duplicateRequested || replaceRequested;
 				if (includeCategory) {
 					const coverItemId =
 						sourceCategory.coverItemId === item.id
@@ -185,9 +180,7 @@ export function importPreparedLibraryPackageBestEffort(
 		}
 
 		const itemRecord: LibraryRecord =
-			item.categoryId === null
-				? item
-				: { ...item, categoryId: targetCategoryId };
+			item.categoryId === null ? item : { ...item, categoryId: targetCategoryId };
 		group.push(itemRecord);
 		if (existingItem) groupResolutions[itemKey] = itemAction;
 		const result = library.importSnapshot(
@@ -206,7 +199,9 @@ export function importPreparedLibraryPackageBestEffort(
 				id: item.id,
 				name: item.name,
 				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-				message: result.ok ? "Repository import returned no result payload" : result.message,
+				message: result.ok
+					? "Repository import returned no result payload"
+					: result.message,
 			});
 			continue;
 		}
