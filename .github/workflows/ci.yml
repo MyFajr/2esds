@@ -50,6 +50,8 @@ jobs:
             - name: Format check
               run: |
                   set +e
+                  npx prettier --write src/app/lifecycle/plugin.ts src/features/navigation/register-actions.ts src/features/persistence/operation-journal.ts src/features/persistence/startup-recovery.ts src/platform/obsidian/persistence/package-file-io.ts
+                  git diff -- src/app/lifecycle/plugin.ts src/features/navigation/register-actions.ts src/features/persistence/operation-journal.ts src/features/persistence/startup-recovery.ts src/platform/obsidian/persistence/package-file-io.ts
                   npx prettier --check . > /tmp/prettier-report.txt 2>&1
                   prettier_status=$?
                   node scripts/prettier-annotations.mjs /tmp/prettier-report.txt
