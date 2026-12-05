@@ -1063,9 +1063,12 @@ export function registerNavigationActions(
 			if (!decoded.ok) {
 				return warn(`ZIP rejected [${decoded.code}]: ${decoded.message}`, "IMPORT");
 			}
+			const inspectedArchive = await fileIO.reviewNestedArchives?.(decoded);
+			if (inspectedArchive === null) return warn("Nested archive inspection cancelled", "IMPORT");
+			const selectedArchive = inspectedArchive ?? decoded;
 			const mode = await fileIO.chooseImportMode();
 			if (!mode) return warn("Import cancelled", "IMPORT");
-			const preview = previewLibraryPackage(library, decoded.value);
+			const preview = previewLibraryPackage(library, selectedArchive.value);
 			if (!preview.ok) {
 				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
 			}
@@ -1282,8 +1285,8 @@ export function registerNavigationActions(
 					imported: importedCount,
 					skipped: skippedCount,
 					failed: failures,
-					diagnostics: decoded.diagnostics,
-					nestedArchives: decoded.nestedArchives.map((entry) => entry.path),
+					diagnostics: selectedArchive.diagnostics,
+					nestedArchives: selectedArchive.nestedArchives.map((entry) => entry.path),
 				});
 			} catch (error) {
 				return warn(

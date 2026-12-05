@@ -6,6 +6,8 @@ import type {
 import type { ImportConflict } from "../../../features/persistence/package-import";
 import { importRecordKey } from "../../../features/persistence/package-import";
 import type { CategoryRecord, LibraryRecord } from "../../../features/persistence/types";
+import type { ParsedZipPackage } from "../../../features/persistence/zip-container";
+import { openNestedLibraryZip } from "../../../features/persistence/zip-container";
 import type {
 	ExportSelection,
 	ImportReport,
@@ -15,6 +17,105 @@ import type {
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
+
+class NestedZipBrowserModal extends Modal {
+	private readonly stack: { path: string; archive: ParsedZipPackage }[];
+	private settled = false;
+	private opening = false;
+	private errorMessage: string | null = null;
+
+	constructor(
+		app: App,
+		root: ParsedZipPackage,
+		private readonly resolveArchive: (archive: ParsedZipPackage | null) => void,
+	) {
+		super(app);
+		this.stack = [{ path: "Root archive", archive: root }];
+	}
+
+	override onOpen(): void {
+		this.render();
+	}
+
+	override onClose(): void {
+		this.contentEl.empty();
+		this.finish(null);
+	}
+
+	private render(): void {
+		this.contentEl.empty();
+		const current = this.stack[this.stack.length - 1];
+		if (!current) {
+			this.finish(null);
+			return;
+		}
+		this.contentEl.createEl("h2", { text: "Inspect nested ZIP archives" });
+		this.contentEl.createEl("p", {
+			text: `Path: ${this.stack.map((item) => item.path).join(" / ")} · depth ${current.archive.depth} of 3 · ${current.archive.nestedArchives.length} nested ZIPs`,
+		});
+		if (this.errorMessage) {
+			this.contentEl.createEl("p", { text: this.errorMessage });
+		}
+		for (const diagnostic of current.archive.diagnostics) {
+			new Setting(this.contentEl)
+				.setName(diagnostic.path || "Archive entry")
+				.setDesc(`[${diagnostic.code}] ${diagnostic.message}`);
+		}
+		if (current.archive.nestedArchives.length === 0) {
+			this.contentEl.createEl("p", { text: "No nested ZIP archives at this level." });
+		}
+		for (const nested of current.archive.nestedArchives) {
+			new Setting(this.contentEl)
+				.setName(nested.path)
+				.setDesc("Open this nested archive")
+				.addButton((button) =>
+					button
+						.setButtonText("Open")
+						.setDisabled(this.opening)
+						.onClick(() => {
+							this.opening = true;
+						this.errorMessage = null;
+						this.render();
+						void openNestedLibraryZip(current.archive, nested.path).then((opened) => {
+							this.opening = false;
+							if (!opened.ok) {
+								this.errorMessage = `[${opened.code}] ${opened.message}`;
+							} else {
+								this.stack.push({ path: nested.path, archive: opened });
+							}
+							this.render();
+						});
+					}),
+				);
+		}
+		const navigation = new Setting(this.contentEl);
+		if (this.stack.length > 1) {
+			navigation.addButton((button) =>
+				button.setButtonText("Back").onClick(() => {
+					this.stack.pop();
+					this.errorMessage = null;
+					this.render();
+				}),
+			);
+		}
+		navigation
+			.addButton((button) =>
+				button
+					.setButtonText("Use this archive")
+					.setCta()
+					.setDisabled(this.opening)
+					.onClick(() => this.finish(current.archive)),
+			)
+			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.finish(null)));
+	}
+
+	private finish(archive: ParsedZipPackage | null): void {
+		if (this.settled) return;
+		this.settled = true;
+		this.resolveArchive(archive);
+		this.close();
+	}
+}
 
 class ImportModeModal extends Modal {
 	private settled = false;
@@ -679,6 +780,13 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 			anchor.remove();
 			view.setTimeout(() => view.URL.revokeObjectURL(url), 30_000);
 		}
+	}
+
+	reviewNestedArchives(root: ParsedZipPackage): Promise<ParsedZipPackage | null> {
+		if (root.nestedArchives.length === 0) return Promise.resolve(root);
+		return new Promise((resolve) => {
+			new NestedZipBrowserModal(this.app, root, resolve).open();
+		});
 	}
 
 	chooseImportMode(): Promise<"merge" | "replace" | null> {

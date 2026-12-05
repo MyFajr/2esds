@@ -1,6 +1,7 @@
 import type { ImportConflictResolutions } from "./library-repository";
 import type { ImportConflict, ImportObjectFailure } from "./package-import";
 import type { CategoryRecord, LibraryRecord } from "./types";
+import type { ParsedZipPackage } from "./zip-container";
 
 export interface ImportSelection {
 	readonly selectedKeys: readonly string[];
@@ -14,6 +15,7 @@ export interface ExportSelection {
 
 export interface PackageFileIO {
 	pickZipFile(): Promise<Uint8Array | null>;
+	reviewNestedArchives?(root: ParsedZipPackage): Promise<ParsedZipPackage | null>;
 	saveZipFile(bytes: Uint8Array, filename: string): Promise<void>;
 	chooseImportMode(): Promise<"merge" | "replace" | null>;
 	reviewImportEntries?(
