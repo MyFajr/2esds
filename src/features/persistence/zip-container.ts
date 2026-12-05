@@ -339,7 +339,6 @@ export async function decodeLibraryZip(
 		return fail("ZIP_ENTRY_LIMIT", "Nested ZIP tree exceeds 10,000 entries");
 	}
 	let cursor = centralOffset;
-	let archiveSize = 0;
 	const entries = new Map<string, CentralEntry>();
 	try {
 		for (let index = 0; index < entryCount; index += 1) {
