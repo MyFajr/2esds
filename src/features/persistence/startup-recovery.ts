@@ -8,6 +8,7 @@ export type InterruptedImportRecoveryResult =
 	| {
 			readonly status: "recovered";
 			readonly operationId: string;
+			readonly operation: string;
 			readonly code: string;
 			readonly message: string;
 			readonly importIntent: ImportOperationIntent | null;
@@ -19,11 +20,11 @@ export type InterruptedImportRecoveryResult =
 	  };
 
 /**
- * Roll back an import whose durable journal still says "started".
+ * Roll back an import or backup restore whose durable journal still says "started".
  *
- * Import commits are persisted incrementally, so the only safe automatic
- * recovery is restoring the pre-import recovery point. The operation is not
- * replayed: the user may review and retry it after the library is consistent.
+ * Mutations may be persisted incrementally, so startup restores the durable
+ * pre-operation recovery point. Imports can then be explicitly resumed from
+ * their stored intent; backup restores are left rolled back.
  */
 export function recoverInterruptedImport(
 	library: LibraryRepository,
@@ -71,8 +72,12 @@ export function recoverInterruptedImport(
 	return {
 		status: "recovered",
 		operationId: entry.id,
-		code: "IMPORT_ROLLED_BACK",
-		message: "Interrupted import was rolled back to its pre-import snapshot",
+		operation: entry.operation,
+		code: entry.operation === "backup.restore" ? "RESTORE_ROLLED_BACK" : "IMPORT_ROLLED_BACK",
+		message:
+			entry.operation === "backup.restore"
+				? "Interrupted backup restore was rolled back to its pre-restore snapshot"
+				: "Interrupted import was rolled back to its pre-import snapshot",
 		importIntent: entry.importIntent ?? null,
 	};
 }

@@ -103,7 +103,9 @@ export class ESDSPlugin extends Plugin {
 					new Notice(
 						this.pendingImportIntent
 							? "Import recovery completed. Run “Resume interrupted import” from the command palette to continue safely."
-							: "Import recovery completed: the pre-import library was restored.",
+							: recovery.operation === "backup.restore"
+								? "Interrupted backup restore was rolled back to the pre-restore library."
+								: "Interrupted import was rolled back to the pre-import library.",
 					);
 				} else {
 					this.libraryLoadOk = false;

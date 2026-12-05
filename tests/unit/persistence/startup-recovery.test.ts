@@ -59,6 +59,26 @@ describe("interrupted import startup recovery", () => {
 		expect(reloadedJournal.latestResumableImport()?.importIntent).toEqual(intent);
 	});
 
+	it("rolls back an interrupted backup restore to the durable pre-restore snapshot", () => {
+		const library = new MemoryLibraryRepository();
+		library.createPalette({ name: "Before restore" });
+		const recoveryPoint = createBackup(library);
+		library.createPalette({ name: "Partially restored" });
+		const journal = new OperationJournal();
+		const operation = journal.start("backup.restore", "backup-1");
+
+		const result = recoverInterruptedImport(library, journal, recoveryPoint);
+
+		expect(result).toMatchObject({
+			status: "recovered",
+			operation: "backup.restore",
+			code: "RESTORE_ROLLED_BACK",
+		});
+		expect(library.list("palette").map((record) => record.name)).toEqual(["Before restore"]);
+		expect(journal.incomplete()).toHaveLength(0);
+		expect(journal.list().find((entry) => entry.id === operation.id)?.phase).toBe("rolled_back");
+	});
+
 	it("does nothing when no import is incomplete", () => {
 		const library = new MemoryLibraryRepository();
 		const journal = new OperationJournal();
