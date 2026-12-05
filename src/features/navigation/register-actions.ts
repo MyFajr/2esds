@@ -284,10 +284,10 @@ export function registerNavigationActions(
 		if (!current || (current.kind !== "palette" && current.kind !== "background")) {
 			return warn("Record not found", "EDIT");
 		}
-		const notes = current.notes ? `${current.notes}\nupdated` : "updated";
-		const result = library.update(kind, id, current.revision, { notes });
-		if (result.ok) void session?.afterMutation();
-		return result.ok ? ok("Metadata updated", "EDIT") : warn(result.message, "EDIT");
+		return warn(
+			"Metadata editor needs explicit description/tags input; no values were changed",
+			"EDIT",
+		);
 	});
 	reg("action.object.favorite.add", () => {
 		const state = navigation.getState();
@@ -724,13 +724,10 @@ export function registerNavigationActions(
 		if (!categoryId) return warn("Select a category", "EDIT");
 		const current = library.get("category", categoryId);
 		if (!current || current.kind !== "category") return warn("Category not found", "EDIT");
-		const result = library.renameCategory(
-			categoryId,
-			current.name.endsWith(" *") ? current.name.replace(/ \*$/, "") : `${current.name} *`,
-			current.revision,
+		return warn(
+			"Category description/icon fields are not in the current schema; use category.cover.set for cover",
+			"EDIT",
 		);
-		if (result.ok) void session?.afterMutation();
-		return result.ok ? ok("Category metadata updated", "EDIT") : warn(result.message, "EDIT");
 	});
 	reg("action.category.reorder", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Reorder requires Stage 7", "TOGGLE");
@@ -911,17 +908,23 @@ export function registerNavigationActions(
 		}
 		return ok(`Stored artifacts: ${parts.join("; ")}`, "RESTORE");
 	});
-	reg("action.backup.restore.commit", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library)
-			return warn("Backup restore requires Stage 7", "RESTORE");
-		let artifact = session?.getLastBackup() ?? null;
-		if (!artifact) {
-			artifact = session?.getRecoveryPoint() ?? null;
-		}
+	reg("action.backup.restore.commit", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library || !session)
+			return warn("Backup restore requires Stage 7 and a persistence session", "RESTORE");
+		let artifact = session.getLastBackup();
+		if (!artifact) artifact = session.getRecoveryPoint();
 		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
 		const journalEntry = journal?.start("backup.restore");
 		const recovery = createBackup(library);
-		session?.setRecoveryPoint(recovery);
+		session.setRecoveryPoint(recovery);
+		const recoverySave = await session.persist();
+		if (!recoverySave.ok) {
+			if (journalEntry) journal?.complete(journalEntry.id, "failed", recoverySave.code);
+			return warn(
+				`Pre-restore recovery could not be persisted: ${recoverySave.message}`,
+				"RESTORE",
+			);
+		}
 		activityLog?.append({
 			actionId: "action.backup.restore.commit",
 			code: "RECOVERY_POINT",
@@ -931,30 +934,22 @@ export function registerNavigationActions(
 		const result = restoreBackup(library, artifact, "replace");
 		if (!result.ok) {
 			if (journalEntry) journal?.complete(journalEntry.id, "failed", result.code);
+			await session.persist();
 			return warn(result.message, "RESTORE");
 		}
-		void session?.afterMutation();
 		if (journalEntry)
 			journal?.complete(journalEntry.id, "committed", recovery.package.manifest.packageId);
-		return ok("Backup restored (replace); durable recovery point stored", "RESTORE");
+		void session.afterMutation();
+		return ok("Backup restored (replace); pre-restore recovery persisted", "RESTORE");
 	});
 	reg("action.backup.cancel", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");
-		session?.setLastBackup(null);
-		void session?.afterMutation();
-		return ok("Backup cleared from durable store", "LONG");
+		return warn("No active backup creation is running; stored backups were left unchanged", "LONG");
 	});
 
 	reg("action.settings.preference.set", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Preferences persistence is Stage 7", "SETTINGS");
-		void session?.afterMutation();
-		activityLog?.append({
-			actionId: "action.settings.preference.set",
-			code: "PREF",
-			message: "Preference change triggers library persist boundary",
-			ok: true,
-		});
-		return ok("Preference acknowledged (library persist boundary)", "SETTINGS");
+		return warn("Preference key/value input is missing; no preference was changed", "SETTINGS");
 	});
 	reg("action.settings.reset", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)

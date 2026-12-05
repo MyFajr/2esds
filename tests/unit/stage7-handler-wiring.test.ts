@@ -89,3 +89,68 @@ describe("Stage 7 handler wiring", () => {
 		expect(library.list("category").length).toBe(1);
 	});
 });
+
+
+it("does not fake object or category metadata updates without input fields", async () => {
+	const dispatcher = new ActionDispatcher();
+	const library = new MemoryLibraryRepository();
+	const catalogs = new MemoryCatalogRepository([]);
+	const nav = new NavigationController();
+	registerNavigationActions(
+		dispatcher,
+		nav,
+		catalogs,
+		new SelectionModel(),
+		new EditorSession(),
+		library,
+		new LibrarySession(library, catalogs, null),
+		new ActivityLog(),
+	);
+	const palette = library.createPalette({ name: "Palette", notes: "Original notes" });
+	nav.navigate("palette-library", {
+		libraryKind: "palette",
+		focusedItemId: palette.value!.id,
+	});
+	const objectResult = await dispatcher.dispatch("action.object.update-metadata", {
+		hasPaletteSelection: false,
+		hasBackgroundSelection: false,
+		canApplyPreview: false,
+		stageCeiling: 7,
+	});
+	expect(objectResult.tone).toBe("warning");
+	expect(library.get("palette", palette.value!.id)?.notes).toBe("Original notes");
+
+	const category = library.createCategory({ name: "Study", ownerKind: "palette" });
+	nav.navigate("palette-library", { libraryKind: "palette", categoryId: category.value!.id });
+	const categoryResult = await dispatcher.dispatch("action.category.update-metadata", {
+		hasPaletteSelection: false,
+		hasBackgroundSelection: false,
+		canApplyPreview: false,
+		stageCeiling: 7,
+	});
+	expect(categoryResult.tone).toBe("warning");
+	expect(library.get("category", category.value!.id)?.name).toBe("Study");
+});
+
+it("does not acknowledge preference writes without a preference payload", async () => {
+	const dispatcher = new ActionDispatcher();
+	const library = new MemoryLibraryRepository();
+	const catalogs = new MemoryCatalogRepository([]);
+	registerNavigationActions(
+		dispatcher,
+		new NavigationController(),
+		catalogs,
+		new SelectionModel(),
+		new EditorSession(),
+		library,
+		new LibrarySession(library, catalogs, null),
+		new ActivityLog(),
+	);
+	const result = await dispatcher.dispatch("action.settings.preference.set", {
+		hasPaletteSelection: false,
+		hasBackgroundSelection: false,
+		canApplyPreview: false,
+		stageCeiling: 7,
+	});
+	expect(result.tone).toBe("warning");
+});
