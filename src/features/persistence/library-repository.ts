@@ -125,7 +125,11 @@ export interface LibraryRepository {
 		snapshot: LibrarySnapshot,
 		mode: "merge" | "replace",
 		resolutions?: ImportConflictResolutions,
-	): OperationOutcome<{ imported: number; skipped: number }>;
+	): OperationOutcome<{
+		imported: number;
+		skipped: number;
+		idMap: Readonly<Record<string, string>>;
+	}>;
 }
 
 function now(): number {
@@ -691,7 +695,11 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		snapshot: LibrarySnapshot,
 		mode: "merge" | "replace",
 		resolutions: ImportConflictResolutions = {},
-	): OperationOutcome<{ imported: number; skipped: number }> {
+	): OperationOutcome<{
+		imported: number;
+		skipped: number;
+		idMap: Readonly<Record<string, string>>;
+	}> {
 		if (
 			!Number.isInteger(snapshot.schemaVersion) ||
 			snapshot.schemaVersion < 0 ||
@@ -848,7 +856,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			ok: true,
 			code: "IMPORTED",
 			message: "Import complete",
-			value: { imported, skipped },
+			value: { imported, skipped, idMap: Object.fromEntries(duplicateIds) },
 		};
 	}
 }
