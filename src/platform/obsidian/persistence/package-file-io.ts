@@ -220,17 +220,15 @@ class ImportConflictModal extends Modal {
 		) {
 			globalOptions.replace = "Replace after review";
 		}
-		new Setting(this.contentEl)
-			.setName("Apply to all conflicts")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOptions(globalOptions)
-					.setValue(this.defaultChoice)
-					.onChange((value) => {
-						this.defaultChoice = value as ImportConflictAction;
-						this.render();
-					}),
-			);
+		new Setting(this.contentEl).setName("Apply to all conflicts").addDropdown((dropdown) =>
+			dropdown
+				.addOptions(globalOptions)
+				.setValue(this.defaultChoice)
+				.onChange((value) => {
+					this.defaultChoice = value as ImportConflictAction;
+					this.render();
+				}),
+		);
 		const start = this.page * CONFLICTS_PER_PAGE;
 		for (const conflict of this.conflicts.slice(start, start + CONFLICTS_PER_PAGE)) {
 			const classificationLabels: Record<string, string> = {
@@ -241,10 +239,7 @@ class ImportConflictModal extends Modal {
 			};
 			const fieldDiffSummary = conflict.fieldDiffs
 				.slice(0, 4)
-				.map(
-					(diff) =>
-						`${diff.field}: ${diff.existingValue} → ${diff.incomingValue}`,
-				)
+				.map((diff) => `${diff.field}: ${diff.existingValue} → ${diff.incomingValue}`)
 				.join("; ");
 			const detail = [
 				classificationLabels[conflict.classification] ?? conflict.classification,
