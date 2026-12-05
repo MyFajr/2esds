@@ -21,7 +21,9 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const decoded = await decodeLibraryZip(encoded.bytes);
 		expect(decoded.ok).toBe(true);
 		if (decoded.ok) {
-			expect(decoded.value.records.map((record) => record.name)).toContain("Русский / English");
+			expect(decoded.value.records.map((record) => record.name)).toContain(
+				"Русский / English",
+			);
 		}
 	});
 
