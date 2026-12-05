@@ -1049,7 +1049,7 @@ export function registerNavigationActions(
 	});
 	reg("action.import.palette", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
-		if (!fileIO) return warn("Obsidian file integration is unavailable", "IMPORT");
+		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "IMPORT");
 		try {
 			const bytes = await fileIO.pickZipFile();
 			if (!bytes) return warn("Import cancelled", "IMPORT");
@@ -1128,7 +1128,7 @@ export function registerNavigationActions(
 	});
 	reg("action.library.export", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
-		if (!fileIO) return warn("Obsidian file integration is unavailable", "EXPORT");
+		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
 		try {
 			const snapshot = library.exportSnapshot();
 			const pkg = buildLibraryPackage(snapshot.records, snapshot.recents);
