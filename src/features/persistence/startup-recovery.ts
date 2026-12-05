@@ -1,7 +1,7 @@
 import type { BackupArtifact } from "./backup-restore";
 import { restoreBackup } from "./backup-restore";
 import type { LibraryRepository } from "./library-repository";
-import type { OperationJournal } from "./operation-journal";
+import type { ImportOperationIntent, OperationJournal } from "./operation-journal";
 
 export type InterruptedImportRecoveryResult =
 	| { readonly status: "not-needed" }
@@ -10,6 +10,7 @@ export type InterruptedImportRecoveryResult =
 			readonly operationId: string;
 			readonly code: string;
 			readonly message: string;
+			readonly importIntent: ImportOperationIntent | null;
 	  }
 	| {
 			readonly status: "blocked";
@@ -29,7 +30,9 @@ export function recoverInterruptedImport(
 	journal: OperationJournal,
 	recoveryPoint: BackupArtifact | null,
 ): InterruptedImportRecoveryResult {
-	const pending = journal.incomplete().filter((entry) => entry.operation === "package.import");
+	const pending = journal.incomplete().filter(
+		(entry) => entry.operation === "package.import" || entry.operation === "package.import.resume",
+	);
 	if (pending.length === 0) return { status: "not-needed" };
 	if (pending.length !== 1) {
 		return {
@@ -67,5 +70,6 @@ export function recoverInterruptedImport(
 		operationId: entry.id,
 		code: "IMPORT_ROLLED_BACK",
 		message: "Interrupted import was rolled back to its pre-import snapshot",
+		importIntent: entry.importIntent ?? null,
 	};
 }

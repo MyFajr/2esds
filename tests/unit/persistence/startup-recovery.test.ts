@@ -3,6 +3,7 @@ import { createBackup } from "../../../src/features/persistence/backup-restore";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import { OperationJournal } from "../../../src/features/persistence/operation-journal";
 import { recoverInterruptedImport } from "../../../src/features/persistence/startup-recovery";
+import type { ImportOperationIntent } from "../../../src/features/persistence/operation-journal";
 
 describe("interrupted import startup recovery", () => {
 	it("restores the pre-import snapshot and finalizes the journal entry", () => {
@@ -28,6 +29,31 @@ describe("interrupted import startup recovery", () => {
 		expect(journal.incomplete()).toHaveLength(0);
 		expect(journal.list()[0]?.phase).toBe("rolled_back");
 		expect(journal.list()[0]?.progress?.completed).toBe(1);
+	});
+
+	it("returns the saved import intent after rolling back so the owner can explicitly resume", () => {
+		const library = new MemoryLibraryRepository();
+		library.createPalette({ name: "Before import" });
+		const snapshot = library.exportSnapshot();
+		const intent: ImportOperationIntent = {
+			mode: "merge",
+			snapshot,
+			resolutions: {},
+			selectedKeys: [],
+			categoryDestinations: {},
+		};
+		const recoveryPoint = createBackup(library);
+		library.createPalette({ name: "Partial import" });
+		const journal = new OperationJournal();
+		journal.start("package.import", "package-1", intent);
+
+		const result = recoverInterruptedImport(library, journal, recoveryPoint);
+
+		expect(result.status).toBe("recovered");
+		if (result.status === "recovered") {
+			expect(result.importIntent).toEqual(intent);
+		}
+		expect(library.list("palette").map((record) => record.name)).toEqual(["Before import"]);
 	});
 
 	it("does nothing when no import is incomplete", () => {

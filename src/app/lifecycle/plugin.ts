@@ -14,6 +14,13 @@ import { NavigationController } from "../../features/navigation/navigation-contr
 import { registerNavigationActions } from "../../features/navigation/register-actions";
 import { ObsidianPackageFileIO } from "../../platform/obsidian/persistence/package-file-io";
 import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
+import { createBackup, restoreBackup } from "../../features/persistence/backup-restore";
+import {
+	importPreparedLibraryPackage,
+	importPreparedLibraryPackageBestEffort,
+} from "../../features/persistence/package-import";
+import type { ImportObjectFailure, ImportProgress } from "../../features/persistence/package-import";
+import type { ImportOperationIntent } from "../../features/persistence/operation-journal";
 import {
 	loadLibraryFromPluginData,
 	saveLibraryToPluginData,
@@ -45,6 +52,8 @@ export class ESDSPlugin extends Plugin {
 	private libraryLoadOk = true;
 	private activityLog: ActivityLog | null = null;
 	private journal: OperationJournal | null = null;
+	private packageFileIO: ObsidianPackageFileIO | null = null;
+	private pendingImportIntent: ImportOperationIntent | null = null;
 	private actions: ActionDispatcher | null = null;
 	private editors: EditorSession | null = null;
 	private selection: SelectionModel | null = null;
@@ -85,7 +94,12 @@ export class ESDSPlugin extends Plugin {
 				);
 				if (saved.ok) {
 					recoveryPoint = null;
-					new Notice("Import recovery completed: the pre-import library was restored.");
+					this.pendingImportIntent = recovery.importIntent;
+					new Notice(
+						this.pendingImportIntent
+							? "Import recovery completed. Run “Resume interrupted import” from the command palette to continue safely."
+							: "Import recovery completed: the pre-import library was restored.",
+					);
 				} else {
 					this.libraryLoadOk = false;
 					new Notice(
@@ -112,6 +126,7 @@ export class ESDSPlugin extends Plugin {
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
+		this.packageFileIO = new ObsidianPackageFileIO(this.app, document);
 		registerNavigationActions(
 			this.actions,
 			this.navigation,
@@ -122,8 +137,17 @@ export class ESDSPlugin extends Plugin {
 			this.librarySession,
 			this.activityLog,
 			this.journal,
-			new ObsidianPackageFileIO(this.app, document),
+			this.packageFileIO,
 		);
+		if (this.pendingImportIntent) {
+			this.addCommand({
+				id: "esds-resume-interrupted-import",
+				name: "Resume interrupted import",
+				callback: () => {
+					void this.resumeInterruptedImport();
+				},
+			});
+		}
 
 		const services: EsdsViewServices = {
 			navigation: this.navigation,
@@ -190,6 +214,137 @@ export class ESDSPlugin extends Plugin {
 			),
 			stageCeiling: this.libraryLoadOk ? 7 : 6,
 		};
+	}
+
+
+	private async resumeInterruptedImport(): Promise<void> {
+		const library = this.library;
+		const session = this.librarySession;
+		const journal = this.journal;
+		const intent = this.pendingImportIntent;
+		if (!library || !session || !journal || !intent || !this.packageFileIO) {
+			new Notice("There is no recovered import available to resume.");
+			return;
+		}
+
+		const recoveryPoint = createBackup(library);
+		session.setRecoveryPoint(recoveryPoint);
+		const entry = journal.start(
+			"package.import.resume",
+			`Resuming ${intent.mode} import; records=${intent.snapshot.records.length}`,
+			intent,
+		);
+		const intentSaved = await session.persist();
+		if (!intentSaved.ok) {
+			journal.complete(entry.id, "failed", intentSaved.message);
+			await session.persist();
+			new Notice(`Import was not resumed because its recovery point could not be saved: ${intentSaved.message}`);
+			return;
+		}
+
+		let imported = 0;
+		let skipped = 0;
+		let failures: ImportObjectFailure[] = [];
+		let storageFailure: string | null = null;
+		let lastFailedCount = 0;
+		if (intent.mode === "merge") {
+			const result = await importPreparedLibraryPackageBestEffort(
+				library,
+				intent.snapshot,
+				intent.resolutions,
+				{
+					selectedKeys: intent.selectedKeys,
+					categoryDestinations: intent.categoryDestinations,
+					onCommit: async (progress: ImportProgress) => {
+						journal.updateProgress(entry.id, progress);
+						journal.updateRecord(entry.id, {
+							key: progress.lastRecordKey,
+							status: "committed",
+						});
+						return session.afterMutation();
+					},
+					onFailure: async (progress: ImportProgress) => {
+						journal.updateProgress(entry.id, progress);
+						const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+						lastFailedCount = progress.failed;
+						journal.updateRecord(entry.id, {
+							key: progress.lastRecordKey,
+							status,
+						});
+						return session.persist();
+					},
+					onRollback: async (progress: ImportProgress) => {
+						journal.updateProgress(entry.id, progress);
+						journal.updateRecord(entry.id, {
+							key: progress.lastRecordKey,
+							status: "failed",
+						});
+						return session.afterMutation();
+					},
+				},
+			);
+			imported = result.imported;
+			skipped = result.skipped;
+			failures = [...result.failed];
+			storageFailure = result.storageFailure;
+		} else {
+			const result = importPreparedLibraryPackage(
+				library,
+				intent.snapshot,
+				"replace",
+				intent.resolutions,
+			);
+			if (result.ok) {
+				imported = result.imported ?? 0;
+				skipped = result.skipped ?? 0;
+				const saved = await session.afterMutation();
+				if (!saved.ok) {
+					const rollback = restoreBackup(library, recoveryPoint, "replace");
+					const rollbackSaved = await session.afterMutation();
+					storageFailure = rollback.ok
+						? `Replace import save failed; rollback ${rollbackSaved.ok ? "saved" : "could not be saved"}: ${saved.message}`
+						: `Replace import and rollback failed: ${rollback.message}`;
+				}
+			} else {
+				storageFailure = `${result.code}: ${result.message}`;
+			}
+		}
+
+		const detail = `imported=${imported}; skipped=${skipped}; failed=${failures.length}${storageFailure ? `; storage=${storageFailure}` : ""}`;
+		journal.complete(entry.id, storageFailure || failures.length > 0 ? "failed" : "committed", detail);
+		const finalized = await session.persist();
+		if (!finalized.ok) {
+			this.libraryLoadOk = false;
+			new Notice(`Import finished in memory, but its journal could not be finalized: ${finalized.message}. Stage 7 actions are disabled.`);
+			return;
+		}
+
+		session.setRecoveryPoint(null);
+		const cleared = await session.persist();
+		if (!cleared.ok) {
+			session.setRecoveryPoint(recoveryPoint);
+			this.libraryLoadOk = false;
+			new Notice(`Import finished, but its recovery point could not be cleared: ${cleared.message}. Stage 7 actions are disabled.`);
+			return;
+		}
+		this.pendingImportIntent = null;
+		try {
+			await this.packageFileIO.showImportReport({
+				imported,
+				skipped,
+				failed: failures,
+				diagnostics: [],
+				nestedArchives: [],
+			});
+		} catch {
+			new Notice("Import resumed and saved, but its report could not be displayed.");
+			return;
+		}
+		new Notice(
+			storageFailure || failures.length > 0
+				? `Import resumed with issues: ${imported} imported, ${skipped} skipped, ${failures.length} failed.`
+				: `Import resumed: ${imported} imported, ${skipped} skipped.`,
+		);
 	}
 
 	private async activateMainView(): Promise<void> {
