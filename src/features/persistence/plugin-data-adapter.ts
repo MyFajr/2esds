@@ -14,6 +14,7 @@ export interface PluginDataEnvelope {
 	readonly schemaVersion: number;
 	readonly library: LibrarySnapshot;
 	readonly lastBackup: BackupArtifact | null;
+	readonly recoveryPoint: BackupArtifact | null;
 	readonly journalEntries: readonly JournalEntry[];
 }
 
@@ -23,6 +24,7 @@ export interface LoadLibraryResult {
 	readonly message: string;
 	readonly appliedMigrations: readonly string[];
 	readonly lastBackup: BackupArtifact | null;
+	readonly recoveryPoint: BackupArtifact | null;
 	readonly journalEntries: readonly JournalEntry[];
 }
 
@@ -35,10 +37,11 @@ function isBackupArtifact(value: unknown): value is BackupArtifact {
 function extractEnvelope(raw: unknown): {
 	libraryRaw: unknown;
 	lastBackup: BackupArtifact | null;
+	recoveryPoint: BackupArtifact | null;
 	journalEntries: readonly JournalEntry[];
 } {
 	if (!raw || typeof raw === "string") {
-		return { libraryRaw: raw, lastBackup: null, journalEntries: [] };
+		return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [] };
 	}
 	if (typeof raw === "object") {
 		const root = raw as Record<string, unknown>;
@@ -49,14 +52,15 @@ function extractEnvelope(raw: unknown): {
 			return {
 				libraryRaw: root.library,
 				lastBackup: isBackupArtifact(root.lastBackup) ? root.lastBackup : null,
+				recoveryPoint: isBackupArtifact(root.recoveryPoint) ? root.recoveryPoint : null,
 				journalEntries,
 			};
 		}
 		if ("schemaVersion" in root && "records" in root) {
-			return { libraryRaw: root, lastBackup: null, journalEntries };
+			return { libraryRaw: root, lastBackup: null, recoveryPoint: null, journalEntries };
 		}
 	}
-	return { libraryRaw: raw, lastBackup: null, journalEntries: [] };
+	return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [] };
 }
 
 /**
@@ -75,10 +79,11 @@ export async function loadLibraryFromPluginData(
 			message: "No stored library; starting empty",
 			appliedMigrations: [],
 			lastBackup: null,
+			recoveryPoint: null,
 			journalEntries: [],
 		};
 	}
-	const { libraryRaw, lastBackup, journalEntries } = extractEnvelope(raw);
+	const { libraryRaw, lastBackup, recoveryPoint, journalEntries } = extractEnvelope(raw);
 	const text = typeof libraryRaw === "string" ? libraryRaw : JSON.stringify(libraryRaw);
 	const parsed = parseSnapshot(
 		text.includes("schemaVersion") ? text : JSON.stringify(libraryRaw),
@@ -90,6 +95,7 @@ export async function loadLibraryFromPluginData(
 			message: parsed.message,
 			appliedMigrations: [],
 			lastBackup,
+			recoveryPoint,
 			journalEntries,
 		};
 	}
@@ -101,6 +107,7 @@ export async function loadLibraryFromPluginData(
 			message: migrated.message,
 			appliedMigrations: [],
 			lastBackup,
+			recoveryPoint,
 			journalEntries,
 		};
 	}
@@ -112,6 +119,7 @@ export async function loadLibraryFromPluginData(
 			message: imported.message,
 			appliedMigrations: migrated.applied,
 			lastBackup,
+			recoveryPoint,
 			journalEntries,
 		};
 	}
@@ -121,6 +129,7 @@ export async function loadLibraryFromPluginData(
 		message: "Library loaded",
 		appliedMigrations: migrated.applied,
 		lastBackup,
+		recoveryPoint,
 		journalEntries,
 	};
 }
@@ -130,6 +139,7 @@ export async function saveLibraryToPluginData(
 	library: LibraryRepository,
 	lastBackup: BackupArtifact | null = null,
 	journalEntries: readonly JournalEntry[] = [],
+	recoveryPoint: BackupArtifact | null = null,
 ): Promise<{ ok: boolean; code: string; message: string }> {
 	const snapshot: LibrarySnapshot = library.exportSnapshot();
 	const text = serializeSnapshot(snapshot);
@@ -141,6 +151,7 @@ export async function saveLibraryToPluginData(
 		schemaVersion: 1,
 		library: parsed.value,
 		lastBackup,
+		recoveryPoint,
 		journalEntries: [...journalEntries].slice(0, 50),
 	};
 	await host.saveData(envelope);

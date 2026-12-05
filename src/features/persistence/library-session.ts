@@ -11,6 +11,7 @@ import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adap
  */
 export class LibrarySession {
 	private lastBackup: BackupArtifact | null = null;
+	private recoveryPoint: BackupArtifact | null = null;
 
 	constructor(
 		private readonly library: LibraryRepository,
@@ -25,6 +26,14 @@ export class LibrarySession {
 
 	getLastBackup(): BackupArtifact | null {
 		return this.lastBackup;
+	}
+
+	setRecoveryPoint(artifact: BackupArtifact | null): void {
+		this.recoveryPoint = artifact;
+	}
+
+	getRecoveryPoint(): BackupArtifact | null {
+		return this.recoveryPoint;
 	}
 
 	/** Rebuild catalog from durable library; fall back to leaving demo seed if empty. */
@@ -43,6 +52,7 @@ export class LibrarySession {
 			this.library,
 			this.lastBackup,
 			this.journal?.list() ?? [],
+			this.recoveryPoint,
 		);
 	}
 

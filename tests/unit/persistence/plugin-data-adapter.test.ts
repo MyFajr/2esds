@@ -74,3 +74,24 @@ describe("plugin data journal envelope", () => {
 		expect(load.journalEntries[0]?.operation).toBe("editor.save");
 	});
 });
+
+describe("plugin data recoveryPoint", () => {
+	it("round-trips recoveryPoint with library", async () => {
+		const host = new FakeHost();
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Before" });
+		const { createBackup } = await import("../../../src/features/persistence/backup-restore");
+		const recovery = createBackup(repo);
+		const save = await saveLibraryToPluginData(host, repo, null, [], recovery);
+		expect(save.ok).toBe(true);
+		const other = new MemoryLibraryRepository();
+		const load = await loadLibraryFromPluginData(host, other);
+		expect(load.recoveryPoint?.kind).toBe("esds-backup");
+		expect(
+			load.recoveryPoint?.package.records[0] &&
+				"name" in load.recoveryPoint.package.records[0]
+				? (load.recoveryPoint.package.records[0] as { name: string }).name
+				: "",
+		).toBe("Before");
+	});
+});

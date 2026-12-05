@@ -43,3 +43,34 @@ describe("Stage 7 backup actions", () => {
 		expect(library.list("palette")[0]?.name).toBe("Keep");
 	});
 });
+
+it("stores durable recovery point before restore", async () => {
+	const dispatcher = new ActionDispatcher();
+	const library = new MemoryLibraryRepository();
+	library.createPalette({ name: "Original" });
+	const catalogs = new MemoryCatalogRepository([]);
+	const session = new LibrarySession(library, catalogs, null);
+	registerNavigationActions(
+		dispatcher,
+		new NavigationController(),
+		catalogs,
+		new SelectionModel(),
+		new EditorSession(),
+		library,
+		session,
+		new ActivityLog(),
+		new OperationJournal(),
+	);
+	const ctx = {
+		hasPaletteSelection: false,
+		hasBackgroundSelection: false,
+		canApplyPreview: false,
+		stageCeiling: 7 as const,
+	};
+	await dispatcher.dispatch("action.backup.create", ctx);
+	library.createPalette({ name: "Extra" });
+	await dispatcher.dispatch("action.backup.restore.commit", ctx);
+	expect(session.getRecoveryPoint()).not.toBeNull();
+	expect(library.list("palette")).toHaveLength(1);
+	expect(library.list("palette")[0]?.name).toBe("Original");
+});

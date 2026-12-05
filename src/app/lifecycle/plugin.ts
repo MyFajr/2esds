@@ -70,6 +70,9 @@ export class ESDSPlugin extends Plugin {
 		if (loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
 		}
+		if (loaded.recoveryPoint) {
+			this.librarySession.setRecoveryPoint(loaded.recoveryPoint);
+		}
 		this.librarySession.syncCatalogFromLibrary();
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();

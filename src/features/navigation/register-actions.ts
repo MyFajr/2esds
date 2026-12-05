@@ -323,13 +323,14 @@ export function registerNavigationActions(
 		const current = library.get(kind, id);
 		if (!current) return warn("Record not found", "READ");
 		const json = JSON.stringify(current);
+		const snippet = json.length > 240 ? `${json.slice(0, 240)}…` : json;
 		activityLog?.append({
 			actionId: "action.object.inspect-json",
 			code: "INSPECT",
-			message: `${current.kind}:${current.id} (${json.length} bytes)`,
+			message: snippet,
 			ok: true,
 		});
-		return ok(`Inspect ${current.kind} ${current.id} (${json.length} bytes)`, "READ");
+		return ok(`JSON ${current.kind}/${current.id}: ${snippet}`, "READ");
 	});
 	reg("action.object.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
@@ -840,24 +841,36 @@ export function registerNavigationActions(
 	reg("action.backup.restore.inspect", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup restore requires Stage 7", "RESTORE");
 		const artifact = session?.getLastBackup() ?? null;
-		if (!artifact) return warn("No backup artifact stored", "RESTORE");
-		return ok(
-			`Inspect backup ${artifact.package.manifest.packageId}: ${artifact.package.manifest.entries.length} entries`,
-			"RESTORE",
-		);
+		const recovery = session?.getRecoveryPoint() ?? null;
+		if (!artifact && !recovery) return warn("No backup or recovery artifact stored", "RESTORE");
+		const parts: string[] = [];
+		if (artifact) {
+			parts.push(
+				`backup ${artifact.package.manifest.packageId} (${artifact.package.manifest.entries.length})`,
+			);
+		}
+		if (recovery) {
+			parts.push(
+				`recovery ${recovery.package.manifest.packageId} (${recovery.package.manifest.entries.length})`,
+			);
+		}
+		return ok(`Stored artifacts: ${parts.join("; ")}`, "RESTORE");
 	});
 	reg("action.backup.restore.commit", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Backup restore requires Stage 7", "RESTORE");
-		const artifact = session?.getLastBackup() ?? null;
-		if (!artifact) return warn("No backup artifact stored", "RESTORE");
+		let artifact = session?.getLastBackup() ?? null;
+		if (!artifact) {
+			artifact = session?.getRecoveryPoint() ?? null;
+		}
+		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
 		const journalEntry = journal?.start("backup.restore");
-		// Recovery point: capture pre-restore library so a failed session can inspect prior state via activity log id.
 		const recovery = createBackup(library);
+		session?.setRecoveryPoint(recovery);
 		activityLog?.append({
 			actionId: "action.backup.restore.commit",
 			code: "RECOVERY_POINT",
-			message: `Pre-restore recovery ${recovery.package.manifest.packageId}`,
+			message: `Pre-restore recovery stored ${recovery.package.manifest.packageId}`,
 			ok: true,
 		});
 		const result = restoreBackup(library, artifact, "replace");
@@ -865,11 +878,10 @@ export function registerNavigationActions(
 			if (journalEntry) journal?.complete(journalEntry.id, "failed", result.code);
 			return warn(result.message, "RESTORE");
 		}
-		// Keep original restore artifact; recovery point is logged for diagnostics.
 		void session?.afterMutation();
 		if (journalEntry)
 			journal?.complete(journalEntry.id, "committed", recovery.package.manifest.packageId);
-		return ok("Backup restored (replace); pre-restore recovery point logged", "RESTORE");
+		return ok("Backup restored (replace); durable recovery point stored", "RESTORE");
 	});
 	reg("action.backup.cancel", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");
