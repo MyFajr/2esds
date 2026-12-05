@@ -48,6 +48,7 @@ describe("Stage 7 ZIP host actions", () => {
 			},
 			chooseImportMode: async () => null,
 			reviewConflicts: async () => ({}),
+			showImportReport: async () => undefined,
 		};
 		const result = await dispatcherFor(library, fileIO).dispatch(
 			"action.library.export",
@@ -82,6 +83,7 @@ describe("Stage 7 ZIP host actions", () => {
 			reviewConflicts: async () => ({
 				[`palette:${existingId}`]: "replace",
 			}),
+			showImportReport: async () => undefined,
 		};
 		const result = await dispatcherFor(target, fileIO).dispatch(
 			"action.import.palette",
@@ -99,6 +101,7 @@ describe("Stage 7 ZIP host actions", () => {
 			saveZipFile: async () => undefined,
 			chooseImportMode: async () => null,
 			reviewConflicts: async () => ({}),
+			showImportReport: async () => undefined,
 		};
 		const result = await dispatcherFor(target, fileIO).dispatch(
 			"action.import.palette",
