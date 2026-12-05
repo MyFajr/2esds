@@ -101,6 +101,7 @@ describe("Stage 7 ZIP host actions", () => {
 		if (!first.ok || !first.value || !second.ok || !second.value) {
 			throw new Error("Palette fixtures failed");
 		}
+		const firstId = first.value.id;
 		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
 		const encoded = await encodeLibraryZip(pkg);
 		expect(encoded.ok).toBe(true);
@@ -111,7 +112,7 @@ describe("Stage 7 ZIP host actions", () => {
 			saveZipFile: async () => undefined,
 			chooseImportMode: async () => "merge",
 			reviewImportEntries: async () => ({
-				selectedKeys: [`palette:${first.value.id}`],
+				selectedKeys: [`palette:${firstId}`],
 				categoryDestinations: {},
 			}),
 			reviewConflicts: async () => ({}),
@@ -122,7 +123,7 @@ describe("Stage 7 ZIP host actions", () => {
 			context,
 		);
 		expect(result.tone).toBe("success");
-		expect(target.get("palette", first.value.id)?.name).toBe("Selected palette");
+		expect(target.get("palette", firstId)?.name).toBe("Selected palette");
 		expect(target.get("palette", second.value.id)).toBeNull();
 	});
 
