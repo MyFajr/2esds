@@ -19,6 +19,7 @@ import {
 } from "../../features/persistence/plugin-data-adapter";
 import { LibrarySession } from "../../features/persistence/library-session";
 import { ActivityLog } from "../../features/persistence/activity-log";
+import { OperationJournal } from "../../features/persistence/operation-journal";
 import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
 import type { StyleSession } from "../../core/visualization/apply";
@@ -40,6 +41,7 @@ export class ESDSPlugin extends Plugin {
 	private library: MemoryLibraryRepository | null = null;
 	private librarySession: LibrarySession | null = null;
 	private activityLog: ActivityLog | null = null;
+	private journal: OperationJournal | null = null;
 	private actions: ActionDispatcher | null = null;
 	private editors: EditorSession | null = null;
 	private selection: SelectionModel | null = null;
@@ -60,6 +62,7 @@ export class ESDSPlugin extends Plugin {
 		await loadLibraryFromPluginData(this, this.library);
 		this.librarySession = new LibrarySession(this.library, this.catalogs, this);
 		this.activityLog = new ActivityLog();
+		this.journal = new OperationJournal();
 		this.librarySession.syncCatalogFromLibrary();
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
@@ -73,6 +76,7 @@ export class ESDSPlugin extends Plugin {
 			this.library,
 			this.librarySession,
 			this.activityLog,
+			this.journal,
 		);
 
 		const services: EsdsViewServices = {
@@ -114,6 +118,7 @@ export class ESDSPlugin extends Plugin {
 		this.library = null;
 		this.librarySession = null;
 		this.activityLog = null;
+		this.journal = null;
 		this.actions = null;
 		this.editors = null;
 		this.selection = null;

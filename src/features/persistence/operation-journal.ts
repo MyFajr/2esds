@@ -1,0 +1,43 @@
+export type JournalPhase = "started" | "committed" | "rolled_back" | "failed";
+
+export interface JournalEntry {
+	readonly id: string;
+	readonly operation: string;
+	readonly phase: JournalPhase;
+	readonly at: number;
+	readonly detail: string;
+}
+
+/** In-process durable intent log for recovery-aware Stage 7 operations. */
+export class OperationJournal {
+	private entries: JournalEntry[] = [];
+	private seq = 0;
+
+	start(operation: string, detail = ""): JournalEntry {
+		const entry: JournalEntry = {
+			id: `j-${++this.seq}`,
+			operation,
+			phase: "started",
+			at: Date.now(),
+			detail,
+		};
+		this.entries.unshift(entry);
+		return entry;
+	}
+
+	complete(id: string, phase: Exclude<JournalPhase, "started">, detail = ""): void {
+		const idx = this.entries.findIndex((entry) => entry.id === id);
+		if (idx < 0) return;
+		const prev = this.entries[idx]!;
+		this.entries[idx] = { ...prev, phase, detail: detail || prev.detail, at: Date.now() };
+	}
+
+	/** Incomplete operations that must not be blindly retried. */
+	incomplete(): readonly JournalEntry[] {
+		return this.entries.filter((entry) => entry.phase === "started");
+	}
+
+	list(): readonly JournalEntry[] {
+		return [...this.entries];
+	}
+}

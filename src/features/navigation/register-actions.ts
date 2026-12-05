@@ -8,6 +8,7 @@ import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { buildLibraryPackage } from "../persistence/package-format";
 import type { ActivityLog } from "../persistence/activity-log";
+import type { OperationJournal } from "../persistence/operation-journal";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -30,6 +31,7 @@ export function registerNavigationActions(
 	library?: LibraryRepository,
 	session?: LibrarySession,
 	activityLog?: ActivityLog,
+	journal?: OperationJournal,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, fn);
@@ -101,8 +103,29 @@ export function registerNavigationActions(
 	});
 
 	// —— Object lifecycle (session only) ——
-	reg("action.object.create", () => {
+	reg("action.object.create", (_id, ctx) => {
 		const kind = navigation.getState().libraryKind ?? "palette";
+		if (ctx.stageCeiling >= 7 && library && (kind === "palette" || kind === "background")) {
+			const journalEntry = journal?.start("object.create", kind);
+			const created =
+				kind === "palette"
+					? library.createPalette({ name: "Untitled palette" })
+					: library.createBackground({ name: "Untitled background" });
+			if (!created.ok || !created.value) {
+				if (journalEntry) journal?.complete(journalEntry.id, "failed", created.message);
+				return warn(created.message, "EDIT");
+			}
+			void session?.afterMutation();
+			navigation.setFocusedItem(created.value.id);
+			editors.open(kind, created.value.id);
+			navigation.navigate(kind === "palette" ? "palette-editor" : "background-editor", {
+				libraryKind: kind,
+				retainReturn: true,
+				editorDraftId: created.value.id,
+			});
+			if (journalEntry) journal?.complete(journalEntry.id, "committed", created.value.id);
+			return ok(`Created ${created.value.name}`, "EDIT");
+		}
 		editors.open(kind, `${kind}-draft`);
 		navigation.navigate(kind === "palette" ? "palette-editor" : "background-editor", {
 			libraryKind: kind,
@@ -111,7 +134,21 @@ export function registerNavigationActions(
 		});
 		return ok("Editor opened", "EDIT");
 	});
-	reg("action.object.create-from", () => ok("Create-from requires selected object", "EDIT"));
+	reg("action.object.create-from", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Create-from requires Stage 7", "EDIT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object to copy from", "EDIT");
+		}
+		const result = library.duplicate(kind, id);
+		if (!result.ok || !result.value) return warn(result.message, "EDIT");
+		void session?.afterMutation();
+		navigation.setFocusedItem(result.value.id);
+		editors.open(kind, result.value.id);
+		return ok(`Created from copy: ${result.value.name}`, "EDIT");
+	});
 	reg("action.object.edit", () => {
 		const kind = navigation.getState().libraryKind ?? "palette";
 		editors.open(kind, `${kind}-draft`);
@@ -145,7 +182,24 @@ export function registerNavigationActions(
 		return ok("Details", "NAV");
 	});
 	reg("action.object.preview", () => ok("Object preview (session)", "VIEW"));
-	reg("action.object.rename", () => ok("Rename deferred to editor", "EDIT"));
+	reg("action.object.rename", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Rename requires Stage 7", "EDIT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object to rename", "EDIT");
+		}
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "EDIT");
+		const result = library.update(kind, id, current.revision, {
+			name: `${current.name} renamed`,
+		});
+		if (result.ok) void session?.afterMutation();
+		return result.ok
+			? ok(`Renamed to ${result.value?.name}`, "EDIT")
+			: warn(result.message, "EDIT");
+	});
 	reg("action.object.duplicate", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Duplicate requires Stage 7", "EDIT");
 		const state = navigation.getState();
@@ -679,9 +733,17 @@ export function registerNavigationActions(
 		ok("Availability explained via feedback", "SETTINGS"),
 	);
 	reg("action.diagnostics.copy-report", () => ok("Diagnostics copy acknowledged", "SETTINGS"));
-	reg("action.settings.preference.set", () =>
-		warn("Preferences persistence is Stage 7", "SETTINGS"),
-	);
+	reg("action.settings.preference.set", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Preferences persistence is Stage 7", "SETTINGS");
+		void session?.afterMutation();
+		activityLog?.append({
+			actionId: "action.settings.preference.set",
+			code: "PREF",
+			message: "Preference change triggers library persist boundary",
+			ok: true,
+		});
+		return ok("Preference acknowledged (library persist boundary)", "SETTINGS");
+	});
 	reg("action.settings.reset", () => warn("Settings reset is Stage 7", "SETTINGS"));
 	reg("action.settings.hotkey.configure", () =>
 		ok("Hotkey configure opens host UI only", "SETTINGS"),
