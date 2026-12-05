@@ -766,7 +766,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			const sourceKey = this.key(record.kind, record.id);
 			if (actions.get(sourceKey) === "skip") continue;
 			const id = duplicateIds.get(sourceKey) ?? record.id;
-			let next: LibraryRecord = { ...record, id } as LibraryRecord;
+			let next: LibraryRecord = { ...record, id };
 
 			if (record.kind === "palette" || record.kind === "background") {
 				const categoryId =
@@ -788,7 +788,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 					...next,
 					revision: existing.revision + 1,
 					updatedAt: now(),
-				} as LibraryRecord;
+				};
 			}
 			stagedRecords.set(targetKey, next);
 			importedRecords.push(next);
