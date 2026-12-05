@@ -279,7 +279,8 @@ export async function importPreparedLibraryPackageBestEffort(
 		const itemKey = importRecordKey(item);
 		const existingItem = library.get(item.kind, item.id);
 		const itemAction = resolutions[itemKey] ?? "skip";
-		if (existingItem && itemAction === "skip") {
+		const hasExplicitItemResolution = Object.prototype.hasOwnProperty.call(resolutions, itemKey);
+		if (itemAction === "skip" && (existingItem !== null || hasExplicitItemResolution)) {
 			skipped += 1;
 			if (!(await notify(options.onFailure, progress(itemKey)))) {
 				stop = true;
@@ -469,7 +470,14 @@ export async function importPreparedLibraryPackageBestEffort(
 			const targetId = importedIds[categoryKey] ?? category.id;
 			const existing = library.get("category", targetId);
 			const action = resolutions[categoryKey] ?? "skip";
-			if (existing && action === "skip" && targetId === category.id) {
+			const hasExplicitCategoryResolution = Object.prototype.hasOwnProperty.call(
+				resolutions,
+				categoryKey,
+			);
+			if (
+				action === "skip" &&
+				((existing && targetId === category.id) || hasExplicitCategoryResolution)
+			) {
 				skipped += 1;
 				if (!(await notify(options.onFailure, progress(categoryKey)))) {
 					stop = true;
