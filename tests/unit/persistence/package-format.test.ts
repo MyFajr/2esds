@@ -132,8 +132,11 @@ describe("library package format", () => {
 		});
 	});
 
-	it("reports ZIP container not implemented without approved dependency", () => {
-		expect(zipContainerStatus().implemented).toBe(false);
+	it("reports the zero-dependency STORE ZIP container as available", () => {
+		expect(zipContainerStatus()).toMatchObject({
+			implemented: true,
+			method: "STORE",
+		});
 	});
 });
 
