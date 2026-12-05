@@ -25,7 +25,8 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(encoded.ok).toBe(true);
 		if (!encoded.ok) return;
 		const tampered = encoded.bytes.slice();
-		tampered[Math.floor(tampered.length / 2)] ^= 1;
+		const index = Math.floor(tampered.length / 2);
+		tampered[index] = (tampered[index] ?? 0) ^ 1;
 		const decoded = await decodeLibraryZip(tampered);
 		expect(decoded.ok).toBe(false);
 	});
