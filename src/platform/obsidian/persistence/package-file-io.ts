@@ -230,22 +230,20 @@ class ExportSelectionModal extends Modal {
 		this.contentEl.createEl("p", {
 			text: "Choose individual objects and categories. Categories referenced by selected objects are included automatically.",
 		});
-		new Setting(this.contentEl)
-			.setName("Library section")
-			.addDropdown((dropdown) =>
-				dropdown
-					.addOptions({ palette: "Palette", background: "Background" })
-					.setValue(this.ownerKind)
-					.onChange((value) => {
-						this.ownerKind = value as "palette" | "background";
-						this.selected.clear();
-						for (const record of this.visibleRecords()) {
-							this.selected.add(`${record.kind}:${record.id}`);
-						}
-						this.page = 0;
-						this.render();
-					}),
-			);
+		new Setting(this.contentEl).setName("Library section").addDropdown((dropdown) =>
+			dropdown
+				.addOptions({ palette: "Palette", background: "Background" })
+				.setValue(this.ownerKind)
+				.onChange((value) => {
+					this.ownerKind = value as "palette" | "background";
+					this.selected.clear();
+					for (const record of this.visibleRecords()) {
+						this.selected.add(`${record.kind}:${record.id}`);
+					}
+					this.page = 0;
+					this.render();
+				}),
+		);
 		const visible = this.visibleRecords();
 		const pageCount = Math.max(1, Math.ceil(visible.length / CONFLICTS_PER_PAGE));
 		new Setting(this.contentEl)
