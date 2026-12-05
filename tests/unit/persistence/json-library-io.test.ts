@@ -29,7 +29,15 @@ describe("json library IO", () => {
 				JSON.stringify({
 					schemaVersion: 1,
 					records: [{ kind: "palette", id: "broken" }],
-					recents: [],
+					recents: [
+						{
+							id: "evt",
+							recordId: "p",
+							kind: "palette",
+							eventType: "open",
+							at: "now",
+						},
+					],
 				}),
 			),
 		).toMatchObject({ ok: false, code: "RECORD_SHAPE" });
