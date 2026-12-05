@@ -11,6 +11,7 @@ export interface PluginDataHost {
 }
 
 export interface PluginDataEnvelope {
+	readonly [key: string]: unknown;
 	readonly schemaVersion: number;
 	readonly library: LibrarySnapshot;
 	readonly lastBackup: BackupArtifact | null;
@@ -27,6 +28,16 @@ export interface LoadLibraryResult {
 	readonly recoveryPoint: BackupArtifact | null;
 	readonly journalEntries: readonly JournalEntry[];
 }
+
+const ENVELOPE_KEYS = new Set([
+	"schemaVersion",
+	"library",
+	"lastBackup",
+	"recoveryPoint",
+	"journalEntries",
+	"records",
+	"recents",
+]);
 
 function isBackupArtifact(value: unknown): value is BackupArtifact {
 	if (!value || typeof value !== "object") return false;
@@ -147,7 +158,27 @@ export async function saveLibraryToPluginData(
 	if (!parsed.ok) {
 		return { ok: false, code: parsed.code, message: parsed.message };
 	}
+
+	let preservedFields: Record<string, unknown> = {};
+	try {
+		const existing = await host.loadData();
+		if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+			preservedFields = Object.fromEntries(
+				Object.entries(existing as Record<string, unknown>).filter(
+					([key]) => !ENVELOPE_KEYS.has(key),
+				),
+			);
+		}
+	} catch (error) {
+		return {
+			ok: false,
+			code: "LOAD_FAILED",
+			message: error instanceof Error ? error.message : "Plugin data could not be read",
+		};
+	}
+
 	const envelope: PluginDataEnvelope = {
+		...preservedFields,
 		schemaVersion: 1,
 		library: parsed.value,
 		lastBackup,
