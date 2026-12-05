@@ -24,10 +24,13 @@ export const MIGRATIONS: readonly Migration[] = [
 					schemaVersion: 1,
 				};
 				if (record.kind === "palette" || record.kind === "background") {
-					const raw = record as LibraryRecord & { tags?: readonly string[] };
+					const maybeTags = (record as { tags?: unknown }).tags;
+					const tags = Array.isArray(maybeTags)
+						? maybeTags.filter((tag): tag is string => typeof tag === "string")
+						: [];
 					return {
 						...base,
-						tags: Array.isArray(raw.tags) ? [...raw.tags] : [],
+						tags,
 					};
 				}
 				if (record.kind === "category") {
