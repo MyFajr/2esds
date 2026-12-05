@@ -35,7 +35,9 @@ export function recoverInterruptedImport(
 		.incomplete()
 		.filter(
 			(entry) =>
-				entry.operation === "package.import" || entry.operation === "package.import.resume",
+				entry.operation === "package.import" ||
+				entry.operation === "package.import.resume" ||
+				entry.operation === "backup.restore",
 		);
 	if (pending.length === 0) return { status: "not-needed" };
 	if (pending.length !== 1) {
@@ -51,7 +53,7 @@ export function recoverInterruptedImport(
 		return {
 			status: "blocked",
 			code: "RECOVERY_POINT_MISSING",
-			message: "An interrupted import has no durable pre-import recovery point",
+			message: "An interrupted persistence operation has no durable pre-operation recovery point",
 		};
 	}
 
@@ -67,7 +69,9 @@ export function recoverInterruptedImport(
 	journal.complete(
 		entry.id,
 		"rolled_back",
-		"Recovered after restart; the durable pre-import snapshot was restored",
+		entry.operation === "backup.restore"
+			? "Recovered after restart; the durable pre-restore snapshot was restored"
+			: "Recovered after restart; the durable pre-import snapshot was restored",
 	);
 	return {
 		status: "recovered",
