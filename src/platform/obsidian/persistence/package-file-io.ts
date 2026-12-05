@@ -1,21 +1,10 @@
 import { Modal, Setting, type App } from "obsidian";
-import type {
-	ImportConflictAction,
-	ImportConflictResolutions,
-} from "../../../features/persistence/library-repository";
-import type { ImportConflict } from "../../../features/persistence/package-import";
+import type { ImportConflictAction } from "../../../features/persistence/library-repository";
+import type { PackageFileIO } from "../../../features/persistence/package-file-io";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 const CONFLICTS_PER_PAGE = 25;
 
-export interface PackageFileIO {
-	pickZipFile(): Promise<Uint8Array | null>;
-	saveZipFile(bytes: Uint8Array, filename: string): Promise<void>;
-	chooseImportMode(): Promise<"merge" | "replace" | null>;
-	reviewConflicts(
-		conflicts: readonly ImportConflict[],
-	): Promise<ImportConflictResolutions | null>;
-}
 
 class ImportModeModal extends Modal {
 	private settled = false;
