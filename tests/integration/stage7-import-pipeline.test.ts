@@ -472,7 +472,9 @@ describe("Stage 7 category conflict mapping", () => {
 	it("maps selected items to an existing same-name category when the package category is skipped", async () => {
 		const source = new MemoryLibraryRepository();
 		const sourceCategory = source.createCategory({ name: "Shared category", ownerKind: "palette" });
-		if (!sourceCategory.ok || !sourceCategory.value) throw new Error("Source category fixture failed");
+		if (!sourceCategory.ok || !sourceCategory.value) {
+			throw new Error("Source category fixture failed");
+		}
 		const item = source.createPalette({ name: "Incoming", categoryId: sourceCategory.value.id });
 		if (!item.ok || !item.value) throw new Error("Source item fixture failed");
 
@@ -482,7 +484,9 @@ describe("Stage 7 category conflict mapping", () => {
 			ownerKind: "palette",
 			order: 42,
 		});
-		if (!existingCategory.ok || !existingCategory.value) throw new Error("Target category fixture failed");
+		if (!existingCategory.ok || !existingCategory.value) {
+			throw new Error("Target category fixture failed");
+		}
 		const result = await importPreparedLibraryPackageBestEffort(
 			target,
 			{
