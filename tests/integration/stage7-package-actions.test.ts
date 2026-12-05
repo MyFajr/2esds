@@ -93,6 +93,39 @@ describe("Stage 7 ZIP host actions", () => {
 		expect(target.get("palette", existingId)?.name).toBe("After import");
 	});
 
+
+	it("imports only the records selected in the import review", async () => {
+		const source = new MemoryLibraryRepository();
+		const first = source.createPalette({ name: "Selected palette" });
+		const second = source.createPalette({ name: "Unselected palette" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+		const encoded = await encodeLibraryZip(pkg);
+		expect(encoded.ok).toBe(true);
+		if (!encoded.ok) return;
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => undefined,
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async () => ({
+				selectedKeys: [`palette:${first.value.id}`],
+				categoryDestinations: {},
+			}),
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => undefined,
+		};
+		const result = await dispatcherFor(target, fileIO).dispatch(
+			"action.import.palette",
+			context,
+		);
+		expect(result.tone).toBe("success");
+		expect(target.get("palette", first.value.id)?.name).toBe("Selected palette");
+		expect(target.get("palette", second.value.id)).toBeNull();
+	});
+
 	it("does not mutate the library when the file picker is cancelled", async () => {
 		const target = new MemoryLibraryRepository();
 		target.createPalette({ name: "Keep" });
