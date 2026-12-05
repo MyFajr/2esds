@@ -72,11 +72,14 @@ function isRecord(value: unknown): value is LibraryRecord {
 		return false;
 	}
 	const validTags =
-		!("tags" in value) ||
-		(Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === "string"));
-	if (!validTags || (!isLegacy && !Array.isArray(value.tags))) return false;
+		Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === "string");
+	const tagsAllowed = isLegacy && !("tags" in value);
 	if (value.kind === "palette") {
-		return typeof value.notes === "string" && isObject(value.roleColors);
+		return (
+			typeof value.notes === "string" &&
+			isObject(value.roleColors) &&
+			(validTags || tagsAllowed)
+		);
 	}
 	if (value.kind === "background") {
 		return (
@@ -91,7 +94,8 @@ function isRecord(value: unknown): value is LibraryRecord {
 					typeof layer.opacity === "number" &&
 					Number.isFinite(layer.opacity) &&
 					isInteger(layer.order),
-			)
+			) &&
+			(validTags || tagsAllowed)
 		);
 	}
 	if (value.kind === "category") {
