@@ -54,6 +54,8 @@ jobs:
                   prettier_status=$?
                   node scripts/prettier-annotations.mjs /tmp/prettier-report.txt
                   cat /tmp/prettier-report.txt
+                  npx prettier --write src/features/persistence/zip-container.ts tests/unit/persistence/zip-container.test.ts
+                  git diff -- src/features/persistence/zip-container.ts tests/unit/persistence/zip-container.test.ts
                   annotations_status=$?
                   if [ "$prettier_status" -ne 0 ] || [ "$annotations_status" -ne 0 ]; then
                     exit 1
