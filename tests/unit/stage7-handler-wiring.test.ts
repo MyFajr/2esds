@@ -141,6 +141,35 @@ describe("Stage 7 handler wiring", () => {
 		expect(library.get("category", category.value!.id)?.name).toBe("Study");
 	});
 
+
+	it("does not report import/export as complete without host file integration", async () => {
+		const dispatcher = new ActionDispatcher();
+		const library = new MemoryLibraryRepository();
+		const catalogs = new MemoryCatalogRepository([]);
+		registerNavigationActions(
+			dispatcher,
+			new NavigationController(),
+			catalogs,
+			new SelectionModel(),
+			new EditorSession(),
+			library,
+			new LibrarySession(library, catalogs, null),
+			new ActivityLog(),
+		);
+		const context = {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		};
+		const imported = await dispatcher.dispatch("action.import.palette", context);
+		const exported = await dispatcher.dispatch("action.library.export", context);
+		expect(imported.tone).toBe("warning");
+		expect(imported.message).toContain("file-picker");
+		expect(exported.tone).toBe("warning");
+		expect(exported.message).toContain("file");
+	});
+
 	it("does not acknowledge preference writes without a preference payload", async () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();

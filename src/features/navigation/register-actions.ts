@@ -1027,32 +1027,17 @@ export function registerNavigationActions(
 	});
 	reg("action.import.palette", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
-		const journalEntry = journal?.start("import.palette");
-		// Host file-picker is residual; service accepts logical package via importLibraryPackage.
-		activityLog?.append({
-			actionId: "action.import.palette",
-			code: "IMPORT_PORT",
-			message: "Logical package import port ready (host picker residual)",
-			ok: true,
-		});
-		if (journalEntry) journal?.complete(journalEntry.id, "committed", "port-ready");
-		return ok(
-			"Import service ready — host file picker residual; use logical package import API",
+		return warn(
+			"Import was not performed: host file-picker integration is not available in this build",
 			"IMPORT",
 		);
 	});
 	reg("action.library.export", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
-		const journalEntry = journal?.start("library.export");
-		const pkg = buildLibraryPackage(library.exportSnapshot().records, library.listRecents());
-		activityLog?.append({
-			actionId: "action.library.export",
-			code: "EXPORTED",
-			message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
-			ok: true,
-		});
-		if (journalEntry) journal?.complete(journalEntry.id, "committed", pkg.manifest.packageId);
-		return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
+		return warn(
+			"Export file was not created: host save/file-picker integration is not available in this build",
+			"EXPORT",
+		);
 	});
 	reg("action.activity-log.filter", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
