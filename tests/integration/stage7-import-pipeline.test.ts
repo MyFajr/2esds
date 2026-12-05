@@ -422,10 +422,16 @@ describe("Stage 7 conflict classification", () => {
 
 	it("detects identical content and same-name records with different IDs", () => {
 		const source = new MemoryLibraryRepository();
-		const incoming = source.createPalette({ name: "Duplicate candidate", notes: "Same payload" });
+		const incoming = source.createPalette({
+			name: "Duplicate candidate",
+			notes: "Same payload",
+		});
 		if (!incoming.ok || !incoming.value) throw new Error("Source fixture failed");
 		const target = new MemoryLibraryRepository();
-		const identical = target.createPalette({ name: "Duplicate candidate", notes: "Same payload" });
+		const identical = target.createPalette({
+			name: "Duplicate candidate",
+			notes: "Same payload",
+		});
 		if (!identical.ok || !identical.value) throw new Error("Target fixture failed");
 		const sameContent = previewLibraryPackage(
 			target,
@@ -469,47 +475,49 @@ describe("Stage 7 explicit conflict skip", () => {
 });
 
 describe("Stage 7 category conflict mapping", () => {
-	it(
-		"maps selected items to an existing same-name category when the package category is skipped",
-		async () => {
-			const source = new MemoryLibraryRepository();
-			const sourceCategory = source.createCategory({ name: "Shared category", ownerKind: "palette" });
-			if (!sourceCategory.ok || !sourceCategory.value) {
-				throw new Error("Source category fixture failed");
-			}
-			const item = source.createPalette({ name: "Incoming", categoryId: sourceCategory.value.id });
-			if (!item.ok || !item.value) throw new Error("Source item fixture failed");
+	it("maps selected items to an existing same-name category when the package category is skipped", async () => {
+		const source = new MemoryLibraryRepository();
+		const sourceCategory = source.createCategory({
+			name: "Shared category",
+			ownerKind: "palette",
+		});
+		if (!sourceCategory.ok || !sourceCategory.value) {
+			throw new Error("Source category fixture failed");
+		}
+		const item = source.createPalette({
+			name: "Incoming",
+			categoryId: sourceCategory.value.id,
+		});
+		if (!item.ok || !item.value) throw new Error("Source item fixture failed");
 
-			const target = new MemoryLibraryRepository();
-			const existingCategory = target.createCategory({
-				name: "Shared category",
-				ownerKind: "palette",
-				order: 42,
-			});
-			if (!existingCategory.ok || !existingCategory.value) {
-				throw new Error("Target category fixture failed");
-			}
-			const result = await importPreparedLibraryPackageBestEffort(
-				target,
-				{
-					schemaVersion: 1,
-					records: [sourceCategory.value, item.value],
-					recents: [],
-				},
-				{ [`category:${sourceCategory.value.id}`]: "skip" },
-			);
-			expect(result.failed).toHaveLength(0);
-			expect(target.get("palette", item.value.id)?.categoryId).toBe(existingCategory.value.id);
-			expect(target.list("category")).toHaveLength(1);
-			const preservedCategory = target.get("category", existingCategory.value.id);
-			expect(preservedCategory?.kind).toBe("category");
-			if (preservedCategory?.kind === "category") {
-				expect(preservedCategory.order).toBe(42);
-			}
-		},
-	);
+		const target = new MemoryLibraryRepository();
+		const existingCategory = target.createCategory({
+			name: "Shared category",
+			ownerKind: "palette",
+			order: 42,
+		});
+		if (!existingCategory.ok || !existingCategory.value) {
+			throw new Error("Target category fixture failed");
+		}
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			{
+				schemaVersion: 1,
+				records: [sourceCategory.value, item.value],
+				recents: [],
+			},
+			{ [`category:${sourceCategory.value.id}`]: "skip" },
+		);
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("palette", item.value.id)?.categoryId).toBe(existingCategory.value.id);
+		expect(target.list("category")).toHaveLength(1);
+		const preservedCategory = target.get("category", existingCategory.value.id);
+		expect(preservedCategory?.kind).toBe("category");
+		if (preservedCategory?.kind === "category") {
+			expect(preservedCategory.order).toBe(42);
+		}
+	});
 });
-
 describe("Stage 7 category owner separation in conflict preview", () => {
 	it("does not classify a same-name category owned by the other library as a conflict", () => {
 		const source = new MemoryLibraryRepository();
