@@ -797,7 +797,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			imported += 1;
 		}
 
-		for (const record of importedRecords) {
+		for (const record of stagedRecords.values()) {
 			if (record.kind === "palette" || record.kind === "background") {
 				if (record.categoryId !== null) {
 					const category = stagedRecords.get(this.key("category", record.categoryId));
