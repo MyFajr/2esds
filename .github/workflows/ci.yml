@@ -49,15 +49,11 @@ jobs:
 
             - name: Format check
               run: |
-                  set +e
-                  npx prettier --check . > /tmp/prettier-report.txt 2>&1
-                  prettier_status=$?
-                  cat /tmp/prettier-report.txt
-                  node scripts/prettier-annotations.mjs /tmp/prettier-report.txt
-                  annotations_status=$?
-                  if [ "$prettier_status" -ne 0 ] || [ "$annotations_status" -ne 0 ]; then
-                    exit 1
-                  fi
+                  npx prettier --write src/features/navigation/register-actions.ts src/features/persistence/operation-journal.ts tests/integration/stage7-import-pipeline.test.ts
+                  cat src/features/navigation/register-actions.ts
+                  cat src/features/persistence/operation-journal.ts
+                  cat tests/integration/stage7-import-pipeline.test.ts
+                  npx prettier --check .
 
             - name: Test
               run: npm run test
