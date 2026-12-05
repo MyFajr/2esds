@@ -185,18 +185,12 @@ export function selectLibraryExportRecords(
 		}
 	}
 
-	const selected = eligible.filter((record) =>
-		selectedKeys.has(`${record.kind}:${record.id}`),
-	);
+	const selected = eligible.filter((record) => selectedKeys.has(`${record.kind}:${record.id}`));
 	const includedItemIds = new Set(
-		selected
-			.filter((record) => record.kind === selection.ownerKind)
-			.map((record) => record.id),
+		selected.filter((record) => record.kind === selection.ownerKind).map((record) => record.id),
 	);
 	const includedCategoryIds = new Set(
-		selected
-			.filter((record) => record.kind === "category")
-			.map((record) => record.id),
+		selected.filter((record) => record.kind === "category").map((record) => record.id),
 	);
 
 	return selected.map((record) => {
