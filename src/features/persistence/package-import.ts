@@ -23,6 +23,11 @@ export interface ImportConflict {
 	readonly existingName: string;
 	readonly classification: ImportConflictClassification;
 	readonly changedFields: readonly string[];
+	readonly fieldDiffs: readonly {
+		field: string;
+		existingValue: string;
+		incomingValue: string;
+	}[];
 }
 
 export type PreparedPackageResult =
@@ -75,15 +80,26 @@ function stableValue(value: unknown): string {
 	return JSON.stringify(value) ?? "undefined";
 }
 
-function changedRecordFields(
+function recordFieldDiffs(
 	incoming: LibraryRecord,
 	existing: LibraryRecord,
-): readonly string[] {
+): readonly { field: string; existingValue: string; incomingValue: string }[] {
 	const left = comparableRecord(incoming);
 	const right = comparableRecord(existing);
 	return [...new Set([...Object.keys(left), ...Object.keys(right)])]
 		.filter((key) => stableValue(left[key]) !== stableValue(right[key]))
-		.sort();
+		.sort()
+		.map((field) => {
+			const summarize = (value: unknown) => {
+				const serialized = stableValue(value);
+				return serialized.length > 120 ? `${serialized.slice(0, 117)}...` : serialized;
+			};
+			return {
+				field,
+				existingValue: summarize(right[field]),
+				incomingValue: summarize(left[field]),
+			};
+		});
 }
 
 export function previewLibraryPackage(
@@ -97,7 +113,8 @@ export function previewLibraryPackage(
 		const key = importRecordKey(record);
 		const sameId = library.get(record.kind, record.id);
 		if (sameId) {
-			const changedFields = changedRecordFields(record, sameId);
+			const fieldDiffs = recordFieldDiffs(record, sameId);
+			const changedFields = fieldDiffs.map((diff) => diff.field);
 			conflicts.push({
 				key,
 				kind: record.kind,
@@ -110,6 +127,7 @@ export function previewLibraryPackage(
 						? "same-id-same-content"
 						: "same-id-changed-content",
 				changedFields,
+				fieldDiffs,
 			});
 			continue;
 		}
@@ -129,6 +147,7 @@ export function previewLibraryPackage(
 				existingName: sameContent.name,
 				classification: "different-id-same-content",
 				changedFields: [],
+				fieldDiffs: [],
 			});
 			continue;
 		}
@@ -148,7 +167,8 @@ export function previewLibraryPackage(
 				incomingName: record.name,
 				existingName: sameName.name,
 				classification: "same-name-different-id",
-				changedFields: changedRecordFields(record, sameName),
+				changedFields: recordFieldDiffs(record, sameName).map((diff) => diff.field),
+				fieldDiffs: recordFieldDiffs(record, sameName),
 			});
 		}
 	}
