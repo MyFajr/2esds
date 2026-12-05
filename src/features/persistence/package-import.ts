@@ -8,12 +8,21 @@ import type { LibraryRecord, RecordKind } from "./types";
 import { parseLibraryPackage } from "./package-format";
 import { migrateSnapshot } from "./migrations";
 
+export type ImportConflictClassification =
+	| "same-id-same-content"
+	| "same-id-changed-content"
+	| "different-id-same-content"
+	| "same-name-different-id";
+
 export interface ImportConflict {
 	readonly key: string;
 	readonly kind: RecordKind;
 	readonly id: string;
+	readonly existingId: string;
 	readonly incomingName: string;
 	readonly existingName: string;
+	readonly classification: ImportConflictClassification;
+	readonly changedFields: readonly string[];
 }
 
 export type PreparedPackageResult =
@@ -42,28 +51,94 @@ export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 	return { ok: true, snapshot: migrated.value };
 }
 
+function comparableRecord(record: LibraryRecord): Record<string, unknown> {
+	const { id: _id, revision: _revision, createdAt: _createdAt, updatedAt: _updatedAt, ...content } = record;
+	return content;
+}
+
+function stableValue(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(stableValue).join(",")}]`;
+	if (value && typeof value === "object") {
+		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+			a.localeCompare(b),
+		);
+		return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`).join(",")}}`;
+	}
+	return JSON.stringify(value) ?? "undefined";
+}
+
+function changedRecordFields(
+	incoming: LibraryRecord,
+	existing: LibraryRecord,
+): readonly string[] {
+	const left = comparableRecord(incoming);
+	const right = comparableRecord(existing);
+	return [...new Set([...Object.keys(left), ...Object.keys(right)])]
+		.filter((key) => stableValue(left[key]) !== stableValue(right[key]))
+		.sort();
+}
+
 export function previewLibraryPackage(
 	library: LibraryRepository,
 	raw: unknown,
 ): PackagePreviewResult {
 	const prepared = prepareLibraryPackage(raw);
 	if (!prepared.ok) return prepared;
-	const conflicts = prepared.snapshot.records.flatMap((record) => {
-		const existing = library.get(record.kind, record.id);
-		if (!existing) return [];
-		return [
-			{
-				key: `${record.kind}:${record.id}`,
+	const conflicts: ImportConflict[] = [];
+	for (const record of prepared.snapshot.records) {
+		const key = importRecordKey(record);
+		const sameId = library.get(record.kind, record.id);
+		if (sameId) {
+			const changedFields = changedRecordFields(record, sameId);
+			conflicts.push({
+				key,
 				kind: record.kind,
 				id: record.id,
+				existingId: sameId.id,
 				incomingName: record.name,
-				existingName: existing.name,
-			},
-		];
-	});
+				existingName: sameId.name,
+				classification:
+					changedFields.length === 0
+						? "same-id-same-content"
+						: "same-id-changed-content",
+				changedFields,
+			});
+			continue;
+		}
+		const sameContent = library
+			.list(record.kind, { includeTrashed: true })
+			.find((candidate) => stableValue(comparableRecord(candidate)) === stableValue(comparableRecord(record)));
+		if (sameContent) {
+			conflicts.push({
+				key,
+				kind: record.kind,
+				id: record.id,
+				existingId: sameContent.id,
+				incomingName: record.name,
+				existingName: sameContent.name,
+				classification: "different-id-same-content",
+				changedFields: [],
+			});
+			continue;
+		}
+		const sameName = library
+			.list(record.kind, { includeTrashed: true })
+			.find((candidate) => candidate.name.trim().toLocaleLowerCase() === record.name.trim().toLocaleLowerCase());
+		if (sameName) {
+			conflicts.push({
+				key,
+				kind: record.kind,
+				id: record.id,
+				existingId: sameName.id,
+				incomingName: record.name,
+				existingName: sameName.name,
+				classification: "same-name-different-id",
+				changedFields: changedRecordFields(record, sameName),
+			});
+		}
+	}
 	return { ok: true, snapshot: prepared.snapshot, conflicts };
 }
-
 export function importPreparedLibraryPackage(
 	library: LibraryRepository,
 	snapshot: LibrarySnapshot,
