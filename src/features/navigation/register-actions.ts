@@ -299,7 +299,9 @@ export function registerNavigationActions(
 			pageIndex: 0,
 			pageSize: 50,
 		});
-		if (!snapshot.complete) return warn("Catalog changed while inverting; retry the operation", "BULK");
+		if (!snapshot.complete) {
+			return warn("Catalog changed while inverting; retry the operation", "BULK");
+		}
 		const okInvert = selection.invert(
 			snapshot.items.map((item) => item.ref.id),
 			{
