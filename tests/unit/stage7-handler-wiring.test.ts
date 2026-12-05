@@ -141,7 +141,6 @@ describe("Stage 7 handler wiring", () => {
 		expect(library.get("category", category.value!.id)?.name).toBe("Study");
 	});
 
-
 	it("does not report import/export as complete without host file integration", async () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();

@@ -4,8 +4,7 @@ import { readFileSync } from "node:fs";
 // with a non-zero code when any file would be reformatted. Keeps the quality
 // gate strict while making format failures visible in the PR view.
 const [, , reportPath] = process.argv;
-const text = readFileSync(reportPath, "utf8").replace(/\u001b\[[0-9;]*m/g, "");
-console.log(text);
+const text = readFileSync(reportPath, "utf8");
 let failed = false;
 for (const line of text.split("\n")) {
 	const match = line.match(/^\[warn\]\s+(.+?)\s*$/);
