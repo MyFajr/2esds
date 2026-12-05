@@ -332,19 +332,15 @@ export function parseLibraryPackage(
 	};
 }
 
-/**
- * Binary ZIP encoding is not implemented without an approved compression dependency.
- * Callers must use the logical package JSON (or a future ZipPackageAdapter).
- */
+/** Binary ZIP uses the dependency-free STORE method and platform SHA-256. */
 export function zipContainerStatus(): {
-	readonly implemented: false;
+	readonly implemented: true;
+	readonly method: "STORE";
 	readonly reason: string;
 } {
 	return {
-		implemented: false,
-		reason: [
-			"Binary ZIP adapter deferred — no approved zip dependency;",
-			"logical package format is active",
-		].join(" "),
+		implemented: true,
+		method: "STORE",
+		reason: "ZIP STORE container with SHA-256 integrity; no runtime dependency",
 	};
 }
