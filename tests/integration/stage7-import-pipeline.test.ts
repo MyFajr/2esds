@@ -223,7 +223,6 @@ describe("best-effort object import", () => {
 		expect(importedCategory.coverItemId).toBe(cover.value.id);
 	});
 
-
 	it("persists each object and rolls back only the object whose save fails", async () => {
 		const source = new MemoryLibraryRepository();
 		const first = source.createPalette({ name: "First object" });
