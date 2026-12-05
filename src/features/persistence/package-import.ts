@@ -52,7 +52,13 @@ export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 }
 
 function comparableRecord(record: LibraryRecord): Record<string, unknown> {
-	const { id: _id, revision: _revision, createdAt: _createdAt, updatedAt: _updatedAt, ...content } = record;
+	const {
+		id: _id,
+		revision: _revision,
+		createdAt: _createdAt,
+		updatedAt: _updatedAt,
+		...content
+	} = record;
 	return content;
 }
 
@@ -62,7 +68,9 @@ function stableValue(value: unknown): string {
 		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
 			a.localeCompare(b),
 		);
-		return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`).join(",")}}`;
+		return `{${entries
+			.map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`)
+			.join(",")}}`;
 	}
 	return JSON.stringify(value) ?? "undefined";
 }
@@ -107,7 +115,10 @@ export function previewLibraryPackage(
 		}
 		const sameContent = library
 			.list(record.kind, { includeTrashed: true })
-			.find((candidate) => stableValue(comparableRecord(candidate)) === stableValue(comparableRecord(record)));
+			.find(
+				(candidate) =>
+					stableValue(comparableRecord(candidate)) === stableValue(comparableRecord(record)),
+			);
 		if (sameContent) {
 			conflicts.push({
 				key,
@@ -123,7 +134,11 @@ export function previewLibraryPackage(
 		}
 		const sameName = library
 			.list(record.kind, { includeTrashed: true })
-			.find((candidate) => candidate.name.trim().toLocaleLowerCase() === record.name.trim().toLocaleLowerCase());
+			.find(
+				(candidate) =>
+					candidate.name.trim().toLocaleLowerCase() ===
+					record.name.trim().toLocaleLowerCase(),
+			);
 		if (sameName) {
 			conflicts.push({
 				key,
@@ -139,6 +154,7 @@ export function previewLibraryPackage(
 	}
 	return { ok: true, snapshot: prepared.snapshot, conflicts };
 }
+
 export function importPreparedLibraryPackage(
 	library: LibraryRepository,
 	snapshot: LibrarySnapshot,
@@ -383,9 +399,15 @@ export async function importPreparedLibraryPackageBestEffort(
 					importedIds[sourceCategoryKey] = matchingCategory.id;
 				}
 				const mappedCategory = targetCategoryId !== sourceCategory.id;
+				const keepMappedCategory =
+					categoryAction === "skip" &&
+					hasExplicitCategoryResolution &&
+					targetCategory !== undefined;
 				const duplicateRequested = categoryAction === "duplicate" && !mappedCategory;
-				const replaceRequested = categoryAction === "replace" || mappedCategory;
-				const includeCategory = !targetCategory || duplicateRequested || replaceRequested;
+				const replaceRequested =
+					!keepMappedCategory && (categoryAction === "replace" || mappedCategory);
+				const includeCategory =
+					!keepMappedCategory && (!targetCategory || duplicateRequested || replaceRequested);
 				if (includeCategory) {
 					const coverItemId =
 						sourceCategory.coverItemId === item.id
