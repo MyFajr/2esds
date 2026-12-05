@@ -921,10 +921,9 @@ export function registerNavigationActions(
 			if (!incomingKeys.has(`${record.kind}:${record.id}`)) removed += 1;
 		}
 		const source = backup ? "backup" : "recovery";
-		return ok(
-			`Restore preview from ${source} ${artifact.package.manifest.packageId}: ${added} add, ${updated} update, ${removed} remove, ${unchanged} unchanged`,
-			"RESTORE",
-		);
+		const packageId = artifact.package.manifest.packageId;
+		const summary = `${added} add, ${updated} update, ${removed} remove, ${unchanged} unchanged`;
+		return ok(`Restore preview (${source} ${packageId}): ${summary}`, "RESTORE");
 	});
 	reg("action.backup.restore.commit", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library || !session)
