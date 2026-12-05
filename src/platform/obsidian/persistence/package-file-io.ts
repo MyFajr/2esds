@@ -87,7 +87,7 @@ class NestedZipBrowserModal extends Modal {
 									this.render();
 								},
 							);
-					}),
+						}),
 				);
 		}
 		const navigation = new Setting(this.contentEl);
