@@ -361,8 +361,8 @@ export async function importPreparedLibraryPackageBestEffort(
 		if (result.value.imported > 0) {
 			const nextProgress = { ...progress(itemKey), completed: completed + 1 };
 			if (!(await notify(options.onCommit, nextProgress))) {
-				await rollbackCurrent(before, itemKey);
 				failedCount += 1;
+				await rollbackCurrent(before, itemKey);
 				failed.push({
 					kind: item.kind,
 					id: item.id,
@@ -447,8 +447,8 @@ export async function importPreparedLibraryPackageBestEffort(
 			if (result.value.imported > 0) {
 				const nextProgress = { ...progress(categoryKey), completed: completed + 1 };
 				if (!(await notify(options.onCommit, nextProgress))) {
-					await rollbackCurrent(before, categoryKey);
 					failedCount += 1;
+					await rollbackCurrent(before, categoryKey);
 					failed.push({
 						kind: "category",
 						id: category.id,
@@ -505,8 +505,8 @@ export async function importPreparedLibraryPackageBestEffort(
 			} else {
 				const nextProgress = { ...progress("recents"), completed: completed + 1 };
 				if (!(await notify(options.onCommit, nextProgress))) {
-					await rollbackCurrent(before, "recents");
 					failedCount += 1;
+					await rollbackCurrent(before, "recents");
 					failed.push({
 						kind: "recents",
 						id: "recents",
