@@ -475,7 +475,11 @@ describe("Stage 7 category conflict mapping", () => {
 		if (!item.ok || !item.value) throw new Error("Source item fixture failed");
 
 		const target = new MemoryLibraryRepository();
-		const existingCategory = target.createCategory({ name: "Shared category", ownerKind: "palette" });
+		const existingCategory = target.createCategory({
+			name: "Shared category",
+			ownerKind: "palette",
+			order: 42,
+		});
 		if (!existingCategory.ok || !existingCategory.value) throw new Error("Target category fixture failed");
 		const result = await importPreparedLibraryPackageBestEffort(
 			target,
@@ -489,5 +493,7 @@ describe("Stage 7 category conflict mapping", () => {
 		expect(result.failed).toHaveLength(0);
 		expect(target.get("palette", item.value.id)?.categoryId).toBe(existingCategory.value.id);
 		expect(target.list("category")).toHaveLength(1);
+		expect(target.get("category", existingCategory.value.id)?.kind).toBe("category");
+		expect(target.get("category", existingCategory.value.id)?.order).toBe(42);
 	});
 });
