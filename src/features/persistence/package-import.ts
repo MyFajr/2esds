@@ -218,7 +218,8 @@ export async function importPreparedLibraryPackageBestEffort(
 		let targetCategoryId = item.categoryId;
 		let sourceCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
 		let targetCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
-		const destination = options.categoryDestinations?.[itemKey] ?? "package";
+		const configuredDestination = options.categoryDestinations?.[itemKey];
+		const destination = configuredDestination === undefined ? "package" : configuredDestination;
 
 		if (destination === null) {
 			targetCategoryId = null;
