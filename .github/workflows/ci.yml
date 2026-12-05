@@ -53,9 +53,6 @@ jobs:
                   npx prettier --check . > /tmp/prettier-report.txt 2>&1
                   prettier_status=$?
                   node scripts/prettier-annotations.mjs /tmp/prettier-report.txt
-                  cat /tmp/prettier-report.txt
-                  npx prettier --write src/features/persistence/package-import.ts src/features/navigation/register-actions.ts src/features/persistence/operation-journal.ts tests/integration/stage7-import-pipeline.test.ts tests/unit/persistence/operation-journal.test.ts tests/integration/stage7-package-actions.test.ts src/platform/obsidian/persistence/package-file-io.ts src/features/persistence/library-repository.ts
-                  git diff -- src/features/persistence/package-import.ts src/features/navigation/register-actions.ts src/features/persistence/operation-journal.ts tests/integration/stage7-import-pipeline.test.ts tests/unit/persistence/operation-journal.test.ts tests/integration/stage7-package-actions.test.ts src/platform/obsidian/persistence/package-file-io.ts src/features/persistence/library-repository.ts
                   annotations_status=$?
                   if [ "$prettier_status" -ne 0 ] || [ "$annotations_status" -ne 0 ]; then
                     exit 1
