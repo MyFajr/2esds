@@ -47,30 +47,36 @@ function isInteger(value: unknown): value is number {
 
 function isRecord(value: unknown): value is LibraryRecord {
 	if (!isObject(value)) return false;
+	const schemaVersion = value.schemaVersion;
+	const isLegacy = isInteger(schemaVersion) && schemaVersion < CURRENT_SCHEMA_VERSION;
 	if (
 		typeof value.id !== "string" ||
 		value.id.length === 0 ||
-		/[\\/\u0000-\u001f]/.test(value.id) ||
+		value.id.trim() !== value.id ||
+		value.id.includes("/") ||
+		value.id.includes("\\") ||
 		typeof value.name !== "string" ||
 		(value.categoryId !== null && typeof value.categoryId !== "string") ||
-		!isInteger(value.schemaVersion) ||
-		value.schemaVersion < 0 ||
+		!isInteger(schemaVersion) ||
+		schemaVersion < 0 ||
+		schemaVersion > CURRENT_SCHEMA_VERSION ||
 		!isInteger(value.revision) ||
 		value.revision < 0 ||
 		!isInteger(value.createdAt) ||
 		!isInteger(value.updatedAt) ||
-		typeof value.favorite !== "boolean" ||
-		(value.trashedAt !== null && !isInteger(value.trashedAt))
+		("favorite" in value && typeof value.favorite !== "boolean") ||
+		(!isLegacy && typeof value.favorite !== "boolean") ||
+		("trashedAt" in value && value.trashedAt !== null && !isInteger(value.trashedAt)) ||
+		(!isLegacy && !("trashedAt" in value))
 	) {
 		return false;
 	}
+	const validTags =
+		!("tags" in value) ||
+		(Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === "string"));
+	if (!validTags || (!isLegacy && !Array.isArray(value.tags))) return false;
 	if (value.kind === "palette") {
-		return (
-			typeof value.notes === "string" &&
-			isObject(value.roleColors) &&
-			Array.isArray(value.tags) &&
-			value.tags.every((tag) => typeof tag === "string")
-		);
+		return typeof value.notes === "string" && isObject(value.roleColors);
 	}
 	if (value.kind === "background") {
 		return (
@@ -85,19 +91,19 @@ function isRecord(value: unknown): value is LibraryRecord {
 					typeof layer.opacity === "number" &&
 					Number.isFinite(layer.opacity) &&
 					isInteger(layer.order),
-			) &&
-			Array.isArray(value.tags) &&
-			value.tags.every((tag) => typeof tag === "string")
+			)
 		);
 	}
 	if (value.kind === "category") {
 		return (
 			(value.ownerKind === "palette" || value.ownerKind === "background") &&
 			isInteger(value.order) &&
-			typeof value.isPinned === "boolean" &&
-			isInteger(value.pinOrder) &&
-			typeof value.isHidden === "boolean" &&
-			(value.coverItemId === null || typeof value.coverItemId === "string")
+			("isPinned" in value ? typeof value.isPinned === "boolean" : isLegacy) &&
+			("pinOrder" in value ? isInteger(value.pinOrder) : isLegacy) &&
+			("isHidden" in value ? typeof value.isHidden === "boolean" : isLegacy) &&
+			("coverItemId" in value
+				? value.coverItemId === null || typeof value.coverItemId === "string"
+				: isLegacy)
 		);
 	}
 	return false;

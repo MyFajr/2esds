@@ -5,6 +5,7 @@ import {
 	parseLibraryPackage,
 	zipContainerStatus,
 } from "../../../src/features/persistence/package-format";
+import type { LibraryRecord } from "../../../src/features/persistence/types";
 
 describe("library package format", () => {
 	it("builds and parses a logical package with integrity entries", () => {
@@ -70,14 +71,27 @@ describe("library package format", () => {
 		repo.createPalette({ name: "P1" });
 		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
 		const record = pkg.records[0];
+		const entry = pkg.manifest.entries[0];
 		const malformed = {
 			...pkg,
 			records: [record, record],
+			manifest: { ...pkg.manifest, entries: [entry, entry] },
 		};
 		expect(parseLibraryPackage(malformed)).toMatchObject({
 			ok: false,
-			code: "MANIFEST_ENTRIES",
+			code: "DUPLICATE_RECORD",
 		});
+	});
+
+	it("accepts schema v0 records for the migration pipeline", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Legacy" });
+		const current = repo.exportSnapshot().records[0];
+		if (!current || current.kind !== "palette") throw new Error("Expected palette fixture");
+		const { favorite: _favorite, trashedAt: _trashedAt, tags: _tags, ...legacyFields } = current;
+		const legacyRecord = { ...legacyFields, schemaVersion: 0 } as LibraryRecord;
+		const pkg = buildLibraryPackage([legacyRecord], []);
+		expect(parseLibraryPackage(pkg).ok).toBe(true);
 	});
 
 	it("rejects malformed recent-event payloads", () => {
