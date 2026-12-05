@@ -23,30 +23,23 @@ describe("json library IO", () => {
 		expect(other.list("background")).toHaveLength(1);
 	});
 
-	it("rejects snapshots with malformed records or recent events", () => {
-		expect(
-			parseSnapshot(
-				JSON.stringify({
-					schemaVersion: 1,
-					records: [{ kind: "palette", id: "broken" }],
-					recents: [
-						{
-							id: "evt",
-							recordId: "p",
-							kind: "palette",
-							eventType: "open",
-							at: "now",
-						},
-					],
-				}),
-			),
-		).toMatchObject({ ok: false, code: "RECORD_SHAPE" });
-		expect(
-			parseSnapshot(
-				JSON.stringify({
-					schemaVersion: 1,
-					records: [],
-					recents: [
+	it("rejects snapshots with malformed records", () => {
+		const parsed = parseSnapshot(
+			JSON.stringify({
+				schemaVersion: 1,
+				records: [{ kind: "palette", id: "broken" }],
+				recents: [],
+			}),
+		);
+		expect(parsed).toMatchObject({ ok: false, code: "RECORD_SHAPE" });
+	});
+
+	it("rejects snapshots with malformed recent events", () => {
+		const parsed = parseSnapshot(
+			JSON.stringify({
+				schemaVersion: 1,
+				records: [],
+				recents: [
 					{
 						id: "evt",
 						recordId: "p",
@@ -55,9 +48,9 @@ describe("json library IO", () => {
 						at: "now",
 					},
 				],
-				}),
-			),
-		).toMatchObject({ ok: false, code: "RECENTS_SHAPE" });
+			}),
+		);
+		expect(parsed).toMatchObject({ ok: false, code: "RECENTS_SHAPE" });
 	});
 
 	it("rejects malformed JSON and future schema", () => {
