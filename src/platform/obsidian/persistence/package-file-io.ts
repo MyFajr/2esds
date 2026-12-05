@@ -148,7 +148,7 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 		const view = this.doc.defaultView;
 		if (!view) return Promise.reject(new Error("Obsidian document window is unavailable"));
 		return new Promise((resolve, reject) => {
-			const input = this.doc.createEl("input");
+			const input = this.doc.body.createEl("input");
 			input.type = "file";
 			input.accept = ".zip,application/zip";
 			input.style.display = "none";
@@ -203,7 +203,7 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 			type: "application/zip",
 		});
 		const url = view.URL.createObjectURL(blob);
-		const anchor = this.doc.createEl("a");
+		const anchor = this.doc.body.createEl("a");
 		anchor.href = url;
 		anchor.download = filename;
 		anchor.style.display = "none";
