@@ -88,21 +88,45 @@ export interface ImportObjectFailure {
 	readonly message: string;
 }
 
+export interface ImportProgress {
+	readonly total: number;
+	readonly completed: number;
+	readonly failed: number;
+	readonly skipped: number;
+	readonly lastRecordKey: string;
+}
+
+export interface ImportPersistenceResult {
+	readonly ok: boolean;
+	readonly code: string;
+	readonly message: string;
+}
+
+export interface BestEffortImportOptions {
+	readonly selectedKeys?: readonly string[];
+	readonly categoryDestinations?: Readonly<Record<string, string | null>>;
+	readonly onCommit?: (progress: ImportProgress) => Promise<ImportPersistenceResult>;
+	readonly onFailure?: (progress: ImportProgress) => Promise<ImportPersistenceResult>;
+	readonly onRollback?: (progress: ImportProgress) => Promise<ImportPersistenceResult>;
+}
+
 export interface BestEffortImportResult {
 	readonly ok: true;
 	readonly imported: number;
 	readonly skipped: number;
 	readonly failed: readonly ImportObjectFailure[];
 	readonly idMap: Readonly<Record<string, string>>;
+	readonly persisted: boolean;
+	readonly storageFailure: string | null;
 }
 
-export function importPreparedLibraryPackageBestEffort(
+export async function importPreparedLibraryPackageBestEffort(
 	library: LibraryRepository,
 	snapshot: LibrarySnapshot,
 	resolutions: ImportConflictResolutions = {},
-	selectedKeys?: readonly string[],
-): BestEffortImportResult {
-	const selected = selectedKeys ? new Set(selectedKeys) : null;
+	options: BestEffortImportOptions = {},
+): Promise<BestEffortImportResult> {
+	const selected = options.selectedKeys ? new Set(options.selectedKeys) : null;
 	const isSelected = (key: string) => selected === null || selected.has(key);
 	const categories = new Map(
 		snapshot.records
@@ -112,33 +136,118 @@ export function importPreparedLibraryPackageBestEffort(
 	const importedIds: Record<string, string> = {};
 	const processedCategories = new Set<string>();
 	const failed: ImportObjectFailure[] = [];
+	const items = snapshot.records.filter(
+		(record) => record.kind === "palette" || record.kind === "background",
+	);
+	const selectedItems = items.filter((record) => isSelected(importRecordKey(record)));
+	const neededCategoryIds = new Set(
+		selectedItems
+			.filter(
+				(record) =>
+					record.categoryId !== null &&
+					(options.categoryDestinations?.[importRecordKey(record)] ?? "package") ===
+						"package",
+			)
+			.map((record) => record.categoryId as string),
+	);
+	const standaloneCategories = [...categories.values()].filter(
+		(record) => isSelected(importRecordKey(record)) && !neededCategoryIds.has(record.id),
+	);
+	const total =
+		selectedItems.length +
+		standaloneCategories.length +
+		(selectedItems.length > 0 && snapshot.recents.length > 0 ? 1 : 0);
 	let imported = 0;
 	let skipped = 0;
+	let completed = 0;
+	let failedCount = 0;
+	let persisted = false;
+	let storageFailure: string | null = null;
+	let stop = false;
 
 	const mergeIdMap = (map: Readonly<Record<string, string>>) => {
 		Object.assign(importedIds, map);
 	};
+	const progress = (lastRecordKey: string): ImportProgress => ({
+		total,
+		completed,
+		failed: failedCount,
+		skipped,
+		lastRecordKey,
+	});
+	const notify = async (
+		hook: BestEffortImportOptions["onCommit"],
+		value: ImportProgress,
+	): Promise<boolean> => {
+		if (!hook) return true;
+		const result = await hook(value);
+		if (!result.ok) {
+			storageFailure = `${result.code}: ${result.message}`;
+			return false;
+		}
+		if (result.code !== "NO_HOST" && result.code !== "NO_SESSION") persisted = true;
+		return true;
+	};
+	const rollbackCurrent = async (
+		before: LibrarySnapshot,
+		lastRecordKey: string,
+	): Promise<void> => {
+		const restored = library.importSnapshot(before, "replace");
+		if (!restored.ok) {
+			storageFailure = `In-memory rollback failed: ${restored.message}`;
+		}
+		const saved = await notify(options.onRollback, progress(lastRecordKey));
+		if (!saved && storageFailure === null) storageFailure = "Rollback persistence failed";
+	};
 
-	const items = snapshot.records.filter(
-		(record) => record.kind === "palette" || record.kind === "background",
-	);
-	for (const item of items) {
+	for (const item of selectedItems) {
 		const itemKey = importRecordKey(item);
-		if (!isSelected(itemKey)) continue;
 		const existingItem = library.get(item.kind, item.id);
 		const itemAction = resolutions[itemKey] ?? "skip";
 		if (existingItem && itemAction === "skip") {
 			skipped += 1;
+			if (!(await notify(options.onFailure, progress(itemKey)))) {
+				stop = true;
+				break;
+			}
 			continue;
 		}
 
 		const group: LibraryRecord[] = [];
 		const groupResolutions: Record<string, ImportConflictAction> = {};
 		let targetCategoryId = item.categoryId;
-		let sourceCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
-		let targetCategory: Extract<LibraryRecord, { kind: "category" }> | undefined;
+		let sourceCategory:
+			| Extract<LibraryRecord, { kind: "category" }>
+			| undefined;
+		let targetCategory:
+			| Extract<LibraryRecord, { kind: "category" }>
+			| undefined;
+		const destination = options.categoryDestinations?.[itemKey] ?? "package";
 
-		if (item.categoryId !== null) {
+		if (destination === null) {
+			targetCategoryId = null;
+		} else if (destination !== "package") {
+			const destinationCategory = library.get("category", destination);
+			if (
+				destinationCategory?.kind !== "category" ||
+				destinationCategory.ownerKind !== item.kind
+			) {
+				failedCount += 1;
+				failed.push({
+					kind: item.kind,
+					id: item.id,
+					name: item.name,
+					code: "CATEGORY_DESTINATION",
+					message: "Selected destination category is missing or belongs to another record type",
+				});
+				if (!(await notify(options.onFailure, progress(itemKey)))) {
+					stop = true;
+					break;
+				}
+				continue;
+			}
+			targetCategoryId = destination;
+		} else if (item.categoryId !== null) {
 			sourceCategory = categories.get(item.categoryId);
 			const sourceCategoryKey = sourceCategory
 				? importRecordKey(sourceCategory)
@@ -147,12 +256,29 @@ export function importPreparedLibraryPackageBestEffort(
 			const foundTarget = library.get("category", targetCategoryId);
 			if (foundTarget?.kind === "category") targetCategory = foundTarget;
 
+			if (!sourceCategory && !targetCategory) {
+				failedCount += 1;
+				failed.push({
+					kind: item.kind,
+					id: item.id,
+					name: item.name,
+					code: "CATEGORY_MISSING",
+					message: "Package item references a category that is not available",
+				});
+				if (!(await notify(options.onFailure, progress(itemKey)))) {
+					stop = true;
+					break;
+				}
+				continue;
+			}
+
 			if (sourceCategory) {
 				const categoryAction = resolutions[sourceCategoryKey] ?? "skip";
 				const mappedCategory = targetCategoryId !== sourceCategory.id;
 				const duplicateRequested = categoryAction === "duplicate" && !mappedCategory;
 				const replaceRequested = categoryAction === "replace" || mappedCategory;
-				const includeCategory = !targetCategory || duplicateRequested || replaceRequested;
+				const includeCategory =
+					!targetCategory || duplicateRequested || replaceRequested;
 				if (includeCategory) {
 					const coverItemId =
 						sourceCategory.coverItemId === item.id
@@ -185,13 +311,28 @@ export function importPreparedLibraryPackageBestEffort(
 					skipped += 1;
 					processedCategories.add(sourceCategory.id);
 				}
+			} else if (targetCategory?.ownerKind !== item.kind) {
+				failedCount += 1;
+				failed.push({
+					kind: item.kind,
+					id: item.id,
+					name: item.name,
+					code: "CATEGORY_OWNER",
+					message: "Existing category belongs to another record type",
+				});
+				if (!(await notify(options.onFailure, progress(itemKey)))) {
+					stop = true;
+					break;
+				}
+				continue;
 			}
 		}
 
 		const itemRecord: LibraryRecord =
-			item.categoryId === null ? item : { ...item, categoryId: targetCategoryId };
+			targetCategoryId === null ? { ...item, categoryId: null } : { ...item, categoryId: targetCategoryId };
 		group.push(itemRecord);
 		if (existingItem) groupResolutions[itemKey] = itemAction;
+		const before = library.exportSnapshot();
 		const result = library.importSnapshot(
 			{
 				schemaVersion: snapshot.schemaVersion,
@@ -203,98 +344,181 @@ export function importPreparedLibraryPackageBestEffort(
 		);
 		if (!result.ok || !result.value) {
 			if (sourceCategory) processedCategories.add(sourceCategory.id);
+			failedCount += 1;
 			failed.push({
 				kind: item.kind,
 				id: item.id,
 				name: item.name,
 				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-				message: result.ok
-					? "Repository import returned no result payload"
-					: result.message,
+				message: result.ok ? "Repository import returned no result payload" : result.message,
 			});
+			if (!(await notify(options.onFailure, progress(itemKey)))) {
+				stop = true;
+				break;
+			}
 			continue;
 		}
-		imported += result.value.imported;
-		skipped += result.value.skipped;
-		mergeIdMap(result.value.idMap);
+		if (result.value.imported > 0) {
+			const nextProgress = { ...progress(itemKey), completed: completed + 1 };
+			if (!(await notify(options.onCommit, nextProgress))) {
+				await rollbackCurrent(before, itemKey);
+				failedCount += 1;
+				failed.push({
+					kind: item.kind,
+					id: item.id,
+					name: item.name,
+					code: "SAVE_FAILED",
+					message: storageFailure ?? "Object commit could not be persisted",
+				});
+				stop = true;
+				break;
+			}
+			completed += 1;
+			imported += result.value.imported;
+			skipped += result.value.skipped;
+			mergeIdMap(result.value.idMap);
+		} else {
+			skipped += result.value.skipped;
+			if (!(await notify(options.onFailure, progress(itemKey)))) {
+				stop = true;
+				break;
+			}
+		}
 	}
 
-	for (const category of categories.values()) {
-		const categoryKey = importRecordKey(category);
-		if (!isSelected(categoryKey) || processedCategories.has(category.id)) continue;
-		const targetId = importedIds[categoryKey] ?? category.id;
-		const existing = library.get("category", targetId);
-		const action = resolutions[categoryKey] ?? "skip";
-		if (existing && action === "skip" && targetId === category.id) {
-			skipped += 1;
-			continue;
+	if (!stop) {
+		for (const category of categories.values()) {
+			const categoryKey = importRecordKey(category);
+			if (!isSelected(categoryKey) || processedCategories.has(category.id)) continue;
+			const targetId = importedIds[categoryKey] ?? category.id;
+			const existing = library.get("category", targetId);
+			const action = resolutions[categoryKey] ?? "skip";
+			if (existing && action === "skip" && targetId === category.id) {
+				skipped += 1;
+				if (!(await notify(options.onFailure, progress(categoryKey)))) {
+					stop = true;
+					break;
+				}
+				continue;
+			}
+			const cover =
+				category.coverItemId === null
+					? null
+					: library.get(category.ownerKind, category.coverItemId);
+			const coverItemId =
+				cover &&
+				(cover.kind === "palette" || cover.kind === "background") &&
+				cover.categoryId === targetId &&
+				cover.trashedAt === null
+					? cover.id
+					: null;
+			const categoryRecord = { ...category, id: targetId, coverItemId };
+			const categoryResolutions: Record<string, ImportConflictAction> = {};
+			if (existing && targetId === category.id) {
+				categoryResolutions[categoryKey] = action;
+			} else if (existing) {
+				categoryResolutions[importRecordKey(categoryRecord)] = "replace";
+			}
+			const before = library.exportSnapshot();
+			const result = library.importSnapshot(
+				{
+					schemaVersion: snapshot.schemaVersion,
+					records: [categoryRecord],
+					recents: [],
+				},
+				"merge",
+				categoryResolutions,
+			);
+			if (!result.ok || !result.value) {
+				failedCount += 1;
+				failed.push({
+					kind: "category",
+					id: category.id,
+					name: category.name,
+					code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
+					message: result.ok ? "Repository import returned no result payload" : result.message,
+				});
+				if (!(await notify(options.onFailure, progress(categoryKey)))) {
+					stop = true;
+					break;
+				}
+				continue;
+			}
+			if (result.value.imported > 0) {
+				const nextProgress = { ...progress(categoryKey), completed: completed + 1 };
+				if (!(await notify(options.onCommit, nextProgress))) {
+					await rollbackCurrent(before, categoryKey);
+					failedCount += 1;
+					failed.push({
+						kind: "category",
+						id: category.id,
+						name: category.name,
+						code: "SAVE_FAILED",
+						message: storageFailure ?? "Category commit could not be persisted",
+					});
+					stop = true;
+					break;
+				}
+				completed += 1;
+				imported += result.value.imported;
+				skipped += result.value.skipped;
+				mergeIdMap(result.value.idMap);
+			} else {
+				skipped += result.value.skipped;
+				if (!(await notify(options.onFailure, progress(categoryKey)))) {
+					stop = true;
+					break;
+				}
+			}
+			processedCategories.add(category.id);
 		}
-		const cover =
-			category.coverItemId === null
-				? null
-				: library.get(category.ownerKind, category.coverItemId);
-		const coverItemId =
-			cover &&
-			(cover.kind === "palette" || cover.kind === "background") &&
-			cover.categoryId === targetId &&
-			cover.trashedAt === null
-				? cover.id
-				: null;
-		const categoryRecord = { ...category, id: targetId, coverItemId };
-		const categoryResolutions: Record<string, ImportConflictAction> = {};
-		if (existing && targetId === category.id) {
-			categoryResolutions[categoryKey] = action;
-		} else if (existing) {
-			categoryResolutions[importRecordKey(categoryRecord)] = "replace";
-		}
-		const result = library.importSnapshot(
-			{
-				schemaVersion: snapshot.schemaVersion,
-				records: [categoryRecord],
-				recents: [],
-			},
-			"merge",
-			categoryResolutions,
-		);
-		if (!result.ok || !result.value) {
-			failed.push({
-				kind: "category",
-				id: category.id,
-				name: category.name,
-				code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-				message: result.ok
-					? "Repository import returned no result payload"
-					: result.message,
-			});
-			continue;
-		}
-		imported += result.value.imported;
-		skipped += result.value.skipped;
-		mergeIdMap(result.value.idMap);
-		processedCategories.add(category.id);
 	}
 
-	if (selected === null || selected.size > 0) {
-		const recents = snapshot.recents.map((event) => ({
-			...event,
-			recordId: importedIds[`${event.kind}:${event.recordId}`] ?? event.recordId,
-		}));
-		const result = library.importSnapshot(
-			{
-				schemaVersion: snapshot.schemaVersion,
-				records: [],
-				recents,
-			},
-			"merge",
-		);
-		if (!result.ok) {
-			failed.push({
-				kind: "recents",
-				id: "recents",
-				name: "Recent activity",
-				code: result.code,
-				message: result.message,
-			});
+	if (!stop && (selected === null || selected.size > 0)) {
+		const selectedItemKeys = new Set(selectedItems.map((record) => importRecordKey(record)));
+		const recents = snapshot.recents
+			.filter((event) => selectedItemKeys.has(`${event.kind}:${event.recordId}`))
+			.map((event) => ({
+				...event,
+				recordId: importedIds[`${event.kind}:${event.recordId}`] ?? event.recordId,
+			}));
+		if (recents.length > 0) {
+			const before = library.exportSnapshot();
+			const result = library.importSnapshot(
+				{
+					schemaVersion: snapshot.schemaVersion,
+					records: [],
+					recents,
+				},
+				"merge",
+			);
+			if (!result.ok || !result.value) {
+				failedCount += 1;
+				failed.push({
+					kind: "recents",
+					id: "recents",
+					name: "Recent activity",
+					code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
+					message: result.ok ? "Repository import returned no result payload" : result.message,
+				});
+				await notify(options.onFailure, progress("recents"));
+			} else {
+				const nextProgress = { ...progress("recents"), completed: completed + 1 };
+				if (!(await notify(options.onCommit, nextProgress))) {
+					await rollbackCurrent(before, "recents");
+					failedCount += 1;
+					failed.push({
+						kind: "recents",
+						id: "recents",
+						name: "Recent activity",
+						code: "SAVE_FAILED",
+						message: storageFailure ?? "Recent activity commit could not be persisted",
+					});
+					stop = true;
+				} else {
+					completed += 1;
+				}
+			}
 		}
 	}
 
@@ -304,6 +528,8 @@ export function importPreparedLibraryPackageBestEffort(
 		skipped,
 		failed,
 		idMap: importedIds,
+		persisted,
+		storageFailure,
 	};
 }
 
