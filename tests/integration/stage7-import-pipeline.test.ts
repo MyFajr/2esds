@@ -444,3 +444,23 @@ describe("Stage 7 conflict classification", () => {
 		}
 	});
 });
+
+
+describe("Stage 7 explicit conflict skip", () => {
+	it("honors an explicit skip for a different-ID duplicate", async () => {
+		const source = new MemoryLibraryRepository();
+		const incoming = source.createPalette({ name: "Already here", notes: "Same payload" });
+		if (!incoming.ok || !incoming.value) throw new Error("Source fixture failed");
+		const target = new MemoryLibraryRepository();
+		const existing = target.createPalette({ name: "Already here", notes: "Same payload" });
+		if (!existing.ok || !existing.value) throw new Error("Target fixture failed");
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			{ schemaVersion: 1, records: [incoming.value], recents: [] },
+			{ [`palette:${incoming.value.id}`]: "skip" },
+		);
+		expect(result.imported).toBe(0);
+		expect(result.skipped).toBe(1);
+		expect(target.list("palette")).toHaveLength(1);
+	});
+});
