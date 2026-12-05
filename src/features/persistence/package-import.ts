@@ -501,7 +501,9 @@ export async function importPreparedLibraryPackageBestEffort(
 					id: "recents",
 					name: "Recent activity",
 					code: result.ok ? "IMPORT_RESULT_MISSING" : result.code,
-					message: result.ok ? "Repository import returned no result payload" : result.message,
+					message: result.ok
+						? "Repository import returned no result payload"
+						: result.message,
 				});
 				await notify(options.onFailure, progress("recents"));
 			} else {
