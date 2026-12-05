@@ -752,7 +752,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				continue;
 			}
 			if (action === "duplicate") {
-				const prefix = record.kind === "palette" ? "pal" : record.kind === "background" ? "bg" : "cat";
+				const prefix =
+					record.kind === "palette" ? "pal" : record.kind === "background" ? "bg" : "cat";
 				let nextId = newId(prefix);
 				while (stagedRecords.has(this.key(record.kind, nextId))) {
 					nextId = newId(prefix);
@@ -772,7 +773,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				const categoryId =
 					record.categoryId === null
 						? null
-						: (duplicateIds.get(this.key("category", record.categoryId)) ?? record.categoryId);
+						: (duplicateIds.get(this.key("category", record.categoryId)) ??
+							record.categoryId);
 				next = { ...record, id, categoryId };
 			} else if (record.kind === "category" && record.coverItemId !== null) {
 				const coverItemId =
@@ -835,7 +837,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			let id = event.id;
 			while (recentIds.has(id)) id = newId("evt");
 			recentIds.add(id);
-			const recordId = duplicateIds.get(this.key(event.kind, event.recordId)) ?? event.recordId;
+			const recordId =
+				duplicateIds.get(this.key(event.kind, event.recordId)) ?? event.recordId;
 			stagedRecents.push({ ...event, id, recordId });
 		}
 
