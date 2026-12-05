@@ -272,7 +272,9 @@ export function registerNavigationActions(
 			pageIndex: 0,
 			pageSize: 50,
 		});
-		if (!snapshot.complete) return warn("Catalog changed while selecting; retry Select All", "BULK");
+		if (!snapshot.complete) {
+			return warn("Catalog changed while selecting; retry Select All", "BULK");
+		}
 		selection.selectAllQuery(
 			kind,
 			{
@@ -310,7 +312,9 @@ export function registerNavigationActions(
 				categoryId: state.categoryId,
 			},
 		);
-		if (!okInvert) return warn("Selection scope changed; select all again before invert", "BULK");
+		if (!okInvert) {
+			return warn("Selection scope changed; select all again before invert", "BULK");
+		}
 		return ok(`Inverted selection: ${selection.count()}`, "BULK");
 	});
 	reg("action.selection.move-category", () => {

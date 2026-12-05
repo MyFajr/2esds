@@ -75,7 +75,10 @@ export class MemoryCatalogRepository {
 		const items: CatalogItem[] = [...first.items];
 		for (let pageIndex = 1; pageIndex < first.pageCount; pageIndex += 1) {
 			const page = this.query({ ...input, pageIndex, pageSize });
-			if (page.queryRevision !== first.queryRevision || page.totalCount !== first.totalCount) {
+			if (
+				page.queryRevision !== first.queryRevision ||
+				page.totalCount !== first.totalCount
+			) {
 				return {
 					items: [],
 					queryRevision: page.queryRevision,
