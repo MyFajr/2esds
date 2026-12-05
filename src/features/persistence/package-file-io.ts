@@ -1,10 +1,20 @@
 import type { ImportConflictResolutions } from "./library-repository";
 import type { ImportConflict, ImportObjectFailure } from "./package-import";
+import type { CategoryRecord, LibraryRecord } from "./types";
+
+export interface ImportSelection {
+	readonly selectedKeys: readonly string[];
+	readonly categoryDestinations: Readonly<Record<string, string | null>>;
+}
 
 export interface PackageFileIO {
 	pickZipFile(): Promise<Uint8Array | null>;
 	saveZipFile(bytes: Uint8Array, filename: string): Promise<void>;
 	chooseImportMode(): Promise<"merge" | "replace" | null>;
+	reviewImportEntries?(
+		records: readonly LibraryRecord[],
+		categories: readonly CategoryRecord[],
+	): Promise<ImportSelection | null>;
 	reviewConflicts(
 		conflicts: readonly ImportConflict[],
 	): Promise<ImportConflictResolutions | null>;
