@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
-import { importLibraryPackage } from "../../src/features/persistence/package-import";
+import {
+	importLibraryPackage,
+	previewLibraryPackage,
+} from "../../src/features/persistence/package-import";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
 
 describe("Stage 7 host-agnostic import pipeline", () => {
@@ -33,5 +36,87 @@ describe("import merge mode", () => {
 		expect(result.ok).toBe(true);
 		expect(target.list("palette")).toHaveLength(1);
 		expect(target.list("background")).toHaveLength(1);
+	});
+});
+
+
+describe("per-record import conflict resolution", () => {
+	it("previews collisions without mutating the library", () => {
+		const target = new MemoryLibraryRepository();
+		const existing = target.createPalette({ name: "Existing" });
+		if (!existing.ok || !existing.value) throw new Error("Palette fixture failed");
+		const incoming = {
+			...existing.value,
+			name: "Incoming",
+		};
+		const pkg = buildLibraryPackage([incoming], []);
+		const preview = previewLibraryPackage(target, pkg);
+		expect(preview.ok).toBe(true);
+		if (!preview.ok) return;
+		expect(preview.conflicts).toMatchObject([
+			{
+				key: `palette:${existing.value.id}`,
+				incomingName: "Incoming",
+				existingName: "Existing",
+			},
+		]);
+		expect(target.get("palette", existing.value.id)?.name).toBe("Existing");
+	});
+
+	it("replaces only the selected conflicting record", () => {
+		const target = new MemoryLibraryRepository();
+		const first = target.createPalette({ name: "First" });
+		const second = target.createPalette({ name: "Second" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixture failed");
+		}
+		const pkg = buildLibraryPackage(
+			[
+				{ ...first.value, name: "First incoming" },
+				{ ...second.value, name: "Second incoming" },
+			],
+			[],
+		);
+		const result = importLibraryPackage(target, pkg, "merge", {
+			[`palette:${first.value.id}`]: "replace",
+		});
+		expect(result.ok).toBe(true);
+		expect(result.imported).toBe(1);
+		expect(result.skipped).toBe(1);
+		expect(target.get("palette", first.value.id)?.name).toBe("First incoming");
+		expect(target.get("palette", second.value.id)?.name).toBe("Second");
+	});
+
+	it("duplicates colliding categories and items while remapping their references", () => {
+		const target = new MemoryLibraryRepository();
+		const category = target.createCategory({ name: "Original category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const palette = target.createPalette({
+			name: "Original palette",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		target.setCategoryCover(category.value.id, palette.value.id, category.value.revision);
+		const incoming = target.exportSnapshot().records.map((record) => ({
+			...record,
+			name: `Incoming ${record.name}`,
+		}));
+		const pkg = buildLibraryPackage(incoming, []);
+		const result = importLibraryPackage(target, pkg, "merge", {
+			[`category:${category.value.id}`]: "duplicate",
+			[`palette:${palette.value.id}`]: "duplicate",
+		});
+		expect(result.ok).toBe(true);
+		expect(result.imported).toBe(2);
+		expect(target.list("category")).toHaveLength(2);
+		expect(target.list("palette")).toHaveLength(2);
+		const copiedCategory = target
+			.list("category")
+			.find((record) => record.id !== category.value.id);
+		const copiedPalette = target
+			.list("palette")
+			.find((record) => record.id !== palette.value.id);
+		expect(copiedCategory?.coverItemId).toBe(copiedPalette?.id);
+		expect(copiedPalette?.categoryId).toBe(copiedCategory?.id);
 	});
 });
