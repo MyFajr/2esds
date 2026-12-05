@@ -116,9 +116,7 @@ describe("Stage 7 handler wiring", () => {
 		});
 		expect(objectResult.tone).toBe("warning");
 		const updatedPalette = library.get("palette", palette.value!.id);
-		expect(
-			updatedPalette?.kind === "palette" ? updatedPalette.notes : null,
-		).toBe("Original notes");
+		expect(updatedPalette?.kind === "palette" ? updatedPalette.notes : null).toBe("Original notes");
 
 		const category = library.createCategory({ name: "Study", ownerKind: "palette" });
 		nav.navigate("palette-library", { libraryKind: "palette", categoryId: category.value!.id });
