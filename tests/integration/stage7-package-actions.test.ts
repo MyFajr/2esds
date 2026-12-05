@@ -19,10 +19,7 @@ const context = {
 	stageCeiling: 7 as const,
 };
 
-function dispatcherFor(
-	library: MemoryLibraryRepository,
-	fileIO: PackageFileIO,
-): ActionDispatcher {
+function dispatcherFor(library: MemoryLibraryRepository, fileIO: PackageFileIO): ActionDispatcher {
 	const dispatcher = new ActionDispatcher();
 	registerNavigationActions(
 		dispatcher,
@@ -73,10 +70,7 @@ describe("Stage 7 ZIP host actions", () => {
 		const existing = target.createPalette({ name: "Before import" });
 		if (!existing.ok || !existing.value) throw new Error("Palette fixture failed");
 		const existingId = existing.value.id;
-		const pkg = buildLibraryPackage(
-			[{ ...existing.value, name: "After import" }],
-			[],
-		);
+		const pkg = buildLibraryPackage([{ ...existing.value, name: "After import" }], []);
 		const encoded = await encodeLibraryZip(pkg);
 		expect(encoded.ok).toBe(true);
 		if (!encoded.ok) return;
