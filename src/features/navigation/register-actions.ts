@@ -1092,8 +1092,8 @@ export function registerNavigationActions(
 					preview.snapshot,
 					resolutions,
 				);
-				importedCount = result.imported;
-				skippedCount = result.skipped;
+				importedCount = result.imported ?? 0;
+				skippedCount = result.skipped ?? 0;
 				failures = [...result.failed];
 				resultCode = failures.length > 0 ? "IMPORT_PARTIAL" : "IMPORT_COMMITTED";
 				resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
