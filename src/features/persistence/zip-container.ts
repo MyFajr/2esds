@@ -71,7 +71,7 @@ function makeLocal(name: Uint8Array, data: Uint8Array, checksum: number): Uint8A
 	write16(view, 6, 0x0800);
 	write16(view, 8, 0);
 	write16(view, 10, 0);
-	write16(view, 12, 0);
+	write16(view, 12, 0x21);
 	write32(view, 14, checksum);
 	write32(view, 18, data.length);
 	write32(view, 22, data.length);
@@ -89,7 +89,7 @@ function makeCentral(name: Uint8Array, data: Uint8Array, checksum: number, offse
 	write16(view, 8, 0x0800);
 	write16(view, 10, 0);
 	write16(view, 12, 0);
-	write16(view, 14, 0);
+	write16(view, 14, 0x21);
 	write32(view, 16, checksum);
 	write32(view, 20, data.length);
 	write32(view, 24, data.length);
