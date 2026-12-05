@@ -3,6 +3,7 @@ import { MemoryLibraryRepository } from "../../../src/features/persistence/libra
 import {
 	buildLibraryPackage,
 	parseLibraryPackage,
+	utf8ByteLength,
 	zipContainerStatus,
 } from "../../../src/features/persistence/package-format";
 import type { LibraryRecord } from "../../../src/features/persistence/types";
@@ -16,6 +17,17 @@ describe("library package format", () => {
 		expect(pkg.manifest.entries.length).toBe(2);
 		const parsed = parseLibraryPackage(pkg);
 		expect(parsed.ok).toBe(true);
+	});
+
+	it("records UTF-8 byte sizes for non-ASCII payloads", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Русский 🎨" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		const record = pkg.records[0];
+		const entry = pkg.manifest.entries[0];
+		expect(record).toBeDefined();
+		expect(entry?.byteSize).toBe(utf8ByteLength(JSON.stringify(record)));
+		expect(parseLibraryPackage(pkg).ok).toBe(true);
 	});
 
 	it("detects integrity mismatch", () => {

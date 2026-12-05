@@ -27,6 +27,31 @@ export interface EsdsLibraryPackage {
 	readonly recents: readonly RecentEvent[];
 }
 
+/** UTF-8 byte count for manifest sizes, including non-ASCII user content. */
+export function utf8ByteLength(text: string): number {
+	let bytes = 0;
+	for (let i = 0; i < text.length; i += 1) {
+		const code = text.charCodeAt(i);
+		if (code <= 0x7f) {
+			bytes += 1;
+		} else if (code <= 0x7ff) {
+			bytes += 2;
+		} else if (
+			code >= 0xd800 &&
+			code <= 0xdbff &&
+			i + 1 < text.length &&
+			text.charCodeAt(i + 1) >= 0xdc00 &&
+			text.charCodeAt(i + 1) <= 0xdfff
+		) {
+			bytes += 4;
+			i += 1;
+		} else {
+			bytes += 3;
+		}
+	}
+	return bytes;
+}
+
 /** FNV-1a 32-bit hex — deterministic integrity token for tests without crypto deps. */
 export function integrityHash(text: string): string {
 	let hash = 0x811c9dc5;
@@ -137,7 +162,7 @@ export function buildLibraryPackage(
 			type: record.kind,
 			schemaVersion: record.schemaVersion,
 			relativePath: `${record.kind}/${record.id}.json`,
-			byteSize: body.length,
+			byteSize: utf8ByteLength(body),
 			integrityToken: integrityHash(body),
 		};
 	});
@@ -271,7 +296,7 @@ export function parseLibraryPackage(
 			};
 		}
 		const body = JSON.stringify(record);
-		if (entry.byteSize !== body.length) {
+		if (entry.byteSize !== utf8ByteLength(body)) {
 			return {
 				ok: false,
 				code: "SIZE_MISMATCH",
