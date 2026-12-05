@@ -4,6 +4,7 @@ import { buildLibraryPackage } from "../../../src/features/persistence/package-f
 import {
 	decodeLibraryZip,
 	encodeLibraryZip,
+	openNestedLibraryZip,
 } from "../../../src/features/persistence/zip-container";
 
 function packageFixture() {
@@ -36,6 +37,68 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		tampered[index] = (tampered[index] ?? 0) ^ 1;
 		const decoded = await decodeLibraryZip(tampered);
 		expect(decoded.ok).toBe(false);
+	});
+
+
+	it("writes per-object payload entries and exposes nested ZIPs with shared budgets", async () => {
+		const pkg = packageFixture();
+		const inner = await encodeLibraryZip(pkg);
+		expect(inner.ok).toBe(true);
+		if (!inner.ok) return;
+		const outer = await encodeLibraryZip(pkg, [
+			{ path: "archives/inner.zip", bytes: inner.bytes },
+		]);
+		expect(outer.ok).toBe(true);
+		if (!outer.ok) return;
+		expect(new TextDecoder().decode(outer.bytes)).toContain("records/palette/");
+		const decoded = await decodeLibraryZip(outer.bytes);
+		expect(decoded.ok).toBe(true);
+		if (!decoded.ok) return;
+		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain(
+			"archives/inner.zip",
+		);
+		const beforeEntries = decoded.budget.entries;
+		const nested = await openNestedLibraryZip(decoded, "archives/inner.zip");
+		expect(nested.ok).toBe(true);
+		if (nested.ok) {
+			expect(nested.depth).toBe(2);
+			expect(nested.value.records).toHaveLength(pkg.records.length);
+			expect(nested.budget.entries).toBeGreaterThan(beforeEntries);
+		}
+	});
+
+	it("rejects nested ZIP depth beyond three", async () => {
+		const pkg = packageFixture();
+		const first = await encodeLibraryZip(pkg);
+		expect(first.ok).toBe(true);
+		if (!first.ok) return;
+		const second = await encodeLibraryZip(pkg, [
+			{ path: "nested-1.zip", bytes: first.bytes },
+		]);
+		expect(second.ok).toBe(true);
+		if (!second.ok) return;
+		const third = await encodeLibraryZip(pkg, [
+			{ path: "nested-2.zip", bytes: second.bytes },
+		]);
+		expect(third.ok).toBe(true);
+		if (!third.ok) return;
+		const root = await encodeLibraryZip(pkg, [
+			{ path: "nested-3.zip", bytes: third.bytes },
+		]);
+		expect(root.ok).toBe(true);
+		if (!root.ok) return;
+		const level1 = await decodeLibraryZip(root.bytes);
+		expect(level1.ok).toBe(true);
+		if (!level1.ok) return;
+		const level2 = await openNestedLibraryZip(level1, "nested-3.zip");
+		expect(level2.ok).toBe(true);
+		if (!level2.ok) return;
+		const level3 = await openNestedLibraryZip(level2, "nested-2.zip");
+		expect(level3.ok).toBe(true);
+		if (!level3.ok) return;
+		const level4 = await openNestedLibraryZip(level3, "nested-1.zip");
+		expect(level4.ok).toBe(false);
+		if (!level4.ok) expect(level4.code).toBe("ZIP_DEPTH");
 	});
 
 	it("rejects truncated archives", async () => {
