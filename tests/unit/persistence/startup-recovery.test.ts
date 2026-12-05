@@ -76,7 +76,9 @@ describe("interrupted import startup recovery", () => {
 		});
 		expect(library.list("palette").map((record) => record.name)).toEqual(["Before restore"]);
 		expect(journal.incomplete()).toHaveLength(0);
-		expect(journal.list().find((entry) => entry.id === operation.id)?.phase).toBe("rolled_back");
+		expect(journal.list().find((entry) => entry.id === operation.id)?.phase).toBe(
+			"rolled_back",
+		);
 	});
 
 	it("does nothing when no import is incomplete", () => {

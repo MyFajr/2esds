@@ -45,7 +45,7 @@ export function recoverInterruptedImport(
 			status: "blocked",
 			code: "MULTIPLE_INTERRUPTED_IMPORTS",
 			message:
-				"More than one import is marked as interrupted; automatic rollback is ambiguous",
+				"More than one persistence operation is marked as interrupted; automatic rollback is ambiguous",
 		};
 	}
 	const [entry] = pending;
@@ -53,7 +53,8 @@ export function recoverInterruptedImport(
 		return {
 			status: "blocked",
 			code: "RECOVERY_POINT_MISSING",
-			message: "An interrupted persistence operation has no durable pre-operation recovery point",
+			message:
+				"An interrupted persistence operation has no durable pre-operation recovery point",
 		};
 	}
 
@@ -62,7 +63,10 @@ export function recoverInterruptedImport(
 		return {
 			status: "blocked",
 			code: restored.code,
-			message: `Interrupted import could not be rolled back: ${restored.message}`,
+			message:
+				entry.operation === "backup.restore"
+					? `Interrupted backup restore could not be rolled back: ${restored.message}`
+					: `Interrupted import could not be rolled back: ${restored.message}`,
 		};
 	}
 
