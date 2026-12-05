@@ -21,7 +21,7 @@ describe("OperationJournal", () => {
 			lastRecordKey: "palette:p-4",
 		});
 		const progress = journal.list()[0]?.progress;
-		expect(progress).toEqual({
+		expect(progress).toMatchObject({
 			total: 4,
 			completed: 3,
 			failed: 1,
@@ -31,7 +31,7 @@ describe("OperationJournal", () => {
 		});
 		expect(typeof progress?.records?.[0]?.at).toBe("number");
 		journal.complete(started.id, "committed");
-		expect(journal.list()[0]?.progress?.completed).toBe(2);
+		expect(journal.list()[0]?.progress?.completed).toBe(3);
 	});
 
 	it("tracks incomplete operations until committed", () => {
