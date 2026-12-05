@@ -1068,6 +1068,22 @@ export function registerNavigationActions(
 			if (!preview.ok) {
 				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
 			}
+			const selection =
+				mode === "merge" && fileIO.reviewImportEntries
+					? await fileIO.reviewImportEntries(
+							preview.snapshot.records,
+							library
+								.list("category")
+								.filter((record): record is import("./../persistence/types").CategoryRecord =>
+									record.kind === "category" && record.trashedAt === null,
+							),
+						)
+					: {
+							selectedKeys: preview.snapshot.records.map((record) => `${record.kind}:${record.id}`),
+							categoryDestinations: {},
+						};
+			if (selection === null) return warn("Import cancelled", "IMPORT");
+			if (selection.selectedKeys.length === 0) return warn("No package records selected", "IMPORT");
 			const resolutions =
 				mode === "merge" ? await fileIO.reviewConflicts(preview.conflicts) : {};
 			if (resolutions === null) return warn("Import cancelled", "IMPORT");
@@ -1100,6 +1116,8 @@ export function registerNavigationActions(
 					preview.snapshot,
 					resolutions,
 					{
+						selectedKeys: selection.selectedKeys,
+						categoryDestinations: selection.categoryDestinations,
 						onCommit: async (progress: ImportProgress) => {
 							if (intent) {
 								journal?.updateProgress(intent.id, progress);
