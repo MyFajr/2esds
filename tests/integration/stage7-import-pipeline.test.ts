@@ -163,10 +163,15 @@ describe("best-effort object import", () => {
 		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
 		const snapshot = source.exportSnapshot();
 		const target = new MemoryLibraryRepository();
-		const result = await importPreparedLibraryPackageBestEffort(target, snapshot, {}, {
-			selectedKeys: [`palette:${palette.value.id}`],
-			categoryDestinations: { [`palette:${palette.value.id}`]: null },
-		});
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			snapshot,
+			{},
+			{
+				selectedKeys: [`palette:${palette.value.id}`],
+				categoryDestinations: { [`palette:${palette.value.id}`]: null },
+			},
+		);
 		expect(result.failed).toHaveLength(0);
 		expect(target.get("palette", palette.value.id)?.categoryId).toBeNull();
 		expect(target.get("category", category.value.id)).toBeNull();
