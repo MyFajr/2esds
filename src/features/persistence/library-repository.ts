@@ -16,6 +16,9 @@ export interface LibrarySnapshot {
 	readonly recents: readonly RecentEvent[];
 }
 
+export type ImportConflictAction = "skip" | "replace" | "duplicate";
+export type ImportConflictResolutions = Readonly<Record<string, ImportConflictAction>>;
+
 /** Stage 7 repository port — fixture memory adapter implements the same contract. */
 export interface LibraryRepository {
 	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[];
@@ -121,6 +124,7 @@ export interface LibraryRepository {
 	importSnapshot(
 		snapshot: LibrarySnapshot,
 		mode: "merge" | "replace",
+		resolutions?: ImportConflictResolutions,
 	): OperationOutcome<{ imported: number; skipped: number }>;
 }
 
@@ -686,6 +690,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 	importSnapshot(
 		snapshot: LibrarySnapshot,
 		mode: "merge" | "replace",
+		resolutions: ImportConflictResolutions = {},
 	): OperationOutcome<{ imported: number; skipped: number }> {
 		if (
 			!Number.isInteger(snapshot.schemaVersion) ||
@@ -716,7 +721,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const stagedRecords =
 			mode === "replace" ? new Map<string, LibraryRecord>() : new Map(this.records);
 		const incomingKeys = new Set<string>();
-		const importedRecords: LibraryRecord[] = [];
+		const duplicateIds = new Map<string, string>();
+		const actions = new Map<string, ImportConflictAction>();
 		let imported = 0;
 		let skipped = 0;
 
@@ -730,12 +736,62 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				};
 			}
 			incomingKeys.add(key);
-			if (mode === "merge" && stagedRecords.has(key)) {
+			if (mode !== "merge" || !stagedRecords.has(key)) continue;
+
+			const action = resolutions[key] ?? "skip";
+			if (action !== "skip" && action !== "replace" && action !== "duplicate") {
+				return {
+					ok: false,
+					code: "IMPORT_RESOLUTION",
+					message: `Invalid conflict resolution for ${key}`,
+				};
+			}
+			actions.set(key, action);
+			if (action === "skip") {
 				skipped += 1;
 				continue;
 			}
-			stagedRecords.set(key, record);
-			importedRecords.push(record);
+			if (action === "duplicate") {
+				const prefix = record.kind === "palette" ? "pal" : record.kind === "background" ? "bg" : "cat";
+				let nextId = newId(prefix);
+				while (stagedRecords.has(this.key(record.kind, nextId))) {
+					nextId = newId(prefix);
+				}
+				duplicateIds.set(key, nextId);
+			}
+		}
+
+		const importedRecords: LibraryRecord[] = [];
+		for (const record of snapshot.records) {
+			const sourceKey = this.key(record.kind, record.id);
+			if (actions.get(sourceKey) === "skip") continue;
+			const id = duplicateIds.get(sourceKey) ?? record.id;
+			let next: LibraryRecord = { ...record, id } as LibraryRecord;
+
+			if (record.kind === "palette" || record.kind === "background") {
+				const categoryId =
+					record.categoryId === null
+						? null
+						: (duplicateIds.get(this.key("category", record.categoryId)) ?? record.categoryId);
+				next = { ...record, id, categoryId };
+			} else if (record.kind === "category" && record.coverItemId !== null) {
+				const coverItemId =
+					duplicateIds.get(this.key(record.ownerKind, record.coverItemId)) ??
+					record.coverItemId;
+				next = { ...record, id, coverItemId };
+			}
+
+			const targetKey = this.key(record.kind, id);
+			const existing = stagedRecords.get(targetKey);
+			if (actions.get(sourceKey) === "replace" && existing) {
+				next = {
+					...next,
+					revision: existing.revision + 1,
+					updatedAt: now(),
+				} as LibraryRecord;
+			}
+			stagedRecords.set(targetKey, next);
+			importedRecords.push(next);
 			imported += 1;
 		}
 
@@ -773,7 +829,16 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			}
 		}
 
-		const stagedRecents = mode === "replace" ? [...snapshot.recents] : [...this.recents];
+		const stagedRecents = mode === "replace" ? [] : [...this.recents];
+		const recentIds = new Set(stagedRecents.map((event) => event.id));
+		for (const event of snapshot.recents) {
+			let id = event.id;
+			while (recentIds.has(id)) id = newId("evt");
+			recentIds.add(id);
+			const recordId = duplicateIds.get(this.key(event.kind, event.recordId)) ?? event.recordId;
+			stagedRecents.push({ ...event, id, recordId });
+		}
+
 		this.records = stagedRecords;
 		this.recents = stagedRecents;
 		return {
