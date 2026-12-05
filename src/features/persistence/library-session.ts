@@ -9,10 +9,12 @@ import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adap
  * Keeps Stage 6 catalog projection and optional plugin-data durability in sync
  * after Stage 7 mutations.
  */
+type PersistenceResult = { ok: boolean; code: string; message: string };
+
 export class LibrarySession {
 	private lastBackup: BackupArtifact | null = null;
 	private recoveryPoint: BackupArtifact | null = null;
-	private pendingPersistence: Promise<{ ok: boolean; code: string; message: string }> | null = null;
+	private pendingPersistence: Promise<PersistenceResult> | null = null;
 
 	constructor(
 		private readonly library: LibraryRepository,
@@ -44,7 +46,7 @@ export class LibrarySession {
 		this.catalogs.replaceAll(projected);
 	}
 
-	async persist(): Promise<{ ok: boolean; code: string; message: string }> {
+	async persist(): Promise<PersistenceResult> {
 		if (!this.host) {
 			return { ok: true, code: "NO_HOST", message: "No plugin data host; skipped" };
 		}
@@ -65,7 +67,7 @@ export class LibrarySession {
 		}
 	}
 
-	afterMutation(): Promise<{ ok: boolean; code: string; message: string }> {
+	afterMutation(): Promise<PersistenceResult> {
 		this.syncCatalogFromLibrary();
 		const previous = this.pendingPersistence;
 		const pending = previous
@@ -78,7 +80,7 @@ export class LibrarySession {
 		return pending;
 	}
 
-	async flushPending(): Promise<{ ok: boolean; code: string; message: string } | null> {
+	async flushPending(): Promise<PersistenceResult | null> {
 		const pending = this.pendingPersistence;
 		if (!pending) return null;
 		const result = await pending;
