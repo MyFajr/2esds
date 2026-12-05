@@ -363,7 +363,13 @@ export function registerNavigationActions(
 		const details = report.items
 			.map((item) => `${item.id}: ${item.status}`)
 			.join("; ");
-		const summary = `${favorite ? "Favorite" : "Unfavorite"} — ${report.succeeded} updated, ${report.unchanged} unchanged, ${report.failed} failed. ${details}`;
+		const summary = [
+			favorite ? "Favorite" : "Unfavorite",
+			`${report.succeeded} updated`,
+			`${report.unchanged} unchanged`,
+			`${report.failed} failed`,
+			details,
+		].join("; ");
 		return report.failed > 0 ? warn(summary, "BULK") : ok(summary, "BULK");
 	};
 	reg("action.selection.favorite.add", () => runBulkFavorite(true));
