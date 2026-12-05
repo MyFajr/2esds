@@ -96,27 +96,35 @@ describe("per-record import conflict resolution", () => {
 			categoryId: category.value.id,
 		});
 		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
-		target.setCategoryCover(category.value.id, palette.value.id, category.value.revision);
+		const categoryId = category.value.id;
+		const paletteId = palette.value.id;
+		target.setCategoryCover(categoryId, paletteId, category.value.revision);
 		const incoming = target.exportSnapshot().records.map((record) => ({
 			...record,
 			name: `Incoming ${record.name}`,
 		}));
 		const pkg = buildLibraryPackage(incoming, []);
 		const result = importLibraryPackage(target, pkg, "merge", {
-			[`category:${category.value.id}`]: "duplicate",
-			[`palette:${palette.value.id}`]: "duplicate",
+			[`category:${categoryId}`]: "duplicate",
+			[`palette:${paletteId}`]: "duplicate",
 		});
 		expect(result.ok).toBe(true);
 		expect(result.imported).toBe(2);
 		expect(target.list("category")).toHaveLength(2);
 		expect(target.list("palette")).toHaveLength(2);
-		const copiedCategory = target
+		const copiedCategoryRecord = target
 			.list("category")
-			.find((record) => record.id !== category.value.id);
-		const copiedPalette = target
+			.find((record) => record.id !== categoryId);
+		const copiedPaletteRecord = target
 			.list("palette")
-			.find((record) => record.id !== palette.value.id);
-		expect(copiedCategory?.coverItemId).toBe(copiedPalette?.id);
-		expect(copiedPalette?.categoryId).toBe(copiedCategory?.id);
+			.find((record) => record.id !== paletteId);
+		if (
+			copiedCategoryRecord?.kind !== "category" ||
+			copiedPaletteRecord?.kind !== "palette"
+		) {
+			throw new Error("Copied records were not created");
+		}
+		expect(copiedCategoryRecord.coverItemId).toBe(copiedPaletteRecord.id);
+		expect(copiedPaletteRecord.categoryId).toBe(copiedCategoryRecord.id);
 	});
 });
