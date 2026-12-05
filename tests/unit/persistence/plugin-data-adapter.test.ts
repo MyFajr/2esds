@@ -29,6 +29,22 @@ describe("plugin data adapter", () => {
 		expect(other.list("palette")[0]?.name).toBe("Persisted");
 	});
 
+	it("preserves unrelated plugin data fields when saving the library", async () => {
+		const host = new FakeHost();
+		host.data = {
+			unrelatedSetting: { enabled: true, label: "keep" },
+			legacyPluginFlag: "preserve-me",
+		};
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Preserved envelope" });
+		const save = await saveLibraryToPluginData(host, repo);
+		expect(save.ok).toBe(true);
+		expect(host.data).toMatchObject({
+			unrelatedSetting: { enabled: true, label: "keep" },
+			legacyPluginFlag: "preserve-me",
+		});
+	});
+
 	it("preserves the existing repository when persisted data is corrupt", async () => {
 		const host = new FakeHost();
 		host.data = {
