@@ -201,6 +201,7 @@ function findEnd(view: DataView): number {
 
 export async function encodeLibraryZip(
 	pkg: EsdsLibraryPackage,
+	nestedArchives: readonly NestedZipArchive[] = [],
 ): Promise<ZipPackageSuccess | ZipPackageError> {
 	const validated = parseLibraryPackage(pkg);
 	if (!validated.ok) return fail(validated.code, validated.message);
@@ -242,10 +243,29 @@ export async function encodeLibraryZip(
 	};
 	const manifestBytes = encoder.encode(JSON.stringify(manifest));
 	totalSize += manifestBytes.length;
+	const nestedFiles: { name: string; data: Uint8Array }[] = [];
+	const usedPaths = new Set([
+		MANIFEST_PATH,
+		RECENTS_PATH,
+		...manifestEntries.map((entry) => entry.path),
+	]);
+	for (const nested of nestedArchives) {
+		if (
+			!safeName(nested.path) ||
+			!nested.path.toLowerCase().endsWith(".zip") ||
+			usedPaths.has(nested.path)
+		) {
+			return fail("ZIP_NESTED_PATH", "Nested ZIP path is unsafe or duplicated");
+		}
+		usedPaths.add(nested.path);
+		totalSize += nested.bytes.length;
+		nestedFiles.push({ name: nested.path, data: nested.bytes });
+	}
 	const files = [
 		{ name: MANIFEST_PATH, data: manifestBytes },
 		{ name: RECENTS_PATH, data: recentsBytes },
 		...recordFiles,
+		...nestedFiles,
 	];
 	if (files.length > MAX_ENTRIES) {
 		return fail("ENTRY_LIMIT", "ZIP exceeds the 10,000-entry limit");
