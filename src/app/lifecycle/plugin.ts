@@ -14,10 +14,14 @@ import { NavigationController } from "../../features/navigation/navigation-contr
 import { registerNavigationActions } from "../../features/navigation/register-actions";
 import { ObsidianPackageFileIO } from "../../platform/obsidian/persistence/package-file-io";
 import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
-import { loadLibraryFromPluginData } from "../../features/persistence/plugin-data-adapter";
+import {
+	loadLibraryFromPluginData,
+	saveLibraryToPluginData,
+} from "../../features/persistence/plugin-data-adapter";
 import { LibrarySession } from "../../features/persistence/library-session";
 import { ActivityLog } from "../../features/persistence/activity-log";
 import { OperationJournal } from "../../features/persistence/operation-journal";
+import { recoverInterruptedImport } from "../../features/persistence/startup-recovery";
 import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
 import type { StyleSession } from "../../core/visualization/apply";
@@ -67,16 +71,42 @@ export class ESDSPlugin extends Plugin {
 		}
 		this.activityLog = new ActivityLog();
 		this.journal = new OperationJournal();
+		let recoveryPoint = loaded.recoveryPoint;
 		if (loaded.ok && loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
-			this.journal.failIncomplete("recovered-after-restart");
+			const recovery = recoverInterruptedImport(this.library, this.journal, recoveryPoint);
+			if (recovery.status === "recovered") {
+				const saved = await saveLibraryToPluginData(
+					this,
+					this.library,
+					loaded.lastBackup,
+					this.journal.list(),
+					null,
+				);
+				if (saved.ok) {
+					recoveryPoint = null;
+					new Notice("2ESDS recovered an interrupted import and restored the pre-import library.");
+				} else {
+					this.libraryLoadOk = false;
+					new Notice(
+						`2ESDS restored the pre-import library in memory, but could not persist recovery: ${saved.message}. Stage 7 actions are disabled until storage is safe.`,
+					);
+				}
+			} else if (recovery.status === "blocked") {
+				this.libraryLoadOk = false;
+				new Notice(
+					`2ESDS could not safely recover an interrupted import [${recovery.code}]: ${recovery.message}. Stage 7 actions are disabled to protect existing data.`,
+				);
+			} else {
+				this.journal.failIncomplete("recovered-after-restart");
+			}
 		}
 		this.librarySession = new LibrarySession(this.library, this.catalogs, this, this.journal);
 		if (loaded.ok && loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
 		}
-		if (loaded.ok && loaded.recoveryPoint) {
-			this.librarySession.setRecoveryPoint(loaded.recoveryPoint);
+		if (loaded.ok && recoveryPoint) {
+			this.librarySession.setRecoveryPoint(recoveryPoint);
 		}
 		this.librarySession.syncCatalogFromLibrary();
 		this.actions = new ActionDispatcher();
