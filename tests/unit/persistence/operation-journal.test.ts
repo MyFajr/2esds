@@ -27,7 +27,7 @@ describe("OperationJournal", () => {
 			failed: 1,
 			skipped: 1,
 			lastRecordKey: "palette:p-4",
-			records: [{ key: "palette:p-3", status: "committed", at: expect.anything() }],
+			records: [{ key: "palette:p-3", status: "committed" }],
 		});
 		expect(typeof progress?.records?.[0]?.at).toBe("number");
 		journal.complete(started.id, "committed");
