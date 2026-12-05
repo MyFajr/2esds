@@ -7,6 +7,7 @@ import type { ImportConflict } from "../../../features/persistence/package-impor
 import { importRecordKey } from "../../../features/persistence/package-import";
 import type { CategoryRecord, LibraryRecord } from "../../../features/persistence/types";
 import type {
+	ExportSelection,
 	ImportReport,
 	ImportSelection,
 	PackageFileIO,
@@ -170,6 +171,143 @@ class ImportSelectionModal extends Modal {
 	}
 
 	private finish(value: ImportSelection | null): void {
+		if (this.settled) return;
+		this.settled = true;
+		this.resolveSelection(value);
+		this.close();
+	}
+}
+
+class ExportSelectionModal extends Modal {
+	private readonly selected = new Set<string>();
+	private ownerKind: "palette" | "background";
+	private page = 0;
+	private settled = false;
+
+	constructor(
+		app: App,
+		private readonly records: readonly LibraryRecord[],
+		ownerKind: "palette" | "background",
+		preselectedKeys: readonly string[],
+		private readonly resolveSelection: (value: ExportSelection | null) => void,
+	) {
+		super(app);
+		this.ownerKind = ownerKind;
+		const eligible = this.visibleRecords();
+		const initialKeys =
+			preselectedKeys.length > 0
+				? preselectedKeys
+				: eligible.map((record) => `${record.kind}:${record.id}`);
+		for (const key of initialKeys) {
+			if (eligible.some((record) => `${record.kind}:${record.id}` === key)) {
+				this.selected.add(key);
+			}
+		}
+	}
+
+	override onOpen(): void {
+		this.render();
+	}
+
+	override onClose(): void {
+		this.contentEl.empty();
+		this.finish(null);
+	}
+
+	private visibleRecords(): readonly LibraryRecord[] {
+		return this.records.filter(
+			(record) =>
+				record.trashedAt === null &&
+				(record.kind === this.ownerKind ||
+					(record.kind === "category" && record.ownerKind === this.ownerKind)),
+		);
+	}
+
+	private render(): void {
+		this.contentEl.empty();
+		const sectionName = this.ownerKind === "palette" ? "Palette" : "Background";
+		this.contentEl.createEl("h2", { text: `Export ${sectionName} section` });
+		this.contentEl.createEl("p", {
+			text: "Choose individual objects and categories. Categories referenced by selected objects are included automatically.",
+		});
+		new Setting(this.contentEl)
+			.setName("Library section")
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOptions({ palette: "Palette", background: "Background" })
+					.setValue(this.ownerKind)
+					.onChange((value) => {
+						this.ownerKind = value as "palette" | "background";
+						this.selected.clear();
+						for (const record of this.visibleRecords()) {
+							this.selected.add(`${record.kind}:${record.id}`);
+						}
+						this.page = 0;
+						this.render();
+					}),
+			);
+		const visible = this.visibleRecords();
+		const pageCount = Math.max(1, Math.ceil(visible.length / CONFLICTS_PER_PAGE));
+		new Setting(this.contentEl)
+			.setName(`${this.selected.size} selected · ${visible.length} available`)
+			.addButton((button) =>
+				button.setButtonText("Select all").onClick(() => {
+					for (const record of visible) this.selected.add(`${record.kind}:${record.id}`);
+					this.render();
+				}),
+			)
+			.addButton((button) =>
+				button.setButtonText("Clear").onClick(() => {
+					this.selected.clear();
+					this.render();
+				}),
+			);
+		const start = this.page * CONFLICTS_PER_PAGE;
+		for (const record of visible.slice(start, start + CONFLICTS_PER_PAGE)) {
+			const key = `${record.kind}:${record.id}`;
+			new Setting(this.contentEl)
+				.setName(`${record.kind}: ${record.name}`)
+				.addToggle((toggle) =>
+					toggle.setValue(this.selected.has(key)).onChange((value) => {
+						if (value) this.selected.add(key);
+						else this.selected.delete(key);
+					}),
+				);
+		}
+		const navigation = new Setting(this.contentEl);
+		if (this.page > 0) {
+			navigation.addButton((button) =>
+				button.setButtonText("Previous").onClick(() => {
+					this.page -= 1;
+					this.render();
+				}),
+			);
+		}
+		if (this.page + 1 < pageCount) {
+			navigation.addButton((button) =>
+				button.setButtonText("Next").onClick(() => {
+					this.page += 1;
+					this.render();
+				}),
+			);
+		}
+		new Setting(this.contentEl)
+			.addButton((button) =>
+				button
+					.setButtonText("Export selected")
+					.setCta()
+					.setDisabled(this.selected.size === 0)
+					.onClick(() =>
+						this.finish({
+							ownerKind: this.ownerKind,
+							selectedKeys: [...this.selected],
+						}),
+					),
+			)
+			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.finish(null)));
+	}
+
+	private finish(value: ExportSelection | null): void {
 		if (this.settled) return;
 		this.settled = true;
 		this.resolveSelection(value);
@@ -563,6 +701,16 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 	): Promise<ImportSelection | null> {
 		return new Promise((resolve) => {
 			new ImportSelectionModal(this.app, records, categories, resolve).open();
+		});
+	}
+
+	reviewExportEntries(
+		records: readonly LibraryRecord[],
+		ownerKind: "palette" | "background",
+		preselectedKeys: readonly string[],
+	): Promise<ExportSelection | null> {
+		return new Promise((resolve) => {
+			new ExportSelectionModal(this.app, records, ownerKind, preselectedKeys, resolve).open();
 		});
 	}
 
