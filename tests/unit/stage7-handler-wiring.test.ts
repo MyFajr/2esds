@@ -1,13 +1,3 @@
-import { describe, expect, it } from "vitest";
-    at readFileSync (node:fs:487:20)
-    at file:///home/runner/work/2esds/2esds/scripts/prettier-annotations.mjs:16:43 {
-  errno: -2,
-  code: 'ENOENT',
-  syscall: 'open',
-  path: 'Code style issues found in 3 files. Run Prettier with --write to fix.'
-}
-
-Node.js v24.23.0
 import { ActionDispatcher } from "../../src/features/actions/dispatcher";
 import {
   createDemoCatalogSeed,
