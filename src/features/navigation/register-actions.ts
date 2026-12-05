@@ -1075,16 +1075,20 @@ export function registerNavigationActions(
 							preview.snapshot.records,
 							library
 								.list("category")
-								.filter((record): record is CategoryRecord =>
-									record.kind === "category" && record.trashedAt === null,
-							),
+								.filter(
+									(record): record is CategoryRecord =>
+										record.kind === "category" && record.trashedAt === null,
+								),
 						)
 					: {
-							selectedKeys: preview.snapshot.records.map((record) => `${record.kind}:${record.id}`),
+							selectedKeys: preview.snapshot.records.map(
+								(record) => `${record.kind}:${record.id}`,
+							),
 							categoryDestinations: {},
 						};
 			if (selection === null) return warn("Import cancelled", "IMPORT");
-			if (selection.selectedKeys.length === 0) return warn("No package records selected", "IMPORT");
+			if (selection.selectedKeys.length === 0)
+				return warn("No package records selected", "IMPORT");
 			const selectedKeySet = new Set(selection.selectedKeys);
 			const selectedConflicts = preview.conflicts.filter((conflict) =>
 				selectedKeySet.has(conflict.key),
