@@ -944,7 +944,10 @@ export function registerNavigationActions(
 	});
 	reg("action.backup.cancel", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");
-		return warn("No active backup creation is running; stored backups were left unchanged", "LONG");
+		return warn(
+			"No active backup creation is running; stored backups were left unchanged",
+			"LONG",
+		);
 	});
 
 	reg("action.settings.preference.set", (_id, ctx) => {
