@@ -215,7 +215,7 @@ describe("best-effort object import", () => {
 		source.setCategoryCover(category.value.id, cover.value.id, category.value.revision);
 		const snapshot = source.exportSnapshot();
 		const target = new MemoryLibraryRepository();
-		const result = importPreparedLibraryPackageBestEffort(target, snapshot);
+		const result = await importPreparedLibraryPackageBestEffort(target, snapshot);
 		expect(result.failed).toHaveLength(0);
 		expect(target.get("category", category.value.id)?.kind).toBe("category");
 		const importedCategory = target.get("category", category.value.id);
