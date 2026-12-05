@@ -890,22 +890,41 @@ export function registerNavigationActions(
 		return ok(`Backup created (${artifact.package.manifest.entries.length} entries)`, "EDIT");
 	});
 	reg("action.backup.restore.inspect", (_id, ctx) => {
-		if (ctx.stageCeiling < 7) return warn("Backup restore requires Stage 7", "RESTORE");
-		const artifact = session?.getLastBackup() ?? null;
-		const recovery = session?.getRecoveryPoint() ?? null;
-		if (!artifact && !recovery) return warn("No backup or recovery artifact stored", "RESTORE");
-		const parts: string[] = [];
-		if (artifact) {
-			parts.push(
-				`backup ${artifact.package.manifest.packageId} (${artifact.package.manifest.entries.length})`,
-			);
+		if (ctx.stageCeiling < 7 || !library || !session)
+			return warn("Backup restore requires Stage 7 and a persistence session", "RESTORE");
+		const backup = session.getLastBackup();
+		const artifact = backup ?? session.getRecoveryPoint();
+		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
+		const currentRecords = library.exportSnapshot().records;
+		const incomingRecords = artifact.package.records;
+		const currentByKey = new Map(
+			currentRecords.map((record) => [`${record.kind}:${record.id}`, record]),
+		);
+		const incomingKeys = new Set<string>();
+		let added = 0;
+		let updated = 0;
+		let unchanged = 0;
+		let removed = 0;
+		for (const record of incomingRecords) {
+			const key = `${record.kind}:${record.id}`;
+			incomingKeys.add(key);
+			const existing = currentByKey.get(key);
+			if (!existing) {
+				added += 1;
+			} else if (JSON.stringify(existing) === JSON.stringify(record)) {
+				unchanged += 1;
+			} else {
+				updated += 1;
+			}
 		}
-		if (recovery) {
-			parts.push(
-				`recovery ${recovery.package.manifest.packageId} (${recovery.package.manifest.entries.length})`,
-			);
+		for (const record of currentRecords) {
+			if (!incomingKeys.has(`${record.kind}:${record.id}`)) removed += 1;
 		}
-		return ok(`Stored artifacts: ${parts.join("; ")}`, "RESTORE");
+		const source = backup ? "backup" : "recovery";
+		return ok(
+			`Restore preview from ${source} ${artifact.package.manifest.packageId}: ${added} add, ${updated} update, ${removed} remove, ${unchanged} unchanged`,
+			"RESTORE",
+		);
 	});
 	reg("action.backup.restore.commit", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library || !session)

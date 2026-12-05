@@ -66,6 +66,19 @@ describe("Stage 7 backup actions", () => {
 		expect(library.list("palette")[0]?.name).toBe("Keep");
 	});
 
+
+	it("previews restore changes without mutating the library", async () => {
+		const { dispatcher, library } = setup(new BackupPluginDataHost());
+		library.createPalette({ name: "Original" });
+		await dispatcher.dispatch("action.backup.create", ctx);
+		library.createPalette({ name: "Extra" });
+		const preview = await dispatcher.dispatch("action.backup.restore.inspect", ctx);
+		expect(preview.tone).toBe("success");
+		expect(preview.message).toContain("1 remove");
+		expect(preview.message).toContain("1 unchanged");
+		expect(library.list("palette")).toHaveLength(2);
+	});
+
 	it("persists the pre-restore generation before replacing it", async () => {
 		const host = new BackupPluginDataHost();
 		const { dispatcher, library, session } = setup(host);
