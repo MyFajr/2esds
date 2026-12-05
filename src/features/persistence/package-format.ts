@@ -45,7 +45,7 @@ function isInteger(value: unknown): value is number {
 	return typeof value === "number" && Number.isInteger(value) && Number.isFinite(value);
 }
 
-function isRecord(value: unknown): value is LibraryRecord {
+export function isLibraryRecord(value: unknown): value is LibraryRecord {
 	if (!isObject(value)) return false;
 	const schemaVersion = value.schemaVersion;
 	const isLegacy = isInteger(schemaVersion) && schemaVersion < CURRENT_SCHEMA_VERSION;
@@ -113,7 +113,7 @@ function isRecord(value: unknown): value is LibraryRecord {
 	return false;
 }
 
-function isRecentEvent(value: unknown): value is RecentEvent {
+export function isRecentEvent(value: unknown): value is RecentEvent {
 	return (
 		isObject(value) &&
 		typeof value.id === "string" &&
@@ -186,7 +186,7 @@ export function parseLibraryPackage(
 	if (manifest.schemaVersion > CURRENT_SCHEMA_VERSION) {
 		return { ok: false, code: "SCHEMA_TOO_NEW", message: "Package schema too new" };
 	}
-	if (!raw.records.every(isRecord)) {
+	if (!raw.records.every(isLibraryRecord)) {
 		return { ok: false, code: "RECORD_SHAPE", message: "Package contains an invalid record" };
 	}
 	if (!raw.recents.every(isRecentEvent)) {

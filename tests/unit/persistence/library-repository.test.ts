@@ -70,6 +70,37 @@ describe("MemoryLibraryRepository", () => {
 		expect(other.list("palette").every((item) => item.name === "P1")).toBe(true);
 	});
 
+	it("keeps the previous generation when replacement validation fails", () => {
+		const repo = new MemoryLibraryRepository();
+		const original = repo.createPalette({ name: "Original" });
+		const malformed = {
+			schemaVersion: 1,
+			records: [{ id: "broken", kind: "palette" }],
+			recents: [],
+		};
+		const result = repo.importSnapshot(malformed as never, "replace");
+		expect(result).toMatchObject({ ok: false, code: "RECORD_SHAPE" });
+		expect(repo.get("palette", original.value!.id)?.name).toBe("Original");
+	});
+
+	it("rejects imported records that reference a category of the other library", () => {
+		const repo = new MemoryLibraryRepository();
+		const category = repo.createCategory({ name: "Backgrounds", ownerKind: "background" });
+		const palette = repo.createPalette({ name: "Wrong owner", categoryId: category.value!.id });
+		const target = new MemoryLibraryRepository();
+		const result = target.importSnapshot(
+			{
+				schemaVersion: 1,
+				records: [category.value!, palette.value!],
+				recents: [],
+			},
+			"replace",
+		);
+		expect(result).toMatchObject({ ok: false, code: "CATEGORY_REFERENCE" });
+		expect(target.list("palette")).toHaveLength(0);
+		expect(target.list("category")).toHaveLength(0);
+	});
+
 	it("duplicates with a new stable id", () => {
 		const repo = new MemoryLibraryRepository();
 		const created = repo.createPalette({ name: "P1", roleColors: { text: "#ffffff" } });

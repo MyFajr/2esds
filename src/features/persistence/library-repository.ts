@@ -1,3 +1,4 @@
+import { isLibraryRecord, isRecentEvent } from "./package-format";
 import {
 	CURRENT_SCHEMA_VERSION,
 	type BackgroundRecord,
@@ -686,44 +687,99 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		snapshot: LibrarySnapshot,
 		mode: "merge" | "replace",
 	): OperationOutcome<{ imported: number; skipped: number }> {
-		if (snapshot.schemaVersion > CURRENT_SCHEMA_VERSION) {
+		if (
+			!Number.isInteger(snapshot.schemaVersion) ||
+			snapshot.schemaVersion < 0 ||
+			snapshot.schemaVersion > CURRENT_SCHEMA_VERSION
+		) {
 			return {
 				ok: false,
 				code: "SCHEMA_TOO_NEW",
-				message: "Snapshot schema newer than runtime",
+				message: "Snapshot schema is unsupported",
 			};
 		}
-		if (mode === "replace") {
-			this.records.clear();
-			this.recents = [];
+		if (!Array.isArray(snapshot.records) || !snapshot.records.every(isLibraryRecord)) {
+			return {
+				ok: false,
+				code: "RECORD_SHAPE",
+				message: "Snapshot contains an invalid record",
+			};
 		}
+		if (!Array.isArray(snapshot.recents) || !snapshot.recents.every(isRecentEvent)) {
+			return {
+				ok: false,
+				code: "RECENTS_SHAPE",
+				message: "Snapshot contains an invalid recent event",
+			};
+		}
+
+		const stagedRecords =
+			mode === "replace" ? new Map<string, LibraryRecord>() : new Map(this.records);
+		const incomingKeys = new Set<string>();
+		const importedRecords: LibraryRecord[] = [];
 		let imported = 0;
 		let skipped = 0;
+
 		for (const record of snapshot.records) {
-			if (
-				record.kind !== "palette" &&
-				record.kind !== "background" &&
-				record.kind !== "category"
-			) {
-				skipped += 1;
-				continue;
-			}
 			const key = this.key(record.kind, record.id);
-			if (mode === "merge" && this.records.has(key)) {
+			if (incomingKeys.has(key)) {
+				return {
+					ok: false,
+					code: "DUPLICATE_RECORD",
+					message: `Snapshot contains duplicate record ${key}`,
+				};
+			}
+			incomingKeys.add(key);
+			if (mode === "merge" && stagedRecords.has(key)) {
 				skipped += 1;
 				continue;
 			}
-			this.records.set(key, record);
+			stagedRecords.set(key, record);
+			importedRecords.push(record);
 			imported += 1;
 		}
-		if (mode === "replace") {
-			this.recents = [...snapshot.recents];
+
+		for (const record of importedRecords) {
+			if (record.kind === "palette" || record.kind === "background") {
+				if (record.categoryId !== null) {
+					const category = stagedRecords.get(this.key("category", record.categoryId));
+					if (
+						!category ||
+						category.kind !== "category" ||
+						category.ownerKind !== record.kind
+					) {
+						return {
+							ok: false,
+							code: "CATEGORY_REFERENCE",
+							message: `Invalid category reference for ${record.id}`,
+						};
+					}
+				}
+			}
+			if (record.kind === "category" && record.coverItemId !== null) {
+				const cover = stagedRecords.get(this.key(record.ownerKind, record.coverItemId));
+				if (
+					!cover ||
+					(cover.kind !== "palette" && cover.kind !== "background") ||
+					cover.trashedAt !== null ||
+					cover.categoryId !== record.id
+				) {
+					return {
+						ok: false,
+						code: "COVER_REFERENCE",
+						message: `Invalid cover reference for category ${record.id}`,
+					};
+				}
+			}
 		}
+
+		const stagedRecents = mode === "replace" ? [...snapshot.recents] : [...this.recents];
+		this.records = stagedRecords;
+		this.recents = stagedRecents;
 		return {
 			ok: true,
 			code: "IMPORTED",
 			message: "Import complete",
 			value: { imported, skipped },
 		};
-	}
-}
+	}}

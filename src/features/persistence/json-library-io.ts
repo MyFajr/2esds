@@ -1,4 +1,5 @@
-import { CURRENT_SCHEMA_VERSION, type LibraryRecord, type RecentEvent } from "./types";
+import { isLibraryRecord, isRecentEvent } from "./package-format";
+import { CURRENT_SCHEMA_VERSION } from "./types";
 import type { LibrarySnapshot } from "./library-repository";
 
 export interface DurableWriteResult {
@@ -26,8 +27,12 @@ export function parseSnapshot(
 		return { ok: false, code: "SHAPE", message: "Root must be object" };
 	}
 	const root = data as Record<string, unknown>;
-	if (typeof root.schemaVersion !== "number") {
-		return { ok: false, code: "SCHEMA_VERSION", message: "Missing schemaVersion" };
+	if (
+		typeof root.schemaVersion !== "number" ||
+		!Number.isInteger(root.schemaVersion) ||
+		root.schemaVersion < 0
+	) {
+		return { ok: false, code: "SCHEMA_VERSION", message: "Missing or invalid schemaVersion" };
 	}
 	if (root.schemaVersion > CURRENT_SCHEMA_VERSION) {
 		return { ok: false, code: "SCHEMA_TOO_NEW", message: "Snapshot newer than runtime" };
@@ -35,12 +40,18 @@ export function parseSnapshot(
 	if (!Array.isArray(root.records) || !Array.isArray(root.recents)) {
 		return { ok: false, code: "SHAPE", message: "records/recents must be arrays" };
 	}
+	if (!root.records.every(isLibraryRecord)) {
+		return { ok: false, code: "RECORD_SHAPE", message: "Snapshot contains an invalid record" };
+	}
+	if (!root.recents.every(isRecentEvent)) {
+		return { ok: false, code: "RECENTS_SHAPE", message: "Snapshot contains an invalid recent event" };
+	}
 	return {
 		ok: true,
 		value: {
 			schemaVersion: root.schemaVersion,
-			records: root.records as LibraryRecord[],
-			recents: root.recents as RecentEvent[],
+			records: root.records,
+			recents: root.recents,
 		},
 	};
 }
