@@ -1,5 +1,9 @@
 import { Modal, Setting, type App } from "obsidian";
-import type { ImportConflictAction } from "../../../features/persistence/library-repository";
+import type {
+	ImportConflictAction,
+	ImportConflictResolutions,
+} from "../../../features/persistence/library-repository";
+import type { ImportConflict } from "../../../features/persistence/package-import";
 import type { PackageFileIO } from "../../../features/persistence/package-file-io";
 
 const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
@@ -16,7 +20,7 @@ class ImportModeModal extends Modal {
 		super(app);
 	}
 
-	onOpen(): void {
+	override onOpen(): void {
 		this.contentEl.empty();
 		this.contentEl.createEl("h2", { text: "Import ESDS library" });
 		this.contentEl.createEl("p", {
@@ -39,7 +43,7 @@ class ImportModeModal extends Modal {
 		);
 	}
 
-	onClose(): void {
+	override onClose(): void {
 		this.contentEl.empty();
 		this.finish(null);
 	}
@@ -65,11 +69,11 @@ class ImportConflictModal extends Modal {
 		super(app);
 	}
 
-	onOpen(): void {
+	override onOpen(): void {
 		this.render();
 	}
 
-	onClose(): void {
+	override onClose(): void {
 		this.contentEl.empty();
 		this.finish(null);
 	}
