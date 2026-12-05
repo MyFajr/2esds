@@ -7,6 +7,11 @@ export interface ImportSelection {
 	readonly categoryDestinations: Readonly<Record<string, string | null>>;
 }
 
+export interface ExportSelection {
+	readonly ownerKind: "palette" | "background";
+	readonly selectedKeys: readonly string[];
+}
+
 export interface PackageFileIO {
 	pickZipFile(): Promise<Uint8Array | null>;
 	saveZipFile(bytes: Uint8Array, filename: string): Promise<void>;
@@ -15,6 +20,11 @@ export interface PackageFileIO {
 		records: readonly LibraryRecord[],
 		categories: readonly CategoryRecord[],
 	): Promise<ImportSelection | null>;
+	reviewExportEntries?(
+		records: readonly LibraryRecord[],
+		ownerKind: "palette" | "background",
+		preselectedKeys: readonly string[],
+	): Promise<ExportSelection | null>;
 	reviewConflicts(
 		conflicts: readonly ImportConflict[],
 	): Promise<ImportConflictResolutions | null>;
