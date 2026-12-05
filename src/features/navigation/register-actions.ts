@@ -149,8 +149,32 @@ export function registerNavigationActions(
 		editors.open(kind, result.value.id);
 		return ok(`Created from copy: ${result.value.name}`, "EDIT");
 	});
-	reg("action.object.edit", () => {
-		const kind = navigation.getState().libraryKind ?? "palette";
+	reg("action.object.edit", (_id, ctx) => {
+		const state = navigation.getState();
+		const kind = state.libraryKind ?? "palette";
+		const id = state.focusedItemId;
+		if (
+			ctx.stageCeiling >= 7 &&
+			library &&
+			id &&
+			(kind === "palette" || kind === "background")
+		) {
+			const current = library.get(kind, id);
+			if (!current || current.trashedAt !== null) return warn("Record not found", "EDIT");
+			if (current.kind !== "palette" && current.kind !== "background") {
+				return warn("Unsupported record kind", "EDIT");
+			}
+			editors.open(kind, id, current.name, current.notes, {
+				baseRevision: current.revision,
+				knownStoreRevision: current.revision,
+			});
+			navigation.navigate(kind === "palette" ? "palette-editor" : "background-editor", {
+				libraryKind: kind,
+				retainReturn: true,
+				editorDraftId: id,
+			});
+			return ok("Edit loaded from library", "EDIT");
+		}
 		editors.open(kind, `${kind}-draft`);
 		navigation.navigate(kind === "palette" ? "palette-editor" : "background-editor", {
 			libraryKind: kind,
@@ -361,7 +385,27 @@ export function registerNavigationActions(
 		});
 		return ok("Saved to library", "EDIT");
 	});
-	reg("action.editor.save-copy", () => warn("Save copy requires Stage 7 persistence", "EDIT"));
+	reg("action.editor.save-copy", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Save copy requires Stage 7", "EDIT");
+		const draft = editors.getDraft();
+		if (!draft) return warn("No active draft", "EDIT");
+		if ((draft.errors?.length ?? 0) > 0) return warn("Draft has validation errors", "EDIT");
+		const kind = draft.kind;
+		const created =
+			kind === "palette"
+				? library.createPalette({
+						name: `${draft.name || "Untitled"} copy`,
+						notes: draft.notes,
+					})
+				: library.createBackground({
+						name: `${draft.name || "Untitled"} copy`,
+						notes: draft.notes,
+					});
+		if (!created.ok || !created.value) return warn(created.message, "EDIT");
+		void session?.afterMutation();
+		navigation.setFocusedItem(created.value.id);
+		return ok(`Saved copy as ${created.value.name}`, "EDIT");
+	});
 	reg("action.editor.reset", () => {
 		const draft = editors.getDraft();
 		if (!draft) return warn("No draft", "EDIT");
@@ -822,6 +866,7 @@ export function registerNavigationActions(
 	});
 	reg("action.library.export", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+		const journalEntry = journal?.start("library.export");
 		const pkg = buildLibraryPackage(library.exportSnapshot().records, library.listRecents());
 		activityLog?.append({
 			actionId: "action.library.export",
@@ -829,6 +874,7 @@ export function registerNavigationActions(
 			message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
 			ok: true,
 		});
+		if (journalEntry) journal?.complete(journalEntry.id, "committed", pkg.manifest.packageId);
 		return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
 	});
 	reg("action.activity-log.filter", (_id, ctx) => {
