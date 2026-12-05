@@ -74,3 +74,43 @@ it("stores durable recovery point before restore", async () => {
 	expect(library.list("palette")).toHaveLength(1);
 	expect(library.list("palette")[0]?.name).toBe("Original");
 });
+
+it("can restore from recoveryPoint after lastBackup cleared", async () => {
+	const dispatcher = new ActionDispatcher();
+	const library = new MemoryLibraryRepository();
+	library.createPalette({ name: "A" });
+	const catalogs = new MemoryCatalogRepository([]);
+	const session = new LibrarySession(library, catalogs, null);
+	registerNavigationActions(
+		dispatcher,
+		new NavigationController(),
+		catalogs,
+		new SelectionModel(),
+		new EditorSession(),
+		library,
+		session,
+		new ActivityLog(),
+		new OperationJournal(),
+	);
+	const ctx = {
+		hasPaletteSelection: false,
+		hasBackgroundSelection: false,
+		canApplyPreview: false,
+		stageCeiling: 7 as const,
+	};
+	await dispatcher.dispatch("action.backup.create", ctx);
+	library.createPalette({ name: "B" });
+	await dispatcher.dispatch("action.backup.restore.commit", ctx);
+	// After restore, recovery holds pre-restore state (with B). Clear lastBackup and restore recovery.
+	session.setLastBackup(null);
+	library.createPalette({ name: "C" });
+	const rolled = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+	expect(rolled.tone).toBe("success");
+	const names = library
+		.list("palette")
+		.map((item) => item.name)
+		.sort();
+	expect(names).toContain("A");
+	expect(names).toContain("B");
+	expect(names).not.toContain("C");
+});

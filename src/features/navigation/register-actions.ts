@@ -260,7 +260,24 @@ export function registerNavigationActions(
 		});
 		return result.ok ? ok("Moved to category", "EDIT") : warn(result.message, "EDIT");
 	});
-	reg("action.object.update-metadata", () => ok("Metadata update (session)", "EDIT"));
+	reg("action.object.update-metadata", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Metadata update requires Stage 7", "EDIT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object", "EDIT");
+		}
+		const current = library.get(kind, id);
+		if (!current || (current.kind !== "palette" && current.kind !== "background")) {
+			return warn("Record not found", "EDIT");
+		}
+		const notes = current.notes ? `${current.notes}\nupdated` : "updated";
+		const result = library.update(kind, id, current.revision, { notes });
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Metadata updated", "EDIT") : warn(result.message, "EDIT");
+	});
 	reg("action.object.favorite.add", () => {
 		const state = navigation.getState();
 		const kind = state.libraryKind;
@@ -689,7 +706,21 @@ export function registerNavigationActions(
 			? ok(`Renamed to ${result.value?.name}`, "EDIT")
 			: warn(result.message, "EDIT");
 	});
-	reg("action.category.update-metadata", () => ok("Category metadata (session)", "EDIT"));
+	reg("action.category.update-metadata", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Category metadata requires Stage 7", "EDIT");
+		const categoryId = navigation.getState().categoryId;
+		if (!categoryId) return warn("Select a category", "EDIT");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "EDIT");
+		const result = library.renameCategory(
+			categoryId,
+			current.name.endsWith(" *") ? current.name.replace(/ \*$/, "") : `${current.name} *`,
+			current.revision,
+		);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Category metadata updated", "EDIT") : warn(result.message, "EDIT");
+	});
 	reg("action.category.reorder", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Reorder requires Stage 7", "TOGGLE");
 		const state = navigation.getState();
@@ -701,7 +732,20 @@ export function registerNavigationActions(
 		if (result.ok) void session?.afterMutation();
 		return result.ok ? ok("Category reordered", "TOGGLE") : warn(result.message, "TOGGLE");
 	});
-	reg("action.category.sort", () => ok("Category sort (session)", "VIEW"));
+	reg("action.category.sort", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Category sort requires Stage 7", "VIEW");
+		const state = navigation.getState();
+		const ownerKind = state.libraryKind === "background" ? "background" : "palette";
+		const ordered = library.listCategoriesOrdered(ownerKind);
+		let changed = 0;
+		ordered.forEach((category, index) => {
+			if (category.order === index) return;
+			const outcome = library.reorderCategory(category.id, index, category.revision);
+			if (outcome.ok) changed += 1;
+		});
+		if (changed > 0) void session?.afterMutation();
+		return ok(`Category sort normalized (${changed} moved)`, "VIEW");
+	});
 	reg("action.category.move-items", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Move items requires Stage 7", "BULK");
 		const state = navigation.getState();
