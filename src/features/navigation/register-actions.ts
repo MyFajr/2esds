@@ -14,6 +14,7 @@ import {
 	importPreparedLibraryPackageBestEffort,
 	previewLibraryPackage,
 } from "../persistence/package-import";
+import type { ImportObjectFailure } from "../persistence/package-import";
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
@@ -1079,13 +1080,7 @@ export function registerNavigationActions(
 			let resultMessage = "";
 			let importedCount = 0;
 			let skippedCount = 0;
-			let failures: {
-				kind: string;
-				id: string;
-				name: string;
-				code: string;
-				message: string;
-			}[] = [];
+			let failures: ImportObjectFailure[] = [];
 			if (mode === "merge") {
 				const result = importPreparedLibraryPackageBestEffort(
 					library,
@@ -1148,6 +1143,20 @@ export function registerNavigationActions(
 			if (journalPersistence && !journalPersistence.ok) {
 				return warn(
 					`Library saved, but journal finalization failed: ${journalPersistence.message}`,
+					"IMPORT",
+				);
+			}
+			try {
+				await fileIO.showImportReport({
+					imported: importedCount,
+					skipped: skippedCount,
+					failed: failures,
+					diagnostics: decoded.diagnostics,
+					nestedArchives: decoded.nestedArchives.map((entry) => entry.path),
+				});
+			} catch (error) {
+				return warn(
+					`Import committed, but the report could not be displayed: ${error instanceof Error ? error.message : "unknown error"}`,
 					"IMPORT",
 				);
 			}
