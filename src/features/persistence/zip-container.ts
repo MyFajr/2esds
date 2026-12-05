@@ -160,7 +160,11 @@ export async function encodeLibraryZip(
 		offset += localPart.length;
 	}
 	const centralBytes = concat(central);
-	const bytes = concat([...local, centralBytes, makeEnd(files.length, centralBytes.length, offset)]);
+	const bytes = concat([
+		...local,
+		centralBytes,
+		makeEnd(files.length, centralBytes.length, offset),
+	]);
 	if (bytes.length > MAX_ARCHIVE_BYTES) {
 		return fail("ARCHIVE_TOO_LARGE", "ZIP archive exceeds 50 MiB");
 	}
@@ -277,7 +281,10 @@ export async function decodeLibraryZip(
 			return fail("ZIP_DIRECTORY", "ZIP central directory size mismatch");
 		}
 		const expected = new Set([MANIFEST_PATH, PACKAGE_PATH]);
-		if (entries.size !== expected.size || [...entries.keys()].some((name) => !expected.has(name))) {
+		if (
+			entries.size !== expected.size ||
+			[...entries.keys()].some((name) => !expected.has(name))
+		) {
 			return fail("ZIP_CONTENTS", "ZIP must contain exactly manifest.json and library.json");
 		}
 		const readEntry = (entry: CentralEntry): Uint8Array => {
