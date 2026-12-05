@@ -1,5 +1,5 @@
 import type { ImportConflictResolutions } from "./library-repository";
-import type { ImportConflict } from "./package-import";
+import type { ImportConflict, ImportObjectFailure } from "./package-import";
 
 export interface PackageFileIO {
 	pickZipFile(): Promise<Uint8Array | null>;
@@ -8,4 +8,17 @@ export interface PackageFileIO {
 	reviewConflicts(
 		conflicts: readonly ImportConflict[],
 	): Promise<ImportConflictResolutions | null>;
+	showImportReport(report: ImportReport): Promise<void>;
+}
+
+export interface ImportReport {
+	readonly imported: number;
+	readonly skipped: number;
+	readonly failed: readonly ImportObjectFailure[];
+	readonly diagnostics: readonly {
+		path: string;
+		code: string;
+		message: string;
+	}[];
+	readonly nestedArchives: readonly string[];
 }
