@@ -296,6 +296,9 @@ export async function decodeLibraryZip(
 				flags !== entry.flags ||
 				method !== entry.method ||
 				name !== entry.name ||
+				read32(view, offset + 14) !== entry.checksum ||
+				read32(view, offset + 18) !== entry.compressedSize ||
+				read32(view, offset + 22) !== entry.uncompressedSize ||
 				finish > centralOffset
 			) {
 				throw new Error("Local ZIP header does not match central directory");
