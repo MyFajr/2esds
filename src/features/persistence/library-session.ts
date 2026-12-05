@@ -1,5 +1,6 @@
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import { catalogItemsFromLibrary } from "../catalogs/library-catalog-bridge";
+import type { BackupArtifact } from "./backup-restore";
 import type { LibraryRepository } from "./library-repository";
 import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adapter";
 
@@ -8,11 +9,21 @@ import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adap
  * after Stage 7 mutations.
  */
 export class LibrarySession {
+	private lastBackup: BackupArtifact | null = null;
+
 	constructor(
 		private readonly library: LibraryRepository,
 		private readonly catalogs: MemoryCatalogRepository,
 		private readonly host: PluginDataHost | null = null,
 	) {}
+
+	setLastBackup(artifact: BackupArtifact | null): void {
+		this.lastBackup = artifact;
+	}
+
+	getLastBackup(): BackupArtifact | null {
+		return this.lastBackup;
+	}
 
 	/** Rebuild catalog from durable library; fall back to leaving demo seed if empty. */
 	syncCatalogFromLibrary(): void {
@@ -25,7 +36,7 @@ export class LibrarySession {
 		if (!this.host) {
 			return { ok: true, code: "NO_HOST", message: "No plugin data host; skipped" };
 		}
-		return saveLibraryToPluginData(this.host, this.library);
+		return saveLibraryToPluginData(this.host, this.library, this.lastBackup);
 	}
 
 	async afterMutation(): Promise<void> {

@@ -37,3 +37,21 @@ describe("plugin data adapter", () => {
 		expect(load.code).toBe("EMPTY");
 	});
 });
+
+describe("plugin data envelope lastBackup", () => {
+	it("round-trips lastBackup with library", async () => {
+		const host = new FakeHost();
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "P" });
+		repo.createCategory({ name: "C", ownerKind: "palette" });
+		const { createBackup } = await import("../../../src/features/persistence/backup-restore");
+		const backup = createBackup(repo);
+		const save = await saveLibraryToPluginData(host, repo, backup);
+		expect(save.ok).toBe(true);
+		const other = new MemoryLibraryRepository();
+		const load = await loadLibraryFromPluginData(host, other);
+		expect(load.ok).toBe(true);
+		expect(load.lastBackup?.kind).toBe("esds-backup");
+		expect(load.lastBackup?.package.records.some((r) => r.kind === "category")).toBe(true);
+	});
+});

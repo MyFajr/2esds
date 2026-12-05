@@ -35,3 +35,14 @@ describe("library package format", () => {
 		expect(zipContainerStatus().implemented).toBe(false);
 	});
 });
+
+describe("package includes categories", () => {
+	it("manifest entries cover category records", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createCategory({ name: "Cat", ownerKind: "palette" });
+		repo.createPalette({ name: "P" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		expect(pkg.manifest.entries.some((e) => e.type === "category")).toBe(true);
+		expect(pkg.records.some((r) => r.kind === "category")).toBe(true);
+	});
+});

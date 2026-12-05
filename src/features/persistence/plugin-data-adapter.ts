@@ -1,6 +1,7 @@
 import type { LibraryRepository, LibrarySnapshot } from "./library-repository";
 import { parseSnapshot, serializeSnapshot } from "./json-library-io";
 import { migrateSnapshot } from "./migrations";
+import type { BackupArtifact } from "./backup-restore";
 
 /** Minimal host surface — Obsidian Plugin exposes compatible methods. */
 export interface PluginDataHost {
@@ -8,11 +9,47 @@ export interface PluginDataHost {
 	saveData(data: unknown): Promise<void>;
 }
 
+export interface PluginDataEnvelope {
+	readonly schemaVersion: number;
+	readonly library: LibrarySnapshot;
+	readonly lastBackup: BackupArtifact | null;
+}
+
 export interface LoadLibraryResult {
 	readonly ok: boolean;
 	readonly code: string;
 	readonly message: string;
 	readonly appliedMigrations: readonly string[];
+	readonly lastBackup: BackupArtifact | null;
+}
+
+function isBackupArtifact(value: unknown): value is BackupArtifact {
+	if (!value || typeof value !== "object") return false;
+	const root = value as Record<string, unknown>;
+	return root.kind === "esds-backup" && root.package !== undefined;
+}
+
+function extractEnvelope(raw: unknown): {
+	libraryRaw: unknown;
+	lastBackup: BackupArtifact | null;
+} {
+	if (!raw || typeof raw === "string") {
+		return { libraryRaw: raw, lastBackup: null };
+	}
+	if (typeof raw === "object") {
+		const root = raw as Record<string, unknown>;
+		if (root.library && typeof root.library === "object") {
+			return {
+				libraryRaw: root.library,
+				lastBackup: isBackupArtifact(root.lastBackup) ? root.lastBackup : null,
+			};
+		}
+		// Legacy: snapshot stored at root
+		if ("schemaVersion" in root && "records" in root) {
+			return { libraryRaw: root, lastBackup: null };
+		}
+	}
+	return { libraryRaw: raw, lastBackup: null };
 }
 
 /**
@@ -30,12 +67,22 @@ export async function loadLibraryFromPluginData(
 			code: "EMPTY",
 			message: "No stored library; starting empty",
 			appliedMigrations: [],
+			lastBackup: null,
 		};
 	}
-	const text = typeof raw === "string" ? raw : JSON.stringify(raw);
-	const parsed = parseSnapshot(text.includes("schemaVersion") ? text : JSON.stringify(raw));
+	const { libraryRaw, lastBackup } = extractEnvelope(raw);
+	const text = typeof libraryRaw === "string" ? libraryRaw : JSON.stringify(libraryRaw);
+	const parsed = parseSnapshot(
+		text.includes("schemaVersion") ? text : JSON.stringify(libraryRaw),
+	);
 	if (!parsed.ok) {
-		return { ok: false, code: parsed.code, message: parsed.message, appliedMigrations: [] };
+		return {
+			ok: false,
+			code: parsed.code,
+			message: parsed.message,
+			appliedMigrations: [],
+			lastBackup,
+		};
 	}
 	const migrated = migrateSnapshot(parsed.value);
 	if (!migrated.ok) {
@@ -44,6 +91,7 @@ export async function loadLibraryFromPluginData(
 			code: migrated.code,
 			message: migrated.message,
 			appliedMigrations: [],
+			lastBackup,
 		};
 	}
 	const imported = library.importSnapshot(migrated.value, "replace");
@@ -53,6 +101,7 @@ export async function loadLibraryFromPluginData(
 			code: imported.code,
 			message: imported.message,
 			appliedMigrations: migrated.applied,
+			lastBackup,
 		};
 	}
 	return {
@@ -60,20 +109,26 @@ export async function loadLibraryFromPluginData(
 		code: "LOADED",
 		message: "Library loaded",
 		appliedMigrations: migrated.applied,
+		lastBackup,
 	};
 }
 
 export async function saveLibraryToPluginData(
 	host: PluginDataHost,
 	library: LibraryRepository,
+	lastBackup: BackupArtifact | null = null,
 ): Promise<{ ok: boolean; code: string; message: string }> {
 	const snapshot: LibrarySnapshot = library.exportSnapshot();
 	const text = serializeSnapshot(snapshot);
-	// Prefer structured object so Obsidian stores JSON object not double-encoded string.
 	const parsed = parseSnapshot(text);
 	if (!parsed.ok) {
 		return { ok: false, code: parsed.code, message: parsed.message };
 	}
-	await host.saveData(parsed.value);
+	const envelope: PluginDataEnvelope = {
+		schemaVersion: 1,
+		library: parsed.value,
+		lastBackup,
+	};
+	await host.saveData(envelope);
 	return { ok: true, code: "SAVED", message: "Library saved to plugin data" };
 }
