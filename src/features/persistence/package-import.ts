@@ -70,8 +70,8 @@ function comparableRecord(record: LibraryRecord): Record<string, unknown> {
 function stableValue(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(stableValue).join(",")}]`;
 	if (value && typeof value === "object") {
-		const entries = Object.entries(value as Record<string, unknown>).sort(
-			([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+			a < b ? -1 : a > b ? 1 : 0,
 		);
 		return `{${entries
 			.map(([key, item]) => `${JSON.stringify(key)}:${stableValue(item)}`)
@@ -123,9 +123,7 @@ export function previewLibraryPackage(
 				incomingName: record.name,
 				existingName: sameId.name,
 				classification:
-					changedFields.length === 0
-						? "same-id-same-content"
-						: "same-id-changed-content",
+					changedFields.length === 0 ? "same-id-same-content" : "same-id-changed-content",
 				changedFields,
 				fieldDiffs,
 			});
@@ -135,7 +133,8 @@ export function previewLibraryPackage(
 			.list(record.kind, { includeTrashed: true })
 			.find(
 				(candidate) =>
-					stableValue(comparableRecord(candidate)) === stableValue(comparableRecord(record)),
+					stableValue(comparableRecord(candidate)) ===
+					stableValue(comparableRecord(record)),
 			);
 		if (sameContent) {
 			conflicts.push({
@@ -155,11 +154,10 @@ export function previewLibraryPackage(
 			.list(record.kind, { includeTrashed: true })
 			.find(
 				(candidate) =>
-					candidate.name.trim().toLowerCase() ===
-						record.name.trim().toLowerCase() &&
-						(record.kind !== "category" ||
-							(candidate.kind === "category" &&
-								candidate.ownerKind === record.ownerKind)),
+					candidate.name.trim().toLowerCase() === record.name.trim().toLowerCase() &&
+					(record.kind !== "category" ||
+						(candidate.kind === "category" &&
+							candidate.ownerKind === record.ownerKind)),
 			);
 		if (sameName) {
 			const fieldDiffs = recordFieldDiffs(record, sameName);
@@ -319,7 +317,10 @@ export async function importPreparedLibraryPackageBestEffort(
 		const itemKey = importRecordKey(item);
 		const existingItem = library.get(item.kind, item.id);
 		const itemAction = resolutions[itemKey] ?? "skip";
-		const hasExplicitItemResolution = Object.prototype.hasOwnProperty.call(resolutions, itemKey);
+		const hasExplicitItemResolution = Object.prototype.hasOwnProperty.call(
+			resolutions,
+			itemKey,
+		);
 		if (itemAction === "skip" && (existingItem !== null || hasExplicitItemResolution)) {
 			skipped += 1;
 			if (!(await notify(options.onFailure, progress(itemKey)))) {
@@ -432,7 +433,8 @@ export async function importPreparedLibraryPackageBestEffort(
 				const replaceRequested =
 					!keepMappedCategory && (categoryAction === "replace" || mappedCategory);
 				const includeCategory =
-					!keepMappedCategory && (!targetCategory || duplicateRequested || replaceRequested);
+					!keepMappedCategory &&
+					(!targetCategory || duplicateRequested || replaceRequested);
 				if (includeCategory) {
 					const coverItemId =
 						sourceCategory.coverItemId === item.id
