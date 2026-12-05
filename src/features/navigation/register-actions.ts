@@ -1082,17 +1082,45 @@ export function registerNavigationActions(
 				mode,
 				resolutions,
 			);
-			if (intent) {
-				journal?.complete(intent.id, result.ok ? "committed" : "failed", result.code);
+			if (!result.ok) {
+				if (intent) journal?.complete(intent.id, "failed", result.code);
+				await session?.persist();
+				activityLog?.append({
+					actionId: "action.import.palette",
+					code: result.code,
+					message: result.message,
+					ok: false,
+				});
+				return warn(`Import failed [${result.code}]: ${result.message}`, "IMPORT");
 			}
+			const persistence = await session?.afterMutation();
+			if (persistence && !persistence.ok) {
+				if (intent) journal?.complete(intent.id, "failed", persistence.message);
+				activityLog?.append({
+					actionId: "action.import.palette",
+					code: "SAVE_FAILED",
+					message: persistence.message,
+					ok: false,
+				});
+				return warn(
+					`Import is in memory but was not saved: ${persistence.message}`,
+					"IMPORT",
+				);
+			}
+			if (intent) journal?.complete(intent.id, "committed", result.code);
+			const journalPersistence = await session?.persist();
 			activityLog?.append({
 				actionId: "action.import.palette",
 				code: result.code,
 				message: result.message,
-				ok: result.ok,
+				ok: true,
 			});
-			if (!result.ok) return warn(`Import failed [${result.code}]: ${result.message}`, "IMPORT");
-			void session?.afterMutation();
+			if (journalPersistence && !journalPersistence.ok) {
+				return warn(
+					`Library saved, but journal finalization failed: ${journalPersistence.message}`,
+					"IMPORT",
+				);
+			}
 			return ok(
 				`Import complete: ${result.imported ?? 0} imported, ${result.skipped ?? 0} kept existing`,
 				"IMPORT",
