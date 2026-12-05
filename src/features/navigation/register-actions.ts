@@ -160,7 +160,27 @@ export function registerNavigationActions(
 			: warn(result.message, "EDIT");
 	});
 	reg("action.object.copy-id", () => ok("ID copy acknowledged", "READ"));
-	reg("action.object.move-category", () => ok("Move category (session)", "EDIT"));
+	reg("action.object.move-category", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Move category requires Stage 7", "EDIT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		const categoryId = state.categoryId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object to move", "EDIT");
+		}
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "EDIT");
+		const result = library.moveToCategory(kind, id, categoryId, current.revision);
+		if (result.ok) void session?.afterMutation();
+		activityLog?.append({
+			actionId: "action.object.move-category",
+			code: result.code,
+			message: result.message,
+			ok: result.ok,
+		});
+		return result.ok ? ok("Moved to category", "EDIT") : warn(result.message, "EDIT");
+	});
 	reg("action.object.update-metadata", () => ok("Metadata update (session)", "EDIT"));
 	reg("action.object.favorite.add", () => {
 		const state = navigation.getState();
@@ -386,21 +406,98 @@ export function registerNavigationActions(
 	});
 
 	// —— Categories (session) ——
-	reg("action.category.create.palette", () => ok("Palette category create (session)", "EDIT"));
-	reg("action.category.create.background", () =>
-		ok("Background category create (session)", "EDIT"),
-	);
+	reg("action.category.create.palette", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Categories require Stage 7", "EDIT");
+		const created = library.createCategory({ name: "New category", ownerKind: "palette" });
+		if (created.ok) void session?.afterMutation();
+		activityLog?.append({
+			actionId: "action.category.create.palette",
+			code: created.code,
+			message: created.message,
+			ok: created.ok,
+		});
+		return created.ok
+			? ok(`Category created: ${created.value?.name}`, "EDIT")
+			: warn(created.message, "EDIT");
+	});
+	reg("action.category.create.background", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Categories require Stage 7", "EDIT");
+		const created = library.createCategory({ name: "New category", ownerKind: "background" });
+		if (created.ok) void session?.afterMutation();
+		return created.ok
+			? ok(`Category created: ${created.value?.name}`, "EDIT")
+			: warn(created.message, "EDIT");
+	});
 	reg("action.category.open", () => {
 		navigation.navigate("category", { retainReturn: true });
 		return ok("Category open", "NAV");
 	});
-	reg("action.category.rename", () => ok("Category rename (session)", "EDIT"));
+	reg("action.category.rename", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Rename requires Stage 7", "EDIT");
+		const state = navigation.getState();
+		const categoryId = state.categoryId;
+		if (!categoryId) return warn("Select a category", "EDIT");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "EDIT");
+		const result = library.renameCategory(
+			categoryId,
+			`${current.name} renamed`,
+			current.revision,
+		);
+		if (result.ok) void session?.afterMutation();
+		return result.ok
+			? ok(`Renamed to ${result.value?.name}`, "EDIT")
+			: warn(result.message, "EDIT");
+	});
 	reg("action.category.update-metadata", () => ok("Category metadata (session)", "EDIT"));
-	reg("action.category.reorder", () => ok("Category reorder (session)", "TOGGLE"));
+	reg("action.category.reorder", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Reorder requires Stage 7", "TOGGLE");
+		const state = navigation.getState();
+		const categoryId = state.categoryId;
+		if (!categoryId) return warn("Select a category", "TOGGLE");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category") return warn("Category not found", "TOGGLE");
+		const result = library.reorderCategory(categoryId, current.order + 1, current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok ? ok("Category reordered", "TOGGLE") : warn(result.message, "TOGGLE");
+	});
 	reg("action.category.sort", () => ok("Category sort (session)", "VIEW"));
 	reg("action.category.move-items", () => ok("Category move items (session)", "BULK"));
-	reg("action.category.merge", () => warn("Category merge needs confirm UX", "DESTRUCTIVE"));
-	reg("action.category.trash", () => warn("Category trash is Stage 7", "DESTRUCTIVE"));
+	reg("action.category.merge", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Merge requires Stage 7", "DESTRUCTIVE");
+		const state = navigation.getState();
+		const sourceId = state.categoryId;
+		if (!sourceId) return warn("Select source category", "DESTRUCTIVE");
+		const source = library.get("category", sourceId);
+		if (!source || source.kind !== "category") return warn("Source not found", "DESTRUCTIVE");
+		const ordered = library
+			.listCategoriesOrdered(source.ownerKind)
+			.filter((c) => c.id !== sourceId);
+		const target = ordered[0];
+		if (!target) return warn("No merge target category", "DESTRUCTIVE");
+		const preview = library.mergeCategories(sourceId, target.id, true);
+		if (!preview.ok) return warn(preview.message, "DESTRUCTIVE");
+		const merged = library.mergeCategories(sourceId, target.id, false);
+		if (merged.ok) void session?.afterMutation();
+		return merged.ok
+			? ok(`Merged (${merged.value?.moved ?? 0} items) into ${target.name}`, "DESTRUCTIVE")
+			: warn(merged.message, "DESTRUCTIVE");
+	});
+	reg("action.category.trash", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Category trash requires Stage 7", "DESTRUCTIVE");
+		const state = navigation.getState();
+		const categoryId = state.categoryId;
+		if (!categoryId) return warn("Select a category", "DESTRUCTIVE");
+		const current = library.get("category", categoryId);
+		if (!current || current.kind !== "category")
+			return warn("Category not found", "DESTRUCTIVE");
+		const result = library.deleteCategory(categoryId, "uncategorized", current.revision);
+		if (result.ok) void session?.afterMutation();
+		return result.ok
+			? ok(`Category deleted (${result.value?.reassigned ?? 0} reassigned)`, "DESTRUCTIVE")
+			: warn(result.message, "DESTRUCTIVE");
+	});
 	reg("action.category.pin", () => ok("Category pinned (session)", "TOGGLE"));
 	reg("action.category.hide", () => ok("Category hidden (session)", "TOGGLE"));
 	reg("action.category.show", () => ok("Category shown (session)", "TOGGLE"));
@@ -421,89 +518,93 @@ export function registerNavigationActions(
 	);
 
 	// G-09 canonical trash open (alias resolves here); still Stage 7 product
-	reg("action.trash.open", () => warn("Trash is Stage 7 — not available", "NAV"));
+	reg("action.trash.open", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
+		const state = navigation.getState();
+		const kind = state.libraryKind === "background" ? "background" : "palette";
+		const trashed = library
+			.list(kind, { includeTrashed: true })
+			.filter((r) => r.trashedAt !== null);
+		return ok(`Trash items (${kind}): ${trashed.length}`, "NAV");
+	});
+
+	reg("action.trash.restore", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Restore requires Stage 7", "DESTRUCTIVE");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus a trashed object", "DESTRUCTIVE");
+		}
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "DESTRUCTIVE");
+		const result = library.restoreFromTrash(kind, id, current.revision);
+		if (result.ok) void session?.afterMutation();
+		activityLog?.append({
+			actionId: "action.trash.restore",
+			code: result.code,
+			message: result.message,
+			ok: result.ok,
+		});
+		return result.ok
+			? ok("Restored from trash", "DESTRUCTIVE")
+			: warn(result.message, "DESTRUCTIVE");
+	});
+	reg("action.trash.delete-permanently", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library)
+			return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus a trashed object", "DESTRUCTIVE");
+		}
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "DESTRUCTIVE");
+		const result = library.permanentDelete(kind, id, current.revision);
+		if (result.ok) void session?.afterMutation();
+		activityLog?.append({
+			actionId: "action.trash.delete-permanently",
+			code: result.code,
+			message: result.message,
+			ok: result.ok,
+		});
+		return result.ok
+			? ok("Permanently deleted", "DESTRUCTIVE")
+			: warn(result.message, "DESTRUCTIVE");
+	});
+	reg("action.import.palette", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+		return ok("Import port ready — supply logical package via repository import", "IMPORT");
+	});
+	reg("action.library.export", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+		const pkg = buildLibraryPackage(library.exportSnapshot().records, library.listRecents());
+		activityLog?.append({
+			actionId: "action.library.export",
+			code: "EXPORTED",
+			message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
+			ok: true,
+		});
+		return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
+	});
+	reg("action.activity-log.filter", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
+		const count = activityLog?.list().length ?? 0;
+		return ok(`Activity log entries: ${count}`, "VIEW");
+	});
+	reg("action.activity-log.clear", (_id, ctx) => {
+		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "READ");
+		activityLog?.clear();
+		return ok("Activity log cleared", "READ");
+	});
 
 	// Guard: every Stage 6 record should have a handler after this registration.
 	const missingStage6 = ACTION_RECORDS.filter(
 		(record) => record.minStage <= 6 && !dispatcher.hasHandler(record.id),
 	).map((record) => record.id);
 	if (missingStage6.length > 0) {
-		reg("action.trash.restore", (_id, ctx) => {
-			if (ctx.stageCeiling < 7 || !library)
-				return warn("Restore requires Stage 7", "DESTRUCTIVE");
-			const state = navigation.getState();
-			const kind = state.libraryKind;
-			const id = state.focusedItemId;
-			if (!kind || !id || (kind !== "palette" && kind !== "background")) {
-				return warn("Focus a trashed object", "DESTRUCTIVE");
-			}
-			const current = library.get(kind, id);
-			if (!current) return warn("Record not found", "DESTRUCTIVE");
-			const result = library.restoreFromTrash(kind, id, current.revision);
-			if (result.ok) void session?.afterMutation();
-			activityLog?.append({
-				actionId: "action.trash.restore",
-				code: result.code,
-				message: result.message,
-				ok: result.ok,
-			});
-			return result.ok
-				? ok("Restored from trash", "DESTRUCTIVE")
-				: warn(result.message, "DESTRUCTIVE");
-		});
-		reg("action.trash.delete-permanently", (_id, ctx) => {
-			if (ctx.stageCeiling < 7 || !library)
-				return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
-			const state = navigation.getState();
-			const kind = state.libraryKind;
-			const id = state.focusedItemId;
-			if (!kind || !id || (kind !== "palette" && kind !== "background")) {
-				return warn("Focus a trashed object", "DESTRUCTIVE");
-			}
-			const current = library.get(kind, id);
-			if (!current) return warn("Record not found", "DESTRUCTIVE");
-			const result = library.permanentDelete(kind, id, current.revision);
-			if (result.ok) void session?.afterMutation();
-			activityLog?.append({
-				actionId: "action.trash.delete-permanently",
-				code: result.code,
-				message: result.message,
-				ok: result.ok,
-			});
-			return result.ok
-				? ok("Permanently deleted", "DESTRUCTIVE")
-				: warn(result.message, "DESTRUCTIVE");
-		});
-		reg("action.import.palette", (_id, ctx) => {
-			if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
-			return ok("Import port ready — supply logical package via repository import", "IMPORT");
-		});
-		reg("action.library.export", (_id, ctx) => {
-			if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
-			const pkg = buildLibraryPackage(
-				library.exportSnapshot().records,
-				library.listRecents(),
-			);
-			activityLog?.append({
-				actionId: "action.library.export",
-				code: "EXPORTED",
-				message: `Package ${pkg.manifest.packageId} (${pkg.manifest.entries.length} entries)`,
-				ok: true,
-			});
-			return ok(`Export package ready (${pkg.manifest.entries.length} entries)`, "EXPORT");
-		});
-		reg("action.activity-log.filter", (_id, ctx) => {
-			if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
-			const count = activityLog?.list().length ?? 0;
-			return ok(`Activity log entries: ${count}`, "VIEW");
-		});
-		reg("action.activity-log.clear", (_id, ctx) => {
-			if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "READ");
-			activityLog?.clear();
-			return ok("Activity log cleared", "READ");
-		});
-
-		// Register safe no-op warnings for any residual Stage 6 IDs so UI never looks enabled-empty.
 		for (const id of missingStage6) {
 			reg(id, () => warn(`Handler scaffold for ${id}`, "READ"));
 		}
