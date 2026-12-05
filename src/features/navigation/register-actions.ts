@@ -6,7 +6,6 @@ import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
-import { buildLibraryPackage } from "../persistence/package-format";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
