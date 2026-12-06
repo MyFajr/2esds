@@ -574,10 +574,10 @@ export function registerNavigationActions(
 						knownStoreRevision: updated.value.revision,
 						...(updated.value.kind === "palette" ? {
 							roleColors: Object.fromEntries(Object.entries(updated.value.roleColors).map(([role, color]) => [role, { color }])) as import("../editors/types").EditorDraft["roleColors"],
-						} : {
+						} : updated.value.kind === "background" ? {
 							baseColor: updated.value.baseColor,
 							layers: updated.value.layers.map((layer) => ({ ...layer })),
-						}),
+						} : {}),
 					},
 				);
 			}

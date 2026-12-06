@@ -367,6 +367,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			notes: string;
 			categoryId: string | null;
 			favorite: boolean;
+			roleColors: Readonly<Record<string, string>>;
+			baseColor: string;
+			layers: BackgroundRecord["layers"];
 		}>,
 	): OperationOutcome<LibraryRecord> {
 		const current = this.get(kind, id);
@@ -640,7 +643,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			record: trashedCategory, originalCategoryId: null, originalOrder: current.order,
 			deletedAt, operationId: `trash-category-${categoryId}-${deletedAt}`,
 			relatedRecordIds: relatedRecords.map((record) => record.id), relatedRecords,
-			dependencyPolicy: disposition,
+			dependencyPolicy: disposition === "uncategorized" ? "uncategorize" : "block",
 		}, ...this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId))];
 		return { ok: true, code: "TRASHED", message: "Category moved to trash" };
 	}
