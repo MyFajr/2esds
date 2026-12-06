@@ -483,15 +483,15 @@ export function parseLibraryPackage(
 	};
 }
 
-/** Binary ZIP uses the dependency-free STORE method and platform SHA-256. */
+/** Binary ZIP uses dependency-free STORE/DEFLATE methods and platform SHA-256. */
 export function zipContainerStatus(): {
 	readonly implemented: true;
-	readonly method: "STORE";
+	readonly method: "STORE+DEFLATE";
 	readonly reason: string;
 } {
 	return {
 		implemented: true,
-		method: "STORE",
-		reason: "ZIP STORE container with SHA-256 integrity; no runtime dependency",
+		method: "STORE+DEFLATE",
+		reason: "Streaming DEFLATE compression with STORE fallback and SHA-256 integrity",
 	};
 }
