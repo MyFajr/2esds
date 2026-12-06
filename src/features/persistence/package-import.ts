@@ -45,11 +45,31 @@ export type PackagePreviewResult =
 export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 	const parsed = parseLibraryPackage(raw);
 	if (!parsed.ok) return { ok: false, code: parsed.code, message: parsed.message };
-	const migrated = migrateSnapshot({
-		schemaVersion: parsed.value.manifest.schemaVersion,
-		records: parsed.value.records,
+	const manifest = parsed.value.manifest;
+	const entries = new Map(manifest.entries.map((entry) => [`${entry.type}:${entry.stableId}`, entry]));
+	const operationId = `import-${manifest.packageId}-${Date.now()}`;
+	const sourceSnapshot: LibrarySnapshot = {
+		schemaVersion: manifest.schemaVersion,
+		records: parsed.value.records.map((record) => {
+			const entry = entries.get(`${record.kind}:${record.id}`);
+			return {
+				...record,
+				importProvenance: {
+					operationId, packageId: manifest.packageId, packageVersion: manifest.packageVersion,
+					sourceKind: record.kind, sourceId: record.id,
+					sourcePath: entry?.relativePath ?? `${record.kind}/${record.id}.json`,
+					sourceSchemaVersion: entry?.schemaVersion ?? record.schemaVersion,
+					sourceSha256: entry?.integrityToken ?? "",
+					importedAt: Date.now(), result: "created" as const,
+				},
+			} as LibraryRecord;
+		}),
 		recents: parsed.value.recents,
-	});
+		...(parsed.value.preferences ? { preferences: parsed.value.preferences } : {}),
+		...(parsed.value.trashRecords ? { trashRecords: parsed.value.trashRecords } : {}),
+		...(parsed.value.activityEvents ? { activityEvents: parsed.value.activityEvents } : {}),
+	};
+	const migrated = migrateSnapshot(sourceSnapshot);
 	if (!migrated.ok) {
 		return { ok: false, code: migrated.code, message: migrated.message };
 	}

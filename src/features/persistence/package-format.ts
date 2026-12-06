@@ -1,4 +1,4 @@
-import type { LibraryRecord, RecentEvent } from "./types";
+import type { ActivityEvent, LibraryPreferences, LibraryRecord, RecentEvent, TrashRecord } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
 /** ZIP is the preferred on-disk container; this is the logical package payload. */
@@ -26,6 +26,9 @@ export interface EsdsLibraryPackage {
 	readonly manifest: PackageManifest;
 	readonly records: readonly LibraryRecord[];
 	readonly recents: readonly RecentEvent[];
+	readonly preferences?: LibraryPreferences;
+	readonly trashRecords?: readonly TrashRecord[];
+	readonly activityEvents?: readonly ActivityEvent[];
 }
 
 /** UTF-8 byte count for manifest sizes, including non-ASCII user content. */
@@ -295,6 +298,7 @@ export function selectLibraryExportRecords(
 export function buildLibraryPackage(
 	records: readonly LibraryRecord[],
 	recents: readonly RecentEvent[] = [],
+	state: { preferences?: LibraryPreferences; trashRecords?: readonly TrashRecord[]; activityEvents?: readonly ActivityEvent[] } = {},
 ): EsdsLibraryPackage {
 	const entries: PackageManifestEntry[] = records.map((record) => {
 		const body = JSON.stringify(record);
@@ -319,6 +323,9 @@ export function buildLibraryPackage(
 		},
 		records: [...records],
 		recents: [...recents],
+		...(state.preferences ? { preferences: state.preferences } : {}),
+		...(state.trashRecords ? { trashRecords: [...state.trashRecords] } : {}),
+		...(state.activityEvents ? { activityEvents: [...state.activityEvents] } : {}),
 	};
 }
 
@@ -479,6 +486,9 @@ export function parseLibraryPackage(
 			manifest: manifest as unknown as PackageManifest,
 			records,
 			recents: raw.recents,
+			...(raw.preferences ? { preferences: raw.preferences as LibraryPreferences } : {}),
+			...(Array.isArray(raw.trashRecords) ? { trashRecords: raw.trashRecords as TrashRecord[] } : {}),
+			...(Array.isArray(raw.activityEvents) ? { activityEvents: raw.activityEvents as ActivityEvent[] } : {}),
 		},
 	};
 }

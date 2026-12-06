@@ -41,12 +41,15 @@ export interface LibraryRepository {
 		notes?: string;
 		categoryId?: string | null;
 		roleColors?: Record<string, string>;
+		payload?: PaletteRecord["payload"];
 	}): OperationOutcome<PaletteRecord>;
 	createBackground(input: {
 		name: string;
 		notes?: string;
 		categoryId?: string | null;
 		baseColor?: string;
+		layers?: BackgroundRecord["layers"];
+		payload?: BackgroundRecord["payload"];
 	}): OperationOutcome<BackgroundRecord>;
 	createCategory(input: {
 		name: string;
@@ -209,6 +212,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		notes?: string;
 		categoryId?: string | null;
 		roleColors?: Record<string, string>;
+		payload?: PaletteRecord["payload"];
 	}): OperationOutcome<PaletteRecord> {
 		const name = input.name.trim();
 		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
@@ -226,8 +230,13 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			updatedAt: ts,
 			favorite: false,
 			trashedAt: null,
+			lastUsedAt: null,
+			contentHash: null,
+			importProvenance: null,
+			itemOrder: 0,
 			roleColors: input.roleColors ?? {},
 			tags: [],
+			payload: input.payload ?? null,
 		};
 		this.records.set(this.key("palette", id), record);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
@@ -238,6 +247,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		notes?: string;
 		categoryId?: string | null;
 		baseColor?: string;
+		layers?: BackgroundRecord["layers"];
+		payload?: BackgroundRecord["payload"];
 	}): OperationOutcome<BackgroundRecord> {
 		const name = input.name.trim();
 		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
@@ -255,9 +266,14 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			updatedAt: ts,
 			favorite: false,
 			trashedAt: null,
+			lastUsedAt: null,
+			contentHash: null,
+			importProvenance: null,
+			itemOrder: 0,
 			baseColor: input.baseColor ?? "#000000",
-			layers: [{ id: "layer-1", effectType: "solid", opacity: 1, order: 0 }],
+			layers: input.layers ?? [{ id: "layer-1", effectType: "solid", opacity: 1, order: 0 }],
 			tags: [],
+			payload: input.payload ?? null,
 		};
 		this.records.set(this.key("background", id), record);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
@@ -336,6 +352,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				notes: current.notes,
 				categoryId: current.categoryId,
 				roleColors: { ...current.roleColors },
+				payload: current.payload ? structuredClone(current.payload) : null,
 			});
 		}
 		if (current.kind === "background") {
@@ -344,6 +361,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				notes: current.notes,
 				categoryId: current.categoryId,
 				baseColor: current.baseColor,
+				layers: current.layers.map((layer) => ({ ...layer })),
+				payload: current.payload ? structuredClone(current.payload) : null,
 			});
 		}
 		return { ok: false, code: "UNSUPPORTED", message: "Cannot duplicate" };
@@ -355,12 +374,15 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (current.revision !== expectedRevision) {
 			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
 		}
-		const next = {
-			...current,
-			trashedAt: now(),
-			revision: current.revision + 1,
-			updatedAt: now(),
+		if (current.trashedAt !== null) return { ok: false, code: "ALREADY_TRASHED", message: "Record is already in trash" };
+		const deletedAt = now();
+		const next = { ...current, trashedAt: deletedAt, revision: current.revision + 1, updatedAt: deletedAt };
+		const trashRecord: TrashRecord = {
+			id: `trash-${kind}-${id}`, recordKind: kind, recordId: id,
+			record: next, originalCategoryId: current.categoryId, originalOrder: current.itemOrder ?? null,
+			deletedAt, operationId: `trash-${id}-${deletedAt}`, relatedRecordIds: [], dependencyPolicy: "keep",
 		};
+		this.trashRecords = [trashRecord, ...this.trashRecords.filter((entry) => entry.recordId !== id || entry.recordKind !== kind)];
 		this.records.set(this.key(kind, id), next);
 		// Drop cover references to the trashed item
 		for (const [key, record] of this.records) {
@@ -388,13 +410,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (current.revision !== expectedRevision) {
 			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
 		}
-		const next = {
-			...current,
-			trashedAt: null,
-			revision: current.revision + 1,
-			updatedAt: now(),
-		};
+		const deleted = this.trashRecords.find((entry) => entry.recordKind === kind && entry.recordId === id);
+		const originalCategory = deleted?.originalCategoryId ? this.get("category", deleted.originalCategoryId) : null;
+		const categoryId = originalCategory?.kind === "category" && originalCategory.ownerKind === kind ? originalCategory.id : null;
+		const next = { ...current, categoryId, trashedAt: null, revision: current.revision + 1, updatedAt: now() };
 		this.records.set(this.key(kind, id), next);
+		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === kind && entry.recordId === id));
 		return { ok: true, code: "RESTORED", message: "Restored" };
 	}
 
@@ -411,6 +432,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
 		}
 		this.records.delete(this.key(kind, id));
+		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === kind && entry.recordId === id));
 		return { ok: true, code: "DELETED", message: "Permanently deleted" };
 	}
 
@@ -763,8 +785,48 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Snapshot contains an invalid recent event",
 			};
 		}
-		if (snapshot.trashRecords !== undefined && !Array.isArray(snapshot.trashRecords)) return { ok: false, code: "TRASH_SHAPE", message: "Invalid trash records" };
-		if (snapshot.activityEvents !== undefined && !Array.isArray(snapshot.activityEvents)) return { ok: false, code: "ACTIVITY_SHAPE", message: "Invalid activity events" };
+		const validPreferences = (value: unknown): value is LibraryPreferences => {
+			if (!value || typeof value !== "object") return false;
+			const root = value as Record<string, unknown>;
+			const validView = (view: unknown) => {
+				if (!view || typeof view !== "object") return false;
+				const item = view as Record<string, unknown>;
+				return ["large", "medium", "compact", "list"].includes(String(item.density)) &&
+					["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(item.itemSort)) &&
+					["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(String(item.categorySort)) &&
+					["category", "library"].includes(String(item.searchScope));
+			};
+			return validView(root.palette) && validView(root.background);
+		};
+		const validTrash = (value: unknown): value is TrashRecord => {
+			if (!value || typeof value !== "object") return false;
+			const item = value as Record<string, unknown>;
+			return typeof item.id === "string" && (item.recordKind === "palette" || item.recordKind === "background" || item.recordKind === "category") &&
+				typeof item.recordId === "string" && isLibraryRecord(item.record) &&
+				item.record.kind === item.recordKind && item.record.id === item.recordId &&
+				(item.originalCategoryId === null || typeof item.originalCategoryId === "string") &&
+				(item.originalOrder === null || Number.isInteger(item.originalOrder)) && Number.isInteger(item.deletedAt) &&
+				typeof item.operationId === "string" && Array.isArray(item.relatedRecordIds) &&
+				item.relatedRecordIds.every((id: unknown) => typeof id === "string") &&
+				["keep", "uncategorize", "block"].includes(String(item.dependencyPolicy));
+		};
+		const validActivity = (value: unknown): value is ActivityEvent => {
+			if (!value || typeof value !== "object") return false;
+			const item = value as Record<string, unknown>;
+			return typeof item.id === "string" && (item.operationId === null || typeof item.operationId === "string") &&
+				Number.isInteger(item.at) && typeof item.operation === "string" &&
+				["success", "partial", "failed", "cancelled"].includes(String(item.result)) &&
+				(item.recordKind === null || ["palette", "background", "category"].includes(String(item.recordKind))) &&
+				(item.recordId === null || typeof item.recordId === "string") &&
+				(item.displayName === null || typeof item.displayName === "string") && typeof item.description === "string" &&
+				(item.beforeHash === null || typeof item.beforeHash === "string") &&
+				(item.afterHash === null || typeof item.afterHash === "string") && typeof item.reversible === "boolean" &&
+				(item.undoRef === null || typeof item.undoRef === "string") &&
+				["ui", "import", "restore", "migration", "system"].includes(String(item.source));
+		};
+		if (snapshot.preferences !== undefined && !validPreferences(snapshot.preferences)) return { ok: false, code: "PREFERENCES_SHAPE", message: "Invalid library preferences" };
+		if (snapshot.trashRecords !== undefined && (!Array.isArray(snapshot.trashRecords) || !snapshot.trashRecords.every(validTrash))) return { ok: false, code: "TRASH_SHAPE", message: "Invalid trash records" };
+		if (snapshot.activityEvents !== undefined && (!Array.isArray(snapshot.activityEvents) || !snapshot.activityEvents.every(validActivity))) return { ok: false, code: "ACTIVITY_SHAPE", message: "Invalid activity events" };
 
 		const stagedRecords =
 			mode === "replace" ? new Map<string, LibraryRecord>() : new Map(this.records);
@@ -890,11 +952,19 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			stagedRecents.push({ ...event, id, recordId });
 		}
 
+		const stagedTrash = mode === "replace" ? [...(snapshot.trashRecords ?? [])] : [
+			...this.trashRecords,
+			...(snapshot.trashRecords ?? []).filter((item) => !this.trashRecords.some((existing) => existing.id === item.id)),
+		];
+		const stagedActivity = mode === "replace" ? [...(snapshot.activityEvents ?? [])] : [
+			...(snapshot.activityEvents ?? []),
+			...this.activityEvents.filter((item) => !(snapshot.activityEvents ?? []).some((incoming) => incoming.id === item.id)),
+		].slice(0, 500);
 		this.records = stagedRecords;
 		this.recents = stagedRecents;
+		this.trashRecords = stagedTrash;
+		this.activityEvents = stagedActivity;
 		if (snapshot.preferences) this.preferences = snapshot.preferences;
-		if (snapshot.trashRecords) this.trashRecords = mode === "replace" ? [...snapshot.trashRecords] : [...this.trashRecords, ...snapshot.trashRecords.filter((item) => !this.trashRecords.some((existing) => existing.id === item.id))];
-		if (snapshot.activityEvents) this.activityEvents = mode === "replace" ? [...snapshot.activityEvents] : [...snapshot.activityEvents, ...this.activityEvents].slice(0, 500);
 		return {
 			ok: true,
 			code: "IMPORTED",
