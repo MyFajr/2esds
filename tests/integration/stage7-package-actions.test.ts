@@ -107,15 +107,12 @@ describe("Stage 7 ZIP host actions", () => {
 		});
 
 		expect(result.tone).toBe("warning");
-		expect(library.list("palette").map((record) => record.name)).toEqual([
-			"Current state",
-		]);
+		expect(library.list("palette").map((record) => record.name)).toEqual(["Current state"]);
 		expect(journal.list()).toHaveLength(0);
 		expect(session.getRecoveryPoint()).toBeNull();
 		expect(session.isHealthy).toBe(true);
 		expect(saveCount).toBe(4);
 	});
-
 
 	it("exports the current library as a validated ZIP package", async () => {
 		const library = new MemoryLibraryRepository();

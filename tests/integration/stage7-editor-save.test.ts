@@ -25,15 +25,19 @@ describe("Stage 7 editor save path", () => {
 			new SelectionModel(),
 			editors,
 			library,
-			new LibrarySession(library, catalogs, (() => {
-				let stored: unknown = null;
-				return {
-					loadData: async () => stored,
-					saveData: async (data: unknown) => {
-						stored = data;
-					},
-				};
-			})()),
+			new LibrarySession(
+				library,
+				catalogs,
+				(() => {
+					let stored: unknown = null;
+					return {
+						loadData: async () => stored,
+						saveData: async (data: unknown) => {
+							stored = data;
+						},
+					};
+				})(),
+			),
 			new ActivityLog(),
 			journal,
 		);
