@@ -14,7 +14,11 @@ import { NavigationController } from "../../features/navigation/navigation-contr
 import { registerNavigationActions } from "../../features/navigation/register-actions";
 import { ObsidianPackageFileIO } from "../../platform/obsidian/persistence/package-file-io";
 import { MemoryLibraryRepository } from "../../features/persistence/library-repository";
-import { createBackup, restoreBackup } from "../../features/persistence/backup-restore";
+import {
+	createBackup,
+	createBackupFromSnapshot,
+	restoreBackup,
+} from "../../features/persistence/backup-restore";
 import {
 	importPreparedLibraryPackage,
 	importPreparedLibraryPackageBestEffort,
@@ -85,6 +89,7 @@ export class ESDSPlugin extends Plugin {
 		this.activityLog = new ActivityLog();
 		this.journal = new OperationJournal();
 		let recoveryPoint = loaded.recoveryPoint;
+		let migrationBackup = loaded.migrationBackup;
 		if (loaded.ok && loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
 			const recovery = recoverInterruptedImport(this.library, this.journal, recoveryPoint);
@@ -95,6 +100,7 @@ export class ESDSPlugin extends Plugin {
 					loaded.lastBackup,
 					this.journal.list(),
 					null,
+					migrationBackup,
 				);
 				if (saved.ok) {
 					recoveryPoint = null;
@@ -129,6 +135,78 @@ export class ESDSPlugin extends Plugin {
 				}
 			}
 		}
+		if (
+			this.libraryLoadOk &&
+			(loaded.appliedMigrations.length > 0 || migrationBackup !== null)
+		) {
+			let candidate = migrationBackup;
+			if (!candidate && loaded.preMigrationSnapshot) {
+				candidate = createBackupFromSnapshot(loaded.preMigrationSnapshot);
+			}
+			if (!candidate) {
+				this.libraryLoadOk = false;
+				new Notice(
+					"Schema migration requires a verified pre-migration backup, but one could not be created. Stage 7 actions are disabled to protect existing data.",
+				);
+			} else {
+				const backupProbe = new MemoryLibraryRepository();
+				const backupCheck = restoreBackup(backupProbe, candidate, "replace");
+				const backupMatchesLoadedState =
+					backupCheck.ok &&
+					JSON.stringify(backupProbe.exportSnapshot()) ===
+						JSON.stringify(this.library.exportSnapshot());
+				if (!backupMatchesLoadedState) {
+					this.libraryLoadOk = false;
+					new Notice(
+						"Pre-migration backup failed integrity or snapshot-consistency verification. Stage 7 actions are disabled to protect existing data.",
+					);
+				} else {
+					if (!migrationBackup && loaded.preMigrationSnapshot) {
+						const prepared = await saveLibraryToPluginData(
+							this,
+							this.library,
+							loaded.lastBackup,
+							this.journal.list(),
+							recoveryPoint,
+							candidate,
+							loaded.preMigrationSnapshot,
+						);
+						if (!prepared.ok) {
+							this.libraryLoadOk = false;
+							new Notice(
+								`Pre-migration backup could not be persisted and verified: ${prepared.message}. The original schema remains authoritative; Stage 7 actions are disabled.`,
+							);
+						} else {
+							migrationBackup = candidate;
+						}
+					}
+					if (this.libraryLoadOk) {
+						const committed = await saveLibraryToPluginData(
+							this,
+							this.library,
+							loaded.lastBackup,
+							this.journal.list(),
+							recoveryPoint,
+							null,
+						);
+						if (!committed.ok) {
+							this.libraryLoadOk = false;
+							new Notice(
+								`Migrated library could not be committed and verified: ${committed.message}. The pre-migration backup is retained; Stage 7 actions are disabled.`,
+							);
+						} else {
+							migrationBackup = null;
+							new Notice(
+								loaded.appliedMigrations.length > 0
+									? `Library schema migration completed and verified: ${loaded.appliedMigrations.join(", ")}`
+									: "Recovered and cleared a completed migration backup.",
+							);
+						}
+					}
+				}
+			}
+		}
+
 		this.librarySession = new LibrarySession(this.library, this.catalogs, this, this.journal);
 		if (loaded.ok && loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
