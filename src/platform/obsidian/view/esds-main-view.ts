@@ -236,8 +236,8 @@ export class EsdsMainView extends ItemView {
 	// prettier-ignore
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
 		const kind = state.libraryKind ?? "palette";
-		const favoritesOnly = state.destination === "favorites";
-		const recentsOnly = state.destination === "recents";
+		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
+		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
 		const page = this.services.catalogs.query({
 			libraryKind: kind,
 			queryText: state.queryText,

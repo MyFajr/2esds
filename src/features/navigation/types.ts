@@ -19,6 +19,13 @@ export type CatalogDensity = "comfortable" | "compact";
 export type CatalogLayout = "grid" | "list";
 export type CatalogSortKey = "name" | "updatedAt";
 
+/** Filter dimensions the catalog repository actually supports (CatalogQuery). */
+export type CatalogFilterField = "favoritesOnly" | "recentsOnly";
+
+/** Discrete preview zoom steps — bounded, conservative, no arbitrary range. */
+export const PREVIEW_SCALES = [0.5, 0.75, 1, 1.5, 2] as const;
+export type PreviewScale = (typeof PREVIEW_SCALES)[number];
+
 export interface NavigationState {
 	readonly destination: NavigationDestination;
 	readonly libraryKind: LibraryKind | null;
@@ -35,6 +42,11 @@ export interface NavigationState {
 	readonly editorDraftId: string | null;
 	readonly focusedItemId: string | null;
 	readonly overlayId: string | null;
+	readonly filterPanelOpen: boolean;
+	readonly filterFavoritesOnly: boolean;
+	readonly filterRecentsOnly: boolean;
+	readonly validationDetailsOpen: boolean;
+	readonly previewScale: PreviewScale;
 	/** Logical focus key — never a live DOM node. */
 	readonly focusReturnKey: string | null;
 	/** Monotonic token to drop stale async UI responses. */
@@ -60,6 +72,11 @@ export function createInitialNavigationState(): NavigationState {
 		editorDraftId: null,
 		focusedItemId: null,
 		overlayId: null,
+		filterPanelOpen: false,
+		filterFavoritesOnly: false,
+		filterRecentsOnly: false,
+		validationDetailsOpen: false,
+		previewScale: 1,
 		focusReturnKey: null,
 		renderGeneration: 0,
 		searchFocusRevision: 0,

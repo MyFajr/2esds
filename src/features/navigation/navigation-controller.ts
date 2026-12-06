@@ -1,11 +1,13 @@
 import {
 	createInitialNavigationState,
 	type CatalogDensity,
+	type CatalogFilterField,
 	type CatalogLayout,
 	type CatalogSortKey,
 	type LibraryKind,
 	type NavigationDestination,
 	type NavigationState,
+	type PreviewScale,
 } from "./types";
 
 /**
@@ -177,6 +179,62 @@ export class NavigationController {
 		this.state = {
 			...this.state,
 			showMetadata: !this.state.showMetadata,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	/** Returns the new panel visibility. */
+	toggleFilterPanel(): boolean {
+		const filterPanelOpen = !this.state.filterPanelOpen;
+		this.state = {
+			...this.state,
+			filterPanelOpen,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+		return filterPanelOpen;
+	}
+
+	setFilter(field: CatalogFilterField, value: boolean): void {
+		const key = field === "favoritesOnly" ? "filterFavoritesOnly" : "filterRecentsOnly";
+		if (this.state[key] === value) return;
+		this.state = {
+			...this.state,
+			[key]: value,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	resetFilters(): void {
+		if (!this.state.filterFavoritesOnly && !this.state.filterRecentsOnly) return;
+		this.state = {
+			...this.state,
+			filterFavoritesOnly: false,
+			filterRecentsOnly: false,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	/** Returns the new details visibility. */
+	toggleValidationDetails(): boolean {
+		const validationDetailsOpen = !this.state.validationDetailsOpen;
+		this.state = {
+			...this.state,
+			validationDetailsOpen,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+		return validationDetailsOpen;
+	}
+
+	setPreviewScale(scale: PreviewScale): void {
+		if (scale === this.state.previewScale) return;
+		this.state = {
+			...this.state,
+			previewScale: scale,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();

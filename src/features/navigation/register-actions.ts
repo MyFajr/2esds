@@ -18,7 +18,8 @@ import type { ImportObjectFailure, ImportProgress } from "../persistence/package
 import type { PackageFileIO } from "../persistence/package-file-io";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
-import type { CategoryRecord } from "../persistence/types";
+import { CURRENT_SCHEMA_VERSION, type CategoryRecord } from "../persistence/types";
+import { PREVIEW_SCALES, type PreviewScale } from "./types";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -216,9 +217,29 @@ export function registerNavigationActions(
 		navigation.setSortKey(current === "name" ? "updatedAt" : "name");
 		return ok(`Sort: ${navigation.getState().sortKey}`, "VIEW");
 	});
-	reg("action.filter.open", () => warn("Filter panel is not implemented yet", "VIEW"));
-	reg("action.filter.set", () => warn("Filter controls are not implemented; no filter was changed", "VIEW"));
-	reg("action.filter.reset", () => warn("No active filter state exists to reset", "VIEW"));
+	reg("action.filter.open", () => {
+		const open = navigation.toggleFilterPanel();
+		return ok(open ? "Filter panel opened" : "Filter panel closed", "VIEW");
+	});
+	reg("action.filter.set", (_id, ctx) => {
+		const field = ctx.input?.field;
+		if (field !== "favoritesOnly" && field !== "recentsOnly") {
+			return warn(
+				"Choose a supported filter (favoritesOnly or recentsOnly); no filter was changed",
+				"VIEW",
+			);
+		}
+		const value = ctx.input?.value;
+		if (typeof value !== "boolean") {
+			return warn("Filter value must be on or off; no filter was changed", "VIEW");
+		}
+		navigation.setFilter(field, value);
+		return ok(`Filter ${field} ${value ? "enabled" : "disabled"}`, "VIEW");
+	});
+	reg("action.filter.reset", () => {
+		navigation.resetFilters();
+		return ok("Filters reset", "VIEW");
+	});
 	reg("action.view.set-density", () => {
 		const d = navigation.getState().density;
 		navigation.setDensity(d === "comfortable" ? "compact" : "comfortable");
@@ -658,9 +679,10 @@ export function registerNavigationActions(
 	reg("action.editor.redo", () =>
 		editors.redo() ? ok("Editor change restored", "EDIT") : warn("Nothing to redo", "EDIT"),
 	);
-	reg("action.editor.validation.toggle-details", () =>
-		warn("Validation detail expansion is not implemented yet", "TOGGLE"),
-	);
+	reg("action.editor.validation.toggle-details", () => {
+		const open = navigation.toggleValidationDetails();
+		return ok(open ? "Validation details shown" : "Validation details hidden", "TOGGLE");
+	});
 
 	// —— Apply / preview controls ——
 	reg("action.palette.apply", () => {
@@ -682,7 +704,18 @@ export function registerNavigationActions(
 	reg("action.preview.example.set", () => warn("Preview examples are not configurable yet", "VIEW"));
 	reg("action.preview.next", () => warn("No preview sample sequence is available", "VIEW"));
 	reg("action.preview.previous", () => warn("No preview sample sequence is available", "VIEW"));
-	reg("action.preview.scale.set", () => warn("Preview scaling is not implemented yet", "VIEW"));
+	reg("action.preview.scale.set", (_id, ctx) => {
+		const scale = ctx.input?.scale;
+		const supported = PREVIEW_SCALES.some((value) => value === scale);
+		if (!supported) {
+			return warn(
+				"Choose a supported preview scale (0.5, 0.75, 1, 1.5, 2); scale was not changed",
+				"VIEW",
+			);
+		}
+		navigation.setPreviewScale(scale as PreviewScale);
+		return ok(`Preview scale set to ${String(scale)}`, "VIEW");
+	});
 
 	// —— Selection ——
 	reg("action.selection.enter", () => {
@@ -1092,9 +1125,36 @@ export function registerNavigationActions(
 	reg("action.command.availability.explain", () =>
 		ok("Availability explained via feedback", "SETTINGS"),
 	);
-	reg("action.diagnostics.copy-report", () =>
-		warn("Diagnostics report is not assembled; nothing was copied", "SETTINGS"),
-	);
+	reg("action.diagnostics.copy-report", async () => {
+		const state = navigation.getState();
+		const snapshot = library?.exportSnapshot();
+		const lines = [
+			"2ESDS diagnostics report",
+			`generatedAt: ${new Date().toISOString()}`,
+			`destination: ${state.destination}`,
+			`libraryKind: ${state.libraryKind ?? "none"}`,
+			`schemaVersion: ${CURRENT_SCHEMA_VERSION}`,
+			`records: ${snapshot ? snapshot.records.length : 0}`,
+			`recents: ${snapshot ? snapshot.recents.length : 0}`,
+			`trash: ${snapshot ? (snapshot.trashRecords?.length ?? 0) : 0}`,
+			`diagnosticsEntries: ${activityLog?.list().length ?? 0}`,
+		];
+		if (!navigator.clipboard?.writeText) {
+			return warn(
+				"Clipboard access is unavailable; the diagnostics report was not copied",
+				"SETTINGS",
+			);
+		}
+		try {
+			await navigator.clipboard.writeText(lines.join("\n"));
+			return ok("Diagnostics report copied", "SETTINGS");
+		} catch {
+			return warn(
+				"Clipboard copy failed; the diagnostics report was not copied",
+				"SETTINGS",
+			);
+		}
+	});
 	reg("action.backup.create", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Backup requires Stage 7", "EDIT");
 		const journalEntry = journal?.start("backup.create");
