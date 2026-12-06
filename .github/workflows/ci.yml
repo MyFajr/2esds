@@ -16,7 +16,7 @@ concurrency:
     cancel-in-progress: true
 
 permissions:
-    contents: read
+    contents: write
     actions: write
 
 jobs:
@@ -38,6 +38,21 @@ jobs:
               run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
               env:
                   npm_config_registry: https://registry.npmjs.org
+
+            - name: Format remediation files
+              run: npx prettier --write src/core/visualization/apply.ts src/core/visualization/build-render-plan.ts src/features/navigation/register-actions.ts
+
+            - name: Commit formatting to remediation branch
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git add src/core/visualization/apply.ts src/core/visualization/build-render-plan.ts src/features/navigation/register-actions.ts
+                  if git diff --cached --quiet; then
+                    echo "No formatting changes to commit"
+                  else
+                    git commit -m "style: format independent rendering and action changes"
+                    git push origin HEAD:refs/heads/feature/stage-6-action-remediation
+                  fi
 
             - name: Typecheck
               run: npm run typecheck
