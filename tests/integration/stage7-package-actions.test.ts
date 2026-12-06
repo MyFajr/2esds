@@ -5,6 +5,7 @@ import { EditorSession } from "../../src/features/editors/editor-session";
 import { NavigationController } from "../../src/features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../src/features/navigation/register-actions";
 import { ActivityLog } from "../../src/features/persistence/activity-log";
+import { createBackup } from "../../src/features/persistence/backup-restore";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { LibrarySession } from "../../src/features/persistence/library-session";
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
@@ -56,6 +57,66 @@ function dispatcherFor(library: MemoryLibraryRepository, fileIO: PackageFileIO):
 }
 
 describe("Stage 7 ZIP host actions", () => {
+	it("rolls back a restore when its durable commit marker cannot be saved", async () => {
+		const library = new MemoryLibraryRepository();
+		library.createPalette({ name: "Current state" });
+		const backupSource = new MemoryLibraryRepository();
+		backupSource.createPalette({ name: "Backup state" });
+		const backup = createBackup(backupSource);
+		const catalogs = new MemoryCatalogRepository([]);
+		const journal = new OperationJournal();
+		let stored: unknown = null;
+		let saveCount = 0;
+		const session = new LibrarySession(
+			library,
+			catalogs,
+			{
+				loadData: async () => stored,
+				saveData: async (data: unknown) => {
+					saveCount += 1;
+					if (saveCount === 3) throw new Error("commit marker write failed");
+					stored = data;
+				},
+			},
+			journal,
+		);
+		session.setLastBackup(backup);
+		const dispatcher = new ActionDispatcher();
+		registerNavigationActions(
+			dispatcher,
+			new NavigationController(),
+			catalogs,
+			new SelectionModel(),
+			new EditorSession(),
+			library,
+			session,
+			new ActivityLog(),
+			journal,
+			{
+				pickZipFile: async () => null,
+				saveZipFile: async () => undefined,
+				chooseImportMode: async () => null,
+				reviewConflicts: async () => ({}),
+				showImportReport: async () => undefined,
+			},
+		);
+
+		const result = await dispatcher.dispatch("action.backup.restore.commit", {
+			...context,
+			input: { confirmed: true, strategy: "replace" },
+		});
+
+		expect(result.tone).toBe("warning");
+		expect(library.list("palette").map((record) => record.name)).toEqual([
+			"Current state",
+		]);
+		expect(journal.list()).toHaveLength(0);
+		expect(session.getRecoveryPoint()).toBeNull();
+		expect(session.isHealthy).toBe(true);
+		expect(saveCount).toBe(4);
+	});
+
+
 	it("exports the current library as a validated ZIP package", async () => {
 		const library = new MemoryLibraryRepository();
 		library.createPalette({ name: "Exported palette" });
