@@ -2,7 +2,8 @@
  * Reading View adapter (Stage 4.6).
  *
  * Registers a Markdown post-processor that applies StyleSession styles to the
- * preview root without parsing semantic markup (ADR-002 PROPOSED).
+ * preview root without parsing semantic markup yet (semantic decoration
+ * support is not implemented; per-class applicability is still undecided).
  * Semantic colours apply only when elements already carry Stage-2 class names.
  */
 

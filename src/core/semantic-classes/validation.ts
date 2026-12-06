@@ -145,7 +145,7 @@ function requireNonEmpty(
 /**
  * Self-check of the shipped catalog against the Stage 2 contract:
  * exact ID set, group composition 6/8/4/5/7, required fields, reference
- * integrity and the undecided scope of the PROPOSED markup ADR.
+ * integrity and the undecided per-class scopes of the semantic registry.
  */
 export function validateSemanticClassRegistry(): SemanticValidationResult {
 	const diagnostics: SemanticDiagnostic[] = [];

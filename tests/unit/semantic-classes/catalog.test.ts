@@ -107,7 +107,7 @@ describe("semantic class catalog contract", () => {
 		}
 	});
 
-	it("keeps the scope undecided while the markup ADR is PROPOSED", () => {
+	it("keeps the scope undecided until per-class applicability is approved", () => {
 		for (const definition of semanticClassDefinitions) {
 			expect(definition.scope).toBe("undecided");
 		}

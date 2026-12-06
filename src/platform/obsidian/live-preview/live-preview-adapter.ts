@@ -2,7 +2,8 @@
  * Live Preview adapter (Stage 4.7) within ADR-002 constraints.
  *
  * - Applies palette/background CSS variables to the editor scroll DOM when found.
- * - Does NOT add semantic mark decorations or parse markup (ADR-002 PROPOSED).
+ * - Does NOT add semantic mark decorations or parse markup yet
+ *   (ADR-002 accepted; per-class applicability is still undecided).
  */
 
 import type { Plugin, WorkspaceLeaf } from "obsidian";
@@ -38,7 +39,8 @@ export function clearLivePreviewSession(editorRoot: StyleHostElement): void {
 
 /**
  * CM6 extension factory.
- * Returns an empty list: semantic decorations require ACCEPTED ADR-002.
+ * Returns an empty list: ADR-002 is accepted, but semantic decoration
+ * support is not implemented yet.
  */
 export function createLivePreviewExtensions(_session: StyleSession | null): readonly unknown[] {
 	return [];
