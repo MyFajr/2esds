@@ -21,7 +21,9 @@ export function createBackup(library: LibraryRepository): BackupArtifact {
 		package: buildLibraryPackage(snapshot.records, snapshot.recents, {
 			...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
 			...(snapshot.trashRecords ? { trashRecords: snapshot.trashRecords } : {}),
-			...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
+			...(snapshot.activityEvents
+				? { activityEvents: snapshot.activityEvents }
+				: {}),
 		}),
 		snapshot,
 	};
@@ -39,15 +41,35 @@ export function restoreBackup(
 	if (root.kind !== "esds-backup" || !root.package) {
 		return { ok: false, code: "KIND", message: "Not an ESDS backup" };
 	}
+
 	let sourceSnapshot: LibrarySnapshot;
-	if (root.snapshot && typeof root.snapshot === "object") sourceSnapshot = root.snapshot as LibrarySnapshot;
-	else {
+	if (root.snapshot && typeof root.snapshot === "object") {
+		sourceSnapshot = root.snapshot as LibrarySnapshot;
+	} else {
 		const parsed = parseLibraryPackage(root.package);
-		if (!parsed.ok) return { ok: false, code: parsed.code, message: parsed.message };
-		sourceSnapshot = { schemaVersion: parsed.value.manifest.schemaVersion, records: parsed.value.records, recents: parsed.value.recents };
+		if (!parsed.ok) {
+			return { ok: false, code: parsed.code, message: parsed.message };
+		}
+		sourceSnapshot = {
+			schemaVersion: parsed.value.manifest.schemaVersion,
+			records: parsed.value.records,
+			recents: parsed.value.recents,
+			...(parsed.value.preferences
+				? { preferences: parsed.value.preferences }
+				: {}),
+			...(parsed.value.trashRecords
+				? { trashRecords: parsed.value.trashRecords }
+				: {}),
+			...(parsed.value.activityEvents
+				? { activityEvents: parsed.value.activityEvents }
+				: {}),
+		};
 	}
+
 	const migrated = migrateSnapshot(sourceSnapshot);
-	if (!migrated.ok) return { ok: false, code: migrated.code, message: migrated.message };
+	if (!migrated.ok) {
+		return { ok: false, code: migrated.code, message: migrated.message };
+	}
 	const imported = library.importSnapshot(migrated.value, mode);
 	return {
 		ok: imported.ok,

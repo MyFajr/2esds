@@ -1,5 +1,16 @@
-import { isActivityEvent, isLibraryPreferences, isLibraryRecord, isRecentEvent, isTrashRecord } from "./package-format";
-import { CURRENT_SCHEMA_VERSION, type LibraryPreferences, type TrashRecord, type ActivityEvent } from "./types";
+import {
+	isActivityEvent,
+	isLibraryPreferences,
+	isLibraryRecord,
+	isRecentEvent,
+	isTrashRecord,
+} from "./package-format";
+import {
+	CURRENT_SCHEMA_VERSION,
+	type ActivityEvent,
+	type LibraryPreferences,
+	type TrashRecord,
+} from "./types";
 import type { LibrarySnapshot } from "./library-repository";
 
 export interface DurableWriteResult {
@@ -16,7 +27,9 @@ export function serializeSnapshot(snapshot: LibrarySnapshot): string {
 
 export function parseSnapshot(
 	raw: string,
-): { ok: true; value: LibrarySnapshot } | { ok: false; code: string; message: string } {
+):
+	| { ok: true; value: LibrarySnapshot }
+	| { ok: false; code: string; message: string } {
 	let data: unknown;
 	try {
 		data = JSON.parse(raw) as unknown;
@@ -32,21 +45,47 @@ export function parseSnapshot(
 		!Number.isInteger(root.schemaVersion) ||
 		root.schemaVersion < 0
 	) {
-		return { ok: false, code: "SCHEMA_VERSION", message: "Missing or invalid schemaVersion" };
+		return {
+			ok: false,
+			code: "SCHEMA_VERSION",
+			message: "Missing or invalid schemaVersion",
+		};
 	}
 	if (root.schemaVersion > CURRENT_SCHEMA_VERSION) {
-		return { ok: false, code: "SCHEMA_TOO_NEW", message: "Snapshot newer than runtime" };
+		return {
+			ok: false,
+			code: "SCHEMA_TOO_NEW",
+			message: "Snapshot newer than runtime",
+		};
 	}
 	if (!Array.isArray(root.records) || !Array.isArray(root.recents)) {
-		return { ok: false, code: "SHAPE", message: "records/recents must be arrays" };
+		return {
+			ok: false,
+			code: "SHAPE",
+			message: "records/recents must be arrays",
+		};
 	}
-	if (root.schemaVersion >= 2 && (!isLibraryPreferences(root.preferences) ||
-		!Array.isArray(root.trashRecords) || !root.trashRecords.every(isTrashRecord) ||
-		!Array.isArray(root.activityEvents) || !root.activityEvents.every(isActivityEvent))) {
-		return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 requires valid preferences, trashRecords and activityEvents" };
+	if (
+		root.schemaVersion >= 2 &&
+		(!isLibraryPreferences(root.preferences) ||
+			!Array.isArray(root.trashRecords) ||
+			!root.trashRecords.every(isTrashRecord) ||
+			!Array.isArray(root.activityEvents) ||
+			!root.activityEvents.every(isActivityEvent))
+	) {
+		return {
+			ok: false,
+			code: "SCHEMA_V2_FIELDS",
+			message:
+				"Schema v2 requires valid preferences, trashRecords and activityEvents",
+		};
 	}
 	if (!root.records.every(isLibraryRecord)) {
-		return { ok: false, code: "RECORD_SHAPE", message: "Snapshot contains an invalid record" };
+		return {
+			ok: false,
+			code: "RECORD_SHAPE",
+			message: "Snapshot contains an invalid record",
+		};
 	}
 	if (!root.recents.every(isRecentEvent)) {
 		return {
@@ -61,9 +100,15 @@ export function parseSnapshot(
 			schemaVersion: root.schemaVersion,
 			records: root.records,
 			recents: root.recents,
-			...(root.preferences ? { preferences: root.preferences as LibraryPreferences } : {}),
-			...(Array.isArray(root.trashRecords) ? { trashRecords: root.trashRecords as TrashRecord[] } : {}),
-			...(Array.isArray(root.activityEvents) ? { activityEvents: root.activityEvents as ActivityEvent[] } : {}),
+			...(root.preferences
+				? { preferences: root.preferences as LibraryPreferences }
+				: {}),
+			...(Array.isArray(root.trashRecords)
+				? { trashRecords: root.trashRecords as TrashRecord[] }
+				: {}),
+			...(Array.isArray(root.activityEvents)
+				? { activityEvents: root.activityEvents as ActivityEvent[] }
+				: {}),
 		},
 	};
 }
