@@ -77,6 +77,28 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(false);
 	});
 
+	it("rejects a single nested archive above the 16 MiB entry budget", async () => {
+		const oversized = new Uint8Array(16 * 1024 * 1024 + 1);
+		const result = await encodeLibraryZip(packageFixture(), [
+			{ path: "packs/oversized.zip", bytes: oversized },
+		]);
+		expect(result).toMatchObject({ ok: false, code: "ZIP_ENTRY_SIZE" });
+	});
+
+	it("rejects nested archive payloads above the shared 32 MiB memory budget", async () => {
+		const nestedArchives = Array.from({ length: 3 }, (_, index) => {
+			const bytes = new Uint8Array(11 * 1024 * 1024);
+			let state = 0x12345678 + index;
+			for (let offset = 0; offset < bytes.length; offset += 1) {
+				state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+				bytes[offset] = state >>> 24;
+			}
+			return { path: `packs/archive-${index}.zip`, bytes };
+		});
+		const result = await encodeLibraryZip(packageFixture(), nestedArchives);
+		expect(result).toMatchObject({ ok: false, code: "ZIP_NESTED_BUDGET" });
+	});
+
 	it("writes per-object payload entries and exposes nested ZIPs with shared budgets", async () => {
 		const pkg = packageFixture();
 		const inner = await encodeLibraryZip(pkg);
