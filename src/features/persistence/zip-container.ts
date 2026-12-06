@@ -451,7 +451,10 @@ export async function encodeLibraryZip(
 		const checksum = crc32(data);
 		const compressed = await deflateRaw(data);
 		if (crc32(data) !== checksum) {
-			return fail("ZIP_SOURCE_CHANGED", "ZIP source bytes changed while compression was in progress");
+			return fail(
+				"ZIP_SOURCE_CHANGED",
+				"ZIP source bytes changed while compression was in progress",
+			);
 		}
 		const method = compressed && compressed.length < data.length ? 8 : 0;
 		const payload = method === 8 && compressed ? compressed : data;
@@ -464,7 +467,10 @@ export async function encodeLibraryZip(
 	}
 	const centralOffset = offset;
 	const centralBytes = concat(central);
-	if (!append(centralBytes) || !append(makeEnd(files.length, centralBytes.length, centralOffset))) {
+	if (
+		!append(centralBytes) ||
+		!append(makeEnd(files.length, centralBytes.length, centralOffset))
+	) {
 		return fail("ARCHIVE_TOO_LARGE", "ZIP archive exceeds 50 MiB");
 	}
 	return { ok: true, bytes: output.subarray(0, offset) };
@@ -554,12 +560,18 @@ export async function decodeLibraryZip(
 				return fail("ZIP_DIRECTORY_ENTRY", "ZIP directory entries must be empty");
 			}
 			if (uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
-				return fail("ZIP_ENTRY_SIZE", "A ZIP entry exceeds the 16 MiB per-entry memory limit");
+				return fail(
+					"ZIP_ENTRY_SIZE",
+					"A ZIP entry exceeds the 16 MiB per-entry memory limit",
+				);
 			}
 			if (!isDirectory && name.toLowerCase().endsWith(".zip")) {
 				const nestedBytes = (budget.nestedArchiveBytes ?? 0) + uncompressedSize;
 				if (nestedBytes > MAX_NESTED_ARCHIVE_BYTES) {
-					return fail("ZIP_NESTED_BUDGET", "Nested ZIP payloads exceed the 32 MiB memory budget");
+					return fail(
+						"ZIP_NESTED_BUDGET",
+						"Nested ZIP payloads exceed the 32 MiB memory budget",
+					);
 				}
 				budget.nestedArchiveBytes = nestedBytes;
 			}
