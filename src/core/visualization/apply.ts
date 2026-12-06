@@ -1,4 +1,3 @@
-// Temporary trigger for the formatting workflow; removed after commit readback.
 /**
  * Application-layer pure helpers (Stage 4.8 logical ops without storage/UI).
  * Adapters call these; nothing here touches Obsidian APIs.
