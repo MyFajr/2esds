@@ -1,30 +1,40 @@
 # 2ESDS
 
-**2ESDS** is an Obsidian plugin for professional semantic styling of educational notes.
+**2ESDS** (English Study Design Studio) is an Obsidian plugin for professional semantic styling of educational notes.
 
-> **Current status:** Stage 4 core is present; Stage 6.1 UI Foundation (shared tokens/primitives) is on `feature/stage-6-ui-foundation`.
-> CI quality gate (typecheck, lint, formatting, tests, production build) must pass on the feature branch — see workflow runs for the exact commit.
-> Runtime behaviour in a real Obsidian vault (Desktop and Android) is **not verified yet**.
+> **Current status:** Stage 1–7 integrated on default branch `foundation/phase-1-project-foundation`.  
+> Version **0.1.0** — first release candidate.  
+> CI quality gate (typecheck, lint, formatting, tests, production build) passes.  
+> **Runtime behaviour in a real Obsidian vault (Desktop and Android) is not verified yet** — host smoke tests are deferred until after this release.
 
-## Goals (roadmap overview)
+## What is included (Stage 1–7)
 
-- Centralised catalogue of semantic classes for educational content
-- Palette system that maps semantic meaning to visual parameters
-- Appearance engine that applies styles without polluting ordinary notes
-- Safe storage and exchange of palettes
-- Support for Obsidian Desktop and Android
+- Centralised catalogue of 30 approved semantic classes in five groups
+- Palette and Background library models with validation
+- Appearance / styling engine that applies styles without polluting ordinary notes
+- Library UI foundation (navigation, selection, actions, shared components)
+- Persistence layer: repository, migrations, JSON I/O, ZIP package (STORE/DEFLATE), backup/restore, import/export
+- Production build (`main.js` + `styles.css`) and automated quality gate
+
+## Installation (manual)
+
+Until the plugin is published to the Obsidian Community directory:
+
+1. Create the folder `<vault>/.obsidian/plugins/2esds/`
+2. Copy into it: `main.js`, `manifest.json`, `styles.css` (from a [GitHub Release](https://github.com/MyFajr/2esds/releases) or a local production build)
+3. Enable **2ESDS** in Obsidian Settings → Community plugins
 
 ## Development
 
 See [docs/development/setup.md](docs/development/setup.md) for Node/npm requirements, install steps and scripts.
-
-Quick start:
 
 ```bash
 npm ci
 npm run check   # typecheck + lint + format + test + build
 npm run dev     # watch mode
 ```
+
+Node.js ≥ 22 is required (see `.nvmrc`).
 
 ## Architecture
 
@@ -38,4 +48,9 @@ Platform and infrastructure adapters are composed at the application boundary.
 
 ## License
 
-Source is currently unlicensed (private development). A licence decision will be recorded before public release.
+Source is currently **UNLICENSED** (private development). A licence decision will be recorded before public community-directory submission. See `CHANGELOG.md` and the release report for the exact status of this release.
+
+## Links
+
+- Code: https://github.com/MyFajr/2esds
+- Specifications / task tracker: https://github.com/MyFajr/TZ
