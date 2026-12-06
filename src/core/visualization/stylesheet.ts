@@ -28,6 +28,7 @@ export function cssVariablesToRule(
  * Build the full scoped stylesheet for a render plan.
  * Namespace: --esds-* variables and .esds-root scope only.
  */
+// prettier-ignore
 export function buildScopedStylesheet(
 	plan: RenderPlan,
 	scopeSelector: string = `.${ESDS_ROOT_CLASS}`,
@@ -60,6 +61,7 @@ export function buildScopedStylesheet(
 /**
  * List of CSS variable names owned by ESDS (for cleanup).
  */
+// prettier-ignore
 export function listOwnedCssVariableNames(plan: RenderPlan): readonly string[] {
 	return Object.keys({
 		...(plan.paletteId === undefined ? {} : buildPaletteCssVariables(plan)),
