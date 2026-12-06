@@ -76,7 +76,7 @@ export const MIGRATIONS: readonly Migration[] = [
 				}
 				return { ...common, itemOrder: record.itemOrder ?? index };
 			}) as LibraryRecord[];
-			const trashRecords: TrashRecord[] =
+			const trashRecords: readonly TrashRecord[] =
 				snapshot.trashRecords ??
 				records
 					.filter((record) => record.trashedAt !== null)
