@@ -40,3 +40,7 @@ Do not describe the ZIP implementation as blocked or as requiring an external de
 The Stage 7 changes use the repository's existing Prettier configuration. No formatter configuration or dependency was changed.
 
 The ZIP payload manifest now carries palette/background preferences, trash records, and activity history alongside record and recents entries. The package SHA-256 state-integrity token validates this full state on import.
+
+## Storage coordination
+
+The plugin-data envelope is now version 2. Each committed write carries a SHA-256-protected generation number; writes are serialized per host and sessions compare their expected generation before saving. Obsidian's external-settings-change hook marks the active session read-only until reload when Sync or another external writer changes plugin data. This is a fail-closed guard, not a claim of a cross-device atomic transaction.
