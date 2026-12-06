@@ -47,7 +47,7 @@ The plugin-data envelope is now version 2. Each committed write carries a SHA-25
 
 The unit suite includes DEFLATE round-trip and nested-archive cases. Those tests are separate from the still-required Obsidian desktop and Android WebView runtime checks.
 
-The Stage 7 source changes were normalized with the repository's existing Prettier configuration; no formatter dependency or configuration was added.
+The repository's existing Prettier configuration is used for source normalization; no formatter dependency or configuration was added.
 
 ## Bounded ZIP working set
 
