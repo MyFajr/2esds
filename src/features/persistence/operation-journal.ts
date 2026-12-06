@@ -36,68 +36,6 @@ export interface JournalEntry {
 	readonly importIntent?: ImportOperationIntent;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNonNegativeInteger(value: unknown): value is number {
-	return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
-/** Runtime guard for untrusted journal data loaded from plugin storage. */
-export function isJournalEntry(value: unknown): value is JournalEntry {
-	if (!isObject(value) ||
-		typeof value.id !== "string" ||
-		value.id.length === 0 ||
-		typeof value.operation !== "string" ||
-		value.operation.length === 0 ||
-		!["started", "committed", "rolled_back", "failed"].includes(String(value.phase)) ||
-		!isNonNegativeInteger(value.at) ||
-		typeof value.detail !== "string") {
-		return false;
-	}
-	if (value.progress !== undefined) {
-		if (!isObject(value.progress)) return false;
-		const progress = value.progress;
-		if (
-			!isNonNegativeInteger(progress.total) ||
-			!isNonNegativeInteger(progress.completed) ||
-			!isNonNegativeInteger(progress.failed) ||
-			!isNonNegativeInteger(progress.skipped) ||
-			typeof progress.lastRecordKey !== "string"
-		) return false;
-		if (progress.records !== undefined && (
-			!Array.isArray(progress.records) ||
-			!progress.records.every((record) =>
-				isObject(record) &&
-				typeof record.key === "string" &&
-				["committed", "failed", "skipped"].includes(String(record.status)) &&
-				isNonNegativeInteger(record.at)
-			)
-		)) return false;
-	}
-	if (value.importIntent !== undefined) {
-		if (!isObject(value.importIntent)) return false;
-		const intent = value.importIntent;
-		if (
-			!["merge", "replace"].includes(String(intent.mode)) ||
-			!isObject(intent.snapshot) ||
-			!isNonNegativeInteger(intent.snapshot.schemaVersion) ||
-			!Array.isArray(intent.snapshot.records) ||
-			!Array.isArray(intent.snapshot.recents) ||
-			!isObject(intent.resolutions) ||
-			!Object.values(intent.resolutions).every((action) =>
-				["skip", "replace", "duplicate"].includes(String(action))
-			) ||
-			!Array.isArray(intent.selectedKeys) ||
-			!intent.selectedKeys.every((key) => typeof key === "string") ||
-			!isObject(intent.categoryDestinations) ||
-			!Object.values(intent.categoryDestinations).every((id) => id === null || typeof id === "string")
-		) return false;
-	}
-	return true;
-}
-
 /** In-process durable intent log for recovery-aware Stage 7 operations. */
 export class OperationJournal {
 	private entries: JournalEntry[] = [];
@@ -194,7 +132,7 @@ export class OperationJournal {
 	}
 
 	hydrate(entries: readonly JournalEntry[]): void {
-		this.entries = entries.filter(isJournalEntry).slice(0, 100);
+		this.entries = [...entries].slice(0, 100);
 		const maxSeq = this.entries.reduce((max, entry) => {
 			const n = Number(entry.id.replace(/^j-/, ""));
 			return Number.isFinite(n) ? Math.max(max, n) : max;

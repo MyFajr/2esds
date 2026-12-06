@@ -105,12 +105,6 @@ export function registerNavigationActions(
 					"EDIT",
 				);
 			}
-			if (persistentWrite && session && !session.isHealthy) {
-				return warn(
-					`Persistent storage is unsafe; reload the plugin before editing. ${session.healthFailureReason ?? ""}`,
-					"EDIT",
-				);
-			}
 
 			const beforeSnapshot = persistentWrite && library ? library.exportSnapshot() : null;
 			const previousBackup = session?.getLastBackup() ?? null;
@@ -127,28 +121,10 @@ export function registerNavigationActions(
 					const rollback = library.importSnapshot(beforeSnapshot, "replace");
 					session?.setLastBackup(previousBackup);
 					session?.setRecoveryPoint(previousRecoveryPoint);
-					if (rollback.ok) {
-						session?.syncCatalogFromLibrary();
-						if (persistence.code === "GENERATION_CONFLICT" || persistence.code === "OUTCOME_UNKNOWN") {
-							session?.markUnhealthy(persistence.message);
-							rollbackMessage =
-								"The in-memory snapshot was restored, but durable state may have changed externally. Reload the plugin before editing.";
-						} else {
-							const rollbackSaved = await session?.persist();
-							if (rollbackSaved?.ok) {
-								rollbackMessage = "The pre-action snapshot was restored and persisted.";
-							} else {
-								const reason = rollbackSaved?.message ?? "Rollback persistence was unavailable.";
-								session?.markUnhealthy(reason);
-								rollbackMessage = `The in-memory snapshot was restored, but the rollback could not be verified: ${reason}. Reload the plugin before editing.`;
-							}
-						}
-					} else {
-						session?.markUnhealthy(rollback.message);
-						rollbackMessage = `Rollback failed: ${rollback.message}. Reload the plugin before editing.`;
-					}
-				} else {
-					session?.markUnhealthy(persistence.message);
+					session?.syncCatalogFromLibrary();
+					rollbackMessage = rollback.ok
+						? "The in-memory library was restored to its pre-action snapshot."
+						: `Rollback failed: ${rollback.message}`;
 				}
 				return warn(
 					`Storage write failed: ${persistence.message}. ${rollbackMessage}`,

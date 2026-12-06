@@ -2,7 +2,7 @@ import type { LibraryRepository, LibrarySnapshot } from "./library-repository";
 import { parseSnapshot, serializeSnapshot } from "./json-library-io";
 import { migrateSnapshot } from "./migrations";
 import type { BackupArtifact } from "./backup-restore";
-import type { JournalEntry } from "./operation-journal";
+import { isJournalEntry, type JournalEntry } from "./operation-journal";
 
 /** Minimal host surface — Obsidian Plugin exposes compatible methods. */
 export interface PluginDataHost {
@@ -50,14 +50,20 @@ function extractEnvelope(raw: unknown): {
 	lastBackup: BackupArtifact | null;
 	recoveryPoint: BackupArtifact | null;
 	journalEntries: readonly JournalEntry[];
+	journalInvalid: boolean;
 } {
 	if (!raw || typeof raw === "string") {
-		return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [] };
+		return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [], journalInvalid: false };
 	}
 	if (typeof raw === "object") {
 		const root = raw as Record<string, unknown>;
+		const hasJournalEntries = Object.prototype.hasOwnProperty.call(root, "journalEntries");
+		const journalInvalid = hasJournalEntries && (
+			!Array.isArray(root.journalEntries) ||
+			!root.journalEntries.every(isJournalEntry)
+		);
 		const journalEntries = Array.isArray(root.journalEntries)
-			? (root.journalEntries as JournalEntry[])
+			? root.journalEntries.filter(isJournalEntry)
 			: [];
 		if (root.library && typeof root.library === "object") {
 			return {
@@ -65,13 +71,14 @@ function extractEnvelope(raw: unknown): {
 				lastBackup: isBackupArtifact(root.lastBackup) ? root.lastBackup : null,
 				recoveryPoint: isBackupArtifact(root.recoveryPoint) ? root.recoveryPoint : null,
 				journalEntries,
+				journalInvalid,
 			};
 		}
 		if ("schemaVersion" in root && "records" in root) {
-			return { libraryRaw: root, lastBackup: null, recoveryPoint: null, journalEntries };
+			return { libraryRaw: root, lastBackup: null, recoveryPoint: null, journalEntries, journalInvalid };
 		}
 	}
-	return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [] };
+	return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [], journalInvalid: false };
 }
 
 /**
@@ -82,7 +89,20 @@ export async function loadLibraryFromPluginData(
 	host: PluginDataHost,
 	library: LibraryRepository,
 ): Promise<LoadLibraryResult> {
-	const raw = await host.loadData();
+	let raw: unknown;
+	try {
+		raw = await host.loadData();
+	} catch (error) {
+		return {
+			ok: false,
+			code: "LOAD_FAILED",
+			message: error instanceof Error ? error.message : "Plugin data could not be read",
+			appliedMigrations: [],
+			lastBackup: null,
+			recoveryPoint: null,
+			journalEntries: [],
+		};
+	}
 	if (raw === null || raw === undefined || raw === "") {
 		return {
 			ok: true,
@@ -94,7 +114,18 @@ export async function loadLibraryFromPluginData(
 			journalEntries: [],
 		};
 	}
-	const { libraryRaw, lastBackup, recoveryPoint, journalEntries } = extractEnvelope(raw);
+	const { libraryRaw, lastBackup, recoveryPoint, journalEntries, journalInvalid } = extractEnvelope(raw);
+	if (journalInvalid) {
+		return {
+			ok: false,
+			code: "JOURNAL_SHAPE",
+			message: "Stored operation journal is malformed; Stage 7 actions are disabled to protect recovery state",
+			appliedMigrations: [],
+			lastBackup,
+			recoveryPoint,
+			journalEntries: [],
+		};
+	}
 	const text = typeof libraryRaw === "string" ? libraryRaw : JSON.stringify(libraryRaw);
 	const parsed = parseSnapshot(
 		text.includes("schemaVersion") ? text : JSON.stringify(libraryRaw),
@@ -152,6 +183,9 @@ export async function saveLibraryToPluginData(
 	journalEntries: readonly JournalEntry[] = [],
 	recoveryPoint: BackupArtifact | null = null,
 ): Promise<{ ok: boolean; code: string; message: string }> {
+	if (!journalEntries.every(isJournalEntry)) {
+		return { ok: false, code: "JOURNAL_SHAPE", message: "Refusing to persist malformed operation journal entries" };
+	}
 	const snapshot: LibrarySnapshot = library.exportSnapshot();
 	const text = serializeSnapshot(snapshot);
 	const parsed = parseSnapshot(text);
@@ -162,6 +196,10 @@ export async function saveLibraryToPluginData(
 	let preservedFields: Record<string, unknown> = {};
 	try {
 		const existing = await host.loadData();
+		const existingEnvelope = extractEnvelope(existing);
+		if (existingEnvelope.journalInvalid) {
+			return { ok: false, code: "JOURNAL_SHAPE", message: "Existing operation journal is malformed; refusing to overwrite it" };
+		}
 		if (existing && typeof existing === "object" && !Array.isArray(existing)) {
 			preservedFields = Object.fromEntries(
 				Object.entries(existing as Record<string, unknown>).filter(
@@ -194,5 +232,36 @@ export async function saveLibraryToPluginData(
 			message: error instanceof Error ? error.message : "Plugin data save failed",
 		};
 	}
-	return { ok: true, code: "SAVED", message: "Library saved to plugin data" };
+
+	let readbackRaw: unknown;
+	try {
+		readbackRaw = await host.loadData();
+	} catch (error) {
+		return {
+			ok: false,
+			code: "OUTCOME_UNKNOWN",
+			message: error instanceof Error
+				? `Save completed but readback failed: ${error.message}`
+				: "Save completed but readback failed",
+		};
+	}
+	const readback = extractEnvelope(readbackRaw);
+	const readbackText = typeof readback.libraryRaw === "string"
+		? readback.libraryRaw
+		: JSON.stringify(readback.libraryRaw) ?? "";
+	const readbackParsed = readback.journalInvalid ? null : parseSnapshot(readbackText);
+	if (
+		!readbackParsed?.ok ||
+		serializeSnapshot(readbackParsed.value) !== text ||
+		JSON.stringify(readback.lastBackup) !== JSON.stringify(lastBackup) ||
+		JSON.stringify(readback.recoveryPoint) !== JSON.stringify(recoveryPoint) ||
+		JSON.stringify(readback.journalEntries) !== JSON.stringify(envelope.journalEntries)
+	) {
+		return {
+			ok: false,
+			code: "OUTCOME_UNKNOWN",
+			message: "Save returned, but persisted data did not pass readback verification",
+		};
+	}
+	return { ok: true, code: "SAVED", message: "Library saved and verified by readback" };
 }
