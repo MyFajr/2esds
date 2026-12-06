@@ -261,6 +261,7 @@ export class ESDSPlugin extends Plugin {
 			editors: this.editors,
 			selection: this.selection,
 			getActionContext: (input) => this.buildActionContext(input),
+			library: this.library,
 		};
 
 		this.registerView(ESDS_VIEW_TYPE, (leaf) => new EsdsMainView(leaf, services));
