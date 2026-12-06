@@ -11,7 +11,15 @@ function packageFixture() {
 	const library = new MemoryLibraryRepository();
 	library.createPalette({ name: "Русский / English" });
 	library.createCategory({ name: "Category", ownerKind: "palette" });
-	return buildLibraryPackage(library.exportSnapshot().records, library.listRecents());
+	const palette = library.list("palette")[0];
+	if (palette) library.trash("palette", palette.id, palette.revision);
+	library.setPreferences("palette", { sortKey: "name" });
+	const snapshot = library.exportSnapshot();
+	return buildLibraryPackage(snapshot.records, snapshot.recents, {
+		preferences: snapshot.preferences,
+		trashRecords: snapshot.trashRecords,
+		activityEvents: snapshot.activityEvents,
+	});
 }
 
 describe("Stage 7 zero-dependency ZIP container", () => {
@@ -25,6 +33,9 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 			expect(decoded.value.records.map((record) => record.name)).toContain(
 				"Русский / English",
 			);
+			expect(decoded.value.preferences).toEqual(packageFixture().preferences);
+			expect(decoded.value.trashRecords).toHaveLength(1);
+			expect(decoded.value.activityEvents.length).toBeGreaterThan(0);
 		}
 	});
 
