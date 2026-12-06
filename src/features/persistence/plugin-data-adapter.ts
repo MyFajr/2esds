@@ -16,6 +16,7 @@ export interface PluginDataEnvelope {
 	readonly library: LibrarySnapshot;
 	readonly lastBackup: BackupArtifact | null;
 	readonly recoveryPoint: BackupArtifact | null;
+	readonly migrationBackup: BackupArtifact | null;
 	readonly journalEntries: readonly JournalEntry[];
 }
 
@@ -26,7 +27,9 @@ export interface LoadLibraryResult {
 	readonly appliedMigrations: readonly string[];
 	readonly lastBackup: BackupArtifact | null;
 	readonly recoveryPoint: BackupArtifact | null;
+	readonly migrationBackup: BackupArtifact | null;
 	readonly journalEntries: readonly JournalEntry[];
+	readonly preMigrationSnapshot?: LibrarySnapshot;
 }
 
 const ENVELOPE_KEYS = new Set([
@@ -34,6 +37,7 @@ const ENVELOPE_KEYS = new Set([
 	"library",
 	"lastBackup",
 	"recoveryPoint",
+	"migrationBackup",
 	"journalEntries",
 	"records",
 	"recents",
@@ -49,11 +53,12 @@ function extractEnvelope(raw: unknown): {
 	libraryRaw: unknown;
 	lastBackup: BackupArtifact | null;
 	recoveryPoint: BackupArtifact | null;
+	migrationBackup: BackupArtifact | null;
 	journalEntries: readonly JournalEntry[];
 	journalInvalid: boolean;
 } {
 	if (!raw || typeof raw === "string") {
-		return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [], journalInvalid: false };
+		return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, migrationBackup: null, journalEntries: [], journalInvalid: false };
 	}
 	if (typeof raw === "object") {
 		const root = raw as Record<string, unknown>;
@@ -70,15 +75,16 @@ function extractEnvelope(raw: unknown): {
 				libraryRaw: root.library,
 				lastBackup: isBackupArtifact(root.lastBackup) ? root.lastBackup : null,
 				recoveryPoint: isBackupArtifact(root.recoveryPoint) ? root.recoveryPoint : null,
+				migrationBackup: isBackupArtifact(root.migrationBackup) ? root.migrationBackup : null,
 				journalEntries,
 				journalInvalid,
 			};
 		}
 		if ("schemaVersion" in root && "records" in root) {
-			return { libraryRaw: root, lastBackup: null, recoveryPoint: null, journalEntries, journalInvalid };
+			return { libraryRaw: root, lastBackup: null, recoveryPoint: null, migrationBackup: null, journalEntries, journalInvalid };
 		}
 	}
-	return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, journalEntries: [], journalInvalid: false };
+	return { libraryRaw: raw, lastBackup: null, recoveryPoint: null, migrationBackup: null, journalEntries: [], journalInvalid: false };
 }
 
 /**
@@ -100,6 +106,7 @@ export async function loadLibraryFromPluginData(
 			appliedMigrations: [],
 			lastBackup: null,
 			recoveryPoint: null,
+			migrationBackup: null,
 			journalEntries: [],
 		};
 	}
@@ -111,10 +118,11 @@ export async function loadLibraryFromPluginData(
 			appliedMigrations: [],
 			lastBackup: null,
 			recoveryPoint: null,
+			migrationBackup: null,
 			journalEntries: [],
 		};
 	}
-	const { libraryRaw, lastBackup, recoveryPoint, journalEntries, journalInvalid } = extractEnvelope(raw);
+	const { libraryRaw, lastBackup, recoveryPoint, migrationBackup, journalEntries, journalInvalid } = extractEnvelope(raw);
 	if (journalInvalid) {
 		return {
 			ok: false,
@@ -123,6 +131,7 @@ export async function loadLibraryFromPluginData(
 			appliedMigrations: [],
 			lastBackup,
 			recoveryPoint,
+			migrationBackup,
 			journalEntries: [],
 		};
 	}
@@ -138,6 +147,7 @@ export async function loadLibraryFromPluginData(
 			appliedMigrations: [],
 			lastBackup,
 			recoveryPoint,
+			migrationBackup,
 			journalEntries,
 		};
 	}
@@ -172,7 +182,9 @@ export async function loadLibraryFromPluginData(
 		appliedMigrations: migrated.applied,
 		lastBackup,
 		recoveryPoint,
+		migrationBackup,
 		journalEntries,
+		...(migrated.applied.length > 0 ? { preMigrationSnapshot: parsed.value } : {}),
 	};
 }
 
@@ -182,11 +194,13 @@ export async function saveLibraryToPluginData(
 	lastBackup: BackupArtifact | null = null,
 	journalEntries: readonly JournalEntry[] = [],
 	recoveryPoint: BackupArtifact | null = null,
+	migrationBackup: BackupArtifact | null = null,
+	snapshotOverride?: LibrarySnapshot,
 ): Promise<{ ok: boolean; code: string; message: string }> {
 	if (!journalEntries.every(isJournalEntry)) {
 		return { ok: false, code: "JOURNAL_SHAPE", message: "Refusing to persist malformed operation journal entries" };
 	}
-	const snapshot: LibrarySnapshot = library.exportSnapshot();
+	const snapshot: LibrarySnapshot = snapshotOverride ?? library.exportSnapshot();
 	const text = serializeSnapshot(snapshot);
 	const parsed = parseSnapshot(text);
 	if (!parsed.ok) {
@@ -221,6 +235,7 @@ export async function saveLibraryToPluginData(
 		library: parsed.value,
 		lastBackup,
 		recoveryPoint,
+		migrationBackup,
 		journalEntries: [...journalEntries].slice(0, 50),
 	};
 	try {
@@ -255,6 +270,7 @@ export async function saveLibraryToPluginData(
 		serializeSnapshot(readbackParsed.value) !== text ||
 		JSON.stringify(readback.lastBackup) !== JSON.stringify(lastBackup) ||
 		JSON.stringify(readback.recoveryPoint) !== JSON.stringify(recoveryPoint) ||
+		JSON.stringify(readback.migrationBackup) !== JSON.stringify(migrationBackup) ||
 		JSON.stringify(readback.journalEntries) !== JSON.stringify(envelope.journalEntries)
 	) {
 		return {
