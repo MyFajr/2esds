@@ -151,6 +151,86 @@ describe("plugin data recoveryPoint", () => {
 	});
 });
 
+describe("plugin data generation control", () => {
+	it("increments generations and rejects stale sessions without overwriting newer data", async () => {
+		const host = new FakeHost();
+		const firstRepository = new MemoryLibraryRepository();
+		firstRepository.createPalette({ name: "First generation" });
+		const first = await saveLibraryToPluginData(
+			host,
+			firstRepository,
+			null,
+			[],
+			null,
+			null,
+			undefined,
+			0,
+		);
+		expect(first).toMatchObject({ ok: true, generation: 1 });
+
+		const staleRepository = new MemoryLibraryRepository();
+		staleRepository.createPalette({ name: "Stale overwrite" });
+		const stale = await saveLibraryToPluginData(
+			host,
+			staleRepository,
+			null,
+			[],
+			null,
+			null,
+			undefined,
+			0,
+		);
+		expect(stale).toMatchObject({ ok: false, code: "GENERATION_CONFLICT" });
+
+		const reloaded = new MemoryLibraryRepository();
+		const loaded = await loadLibraryFromPluginData(host, reloaded);
+		expect(loaded).toMatchObject({ ok: true, generation: 1 });
+		expect(reloaded.list("palette").map((record) => record.name)).toEqual([
+			"First generation",
+		]);
+	});
+
+	it("serializes writes from separate sessions sharing one host", async () => {
+		let stored: unknown = null;
+		let active = 0;
+		let maximumActive = 0;
+		const host: PluginDataHost = {
+			loadData: async () => stored,
+			saveData: async (data) => {
+				active += 1;
+				maximumActive = Math.max(maximumActive, active);
+				await new Promise((resolve) => setTimeout(resolve, 0));
+				stored = data;
+				active -= 1;
+			},
+		};
+		const first = new MemoryLibraryRepository();
+		first.createPalette({ name: "A" });
+		const second = new MemoryLibraryRepository();
+		second.createBackground({ name: "B" });
+		const results = await Promise.all([
+			saveLibraryToPluginData(host, first),
+			saveLibraryToPluginData(host, second),
+		]);
+		expect(results.every((result) => result.ok)).toBe(true);
+		expect(maximumActive).toBe(1);
+		const loaded = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
+		expect(loaded.generation).toBe(2);
+	});
+
+	it("rejects a generation whose checksum no longer matches its envelope", async () => {
+		const host = new FakeHost();
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "Checksum source" });
+		const saved = await saveLibraryToPluginData(host, source);
+		expect(saved.ok).toBe(true);
+		const data = host.data as Record<string, unknown>;
+		data.library = { ...(data.library as Record<string, unknown>), records: [] };
+		const loaded = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
+		expect(loaded).toMatchObject({ ok: false, code: "GENERATION_INVALID" });
+	});
+});
+
 describe("plugin data adapter safety checks", () => {
 	it("fails closed when the stored journal contains malformed entries", async () => {
 		const host = new FakeHost();

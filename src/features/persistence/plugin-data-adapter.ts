@@ -471,7 +471,7 @@ async function saveLibraryToPluginDataUnlocked(
 			code: "OUTCOME_UNKNOWN",
 			message:
 				error instanceof Error
-					? \`Save completed but readback failed: \${error.message}\`
+					? "Save completed but readback failed: " + error.message
 					: "Save completed but readback failed",
 		};
 	}
