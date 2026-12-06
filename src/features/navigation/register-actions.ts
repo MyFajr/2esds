@@ -275,6 +275,12 @@ export function registerNavigationActions(
 			editors.open(kind, id, current.name, current.notes, {
 				baseRevision: current.revision,
 				knownStoreRevision: current.revision,
+				...(current.kind === "palette" ? {
+					roleColors: Object.fromEntries(Object.entries(current.roleColors).map(([role, color]) => [role, { color }])) as import("../editors/types").EditorDraft["roleColors"],
+				} : {
+					baseColor: current.baseColor,
+					layers: current.layers.map((layer) => ({ ...layer })),
+				}),
 			});
 			navigation.navigate(kind === "palette" ? "palette-editor" : "background-editor", {
 				libraryKind: kind,
@@ -543,9 +549,15 @@ export function registerNavigationActions(
 				if (journalEntry) journal?.complete(journalEntry.id, "failed", "REVISION_CONFLICT");
 				return warn("Revision conflict — reload before save", "CONFLICT");
 			}
-			const updated = library.update(kind, id, expected, {
+			const updated = library.update(kind, id, expected, kind === "palette" ? {
 				name: draft.name,
 				notes: draft.notes,
+				roleColors: Object.fromEntries(Object.entries(draft.roleColors).map(([role, value]) => [role, value.color])),
+			} : {
+				name: draft.name,
+				notes: draft.notes,
+				baseColor: draft.baseColor,
+				layers: draft.layers,
 			});
 			if (!updated.ok) {
 				if (journalEntry) journal?.complete(journalEntry.id, "failed", updated.code);
@@ -560,6 +572,12 @@ export function registerNavigationActions(
 					{
 						baseRevision: updated.value.revision,
 						knownStoreRevision: updated.value.revision,
+						...(updated.value.kind === "palette" ? {
+							roleColors: Object.fromEntries(Object.entries(updated.value.roleColors).map(([role, color]) => [role, { color }])) as import("../editors/types").EditorDraft["roleColors"],
+						} : {
+							baseColor: updated.value.baseColor,
+							layers: updated.value.layers.map((layer) => ({ ...layer })),
+						}),
 					},
 				);
 			}
@@ -585,10 +603,13 @@ export function registerNavigationActions(
 				? library.createPalette({
 						name: `${draft.name || "Untitled"} copy`,
 						notes: draft.notes,
+						roleColors: Object.fromEntries(Object.entries(draft.roleColors).map(([role, value]) => [role, value.color])),
 					})
 				: library.createBackground({
 						name: `${draft.name || "Untitled"} copy`,
 						notes: draft.notes,
+						baseColor: draft.baseColor,
+						layers: draft.layers,
 					});
 		if (!created.ok || !created.value) return warn(created.message, "EDIT");
 		void session?.afterMutation();

@@ -25,7 +25,13 @@ export class EditorSession {
 		draftId: string,
 		name = "",
 		notes = "",
-		options: { baseRevision?: number | null; knownStoreRevision?: number | null } = {},
+		options: {
+			baseRevision?: number | null;
+			knownStoreRevision?: number | null;
+			roleColors?: EditorDraft["roleColors"];
+			layers?: EditorDraft["layers"];
+			baseColor?: string;
+		} = {},
 	): EditorDraft {
 		this.undoStack.length = 0;
 		this.redoStack.length = 0;
@@ -37,6 +43,9 @@ export class EditorSession {
 			dirty: false,
 			baseRevision: options.baseRevision ?? null,
 			knownStoreRevision: options.knownStoreRevision ?? null,
+			roleColors: options.roleColors ?? base.roleColors,
+			layers: options.layers ?? base.layers,
+			baseColor: options.baseColor ?? base.baseColor,
 		});
 	}
 

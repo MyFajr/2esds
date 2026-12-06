@@ -65,6 +65,9 @@ export interface LibraryRepository {
 			notes: string;
 			categoryId: string | null;
 			favorite: boolean;
+			roleColors: Readonly<Record<string, string>>;
+			baseColor: string;
+			layers: BackgroundRecord["layers"];
 		}>,
 	): OperationOutcome<LibraryRecord>;
 	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord>;
@@ -395,9 +398,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (current.revision !== expectedRevision) {
 			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
 		}
+		if (current.kind === "palette" && (patch.baseColor !== undefined || patch.layers !== undefined)) {
+			return { ok: false, code: "PATCH_KIND_MISMATCH", message: "Background fields cannot be applied to a Palette" };
+		}
+		if (current.kind === "background" && patch.roleColors !== undefined) {
+			return { ok: false, code: "PATCH_KIND_MISMATCH", message: "Palette fields cannot be applied to a Background" };
+		}
 		const next: LibraryRecord = {
 			...current,
 			...patch,
+			...(patch.roleColors ? { roleColors: { ...patch.roleColors } } : {}),
+			...(patch.layers ? { layers: patch.layers.map((layer) => ({ ...layer })) } : {}),
 			name: patch.name !== undefined ? patch.name.trim() || current.name : current.name,
 			revision: current.revision + 1,
 			updatedAt: now(),
