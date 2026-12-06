@@ -42,12 +42,13 @@ export function buildScopedStylesheet(
 	const backgroundVars = buildBackgroundCssVariables(plan);
 	const merged = { ...paletteVars, ...structuralVars, ...backgroundVars };
 
-	const parts = [
-		cssVariablesToRule(scopeSelector, merged),
-		buildBackgroundScopeRule(scopeSelector),
-		buildSemanticClassRules(scopeSelector),
-		buildStructuralClassRules(scopeSelector),
-	];
+	const parts = [cssVariablesToRule(scopeSelector, merged)];
+	if (plan.backgroundId !== undefined) {
+		parts.push(buildBackgroundScopeRule(scopeSelector));
+	}
+	if (plan.paletteId !== undefined) {
+		parts.push(buildSemanticClassRules(scopeSelector), buildStructuralClassRules(scopeSelector));
+	}
 	return parts.join("");
 }
 
