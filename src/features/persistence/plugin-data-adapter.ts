@@ -167,6 +167,7 @@ function extractEnvelope(raw: unknown): {
 				generationHash,
 				generationInvalid,
 				envelopeInvalid,
+				backupInvalid,
 			};
 		}
 	}
