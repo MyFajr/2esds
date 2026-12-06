@@ -3,7 +3,11 @@
  * Palette and Background are independent branches; each may be applied or removed alone.
  */
 
-import { createStyleSession, type SessionInput, type StyleSession } from "../../core/visualization/apply";
+import {
+	createStyleSession,
+	type SessionInput,
+	type StyleSession,
+} from "../../core/visualization/apply";
 import type { ValidationIssue } from "../../core/palette/types";
 
 export interface StylingControllerState {
@@ -13,6 +17,7 @@ export interface StylingControllerState {
 	readonly diagnostics: readonly ValidationIssue[];
 }
 
+// prettier-ignore
 export class StylingController {
 	private session: StyleSession | null = null;
 	private lastPaletteData: unknown = null;
