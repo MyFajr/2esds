@@ -15,6 +15,8 @@ export class LibrarySession {
 	private lastBackup: BackupArtifact | null = null;
 	private recoveryPoint: BackupArtifact | null = null;
 	private pendingPersistence: Promise<PersistenceResult> | null = null;
+	private persistenceHealthy = true;
+	private failureReason: string | null = null;
 
 	constructor(
 		private readonly library: LibraryRepository,
@@ -29,6 +31,19 @@ export class LibrarySession {
 
 	get hasPersistenceHost(): boolean {
 		return this.host !== null;
+	}
+
+	get isHealthy(): boolean {
+		return this.persistenceHealthy;
+	}
+
+	get healthFailureReason(): string | null {
+		return this.failureReason;
+	}
+
+	markUnhealthy(reason: string): void {
+		this.persistenceHealthy = false;
+		this.failureReason = reason;
 	}
 
 	getLastBackup(): BackupArtifact | null {
@@ -49,7 +64,39 @@ export class LibrarySession {
 		this.catalogs.replaceAll(projected);
 	}
 
-	async persist(): Promise<PersistenceResult> {
+	/**
+	 * Serialize every save path, including direct journal/backup writes.
+	 * A failed write does not poison the queue; the caller decides whether a
+	 * verified rollback succeeded or the session must be disabled.
+	 */
+	persist(): Promise<PersistenceResult> {
+		if (!this.host) {
+			return Promise.resolve({
+				ok: false,
+				code: "NO_HOST",
+				message: "Persistent storage host is unavailable; no save was performed",
+			});
+		}
+		if (!this.persistenceHealthy) {
+			return Promise.resolve({
+				ok: false,
+				code: "STORAGE_UNSAFE",
+				message: this.failureReason ?? "Persistent storage is in an unsafe state; reload the plugin",
+			});
+		}
+
+		const previous = this.pendingPersistence;
+		const pending = previous
+			? previous.then(
+					() => this.persistNow(),
+					() => this.persistNow(),
+				)
+			: this.persistNow();
+		this.pendingPersistence = pending;
+		return pending;
+	}
+
+	private async persistNow(): Promise<PersistenceResult> {
 		if (!this.host) {
 			return {
 				ok: false,
@@ -82,16 +129,17 @@ export class LibrarySession {
 				message: "Persistent storage host is unavailable; no mutation can be committed",
 			});
 		}
-		this.syncCatalogFromLibrary();
-		const previous = this.pendingPersistence;
-		const pending = previous
-			? previous.then(
-					() => this.persist(),
-					() => this.persist(),
-				)
-			: this.persist();
-		this.pendingPersistence = pending;
-		return pending;
+		if (!this.persistenceHealthy) {
+			return Promise.resolve({
+				ok: false,
+				code: "STORAGE_UNSAFE",
+				message: this.failureReason ?? "Persistent storage is in an unsafe state; reload the plugin",
+			});
+		}
+		return this.persist().then((result) => {
+			if (result.ok) this.syncCatalogFromLibrary();
+			return result;
+		});
 	}
 
 	async flushPending(): Promise<PersistenceResult | null> {
