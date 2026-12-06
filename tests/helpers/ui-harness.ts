@@ -168,6 +168,7 @@ export interface UiRuntime {
 	library: MemoryLibraryRepository;
 	session: LibrarySession;
 	activityLog: ActivityLog;
+	selection: SelectionModel;
 	stored: { data: unknown };
 	owner: { register(fn: () => void): void; dispose(): void };
 	doc: { activeElement: FakeEl | null; createElement(tag: string): FakeEl };
@@ -260,6 +261,7 @@ export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
 		library,
 		session,
 		activityLog,
+		selection,
 		stored,
 		owner,
 		doc,

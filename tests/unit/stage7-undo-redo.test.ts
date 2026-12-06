@@ -121,8 +121,8 @@ describe("AUD-009 durable undo/redo", () => {
 		const created = library.createPalette({ name: "v1" });
 		if (!created.ok || !created.value) throw new Error("fixture failed");
 		updateName(library, created.value.id, 1, "v2");
-		const tagged = library.updateTags("palette", created.value.id, ["kept"], 2);
-		expect(tagged.ok).toBe(true);
+		const trashed = library.trash("palette", created.value.id, 2);
+		expect(trashed.ok).toBe(true);
 		const outcome = library.undoLast();
 		expect(outcome.ok).toBe(false);
 		if (outcome.ok) throw new Error("undo should have failed");
@@ -130,7 +130,6 @@ describe("AUD-009 durable undo/redo", () => {
 		expect(library.listUndoEntries()).toHaveLength(0);
 		const current = library.get("palette", created.value.id);
 		expect(current?.name).toBe("v2");
-		expect(current && current.kind === "palette" ? current.tags : null).toEqual(["kept"]);
 		expect(current?.revision).toBe(3);
 	});
 

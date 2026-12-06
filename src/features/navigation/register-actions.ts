@@ -1038,7 +1038,9 @@ export function registerNavigationActions(
 			else failCount += 1;
 		}
 		void session?.afterMutation();
-		return ok(`Moved ${okCount}, failed ${failCount}`, "BULK");
+		return failCount > 0
+			? warn(`Moved ${okCount}, failed ${failCount}`, "BULK")
+			: ok(`Moved ${okCount}, failed ${failCount}`, "BULK");
 	});
 	reg("action.category.merge", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Merge requires Stage 7", "DESTRUCTIVE");

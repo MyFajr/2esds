@@ -340,10 +340,25 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			(version) => version.kind === before.kind && version.recordId === before.id,
 		);
 		if (perRecord.length > MAX_OBJECT_VERSIONS_PER_RECORD) {
+			const dropped = perRecord.length - MAX_OBJECT_VERSIONS_PER_RECORD;
 			const dropIds = new Set(
 				perRecord.slice(MAX_OBJECT_VERSIONS_PER_RECORD).map((version) => version.id),
 			);
 			this.objectVersions = this.objectVersions.filter((version) => !dropIds.has(version.id));
+			this.appendActivity({
+				operationId: null,
+				operation: "retention",
+				result: "success",
+				recordKind: before.kind,
+				recordId: before.id,
+				displayName: before.name,
+				description: `retention: ${dropped} oldest version(s) dropped for ${before.kind}: ${before.name}`,
+				beforeHash: null,
+				afterHash: null,
+				reversible: false,
+				undoRef: null,
+				source: "system",
+			});
 		}
 		this.undoEntries.unshift({
 			id: newId("undo"),
@@ -356,7 +371,22 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			after,
 		});
 		if (this.undoEntries.length > MAX_UNDO_REDO_ENTRIES) {
+			const droppedUndo = this.undoEntries.length - MAX_UNDO_REDO_ENTRIES;
 			this.undoEntries = this.undoEntries.slice(0, MAX_UNDO_REDO_ENTRIES);
+			this.appendActivity({
+				operationId: null,
+				operation: "retention",
+				result: "success",
+				recordKind: before.kind,
+				recordId: before.id,
+				displayName: before.name,
+				description: `retention: ${droppedUndo} oldest undo operation(s) discarded`,
+				beforeHash: null,
+				afterHash: null,
+				reversible: false,
+				undoRef: null,
+				source: "system",
+			});
 		}
 		this.redoEntries = this.redoEntries.filter(
 			(entry) => !(entry.kind === before.kind && entry.recordId === before.id),
@@ -1300,8 +1330,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: now(),
 		} as LibraryRecord;
-		this.records.set(this.key(kind, id), next);
-		return { ok: true, code: "MOVED", message: "Moved", value: next };
+		const hashed = { ...next, contentHash: contentHash(next) } as LibraryRecord;
+		this.records.set(this.key(kind, id), hashed);
+		this.captureObjectMutation("move-category", current, hashed, "edit");
+		this.recordActivity(
+			"move-category",
+			hashed,
+			current.contentHash ?? contentHash(current),
+			hashed.contentHash ?? contentHash(hashed),
+			true,
+		);
+		return { ok: true, code: "MOVED", message: "Moved", value: hashed };
 	}
 
 	updateTags(
@@ -1330,8 +1369,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: now(),
 		} as LibraryRecord;
-		this.records.set(this.key(kind, id), next);
-		return { ok: true, code: "TAGS_UPDATED", message: "Tags updated", value: next };
+		const hashed = { ...next, contentHash: contentHash(next) } as LibraryRecord;
+		this.records.set(this.key(kind, id), hashed);
+		this.captureObjectMutation("update-tags", current, hashed, "edit");
+		this.recordActivity(
+			"update-tags",
+			hashed,
+			current.contentHash ?? contentHash(current),
+			hashed.contentHash ?? contentHash(hashed),
+			true,
+		);
+		return { ok: true, code: "TAGS_UPDATED", message: "Tags updated", value: hashed };
 	}
 
 	setCategoryPinned(
