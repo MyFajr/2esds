@@ -114,6 +114,15 @@ export class LibrarySession {
 				undefined,
 				this.generation,
 			);
+			if (!this.persistenceHealthy) {
+				return {
+					ok: false,
+					code: "GENERATION_CONFLICT",
+					message:
+						this.failureReason ??
+						"Plugin data changed externally while the save was in progress",
+				};
+			}
 			if (result.ok && result.generation !== undefined) {
 				this.generation = result.generation;
 			}

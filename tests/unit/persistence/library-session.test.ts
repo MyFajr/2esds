@@ -84,6 +84,33 @@ describe("LibrarySession", () => {
 	});
 });
 
+it("does not report success when external data changes during a pending save", async () => {
+	let stored: unknown = null;
+	let releaseWrite!: () => void;
+	const writeGate = new Promise<void>((resolve) => {
+		releaseWrite = resolve;
+	});
+	const session = new LibrarySession(
+		new MemoryLibraryRepository(),
+		new MemoryCatalogRepository([]),
+		{
+			loadData: async () => stored,
+			saveData: async (data: unknown) => {
+				await writeGate;
+				stored = data;
+			},
+		},
+	);
+	const pending = session.afterMutation();
+	session.markUnhealthy("External sync changed plugin data");
+	releaseWrite();
+	const result = await pending;
+	expect(result).toMatchObject({
+		ok: false,
+		code: "GENERATION_CONFLICT",
+	});
+});
+
 it("serializes concurrent saves and publishes catalog changes only after storage confirms", async () => {
 	const library = new MemoryLibraryRepository();
 	const catalogs = new MemoryCatalogRepository([]);

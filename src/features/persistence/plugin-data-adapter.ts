@@ -365,7 +365,7 @@ export function saveLibraryToPluginData(
 	expectedGeneration?: number,
 ): Promise<SaveLibraryResult> {
 	const previous = hostWriteQueues.get(host);
-	const pending = previous
+	const operation = previous
 		? previous.then(
 				() =>
 					saveLibraryToPluginDataUnlocked(
@@ -400,6 +400,11 @@ export function saveLibraryToPluginData(
 				snapshotOverride,
 				expectedGeneration,
 			);
+	const pending = operation.catch((error: unknown) => ({
+		ok: false,
+		code: "SAVE_FAILED",
+		message: error instanceof Error ? error.message : "Plugin data save failed",
+	}));
 	hostWriteQueues.set(host, pending);
 	return pending.finally(() => {
 		if (hostWriteQueues.get(host) === pending) hostWriteQueues.delete(host);

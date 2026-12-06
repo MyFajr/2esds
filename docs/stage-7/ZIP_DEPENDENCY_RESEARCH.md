@@ -39,4 +39,4 @@ Do not describe the ZIP implementation as blocked or as requiring an external de
 
 The Stage 7 changes use the repository's existing Prettier configuration. No formatter configuration or dependency was changed.
 
-The existing repository formatter is used for normalization; no formatter dependency or configuration was added.
+The ZIP payload manifest now carries palette/background preferences, trash records, and activity history alongside record and recents entries. The package SHA-256 state-integrity token validates this full state on import.
