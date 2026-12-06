@@ -218,6 +218,23 @@ describe("plugin data generation control", () => {
 		expect(loaded.generation).toBe(2);
 	});
 
+	it("fails closed when stored backup metadata is malformed", async () => {
+		const host = new FakeHost();
+		const source = new MemoryLibraryRepository();
+		host.data = {
+			schemaVersion: 2,
+			library: source.exportSnapshot(),
+			lastBackup: { kind: "not-a-backup" },
+			recoveryPoint: null,
+			migrationBackup: null,
+			journalEntries: [],
+		};
+		const loaded = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
+		expect(loaded).toMatchObject({ ok: false, code: "BACKUP_SHAPE" });
+		const saved = await saveLibraryToPluginData(host, source);
+		expect(saved).toMatchObject({ ok: false, code: "BACKUP_SHAPE" });
+	});
+
 	it("rejects a future envelope version without loading or overwriting it", async () => {
 		const host = new FakeHost();
 		const source = new MemoryLibraryRepository();

@@ -80,6 +80,7 @@ function extractEnvelope(raw: unknown): {
 	generationHash: string | null;
 	generationInvalid: boolean;
 	envelopeInvalid: boolean;
+	backupInvalid: boolean;
 } {
 	if (!raw || typeof raw === "string") {
 		return {
@@ -93,6 +94,7 @@ function extractEnvelope(raw: unknown): {
 			generationHash: null,
 			generationInvalid: false,
 			envelopeInvalid: false,
+			backupInvalid: false,
 		};
 	}
 	if (typeof raw === "object") {
@@ -128,6 +130,13 @@ function extractEnvelope(raw: unknown): {
 				!Number.isInteger(root.schemaVersion) ||
 				root.schemaVersion < 1 ||
 				root.schemaVersion > ENVELOPE_SCHEMA_VERSION);
+		const backupInvalid = ["lastBackup", "recoveryPoint", "migrationBackup"].some(
+			(key) =>
+				Object.prototype.hasOwnProperty.call(root, key) &&
+				root[key] !== null &&
+				root[key] !== undefined &&
+				!isBackupArtifact(root[key]),
+		);
 		const hasJournalEntries = Object.prototype.hasOwnProperty.call(
 			root,
 			"journalEntries",
@@ -156,6 +165,7 @@ function extractEnvelope(raw: unknown): {
 				generationHash,
 				generationInvalid,
 				envelopeInvalid,
+				backupInvalid,
 			};
 		}
 		if ("schemaVersion" in root && "records" in root) {
@@ -184,6 +194,7 @@ function extractEnvelope(raw: unknown): {
 		generationHash: null,
 		generationInvalid: false,
 		envelopeInvalid: false,
+		backupInvalid: false,
 	};
 }
 
@@ -236,7 +247,21 @@ export async function loadLibraryFromPluginData(
 		generation,
 		generationInvalid,
 		envelopeInvalid,
+		backupInvalid,
 	} = extractEnvelope(raw);
+	if (backupInvalid) {
+		return {
+			ok: false,
+			code: "BACKUP_SHAPE",
+			message: "Stored backup metadata is malformed; refusing to discard or overwrite it",
+			generation,
+			appliedMigrations: [],
+			lastBackup: null,
+			recoveryPoint: null,
+			migrationBackup: null,
+			journalEntries: [],
+		};
+	}
 	if (envelopeInvalid) {
 		return {
 			ok: false,
@@ -408,6 +433,15 @@ async function saveLibraryToPluginDataUnlocked(
 	snapshotOverride: LibrarySnapshot | undefined,
 	expectedGeneration: number | undefined,
 ): Promise<SaveLibraryResult> {
+	if ([lastBackup, recoveryPoint, migrationBackup].some(
+		artifact => artifact !== null && !isBackupArtifact(artifact),
+	)) {
+		return {
+			ok: false,
+			code: "BACKUP_SHAPE",
+			message: "Refusing to persist malformed backup metadata",
+		};
+	}
 	if (!journalEntries.every(isJournalEntry)) {
 		return {
 			ok: false,
@@ -427,6 +461,13 @@ async function saveLibraryToPluginDataUnlocked(
 	try {
 		const existing = await host.loadData();
 		const existingEnvelope = extractEnvelope(existing);
+		if (existingEnvelope.backupInvalid) {
+			return {
+				ok: false,
+				code: "BACKUP_SHAPE",
+				message: "Existing backup metadata is malformed; refusing to overwrite it",
+			};
+		}
 		if (existingEnvelope.envelopeInvalid) {
 			return {
 				ok: false,
@@ -525,6 +566,7 @@ async function saveLibraryToPluginDataUnlocked(
 		? null
 		: parseSnapshot(readbackText);
 	if (
+		readback.backupInvalid ||
 		readback.envelopeInvalid ||
 		readback.generationInvalid ||
 		readback.generation !== nextGeneration ||
