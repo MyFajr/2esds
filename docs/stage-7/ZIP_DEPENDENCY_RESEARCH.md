@@ -39,4 +39,4 @@ Do not describe the ZIP implementation as blocked or as requiring an external de
 
 The Stage 7 changes use the repository's existing Prettier configuration. No formatter configuration or dependency was changed.
 
-A one-time formatting normalization is being applied through the existing CI workflow.
+The existing repository formatter is used for normalization; no formatter dependency or configuration was added.
