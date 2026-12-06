@@ -162,6 +162,17 @@ describe("category trash lifecycle", () => {
 		expect(repo.listTrash()).toHaveLength(0);
 	});
 
+	it("permanently deletes only a trashed category", () => {
+		const repo = new MemoryLibraryRepository();
+		const category = repo.createCategory({ name: "Old", ownerKind: "background" });
+		expect(repo.permanentDeleteCategory(category.value!.id, 1).code).toBe("NOT_IN_TRASH");
+		expect(repo.trashCategory(category.value!.id, "uncategorized", 1).ok).toBe(true);
+		const trashed = repo.get("category", category.value!.id)!;
+		expect(repo.permanentDeleteCategory(category.value!.id, trashed.revision).ok).toBe(true);
+		expect(repo.get("category", category.value!.id)).toBeNull();
+		expect(repo.listTrash()).toHaveLength(0);
+	});
+
 	it("blocks category trash with members when the disposition is block", () => {
 		const repo = new MemoryLibraryRepository();
 		const category = repo.createCategory({ name: "Study", ownerKind: "palette" });

@@ -140,7 +140,7 @@ export interface LibraryRepository {
 		this.records.set(this.key("category", categoryId), restored);
 		for (const snapshot of trash.relatedRecords ?? []) {
 			const live = this.get(snapshot.kind, snapshot.id);
-			if (live && live.kind !== "category" && live.categoryId === null && snapshot.kind === restored.ownerKind) {
+			if (live && live.kind !== "category" && live.categoryId === null && live.revision === snapshot.revision + 1 && snapshot.kind === restored.ownerKind) {
 				this.records.set(this.key(live.kind, live.id), { ...live, categoryId, revision: live.revision + 1, updatedAt: now() } as LibraryRecord);
 			}
 		}

@@ -1178,14 +1178,19 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Restore requires Stage 7", "DESTRUCTIVE");
 		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const id = state.focusedItemId;
-		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
-			return warn("Focus a trashed object", "DESTRUCTIVE");
+		const categoryId = state.categoryId;
+		const category = categoryId ? library.get("category", categoryId) : null;
+		let result: ReturnType<LibraryRepository["restoreCategoryFromTrash"]>;
+		if (category?.kind === "category" && category.trashedAt !== null) {
+			result = library.restoreCategoryFromTrash(category.id, category.revision);
+		} else {
+			const kind = state.libraryKind;
+			const id = state.focusedItemId;
+			if (!kind || !id || (kind !== "palette" && kind !== "background")) return warn("Focus a trashed object", "DESTRUCTIVE");
+			const current = library.get(kind, id);
+			if (!current) return warn("Record not found", "DESTRUCTIVE");
+			result = library.restoreFromTrash(kind, id, current.revision);
 		}
-		const current = library.get(kind, id);
-		if (!current) return warn("Record not found", "DESTRUCTIVE");
-		const result = library.restoreFromTrash(kind, id, current.revision);
 		if (result.ok) void session?.afterMutation();
 		activityLog?.append({
 			actionId: "action.trash.restore",
@@ -1201,14 +1206,19 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
 		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const id = state.focusedItemId;
-		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
-			return warn("Focus a trashed object", "DESTRUCTIVE");
+		const categoryId = state.categoryId;
+		const category = categoryId ? library.get("category", categoryId) : null;
+		let result: ReturnType<LibraryRepository["permanentDeleteCategory"]>;
+		if (category?.kind === "category" && category.trashedAt !== null) {
+			result = library.permanentDeleteCategory(category.id, category.revision);
+		} else {
+			const kind = state.libraryKind;
+			const id = state.focusedItemId;
+			if (!kind || !id || (kind !== "palette" && kind !== "background")) return warn("Focus a trashed object", "DESTRUCTIVE");
+			const current = library.get(kind, id);
+			if (!current) return warn("Record not found", "DESTRUCTIVE");
+			result = library.permanentDelete(kind, id, current.revision);
 		}
-		const current = library.get(kind, id);
-		if (!current) return warn("Record not found", "DESTRUCTIVE");
-		const result = library.permanentDelete(kind, id, current.revision);
 		if (result.ok) void session?.afterMutation();
 		activityLog?.append({
 			actionId: "action.trash.delete-permanently",
