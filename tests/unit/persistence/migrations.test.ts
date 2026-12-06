@@ -31,7 +31,7 @@ describe("migrateSnapshot", () => {
 		expect(result.applied.length).toBeGreaterThan(0);
 		expect(result.value.records[0]?.favorite).toBe(false);
 		expect(result.value.records[0]?.contentHash).toBe(
-			libraryRecordContentHash(result.value.records[0]!),
+			libraryRecordContentHash(result.value.records[0]),
 		);
 	});
 
