@@ -1,4 +1,6 @@
-import { defaultLibraryPreferences, type ActivityEvent, type LibraryPreferences, type LibraryRecord, type RecentEvent, type TrashRecord } from "./types";
+import { defaultLibraryPreferences, type ActivityEvent, type ImportProvenance, type LibraryPreferences, type LibraryRecord, type RecentEvent, type TrashRecord } from "./types";
+import { validatePaletteV2 } from "../../core/palette/validate";
+import { validateBackgroundV1 } from "../../core/background/validate";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
 /** ZIP is the preferred on-disk container; this is the logical package payload. */
@@ -161,6 +163,59 @@ function isInteger(value: unknown): value is number {
 	return typeof value === "number" && Number.isInteger(value) && Number.isFinite(value);
 }
 
+export function isLibraryPreferences(value: unknown): value is LibraryPreferences {
+	if (!isObject(value)) return false;
+	const validView = (view: unknown): boolean => {
+		if (!isObject(view)) return false;
+		return ["large", "medium", "compact", "list"].includes(String(view.density)) &&
+			["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(view.itemSort)) &&
+			["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(String(view.categorySort)) &&
+			["category", "library"].includes(String(view.searchScope));
+	};
+	return validView(value.palette) && validView(value.background);
+}
+
+export function isActivityEvent(value: unknown): value is ActivityEvent {
+	if (!isObject(value)) return false;
+	return typeof value.id === "string" && value.id.length > 0 &&
+		(value.operationId === null || typeof value.operationId === "string") &&
+		isInteger(value.at) && typeof value.operation === "string" &&
+		["success", "partial", "failed", "cancelled"].includes(String(value.result)) &&
+		(value.recordKind === null || value.recordKind === "palette" || value.recordKind === "background" || value.recordKind === "category") &&
+		(value.recordId === null || typeof value.recordId === "string") &&
+		(value.displayName === null || typeof value.displayName === "string") &&
+		typeof value.description === "string" &&
+		(value.beforeHash === null || typeof value.beforeHash === "string") &&
+		(value.afterHash === null || typeof value.afterHash === "string") &&
+		typeof value.reversible === "boolean" &&
+		(value.undoRef === null || typeof value.undoRef === "string") &&
+		["ui", "import", "restore", "migration", "system"].includes(String(value.source));
+}
+
+export function isTrashRecord(value: unknown): value is TrashRecord {
+	if (!isObject(value) || !isLibraryRecord(value.record)) return false;
+	return typeof value.id === "string" && value.id.length > 0 &&
+		(value.recordKind === "palette" || value.recordKind === "background" || value.recordKind === "category") &&
+		typeof value.recordId === "string" && value.record.kind === value.recordKind &&
+		value.record.id === value.recordId &&
+		(value.originalCategoryId === null || typeof value.originalCategoryId === "string") &&
+		(value.originalOrder === null || isInteger(value.originalOrder)) &&
+		isInteger(value.deletedAt) && typeof value.operationId === "string" &&
+		Array.isArray(value.relatedRecordIds) && value.relatedRecordIds.every((id) => typeof id === "string") &&
+		(value.relatedRecords === undefined || (Array.isArray(value.relatedRecords) && value.relatedRecords.every(isLibraryRecord))) &&
+		(value.dependencyPolicy === "keep" || value.dependencyPolicy === "uncategorize" || value.dependencyPolicy === "block");
+}
+
+export function isImportProvenance(value: unknown): value is ImportProvenance {
+	return isObject(value) && typeof value.operationId === "string" &&
+		typeof value.packageId === "string" && isInteger(value.packageVersion) &&
+		(value.sourceKind === "palette" || value.sourceKind === "background" || value.sourceKind === "category") &&
+		typeof value.sourceId === "string" && typeof value.sourcePath === "string" &&
+		isInteger(value.sourceSchemaVersion) && typeof value.sourceSha256 === "string" &&
+		isInteger(value.importedAt) &&
+		["created", "updated", "copied", "skipped", "failed"].includes(String(value.result));
+}
+
 export function isLibraryRecord(value: unknown): value is LibraryRecord {
 	if (!isObject(value)) return false;
 	const schemaVersion = value.schemaVersion;
@@ -190,29 +245,20 @@ export function isLibraryRecord(value: unknown): value is LibraryRecord {
 	const validTags =
 		Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === "string");
 	const tagsAllowed = isLegacy && !("tags" in value);
+	if (("contentHash" in value && value.contentHash !== null && (typeof value.contentHash !== "string" || !/^[a-f0-9]{64}$/.test(value.contentHash))) ||
+		("importProvenance" in value && value.importProvenance !== null && !isImportProvenance(value.importProvenance))) return false;
 	if (value.kind === "palette") {
-		return (
-			typeof value.notes === "string" &&
-			isObject(value.roleColors) &&
-			(validTags || tagsAllowed)
-		);
+		const validPayload = value.payload === undefined || value.payload === null || validatePaletteV2(value.payload).ok;
+		return typeof value.notes === "string" && isObject(value.roleColors) &&
+			(validTags || tagsAllowed) && validPayload;
 	}
 	if (value.kind === "background") {
-		return (
-			typeof value.notes === "string" &&
-			typeof value.baseColor === "string" &&
-			Array.isArray(value.layers) &&
-			value.layers.every(
-				(layer) =>
-					isObject(layer) &&
-					typeof layer.id === "string" &&
-					typeof layer.effectType === "string" &&
-					typeof layer.opacity === "number" &&
-					Number.isFinite(layer.opacity) &&
-					isInteger(layer.order),
-			) &&
-			(validTags || tagsAllowed)
-		);
+		const validPayload = value.payload === undefined || value.payload === null || validateBackgroundV1(value.payload).ok;
+		return typeof value.notes === "string" && typeof value.baseColor === "string" &&
+			Array.isArray(value.layers) && value.layers.every((layer) =>
+				isObject(layer) && typeof layer.id === "string" && typeof layer.effectType === "string" &&
+				typeof layer.opacity === "number" && Number.isFinite(layer.opacity) && isInteger(layer.order),
+			) && (validTags || tagsAllowed) && validPayload;
 	}
 	if (value.kind === "category") {
 		return (
@@ -372,10 +418,11 @@ export function parseLibraryPackage(
 		return { ok: false, code: "RECORD_SHAPE", message: "Package contains an invalid record" };
 	}
 	if (manifest.schemaVersion >= 2) {
-		if (!raw.preferences || typeof raw.preferences !== "object" ||
-			!Array.isArray(raw.trashRecords) || !Array.isArray(raw.activityEvents) ||
+		if (!isLibraryPreferences(raw.preferences) || !Array.isArray(raw.trashRecords) ||
+			!raw.trashRecords.every(isTrashRecord) || !Array.isArray(raw.activityEvents) ||
+			!raw.activityEvents.every(isActivityEvent) ||
 			manifest.stateIntegrityAlgorithm !== "SHA-256" || typeof manifest.stateIntegrity !== "string") {
-			return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 package must include preferences, trash, activity and state integrity" };
+			return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 package must include valid preferences, trash, activity and state integrity" };
 		}
 		const stateBody = JSON.stringify({
 			recents: raw.recents,

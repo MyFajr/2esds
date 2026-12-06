@@ -72,6 +72,14 @@ describe("library package format", () => {
 		expect(parseLibraryPackage(pkg).ok).toBe(true);
 	});
 
+	it("detects tampering with preferences, trash and activity metadata", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.setPreferences("palette", { density: "compact" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, [], repo.exportSnapshot());
+		const tampered = { ...pkg, preferences: { ...pkg.preferences, palette: { ...pkg.preferences!.palette, density: "large" } } };
+		expect(parseLibraryPackage(tampered)).toMatchObject({ ok: false, code: "STATE_INTEGRITY" });
+	});
+
 	it("detects integrity mismatch", () => {
 		const repo = new MemoryLibraryRepository();
 		repo.createPalette({ name: "P1" });

@@ -1,4 +1,4 @@
-import { isLibraryRecord, isRecentEvent } from "./package-format";
+import { isActivityEvent, isLibraryPreferences, isLibraryRecord, isRecentEvent, isTrashRecord } from "./package-format";
 import { CURRENT_SCHEMA_VERSION, type LibraryPreferences, type TrashRecord, type ActivityEvent } from "./types";
 import type { LibrarySnapshot } from "./library-repository";
 
@@ -40,8 +40,10 @@ export function parseSnapshot(
 	if (!Array.isArray(root.records) || !Array.isArray(root.recents)) {
 		return { ok: false, code: "SHAPE", message: "records/recents must be arrays" };
 	}
-	if (root.schemaVersion >= 2 && (!root.preferences || typeof root.preferences !== "object" || !Array.isArray(root.trashRecords) || !Array.isArray(root.activityEvents))) {
-		return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 requires preferences, trashRecords and activityEvents" };
+	if (root.schemaVersion >= 2 && (!isLibraryPreferences(root.preferences) ||
+		!Array.isArray(root.trashRecords) || !root.trashRecords.every(isTrashRecord) ||
+		!Array.isArray(root.activityEvents) || !root.activityEvents.every(isActivityEvent))) {
+		return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 requires valid preferences, trashRecords and activityEvents" };
 	}
 	if (!root.records.every(isLibraryRecord)) {
 		return { ok: false, code: "RECORD_SHAPE", message: "Snapshot contains an invalid record" };
