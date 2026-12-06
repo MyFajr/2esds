@@ -11,6 +11,7 @@ for (const line of text.split("\n")) {
 	const match = line.match(/^\[warn\]\s+(.+?)\s*$/);
 	if (!match) continue;
 	failed = true;
+	console.error(`Prettier format required: ${match[1]}`);
 	console.log(`::error file=${match[1]}::prettier: file would be reformatted`);
 }
 if (/\[error\]/.test(text)) {
