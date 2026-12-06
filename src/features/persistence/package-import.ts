@@ -82,6 +82,7 @@ function comparableRecord(record: LibraryRecord): Record<string, unknown> {
 		revision: _revision,
 		createdAt: _createdAt,
 		updatedAt: _updatedAt,
+		importProvenance: _importProvenance,
 		...content
 	} = record;
 	return content;

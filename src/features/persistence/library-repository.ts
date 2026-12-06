@@ -1,4 +1,4 @@
-import { isLibraryRecord, isRecentEvent } from "./package-format";
+import { integrityHash, isLibraryRecord, isRecentEvent } from "./package-format";
 import {
 	CURRENT_SCHEMA_VERSION,
 	defaultLibraryPreferences,
@@ -201,6 +201,15 @@ export interface LibraryRepository {
 	}>;
 }
 
+function contentHash(record: LibraryRecord): string {
+	const content = record.kind === "palette"
+		? { kind: record.kind, name: record.name, notes: record.notes, roleColors: record.roleColors, tags: record.tags, payload: record.payload ?? null }
+		: record.kind === "background"
+			? { kind: record.kind, name: record.name, notes: record.notes, baseColor: record.baseColor, layers: record.layers, tags: record.tags, payload: record.payload ?? null }
+			: { kind: record.kind, name: record.name, ownerKind: record.ownerKind, order: record.order, isPinned: record.isPinned, isHidden: record.isHidden, coverItemId: record.coverItemId };
+	return integrityHash(JSON.stringify(content));
+}
+
 function now(): number {
 	return Date.now();
 }
@@ -292,7 +301,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			tags: [],
 			payload: input.payload ?? null,
 		};
-		this.records.set(this.key("palette", id), record);
+		const hashedRecord: PaletteRecord = { ...record, contentHash: contentHash(record) };
+		this.records.set(this.key("palette", id), hashedRecord);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
 	}
 
@@ -329,7 +339,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			tags: [],
 			payload: input.payload ?? null,
 		};
-		this.records.set(this.key("background", id), record);
+		const hashedRecord: BackgroundRecord = { ...record, contentHash: contentHash(record) };
+		this.records.set(this.key("background", id), hashedRecord);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
 	}
 
@@ -391,8 +402,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: now(),
 		};
-		this.records.set(this.key(kind, id), next);
-		return { ok: true, code: "UPDATED", message: "Updated", value: next };
+		const hashed = { ...next, contentHash: contentHash(next) } as LibraryRecord;
+		this.records.set(this.key(kind, id), hashed);
+		return { ok: true, code: "UPDATED", message: "Updated", value: hashed };
 	}
 
 	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord> {

@@ -1,4 +1,4 @@
-import type { ActivityEvent, LibraryPreferences, LibraryRecord, RecentEvent, TrashRecord } from "./types";
+import { defaultLibraryPreferences, type ActivityEvent, type LibraryPreferences, type LibraryRecord, type RecentEvent, type TrashRecord } from "./types";
 import { CURRENT_SCHEMA_VERSION } from "./types";
 
 /** ZIP is the preferred on-disk container; this is the logical package payload. */
@@ -19,6 +19,8 @@ export interface PackageManifest {
 	readonly schemaVersion: number;
 	readonly createdAt: number;
 	readonly entries: readonly PackageManifestEntry[];
+	readonly stateIntegrity?: string;
+	readonly stateIntegrityAlgorithm?: "SHA-256";
 }
 
 export interface EsdsLibraryPackage {
@@ -300,6 +302,13 @@ export function buildLibraryPackage(
 	recents: readonly RecentEvent[] = [],
 	state: { preferences?: LibraryPreferences; trashRecords?: readonly TrashRecord[]; activityEvents?: readonly ActivityEvent[] } = {},
 ): EsdsLibraryPackage {
+	const fullState = {
+		recents: [...recents],
+		preferences: state.preferences ?? defaultLibraryPreferences(),
+		trashRecords: [...(state.trashRecords ?? [])],
+		activityEvents: [...(state.activityEvents ?? [])],
+	};
+	const stateIntegrity = integrityHash(JSON.stringify(fullState));
 	const entries: PackageManifestEntry[] = records.map((record) => {
 		const body = JSON.stringify(record);
 		return {
@@ -320,12 +329,11 @@ export function buildLibraryPackage(
 			schemaVersion: CURRENT_SCHEMA_VERSION,
 			createdAt: Date.now(),
 			entries,
+			stateIntegrity,
+			stateIntegrityAlgorithm: "SHA-256",
 		},
 		records: [...records],
-		recents: [...recents],
-		...(state.preferences ? { preferences: state.preferences } : {}),
-		...(state.trashRecords ? { trashRecords: [...state.trashRecords] } : {}),
-		...(state.activityEvents ? { activityEvents: [...state.activityEvents] } : {}),
+		...fullState,
 	};
 }
 
@@ -365,8 +373,18 @@ export function parseLibraryPackage(
 	}
 	if (manifest.schemaVersion >= 2) {
 		if (!raw.preferences || typeof raw.preferences !== "object" ||
-			!Array.isArray(raw.trashRecords) || !Array.isArray(raw.activityEvents)) {
-			return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 package must include preferences, trash and activity data" };
+			!Array.isArray(raw.trashRecords) || !Array.isArray(raw.activityEvents) ||
+			manifest.stateIntegrityAlgorithm !== "SHA-256" || typeof manifest.stateIntegrity !== "string") {
+			return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 package must include preferences, trash, activity and state integrity" };
+		}
+		const stateBody = JSON.stringify({
+			recents: raw.recents,
+			preferences: raw.preferences,
+			trashRecords: raw.trashRecords,
+			activityEvents: raw.activityEvents,
+		});
+		if (integrityHash(stateBody) !== manifest.stateIntegrity) {
+			return { ok: false, code: "STATE_INTEGRITY", message: "Package metadata integrity mismatch" };
 		}
 	}
 	if (!raw.recents.every(isRecentEvent)) {
