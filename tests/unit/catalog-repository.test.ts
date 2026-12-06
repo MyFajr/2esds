@@ -93,11 +93,22 @@ describe("MemoryCatalogRepository", () => {
 		expect(recent.items.every((item) => item.ref.libraryKind === "background")).toBe(true);
 	});
 
-	it("lists categories per library kind", () => {
+	it("lists category summaries with per-category counts per library kind", () => {
 		const repo = new MemoryCatalogRepository(createDemoCatalogSeed());
-		const cats = repo.listCategories("palette");
-		expect(cats.length).toBeGreaterThan(0);
-		expect(cats).toContain("grammar");
+		const summaries = repo.listCategorySummaries("palette");
+		expect(summaries.length).toBeGreaterThan(0);
+		expect(summaries.map((summary) => summary.categoryId)).toEqual(["grammar", "vocab"]);
+		expect(summaries.every((summary) => summary.itemCount > 0)).toBe(true);
+		expect(summaries.reduce((total, summary) => total + summary.itemCount, 0)).toBe(
+			repo.query({
+				libraryKind: "palette",
+				queryText: "",
+				categoryId: null,
+				sortKey: "name",
+				pageIndex: 0,
+				pageSize: 1,
+			}).totalCount,
+		);
 	});
 
 	it("uses id tie-break and clamps out-of-range pages", () => {

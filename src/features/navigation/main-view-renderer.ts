@@ -21,6 +21,12 @@ import {
 import type { UiLifecycleOwner } from "../shared-ui/contracts";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
 import type { NavigationController } from "./navigation-controller";
+import {
+	createTimeoutScheduler,
+	SEARCH_DEBOUNCE_MS,
+	SearchDebounceController,
+	type DebounceScheduler,
+} from "./search-debounce";
 import { PREVIEW_SCALES, type NavigationState } from "./types";
 
 export interface MainViewRendererServices {
@@ -32,6 +38,8 @@ export interface MainViewRendererServices {
 	readonly getActionContext: (input?: Readonly<Record<string, unknown>>) => ActionContext;
 	/** Read-only durable access (Activity History, versions) - optional so unit stacks can omit it. */
 	readonly library?: LibraryRepository;
+	/** Injectable timer source for deterministic tests; production uses real timeouts. */
+	readonly searchDebounceScheduler?: DebounceScheduler;
 }
 
 function clearChildren(root: HTMLElement): void {
@@ -108,11 +116,18 @@ export class MainViewRenderer {
 	private lastSearchFocusRevision = 0;
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
+	private readonly searchDebounce: SearchDebounceController;
+	private lastCatalogContext: string | null = null;
 
 	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
 		this.doc = doc;
 		this.owner = owner;
 		this.services = services;
+		this.searchDebounce = new SearchDebounceController(
+			services.searchDebounceScheduler ?? createTimeoutScheduler(),
+			SEARCH_DEBOUNCE_MS,
+		);
+		owner.register(() => this.searchDebounce.cancel());
 	}
 
 	setFeedback(feedback: ActionFeedback | null): void {
@@ -328,6 +343,11 @@ export class MainViewRenderer {
 		const kind = state.libraryKind ?? "palette";
 		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
 		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
+		const catalogContext = `${state.destination}:${kind}:${state.categoryId ?? ""}`;
+		if (this.lastCatalogContext !== null && this.lastCatalogContext !== catalogContext) {
+			this.searchDebounce.cancel();
+		}
+		this.lastCatalogContext = catalogContext;
 		const page = this.services.catalogs.query({
 			libraryKind: kind,
 			queryText: state.queryText,
@@ -397,7 +417,9 @@ export class MainViewRenderer {
 			label: "Search",
 			value: state.queryText,
 			onValueChange: (value) => {
-				void this.run("action.search.query", { queryText: value });
+				this.searchDebounce.schedule(value, (committed) => {
+					void this.run("action.search.query", { queryText: committed });
+				});
 			},
 		});
 		parent.appendChild(search.root);
@@ -1007,23 +1029,23 @@ export class MainViewRenderer {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
 		const kind = state.libraryKind ?? "palette";
-		const categories = this.services.catalogs.listCategories(kind);
+		const categories = this.services.catalogs.listCategorySummaries(kind);
 		parent.appendChild(
 			createCard(doc, {
 				title: `${kind} categories`,
 				description: `${categories.length} categories (session)`,
 			}),
 		);
-		for (const categoryId of categories) {
+		for (const category of categories) {
 			const card = createCard(doc, {
-				title: categoryId,
-				description: kind,
+				title: category.categoryId,
+				description: `${kind} · ${category.itemCount} items`,
 			});
 			card.tabIndex = 0;
 			card.addEventListener("click", () => {
 				this.services.navigation.navigate(
 					kind === "palette" ? "palette-library" : "background-library",
-					{ libraryKind: kind, categoryId, retainReturn: true },
+					{ libraryKind: kind, categoryId: category.categoryId, retainReturn: true },
 				);
 			});
 			parent.appendChild(card);

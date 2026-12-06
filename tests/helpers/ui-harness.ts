@@ -4,6 +4,7 @@ import { EditorSession } from "../../src/features/editors/editor-session";
 import { MainViewRenderer } from "../../src/features/navigation/main-view-renderer";
 import { NavigationController } from "../../src/features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../src/features/navigation/register-actions";
+import type { DebounceScheduler } from "../../src/features/navigation/search-debounce";
 import { ActivityLog } from "../../src/features/persistence/activity-log";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { LibrarySession } from "../../src/features/persistence/library-session";
@@ -180,6 +181,7 @@ export interface UiRuntimeOptions {
 	host?: PluginDataHost;
 	journal?: OperationJournal;
 	fileIO?: PackageFileIO;
+	searchDebounceScheduler?: DebounceScheduler;
 }
 
 export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
@@ -248,6 +250,9 @@ export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
 			...(input ? { input } : {}),
 		}),
 		library,
+		...(options.searchDebounceScheduler
+			? { searchDebounceScheduler: options.searchDebounceScheduler }
+			: {}),
 	});
 	const root = new FakeEl("div", listeners, setActive);
 	renderer.render(root as unknown as HTMLElement);

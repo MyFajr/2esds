@@ -62,13 +62,17 @@ export class NavigationController {
 				: this.inferLibrary(destination, prev);
 		const queryText = options.queryText !== undefined ? options.queryText : prev.queryText;
 		const queryChanged = queryText !== prev.queryText;
+		const categoryId = options.categoryId !== undefined ? options.categoryId : prev.categoryId;
+		const categoryChanged =
+			options.categoryId !== undefined && options.categoryId !== prev.categoryId;
 		this.state = {
 			...prev,
 			destination,
 			libraryKind,
-			categoryId: options.categoryId !== undefined ? options.categoryId : prev.categoryId,
+			categoryId,
 			queryText,
 			queryRevision: queryChanged ? prev.queryRevision + 1 : prev.queryRevision,
+			pageIndex: categoryChanged ? 0 : prev.pageIndex,
 			returnDestination: options.retainReturn ? prev.destination : prev.returnDestination,
 			focusReturnKey:
 				options.focusReturnKey !== undefined ? options.focusReturnKey : prev.focusReturnKey,

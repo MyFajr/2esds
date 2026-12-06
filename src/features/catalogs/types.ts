@@ -27,6 +27,12 @@ export interface CatalogQuery {
 
 export type CatalogPageStatus = "ok" | "empty" | "out-of-range";
 
+/** Minimal category metadata for lazy category listing — no item materialization. */
+export interface CatalogCategorySummary {
+	readonly categoryId: string;
+	readonly itemCount: number;
+}
+
 export interface CatalogPage {
 	readonly query: CatalogQuery;
 	readonly items: readonly CatalogItem[];

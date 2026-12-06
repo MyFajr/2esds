@@ -1,4 +1,4 @@
-import type { CatalogItem, CatalogPage, CatalogQuery } from "./types";
+import type { CatalogCategorySummary, CatalogItem, CatalogPage, CatalogQuery } from "./types";
 
 /** Fixture-backed in-memory catalog — not Stage 7 persistence. */
 export class MemoryCatalogRepository {
@@ -96,13 +96,18 @@ export class MemoryCatalogRepository {
 		};
 	}
 
-	listCategories(libraryKind: CatalogItem["ref"]["libraryKind"]): readonly string[] {
-		const set = new Set(
-			this.items
-				.filter((item) => item.ref.libraryKind === libraryKind)
-				.map((item) => item.categoryId),
-		);
-		return [...set].sort();
+	/** Category identities with per-category counts, without materializing category items. */
+	listCategorySummaries(
+		libraryKind: CatalogItem["ref"]["libraryKind"],
+	): readonly CatalogCategorySummary[] {
+		const counts = new Map<string, number>();
+		for (const item of this.items) {
+			if (item.ref.libraryKind !== libraryKind) continue;
+			counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
+		}
+		return [...counts.entries()]
+			.map(([categoryId, itemCount]) => ({ categoryId, itemCount }))
+			.sort((a, b) => a.categoryId.localeCompare(b.categoryId));
 	}
 
 	getById(libraryKind: CatalogItem["ref"]["libraryKind"], id: string): CatalogItem | null {
