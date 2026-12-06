@@ -58,3 +58,14 @@ describe("OperationJournal recovery", () => {
 		expect(other.list().find((e) => e.id === open.id)?.phase).toBe("failed");
 	});
 });
+
+describe("OperationJournal input validation", () => {
+	it("ignores malformed entries during hydration without throwing", () => {
+		const source = new OperationJournal();
+		const started = source.start("package.import", "safe");
+		const target = new OperationJournal();
+		expect(() => target.hydrate([null as never, started])).not.toThrow();
+		expect(target.incomplete()).toHaveLength(1);
+		expect(target.incomplete()[0]?.id).toBe(started.id);
+	});
+});

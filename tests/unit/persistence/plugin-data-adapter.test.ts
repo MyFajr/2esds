@@ -149,3 +149,41 @@ describe("plugin data recoveryPoint", () => {
 		).toBe("Before");
 	});
 });
+
+describe("plugin data adapter safety checks", () => {
+	it("fails closed when the stored journal contains malformed entries", async () => {
+		const host = new FakeHost();
+		const source = new MemoryLibraryRepository();
+		host.data = {
+			schemaVersion: 1,
+			library: source.exportSnapshot(),
+			lastBackup: null,
+			recoveryPoint: null,
+			journalEntries: [null],
+		};
+		const target = new MemoryLibraryRepository();
+		target.createPalette({ name: "Untouched" });
+		const result = await loadLibraryFromPluginData(host, target);
+		expect(result).toMatchObject({ ok: false, code: "JOURNAL_SHAPE" });
+		expect(target.list("palette").map((record) => record.name)).toEqual(["Untouched"]);
+	});
+
+	it("reports an unknown outcome when save resolves but readback does not match", async () => {
+		const host: PluginDataHost = {
+			loadData: async () => null,
+			saveData: async () => {},
+		};
+		const result = await saveLibraryToPluginData(host, new MemoryLibraryRepository());
+		expect(result).toMatchObject({ ok: false, code: "OUTCOME_UNKNOWN" });
+	});
+
+	it("returns a typed load error instead of throwing when the host read fails", async () => {
+		const host: PluginDataHost = {
+			loadData: async () => { throw new Error("storage unavailable"); },
+			saveData: async () => {},
+		};
+		const result = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
+		expect(result).toMatchObject({ ok: false, code: "LOAD_FAILED" });
+		expect(result.message).toContain("storage unavailable");
+	});
+});
