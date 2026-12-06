@@ -64,6 +64,7 @@ function legacyIntegrityHash(text: string): string {
 }
 
 /** Synchronous SHA-256 over UTF-8 bytes for deterministic package manifest integrity. */
+// prettier-ignore
 export function integrityHash(text: string): string {
 	const bytes = new TextEncoder().encode(text);
 	const paddedLength = Math.ceil((bytes.length + 9) / 64) * 64;
