@@ -1,6 +1,10 @@
 import type { EsdsLibraryPackage, PackageManifest } from "./package-format";
-import { defaultLibraryPreferences } from "./types";
-import type { ActivityEvent, LibraryPreferences, TrashRecord } from "./types";
+import {
+	defaultLibraryPreferences,
+	type ActivityEvent,
+	type LibraryPreferences,
+	type TrashRecord,
+} from "./types";
 import {
 	buildLibraryPackage,
 	isLibraryRecord,
@@ -602,6 +606,7 @@ export async function decodeLibraryZip(
 		) {
 			return fail("ZIP_MANIFEST", "ZIP manifest format or required fields are invalid");
 		}
+		const preferences = manifest.preferences as LibraryPreferences;
 		const sourceManifest = manifest.packageManifest as PackageManifest;
 		const outerEntries = manifest.entries as unknown[];
 		if (outerEntries.length + 2 > MAX_ENTRIES) {
@@ -749,7 +754,7 @@ export async function decodeLibraryZip(
 				manifest: sourceManifest,
 				records,
 				recents,
-				preferences: manifest.preferences,
+				preferences,
 				trashRecords: manifest.trashRecords,
 				activityEvents: manifest.activityEvents,
 			};
