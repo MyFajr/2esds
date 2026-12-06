@@ -54,6 +54,9 @@ const ENVELOPE_KEYS = new Set([
 	"journalEntries",
 	"records",
 	"recents",
+	"preferences",
+	"trashRecords",
+	"activityEvents",
 ]);
 
 const hostWriteQueues = new WeakMap<PluginDataHost, Promise<SaveLibraryResult>>();
