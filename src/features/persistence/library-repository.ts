@@ -3,6 +3,8 @@ import {
 	isRecentEvent,
 	libraryRecordContentHash,
 } from "./package-format";
+import { validatePaletteV2 } from "../../core/palette/validate";
+import { validateBackgroundV1 } from "../../core/background/validate";
 import {
 	CURRENT_SCHEMA_VERSION,
 	defaultLibraryPreferences,
@@ -86,6 +88,7 @@ export interface LibraryRepository {
 			roleColors: Readonly<Record<string, string>>;
 			baseColor: string;
 			layers: BackgroundRecord["layers"];
+			payload: PaletteRecord["payload"] | BackgroundRecord["payload"];
 		}>,
 	): OperationOutcome<LibraryRecord>;
 	duplicate(
@@ -471,6 +474,27 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				ok: false,
 				code: "PATCH_KIND_MISMATCH",
 				message: "Palette fields cannot be applied to a Background",
+			};
+		}
+		if (current.kind === "palette" && patch.payload !== undefined && patch.payload !== null && !validatePaletteV2(patch.payload).ok) {
+			return {
+				ok: false,
+				code: "PALETTE_PAYLOAD_INVALID",
+				message: "Palette payload failed the Palette V2 validator",
+			};
+		}
+		if (current.kind === "background" && patch.payload !== undefined && patch.payload !== null && !validateBackgroundV1(patch.payload).ok) {
+			return {
+				ok: false,
+				code: "BACKGROUND_PAYLOAD_INVALID",
+				message: "Background payload failed the Background V1 validator",
+			};
+		}
+		if (current.kind === "category" && patch.payload !== undefined) {
+			return {
+				ok: false,
+				code: "PATCH_KIND_MISMATCH",
+				message: "Payloads cannot be applied to a Category",
 			};
 		}
 		const next: LibraryRecord = {

@@ -14,6 +14,27 @@ function validPalettePayload(id: string, name: string): PaletteV2 {
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 
 describe("backup/restore", () => {
+	it("updates and persists a validated Palette V2 payload", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "Editable palette" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const payload = validPalettePayload("updated-payload", "Editable palette");
+		const updated = repo.update("palette", created.value.id, created.value.revision, { payload });
+		expect(updated.ok).toBe(true);
+		expect(updated.value?.kind === "palette" ? updated.value.payload : null).toEqual(payload);
+		expect(updated.value?.contentHash).toMatch(/^[a-f0-9]{64}$/);
+	});
+
+	it("rejects a Background payload when updating a Palette", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "Typed palette" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const updated = repo.update("palette", created.value.id, created.value.revision, {
+			payload: { type: "esds-background" } as never,
+		});
+		expect(updated).toMatchObject({ ok: false, code: "PALETTE_PAYLOAD_INVALID" });
+	});
+
 	it("round-trips library via backup artifact", () => {
 		const repo = new MemoryLibraryRepository();
 		repo.createPalette({ name: "P1", payload: validPalettePayload("payload", "P1") });
