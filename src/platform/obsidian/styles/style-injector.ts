@@ -38,10 +38,6 @@ export function applyScopedStylesheet(
 	root.setAttribute(ESDS_OWNED_ATTR, "1");
 
 	// Apply CSS variables inline on root for higher reliability across themes
-	if (root.style?.setProperty) {
-		// Variables are inside the stylesheet rule; inline optional.
-	}
-
 	let styleEl = root.querySelector(`style[${ESDS_STYLE_ATTR}="1"]`);
 	if (!styleEl && root.appendChild) {
 		styleEl = doc.createElement("style");

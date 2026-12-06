@@ -31,4 +31,12 @@ describe("stage4 source hygiene", () => {
 		}
 		expect(violations).toEqual([]);
 	});
+
+	it("keeps the style injector free of the no-op capability probe (T33-F-002 regression)", () => {
+		const injector = readFileSync(
+			join(SRC_ROOT, "platform", "obsidian", "styles", "style-injector.ts"),
+			"utf8",
+		);
+		expect(injector.includes("if (root.style?.setProperty)")).toBe(false);
+	});
 });
