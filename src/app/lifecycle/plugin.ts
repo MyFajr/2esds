@@ -90,6 +90,7 @@ export class ESDSPlugin extends Plugin {
 		this.journal = new OperationJournal();
 		let recoveryPoint = loaded.recoveryPoint;
 		let migrationBackup = loaded.migrationBackup;
+		let storageGeneration = loaded.generation;
 		if (loaded.ok && loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
 			const recovery = recoverInterruptedImport(this.library, this.journal, recoveryPoint);
@@ -101,8 +102,11 @@ export class ESDSPlugin extends Plugin {
 					this.journal.list(),
 					null,
 					migrationBackup,
+					undefined,
+					storageGeneration,
 				);
 				if (saved.ok) {
+					storageGeneration = saved.generation ?? storageGeneration;
 					recoveryPoint = null;
 					this.pendingImportIntent = recovery.importIntent;
 					this.pendingImportEntryId = recovery.importIntent ? recovery.operationId : null;
@@ -170,6 +174,7 @@ export class ESDSPlugin extends Plugin {
 							recoveryPoint,
 							candidate,
 							loaded.preMigrationSnapshot,
+							storageGeneration,
 						);
 						if (!prepared.ok) {
 							this.libraryLoadOk = false;
@@ -177,6 +182,7 @@ export class ESDSPlugin extends Plugin {
 								`Pre-migration backup could not be persisted and verified: ${prepared.message}. The original schema remains authoritative; Stage 7 actions are disabled.`,
 							);
 						} else {
+							storageGeneration = prepared.generation ?? storageGeneration;
 							migrationBackup = candidate;
 						}
 					}
@@ -188,6 +194,8 @@ export class ESDSPlugin extends Plugin {
 							this.journal.list(),
 							recoveryPoint,
 							null,
+							undefined,
+							storageGeneration,
 						);
 						if (!committed.ok) {
 							this.libraryLoadOk = false;
@@ -195,6 +203,7 @@ export class ESDSPlugin extends Plugin {
 								`Migrated library could not be committed and verified: ${committed.message}. The pre-migration backup is retained; Stage 7 actions are disabled.`,
 							);
 						} else {
+							storageGeneration = committed.generation ?? storageGeneration;
 							migrationBackup = null;
 							new Notice(
 								loaded.appliedMigrations.length > 0
@@ -207,7 +216,13 @@ export class ESDSPlugin extends Plugin {
 			}
 		}
 
-		this.librarySession = new LibrarySession(this.library, this.catalogs, this, this.journal);
+		this.librarySession = new LibrarySession(
+			this.library,
+			this.catalogs,
+			this,
+			this.journal,
+			storageGeneration,
+		);
 		if (loaded.ok && loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
 		}

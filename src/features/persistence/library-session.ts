@@ -5,23 +5,30 @@ import type { LibraryRepository } from "./library-repository";
 import type { OperationJournal } from "./operation-journal";
 import { saveLibraryToPluginData, type PluginDataHost } from "./plugin-data-adapter";
 
-/**
- * Keeps Stage 6 catalog projection and optional plugin-data durability in sync
- * after Stage 7 mutations.
- */
-type PersistenceResult = { ok: boolean; code: string; message: string };
+type PersistenceResult = {
+	ok: boolean;
+	code: string;
+	message: string;
+	generation?: number;
+};
 
 export class LibrarySession {
 	private lastBackup: BackupArtifact | null = null;
 	private recoveryPoint: BackupArtifact | null = null;
 	private pendingPersistence: Promise<PersistenceResult> | null = null;
+	private persistenceHealthy = true;
+	private failureReason: string | null = null;
+	private generation: number;
 
 	constructor(
 		private readonly library: LibraryRepository,
 		private readonly catalogs: MemoryCatalogRepository,
 		private readonly host: PluginDataHost | null = null,
 		private readonly journal: OperationJournal | null = null,
-	) {}
+		initialGeneration = 0,
+	) {
+		this.generation = initialGeneration;
+	}
 
 	setLastBackup(artifact: BackupArtifact | null): void {
 		this.lastBackup = artifact;
@@ -29,6 +36,19 @@ export class LibrarySession {
 
 	get hasPersistenceHost(): boolean {
 		return this.host !== null;
+	}
+
+	get isHealthy(): boolean {
+		return this.persistenceHealthy;
+	}
+
+	get healthFailureReason(): string | null {
+		return this.failureReason;
+	}
+
+	markUnhealthy(reason: string): void {
+		this.persistenceHealthy = false;
+		this.failureReason = reason;
 	}
 
 	getLastBackup(): BackupArtifact | null {
@@ -45,11 +65,37 @@ export class LibrarySession {
 
 	/** The persisted library is authoritative, including when it is empty. */
 	syncCatalogFromLibrary(): void {
-		const projected = catalogItemsFromLibrary(this.library);
-		this.catalogs.replaceAll(projected);
+		this.catalogs.replaceAll(catalogItemsFromLibrary(this.library));
 	}
 
-	async persist(): Promise<PersistenceResult> {
+	persist(): Promise<PersistenceResult> {
+		if (!this.host) {
+			return Promise.resolve({
+				ok: false,
+				code: "NO_HOST",
+				message: "Persistent storage host is unavailable; no save was performed",
+			});
+		}
+		if (!this.persistenceHealthy) {
+			return Promise.resolve({
+				ok: false,
+				code: "STORAGE_UNSAFE",
+				message: this.failureReason ?? "Persistent storage is unsafe; reload the plugin",
+			});
+		}
+
+		const previous = this.pendingPersistence;
+		const pending = previous
+			? previous.then(
+					(result) => (result.ok ? this.persistNow() : result),
+					() => this.persistNow(),
+				)
+			: this.persistNow();
+		this.pendingPersistence = pending;
+		return pending;
+	}
+
+	private async persistNow(): Promise<PersistenceResult> {
 		if (!this.host) {
 			return {
 				ok: false,
@@ -58,13 +104,20 @@ export class LibrarySession {
 			};
 		}
 		try {
-			return await saveLibraryToPluginData(
+			const result = await saveLibraryToPluginData(
 				this.host,
 				this.library,
 				this.lastBackup,
 				this.journal?.list() ?? [],
 				this.recoveryPoint,
+				null,
+				undefined,
+				this.generation,
 			);
+			if (result.ok && result.generation !== undefined) {
+				this.generation = result.generation;
+			}
+			return result;
 		} catch (error) {
 			return {
 				ok: false,
@@ -82,16 +135,17 @@ export class LibrarySession {
 				message: "Persistent storage host is unavailable; no mutation can be committed",
 			});
 		}
-		this.syncCatalogFromLibrary();
-		const previous = this.pendingPersistence;
-		const pending = previous
-			? previous.then(
-					() => this.persist(),
-					() => this.persist(),
-				)
-			: this.persist();
-		this.pendingPersistence = pending;
-		return pending;
+		if (!this.persistenceHealthy) {
+			return Promise.resolve({
+				ok: false,
+				code: "STORAGE_UNSAFE",
+				message: this.failureReason ?? "Persistent storage is unsafe; reload the plugin",
+			});
+		}
+		return this.persist().then((result) => {
+			if (result.ok) this.syncCatalogFromLibrary();
+			return result;
+		});
 	}
 
 	async flushPending(): Promise<PersistenceResult | null> {
