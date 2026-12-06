@@ -41,7 +41,8 @@ describe("library package format", () => {
 			manifest: {
 				...pkg.manifest,
 				entries: pkg.manifest.entries.map((entry) => {
-					const body = JSON.stringify(pkg.records.find((record) => record.id === entry.stableId));
+					const body =
+						JSON.stringify(pkg.records.find((record) => record.id === entry.stableId)) ?? "";
 					let hash = 0x811c9dc5;
 					for (let i = 0; i < body.length; i += 1) {
 						hash ^= body.charCodeAt(i);
