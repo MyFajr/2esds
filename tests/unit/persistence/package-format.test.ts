@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import {
 	buildLibraryPackage,
+	integrityHash,
 	parseLibraryPackage,
 	utf8ByteLength,
 	zipContainerStatus,
@@ -17,6 +18,44 @@ describe("library package format", () => {
 		expect(pkg.manifest.entries.length).toBe(2);
 		const parsed = parseLibraryPackage(pkg);
 		expect(parsed.ok).toBe(true);
+	});
+
+	it("uses standard SHA-256 for new manifest integrity tokens", () => {
+		expect(integrityHash("abc")).toBe(
+			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+		);
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "SHA-256" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		expect(pkg.manifest.entries[0]?.integrityAlgorithm).toBe("SHA-256");
+		expect(pkg.manifest.entries[0]?.integrityToken).toMatch(/^[a-f0-9]{64}$/);
+		expect(parseLibraryPackage(pkg).ok).toBe(true);
+	});
+
+	it("continues to read legacy FNV-1a manifests without an algorithm marker", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Legacy package" });
+		const pkg = buildLibraryPackage(repo.exportSnapshot().records, []);
+		const legacy = {
+			...pkg,
+			manifest: {
+				...pkg.manifest,
+				entries: pkg.manifest.entries.map((entry) => {
+					const body = JSON.stringify(pkg.records.find((record) => record.id === entry.stableId));
+					let hash = 0x811c9dc5;
+					for (let i = 0; i < body.length; i += 1) {
+						hash ^= body.charCodeAt(i);
+						hash = Math.imul(hash, 0x01000193);
+					}
+					const { integrityAlgorithm: _algorithm, ...legacyEntry } = entry;
+					return {
+						...legacyEntry,
+						integrityToken: (hash >>> 0).toString(16).padStart(8, "0"),
+					};
+				}),
+			},
+		};
+		expect(parseLibraryPackage(legacy).ok).toBe(true);
 	});
 
 	it("records UTF-8 byte sizes for non-ASCII payloads", () => {
