@@ -495,15 +495,18 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Payloads cannot be applied to a Category",
 			};
 		}
-		const next: LibraryRecord = {
+		const cleanPatch = Object.fromEntries(
+			Object.entries(patch).filter(([, value]) => value !== undefined),
+		) as typeof patch;
+		const next = {
 			...current,
-			...patch,
+			...cleanPatch,
 			...(patch.roleColors ? { roleColors: { ...patch.roleColors } } : {}),
 			...(patch.layers ? { layers: patch.layers.map((layer) => ({ ...layer })) } : {}),
 			name: patch.name !== undefined ? patch.name.trim() || current.name : current.name,
 			revision: current.revision + 1,
 			updatedAt: now(),
-		};
+		} as LibraryRecord;
 		const hashed = { ...next, contentHash: contentHash(next) } as LibraryRecord;
 		this.records.set(this.key(kind, id), hashed);
 		this.recordActivity(
