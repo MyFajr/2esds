@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { semanticClassIds } from "../../../src/core/semantic-classes/ids";
 import type { PaletteColorRole, PaletteV2 } from "../../../src/core/palette/types";
 import type { SemanticClassId } from "../../../src/core/semantic-classes/ids";
-import { createBackup, restoreBackup } from "../../../src/features/persistence/backup-restore";
+import { createBackup, createBackupFromSnapshot, restoreBackup } from "../../../src/features/persistence/backup-restore";
 
 function validPalettePayload(id: string, name: string): PaletteV2 {
 	const semanticRoles = {} as Record<SemanticClassId, PaletteColorRole>;
@@ -71,6 +71,33 @@ describe("backup/restore", () => {
 		const result = restoreBackup(target, tampered);
 		expect(result).toMatchObject({ ok: false, code: "BACKUP_SNAPSHOT_MISMATCH" });
 		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("creates a migration backup that restores the exact pre-migration data through the current schema", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Pre-migration" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const current = source.exportSnapshot();
+		const legacyRecord = {
+			...created.value,
+			schemaVersion: 1,
+			lastUsedAt: undefined,
+			contentHash: undefined,
+			importProvenance: undefined,
+		};
+		const legacySnapshot = {
+			schemaVersion: 1,
+			records: [legacyRecord],
+			recents: [],
+		};
+		const backup = createBackupFromSnapshot(legacySnapshot);
+		expect(backup).not.toBeNull();
+		if (!backup) return;
+		const target = new MemoryLibraryRepository();
+		const restored = restoreBackup(target, backup);
+		expect(restored.ok).toBe(true);
+		expect(target.exportSnapshot().schemaVersion).toBe(current.schemaVersion);
+		expect(target.list("palette")[0]?.name).toBe("Pre-migration");
 	});
 
 	it("round-trips library via backup artifact", () => {

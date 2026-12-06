@@ -29,6 +29,23 @@ export function createBackup(library: LibraryRepository): BackupArtifact {
 	};
 }
 
+/** Create a verified recovery artifact while retaining the exact pre-migration snapshot. */
+export function createBackupFromSnapshot(snapshot: LibrarySnapshot): BackupArtifact | null {
+	const migrated = migrateSnapshot(snapshot);
+	if (!migrated.ok) return null;
+	const current = migrated.value;
+	return {
+		kind: "esds-backup",
+		createdAt: Date.now(),
+		package: buildLibraryPackage(current.records, current.recents, {
+			...(current.preferences ? { preferences: current.preferences } : {}),
+			...(current.trashRecords ? { trashRecords: current.trashRecords } : {}),
+			...(current.activityEvents ? { activityEvents: current.activityEvents } : {}),
+		}),
+		snapshot,
+	};
+}
+
 export function restoreBackup(
 	library: LibraryRepository,
 	artifact: unknown,
