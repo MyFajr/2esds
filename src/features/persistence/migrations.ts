@@ -1,4 +1,10 @@
-import { defaultLibraryPreferences, CURRENT_SCHEMA_VERSION, type LibraryRecord, type RecentEvent, type TrashRecord } from "./types";
+import {
+	defaultLibraryPreferences,
+	CURRENT_SCHEMA_VERSION,
+	type LibraryRecord,
+	type RecentEvent,
+	type TrashRecord,
+} from "./types";
 import { integrityHash } from "./package-format";
 import type { LibrarySnapshot } from "./library-repository";
 
@@ -29,10 +35,7 @@ export const MIGRATIONS: readonly Migration[] = [
 					const tags = Array.isArray(maybeTags)
 						? maybeTags.filter((tag): tag is string => typeof tag === "string")
 						: [];
-					return {
-						...base,
-						tags,
-					};
+					return { ...base, tags };
 				}
 				if (record.kind === "category") {
 					return {
@@ -49,6 +52,57 @@ export const MIGRATIONS: readonly Migration[] = [
 			return { schemaVersion: 1, records, recents };
 		},
 	},
+	{
+		from: 1,
+		to: 2,
+		id: "2026-12-06-library-schema-v2",
+		migrate(snapshot) {
+			const records = snapshot.records.map((record, index) => {
+				const common = {
+					...record,
+					lastUsedAt: record.lastUsedAt ?? null,
+					contentHash: record.contentHash ?? integrityHash(JSON.stringify(record)),
+					importProvenance: record.importProvenance ?? null,
+					schemaVersion: 2,
+				};
+				if (record.kind === "category") {
+					return {
+						...common,
+						isHiddenFromQuickBar: record.isHiddenFromQuickBar ?? record.isHidden ?? false,
+						coverMode:
+							record.coverMode ??
+							(record.coverItemId ? ("user-selected" as const) : ("automatic" as const)),
+					};
+				}
+				return { ...common, itemOrder: record.itemOrder ?? index };
+			}) as LibraryRecord[];
+			const trashRecords: TrashRecord[] =
+				snapshot.trashRecords ??
+				records
+					.filter((record) => record.trashedAt !== null)
+					.map((record) => ({
+						id: `trash-migrated-${record.kind}-${record.id}`,
+						recordKind: record.kind,
+						recordId: record.id,
+						record,
+						originalCategoryId: record.categoryId,
+						originalOrder:
+							record.kind === "category" ? record.order : (record.itemOrder ?? null),
+						deletedAt: record.trashedAt ?? 0,
+						operationId: "migration-v1",
+						relatedRecordIds: [],
+						dependencyPolicy: "keep",
+					}));
+			return {
+				...snapshot,
+				schemaVersion: 2,
+				records,
+				preferences: snapshot.preferences ?? defaultLibraryPreferences(),
+				trashRecords,
+				activityEvents: snapshot.activityEvents ?? [],
+			};
+		},
+	},
 ];
 
 export function migrateSnapshot(
@@ -60,26 +114,7 @@ export function migrateSnapshot(
 		return { ok: false, code: "SCHEMA_TOO_NEW", message: "Snapshot newer than runtime" };
 	}
 	let current = snapshot;
-	const applied: string[] = [	{
-		from: 1,
-		to: 2,
-		id: "2026-12-06-library-schema-v2",
-		migrate(snapshot) {
-			const records = snapshot.records.map((record, index) => {
-				const common = { ...record, lastUsedAt: record.lastUsedAt ?? null, contentHash: record.contentHash ?? integrityHash(JSON.stringify(record)), importProvenance: record.importProvenance ?? null, schemaVersion: 2 };
-				return record.kind === "category"
-					? { ...common, isHiddenFromQuickBar: record.isHiddenFromQuickBar ?? record.isHidden ?? false, coverMode: record.coverMode ?? (record.coverItemId ? "user-selected" as const : "automatic" as const) }
-					: { ...common, itemOrder: record.itemOrder ?? index };
-			}) as LibraryRecord[];
-			const trashRecords: TrashRecord[] = snapshot.trashRecords ?? records.filter((record) => record.trashedAt !== null).map((record) => ({
-				id: `trash-migrated-${record.kind}-${record.id}`, recordKind: record.kind, recordId: record.id, record,
-				originalCategoryId: record.categoryId, originalOrder: record.kind === "category" ? record.order : record.itemOrder ?? null,
-				deletedAt: record.trashedAt ?? 0, operationId: "migration-v1", relatedRecordIds: [], dependencyPolicy: "keep",
-			}));
-			return { ...snapshot, schemaVersion: 2, records, preferences: snapshot.preferences ?? defaultLibraryPreferences(), trashRecords, activityEvents: snapshot.activityEvents ?? [] };
-		},
-	},
-];
+	const applied: string[] = [];
 	while (current.schemaVersion < CURRENT_SCHEMA_VERSION) {
 		const step = MIGRATIONS.find((migration) => migration.from === current.schemaVersion);
 		if (!step) {
