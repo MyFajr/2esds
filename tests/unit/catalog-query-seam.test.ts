@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+import type { CatalogItem } from "../../src/features/catalogs/types";
+import { buttonByLabel, createUiRuntime, itemCards, type UiRuntime } from "../helpers/ui-harness";
+
+function largePaletteSeed(total: number): CatalogItem[] {
+	const seed: CatalogItem[] = [];
+	for (let i = 1; i <= total; i += 1) {
+		seed.push({
+			ref: { libraryKind: "palette", id: `pal-${i}` },
+			name: `Palette ${i}`,
+			categoryId: i % 2 === 0 ? "grammar" : "vocab",
+			updatedAt: i,
+			favorite: i % 10 === 0,
+			lastOpenedAt: i % 3 === 0 ? i : null,
+		});
+	}
+	return seed;
+}
+
+function queryPage(
+	ui: UiRuntime,
+	overrides: Partial<Parameters<UiRuntime["catalogs"]["query"]>[0]> = {},
+) {
+	return ui.catalogs.query({
+		libraryKind: "palette",
+		queryText: "",
+		categoryId: null,
+		sortKey: "name",
+		pageIndex: 0,
+		pageSize: 12,
+		...overrides,
+	});
+}
+
+describe("Stage 6 catalog query seam", () => {
+	it("returns exactly one page of 12 items with correct totalCount and pageCount", () => {
+		const ui = createUiRuntime();
+		const page = queryPage(ui);
+		expect(page.items).toHaveLength(12);
+		expect(page.totalCount).toBe(24);
+		expect(page.pageCount).toBe(2);
+		expect(page.status).toBe("ok");
+	});
+
+	it("keeps the category summary seam free of item DOM on the category screen", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("category", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(itemCards(ui.root)).toHaveLength(0);
+		const text = ui.root.textContent;
+		expect(text).toContain("grammar");
+		expect(text).toContain("vocab");
+		expect(text).toContain("12 items");
+	});
+
+	it("renders item cards only for the selected category and current page", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "grammar" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const cards = itemCards(ui.root);
+		expect(cards.length).toBe(12);
+		for (const card of cards) {
+			const id = card.getAttribute("data-esds-item-id") ?? "";
+			expect(ui.catalogs.getById("palette", id)?.categoryId).toBe("grammar");
+		}
+	});
+
+	it("isolates category summaries per library kind", () => {
+		const ui = createUiRuntime();
+		const paletteIds = ui.catalogs
+			.listCategorySummaries("palette")
+			.map((summary) => summary.categoryId);
+		const backgroundIds = ui.catalogs
+			.listCategorySummaries("background")
+			.map((summary) => summary.categoryId);
+		expect(paletteIds).toEqual(["grammar", "vocab"]);
+		expect(backgroundIds).toEqual(["soft", "strong"]);
+	});
+
+	it("applies search, filters and sorting to the queried kind and category scope", () => {
+		const ui = createUiRuntime();
+		const page = ui.catalogs.query({
+			libraryKind: "background",
+			queryText: "background 2",
+			categoryId: "soft",
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 12,
+			favoritesOnly: true,
+		});
+		expect(page.items.every((item) => item.ref.libraryKind === "background")).toBe(true);
+		expect(page.items.every((item) => item.categoryId === "soft")).toBe(true);
+		expect(page.items.every((item) => item.favorite)).toBe(true);
+	});
+
+	it("keeps category and filters stable across page transitions", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "grammar" });
+		ui.nav.setFilter("favoritesOnly", true);
+		const before = ui.nav.getState();
+		ui.nav.setPageIndex(1);
+		const after = ui.nav.getState();
+		expect(after.categoryId).toBe(before.categoryId);
+		expect(after.filterFavoritesOnly).toBe(true);
+		expect(after.pageIndex).toBe(1);
+	});
+
+	it("resets to the first page when the category changes", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "grammar" });
+		ui.nav.setPageIndex(1);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "vocab" });
+		expect(ui.nav.getState().pageIndex).toBe(0);
+		expect(ui.nav.getState().categoryId).toBe("vocab");
+	});
+
+	it("invalidates queries through a monotonic revision after a mutation", () => {
+		const ui = createUiRuntime();
+		const before = queryPage(ui);
+		const unrelatedBefore = queryPage(ui, { libraryKind: "background" });
+		expect(ui.catalogs.setFavorite("palette", "pal-1", true)).toBe(true);
+		const after = queryPage(ui);
+		const unrelatedAfter = queryPage(ui, { libraryKind: "background" });
+		expect(after.queryRevision).toBeGreaterThan(before.queryRevision);
+		expect(unrelatedAfter.queryRevision).toBe(after.queryRevision);
+		expect(after.items.find((item) => item.ref.id === "pal-1")?.favorite).toBe(true);
+		expect(unrelatedAfter.totalCount).toBe(unrelatedBefore.totalCount);
+	});
+
+	it("handles removal of the active category without stale cards or stuck selection state", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "grammar" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(itemCards(ui.root).length).toBeGreaterThan(0);
+		const survivors = queryPage(ui, { categoryId: null, pageSize: 24 })
+			.items.filter((item) => item.categoryId !== "grammar")
+			.map((item) => ({ ...item, ref: { ...item.ref } }));
+		ui.catalogs.replaceAll(survivors);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const page = queryPage(ui, { categoryId: "grammar" });
+		expect(page.status).toBe("empty");
+		expect(page.totalCount).toBe(0);
+		expect(page.pageIndex).toBe(0);
+		expect(itemCards(ui.root)).toHaveLength(0);
+		expect(ui.root.textContent).toContain("No items match this query.");
+	});
+
+	it("selects the full query snapshot, not only the open page", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(itemCards(ui.root)).toHaveLength(12);
+		const total = queryPage(ui).totalCount;
+		expect(total).toBe(24);
+		const button = buttonByLabel(ui.root, "Select all in query");
+		expect(button).not.toBeNull();
+		button!.dispatch("click");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(ui.selection.count()).toBe(total);
+	});
+
+	it("bounds pages and clamps out-of-range indexes on a 10000-item catalog", () => {
+		const ui = createUiRuntime({ seed: largePaletteSeed(10000) });
+		const first = queryPage(ui);
+		expect(first.items).toHaveLength(12);
+		expect(first.totalCount).toBe(10000);
+		expect(first.pageCount).toBe(834);
+		const last = queryPage(ui, { pageIndex: 833 });
+		expect(last.items).toHaveLength(10000 - 833 * 12);
+		expect(last.status).toBe("ok");
+		const beyond = queryPage(ui, { pageIndex: 9999 });
+		expect(beyond.pageIndex).toBe(833);
+		expect(beyond.status).toBe("out-of-range");
+		expect(beyond.items).toHaveLength(10000 - 833 * 12);
+	});
+});

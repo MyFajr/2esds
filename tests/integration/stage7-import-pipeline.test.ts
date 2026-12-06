@@ -1,0 +1,592 @@
+import { describe, expect, it } from "vitest";
+import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { buildLibraryPackage, integrityHash } from "../../src/features/persistence/package-format";
+import {
+	importLibraryPackage,
+	importPreparedLibraryPackageBestEffort,
+	previewLibraryPackage,
+} from "../../src/features/persistence/package-import";
+import { OperationJournal } from "../../src/features/persistence/operation-journal";
+
+describe("Stage 7 host-agnostic import pipeline", () => {
+	it("imports logical package with journal bookends", () => {
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "In" });
+		source.createCategory({ name: "Cat", ownerKind: "palette" });
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, source.listRecents());
+		const target = new MemoryLibraryRepository();
+		const journal = new OperationJournal();
+		const started = journal.start("import.palette", pkg.manifest.packageId);
+		const result = importLibraryPackage(target, pkg, "replace");
+		journal.complete(started.id, result.ok ? "committed" : "failed", result.code);
+		expect(result.ok).toBe(true);
+		expect(target.list("palette")).toHaveLength(1);
+		expect(target.list("category")).toHaveLength(1);
+		expect(journal.incomplete()).toHaveLength(0);
+	});
+});
+
+describe("import merge mode", () => {
+	it("merges without wiping existing unrelated records", () => {
+		const target = new MemoryLibraryRepository();
+		target.createPalette({ name: "Existing" });
+		const source = new MemoryLibraryRepository();
+		source.createBackground({ name: "Incoming" });
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+		const result = importLibraryPackage(target, pkg, "merge");
+		expect(result.ok).toBe(true);
+		expect(target.list("palette")).toHaveLength(1);
+		expect(target.list("background")).toHaveLength(1);
+	});
+});
+
+describe("per-record import conflict resolution", () => {
+	it("previews collisions without mutating the library", () => {
+		const target = new MemoryLibraryRepository();
+		const existing = target.createPalette({ name: "Existing" });
+		if (!existing.ok || !existing.value) throw new Error("Palette fixture failed");
+		const incoming = {
+			...existing.value,
+			name: "Incoming",
+		};
+		const pkg = buildLibraryPackage([incoming], []);
+		const preview = previewLibraryPackage(target, pkg);
+		expect(preview.ok).toBe(true);
+		if (!preview.ok) return;
+		expect(preview.conflicts).toMatchObject([
+			{
+				key: `palette:${existing.value.id}`,
+				incomingName: "Incoming",
+				existingName: "Existing",
+			},
+		]);
+		expect(target.get("palette", existing.value.id)?.name).toBe("Existing");
+	});
+
+	it("replaces only the selected conflicting record", () => {
+		const target = new MemoryLibraryRepository();
+		const first = target.createPalette({ name: "First" });
+		const second = target.createPalette({ name: "Second" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixture failed");
+		}
+		const pkg = buildLibraryPackage(
+			[
+				{ ...first.value, name: "First incoming" },
+				{ ...second.value, name: "Second incoming" },
+			],
+			[],
+		);
+		const result = importLibraryPackage(target, pkg, "merge", {
+			[`palette:${first.value.id}`]: "replace",
+		});
+		expect(result.ok).toBe(true);
+		expect(result.imported).toBe(1);
+		expect(result.skipped).toBe(1);
+		expect(target.get("palette", first.value.id)?.name).toBe("First incoming");
+		expect(target.get("palette", second.value.id)?.name).toBe("Second");
+	});
+
+	it("duplicates colliding categories and items while remapping their references", () => {
+		const target = new MemoryLibraryRepository();
+		const category = target.createCategory({ name: "Original category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const palette = target.createPalette({
+			name: "Original palette",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const categoryId = category.value.id;
+		const paletteId = palette.value.id;
+		target.setCategoryCover(categoryId, paletteId, category.value.revision);
+		const incoming = target.exportSnapshot().records.map((record) => ({
+			...record,
+			name: `Incoming ${record.name}`,
+		}));
+		const pkg = buildLibraryPackage(incoming, []);
+		const result = importLibraryPackage(target, pkg, "merge", {
+			[`category:${categoryId}`]: "duplicate",
+			[`palette:${paletteId}`]: "duplicate",
+		});
+		expect(result.ok).toBe(true);
+		expect(result.imported).toBe(2);
+		expect(target.list("category")).toHaveLength(2);
+		expect(target.list("palette")).toHaveLength(2);
+		const copiedCategoryRecord = target
+			.list("category")
+			.find((record) => record.id !== categoryId);
+		const copiedPaletteRecord = target
+			.list("palette")
+			.find((record) => record.id !== paletteId);
+		if (copiedCategoryRecord?.kind !== "category" || copiedPaletteRecord?.kind !== "palette") {
+			throw new Error("Copied records were not created");
+		}
+		expect(copiedCategoryRecord.coverItemId).toBe(copiedPaletteRecord.id);
+		expect(copiedPaletteRecord.categoryId).toBe(copiedCategoryRecord.id);
+	});
+
+	it("rejects incompatible copy and replace choices without partial mutation", () => {
+		const target = new MemoryLibraryRepository();
+		const category = target.createCategory({ name: "Original category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const categoryId = category.value.id;
+		const palette = target.createPalette({ name: "Original palette", categoryId });
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const paletteId = palette.value.id;
+		target.setCategoryCover(categoryId, paletteId, category.value.revision);
+		const incoming = target.exportSnapshot().records.map((record) => ({
+			...record,
+			name: `Incoming ${record.name}`,
+		}));
+		const pkg = buildLibraryPackage(incoming, []);
+		const result = importLibraryPackage(target, pkg, "merge", {
+			[`category:${categoryId}`]: "duplicate",
+			[`palette:${paletteId}`]: "replace",
+		});
+		expect(result.ok).toBe(false);
+		expect(target.list("category")).toHaveLength(1);
+		expect(target.list("palette")).toHaveLength(1);
+		expect(target.get("palette", paletteId)?.name).toBe("Original palette");
+	});
+});
+
+describe("best-effort object import", () => {
+	it("honors an explicit uncategorized destination instead of importing the package category", async () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({ name: "Package category", ownerKind: "palette" });
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const palette = source.createPalette({
+			name: "Selected palette",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const snapshot = source.exportSnapshot();
+		const target = new MemoryLibraryRepository();
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			snapshot,
+			{},
+			{
+				selectedKeys: [`palette:${palette.value.id}`],
+				categoryDestinations: { [`palette:${palette.value.id}`]: null },
+			},
+		);
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("palette", palette.value.id)?.categoryId).toBeNull();
+		expect(target.get("category", category.value.id)).toBeNull();
+	});
+
+	it("commits valid object groups while rolling back an invalid object and its category", async () => {
+		const source = new MemoryLibraryRepository();
+		const badCategory = source.createCategory({
+			name: "Wrong owner",
+			ownerKind: "background",
+		});
+		const badPalette = source.createPalette({ name: "Invalid item" });
+		const goodCategory = source.createCategory({
+			name: "Palette category",
+			ownerKind: "palette",
+		});
+		const goodPalette = source.createPalette({
+			name: "Valid item",
+			categoryId: goodCategory.ok && goodCategory.value ? goodCategory.value.id : null,
+		});
+		if (
+			!badCategory.ok ||
+			!badCategory.value ||
+			!badPalette.ok ||
+			!badPalette.value ||
+			!goodCategory.ok ||
+			!goodCategory.value ||
+			!goodPalette.ok ||
+			!goodPalette.value
+		) {
+			throw new Error("Import fixtures failed");
+		}
+		const invalidPalette = {
+			...badPalette.value,
+			categoryId: badCategory.value.id,
+		};
+		const pkg = buildLibraryPackage(
+			[badCategory.value, invalidPalette, goodCategory.value, goodPalette.value],
+			[],
+		);
+		const target = new MemoryLibraryRepository();
+		const result = await importPreparedLibraryPackageBestEffort(target, {
+			schemaVersion: pkg.manifest.schemaVersion,
+			records: pkg.records,
+			recents: pkg.recents,
+		});
+		expect(result.failed).toHaveLength(1);
+		expect(result.failed[0]?.id).toBe(invalidPalette.id);
+		expect(target.get("category", badCategory.value.id)).toBeNull();
+		expect(target.get("palette", invalidPalette.id)).toBeNull();
+		expect(target.get("category", goodCategory.value.id)).not.toBeNull();
+		expect(target.get("palette", goodPalette.value.id)).not.toBeNull();
+	});
+
+	it("restores a category cover link in the same transaction as its cover item", async () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({
+			name: "Cover category",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const first = source.createPalette({ name: "First", categoryId: category.value.id });
+		const cover = source.createPalette({ name: "Cover", categoryId: category.value.id });
+		if (!first.ok || !first.value || !cover.ok || !cover.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		source.setCategoryCover(category.value.id, cover.value.id, category.value.revision);
+		const snapshot = source.exportSnapshot();
+		const target = new MemoryLibraryRepository();
+		const result = await importPreparedLibraryPackageBestEffort(target, snapshot);
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("category", category.value.id)?.kind).toBe("category");
+		const importedCategory = target.get("category", category.value.id);
+		if (importedCategory?.kind !== "category") throw new Error("Category was not imported");
+		expect(importedCategory.coverItemId).toBe(cover.value.id);
+	});
+
+	it("persists each object and rolls back only the object whose save fails", async () => {
+		const source = new MemoryLibraryRepository();
+		const first = source.createPalette({ name: "First object" });
+		const second = source.createPalette({ name: "Second object" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const secondId = second.value.id;
+		const target = new MemoryLibraryRepository();
+		const snapshot = source.exportSnapshot();
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			snapshot,
+			{},
+			{
+				onCommit: async (progress) =>
+					progress.lastRecordKey === `palette:${secondId}`
+						? { ok: false, code: "SAVE_FAILED", message: "simulated storage failure" }
+						: { ok: true, code: "SAVED", message: "saved" },
+				onRollback: async () => ({
+					ok: true,
+					code: "SAVED",
+					message: "previous object state restored",
+				}),
+			},
+		);
+		expect(result.imported).toBe(1);
+		expect(result.storageFailure).toContain("simulated storage failure");
+		expect(result.failed.some((failure) => failure.id === secondId)).toBe(true);
+		expect(target.get("palette", first.value.id)).not.toBeNull();
+		expect(target.get("palette", second.value.id)).toBeNull();
+	});
+
+	it("persists a replayable status for every imported or skipped object", async () => {
+		const source = new MemoryLibraryRepository();
+		const first = source.createPalette({ name: "Existing object" });
+		const second = source.createPalette({ name: "New object" });
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const snapshot = source.exportSnapshot();
+		const target = new MemoryLibraryRepository();
+		const seeded = target.importSnapshot(
+			{ schemaVersion: snapshot.schemaVersion, records: [first.value], recents: [] },
+			"replace",
+		);
+		expect(seeded.ok).toBe(true);
+
+		const journal = new OperationJournal();
+		const intent = journal.start("package.import", "package-2");
+		let lastFailedCount = 0;
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			snapshot,
+			{},
+			{
+				onCommit: async (progress) => {
+					journal.updateProgress(intent.id, progress);
+					journal.updateRecord(intent.id, {
+						key: progress.lastRecordKey,
+						status: "committed",
+					});
+					return { ok: true, code: "SAVED", message: "saved" };
+				},
+				onFailure: async (progress) => {
+					journal.updateProgress(intent.id, progress);
+					const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+					lastFailedCount = progress.failed;
+					journal.updateRecord(intent.id, {
+						key: progress.lastRecordKey,
+						status,
+					});
+					return { ok: true, code: "SAVED", message: "saved" };
+				},
+			},
+		);
+
+		expect(result.imported).toBe(1);
+		expect(result.skipped).toBe(1);
+		expect(journal.list()[0]?.progress?.records).toMatchObject([
+			{ key: `palette:${first.value.id}`, status: "skipped" },
+			{ key: `palette:${second.value.id}`, status: "committed" },
+		]);
+		const hydrated = new OperationJournal();
+		hydrated.hydrate(journal.list());
+		expect(hydrated.list()[0]?.progress?.records).toHaveLength(2);
+	});
+
+	it("duplicates a conflicting category once and reuses its remapped ID for later objects", async () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({
+			name: "Source category",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const first = source.createPalette({
+			name: "First",
+			categoryId: category.value.id,
+		});
+		const second = source.createPalette({
+			name: "Second",
+			categoryId: category.value.id,
+		});
+		if (!first.ok || !first.value || !second.ok || !second.value) {
+			throw new Error("Palette fixtures failed");
+		}
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+		const target = new MemoryLibraryRepository();
+		const setup = target.importSnapshot(
+			{
+				schemaVersion: pkg.manifest.schemaVersion,
+				records: [{ ...category.value, name: "Existing category" }],
+				recents: [],
+			},
+			"replace",
+		);
+		expect(setup.ok).toBe(true);
+		const categoryKey = `category:${category.value.id}`;
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			{
+				schemaVersion: pkg.manifest.schemaVersion,
+				records: pkg.records,
+				recents: pkg.recents,
+			},
+			{ [categoryKey]: "duplicate" },
+		);
+		const copiedCategoryId = result.idMap[categoryKey];
+		expect(result.failed).toHaveLength(0);
+		expect(copiedCategoryId).toBeDefined();
+		expect(target.list("category")).toHaveLength(2);
+		expect(target.get("category", category.value.id)?.name).toBe("Existing category");
+		expect(
+			target
+				.list("palette")
+				.map((record) => (record.kind === "palette" ? record.categoryId : null)),
+		).toEqual([copiedCategoryId, copiedCategoryId]);
+	});
+});
+
+describe("Stage 7 conflict classification", () => {
+	it("distinguishes identical and changed content for the same ID", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Shared palette", notes: "Original" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const target = new MemoryLibraryRepository();
+		const seeded = target.importSnapshot(
+			{ schemaVersion: 1, records: [created.value], recents: [] },
+			"replace",
+		);
+		expect(seeded.ok).toBe(true);
+		const identical = previewLibraryPackage(target, buildLibraryPackage([created.value], []));
+		expect(identical.ok).toBe(true);
+		if (identical.ok) {
+			expect(identical.conflicts[0]?.classification).toBe("same-id-same-content");
+		}
+		const changed = previewLibraryPackage(
+			target,
+			buildLibraryPackage([{ ...created.value, notes: "Updated" }], []),
+		);
+		expect(changed.ok).toBe(true);
+		if (changed.ok) {
+			expect(changed.conflicts[0]?.classification).toBe("same-id-changed-content");
+			expect(changed.conflicts[0]?.changedFields).toContain("notes");
+			expect(changed.conflicts[0]?.fieldDiffs).toContainEqual({
+				field: "notes",
+				existingValue: '"Original"',
+				incomingValue: '"Updated"',
+			});
+		}
+	});
+
+	it("detects identical content and same-name records with different IDs", () => {
+		const source = new MemoryLibraryRepository();
+		const incoming = source.createPalette({
+			name: "Duplicate candidate",
+			notes: "Same payload",
+		});
+		if (!incoming.ok || !incoming.value) throw new Error("Source fixture failed");
+		const target = new MemoryLibraryRepository();
+		const identical = target.createPalette({
+			name: "Duplicate candidate",
+			notes: "Same payload",
+		});
+		if (!identical.ok || !identical.value) throw new Error("Target fixture failed");
+		const sameContent = previewLibraryPackage(
+			target,
+			buildLibraryPackage([incoming.value], []),
+		);
+		expect(sameContent.ok).toBe(true);
+		if (sameContent.ok) {
+			expect(sameContent.conflicts[0]?.classification).toBe("different-id-same-content");
+			expect(sameContent.conflicts[0]?.existingId).toBe(identical.value.id);
+		}
+
+		const different = previewLibraryPackage(
+			target,
+			buildLibraryPackage([{ ...incoming.value, notes: "Different payload" }], []),
+		);
+		expect(different.ok).toBe(true);
+		if (different.ok) {
+			expect(different.conflicts[0]?.classification).toBe("same-name-different-id");
+			expect(different.conflicts[0]?.changedFields).toContain("notes");
+		}
+	});
+});
+
+describe("Stage 7 explicit conflict skip", () => {
+	it("honors an explicit skip for a different-ID duplicate", async () => {
+		const source = new MemoryLibraryRepository();
+		const incoming = source.createPalette({ name: "Already here", notes: "Same payload" });
+		if (!incoming.ok || !incoming.value) throw new Error("Source fixture failed");
+		const target = new MemoryLibraryRepository();
+		const existing = target.createPalette({ name: "Already here", notes: "Same payload" });
+		if (!existing.ok || !existing.value) throw new Error("Target fixture failed");
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			{ schemaVersion: 1, records: [incoming.value], recents: [] },
+			{ [`palette:${incoming.value.id}`]: "skip" },
+		);
+		expect(result.imported).toBe(0);
+		expect(result.skipped).toBe(1);
+		expect(target.list("palette")).toHaveLength(1);
+	});
+});
+
+describe("Stage 7 category conflict mapping", () => {
+	it("maps selected items to an existing same-name category when the package category is skipped", async () => {
+		const source = new MemoryLibraryRepository();
+		const sourceCategory = source.createCategory({
+			name: "Shared category",
+			ownerKind: "palette",
+		});
+		if (!sourceCategory.ok || !sourceCategory.value) {
+			throw new Error("Source category fixture failed");
+		}
+		const item = source.createPalette({
+			name: "Incoming",
+			categoryId: sourceCategory.value.id,
+		});
+		if (!item.ok || !item.value) throw new Error("Source item fixture failed");
+
+		const target = new MemoryLibraryRepository();
+		const existingCategory = target.createCategory({
+			name: "Shared category",
+			ownerKind: "palette",
+			order: 42,
+		});
+		if (!existingCategory.ok || !existingCategory.value) {
+			throw new Error("Target category fixture failed");
+		}
+		const result = await importPreparedLibraryPackageBestEffort(
+			target,
+			{
+				schemaVersion: 1,
+				records: [sourceCategory.value, item.value],
+				recents: [],
+			},
+			{ [`category:${sourceCategory.value.id}`]: "skip" },
+		);
+		expect(result.failed).toHaveLength(0);
+		expect(target.get("palette", item.value.id)?.categoryId).toBe(existingCategory.value.id);
+		expect(target.list("category")).toHaveLength(1);
+		const preservedCategory = target.get("category", existingCategory.value.id);
+		expect(preservedCategory?.kind).toBe("category");
+		if (preservedCategory?.kind === "category") {
+			expect(preservedCategory.order).toBe(42);
+		}
+	});
+});
+describe("Stage 7 category owner separation in conflict preview", () => {
+	it("does not classify a same-name category owned by the other library as a conflict", () => {
+		const source = new MemoryLibraryRepository();
+		const paletteCategory = source.createCategory({
+			name: "Shared name",
+			ownerKind: "palette",
+		});
+		if (!paletteCategory.ok || !paletteCategory.value) {
+			throw new Error("Palette category fixture failed");
+		}
+		const target = new MemoryLibraryRepository();
+		const backgroundCategory = target.createCategory({
+			name: "Shared name",
+			ownerKind: "background",
+		});
+		expect(backgroundCategory.ok).toBe(true);
+		const preview = previewLibraryPackage(
+			target,
+			buildLibraryPackage([paletteCategory.value], []),
+		);
+		expect(preview.ok).toBe(true);
+		if (preview.ok) expect(preview.conflicts).toHaveLength(0);
+	});
+});
+
+describe("import provenance integrity", () => {
+	it("stores a real SHA-256 payload digest and records the resolved outcome", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Provenance source" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const sourceRecord = created.value;
+		const pkg = buildLibraryPackage([sourceRecord], []);
+
+		const target = new MemoryLibraryRepository();
+		const imported = importLibraryPackage(target, pkg, "replace");
+		expect(imported.ok).toBe(true);
+		const first = target.get("palette", sourceRecord.id);
+		expect(first?.kind === "palette" ? first.importProvenance : null).toMatchObject({
+			sourceSha256: integrityHash(JSON.stringify(sourceRecord)),
+			result: "created",
+		});
+
+		const updatedPackage = buildLibraryPackage(
+			[{ ...sourceRecord, name: "Updated from package" }],
+			[],
+		);
+		const updated = importLibraryPackage(target, updatedPackage, "merge", {
+			[`palette:${sourceRecord.id}`]: "replace",
+		});
+		expect(updated.ok).toBe(true);
+		const replaced = target.get("palette", sourceRecord.id);
+		expect(replaced?.kind === "palette" ? replaced.importProvenance?.result : null).toBe(
+			"updated",
+		);
+	});
+});
+
+describe("library preferences remain independent during merge import", () => {
+	it("does not replace local Palette and Background preferences with package defaults", () => {
+		const target = new MemoryLibraryRepository();
+		target.setPreferences("palette", { density: "compact" });
+		target.setPreferences("background", { density: "list" });
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "Imported palette" });
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+
+		const result = importLibraryPackage(target, pkg, "merge");
+		expect(result.ok).toBe(true);
+		expect(target.getPreferences("palette").density).toBe("compact");
+		expect(target.getPreferences("background").density).toBe("list");
+	});
+});

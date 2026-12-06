@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { ActionDispatcher } from "../../src/features/actions/dispatcher";
+import { MemoryCatalogRepository } from "../../src/features/catalogs/memory-catalog-repository";
+import { EditorSession } from "../../src/features/editors/editor-session";
+import { NavigationController } from "../../src/features/navigation/navigation-controller";
+import { registerNavigationActions } from "../../src/features/navigation/register-actions";
+import { ActivityLog } from "../../src/features/persistence/activity-log";
+import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { LibrarySession } from "../../src/features/persistence/library-session";
+import { OperationJournal } from "../../src/features/persistence/operation-journal";
+import { SelectionModel } from "../../src/features/selection/selection-model";
+
+class BackupPluginDataHost {
+	data: unknown = null;
+	saves: unknown[] = [];
+	failSave = false;
+
+	async loadData(): Promise<unknown> {
+		return this.data;
+	}
+
+	async saveData(data: unknown): Promise<void> {
+		if (this.failSave) throw new Error("storage unavailable");
+		this.data = data;
+		this.saves.push(data);
+	}
+}
+
+const ctx = {
+	hasPaletteSelection: false,
+	hasBackgroundSelection: false,
+	canApplyPreview: false,
+	stageCeiling: 7 as const,
+	input: { confirmed: true, strategy: "replace" },
+};
+
+function setup(host: BackupPluginDataHost) {
+	const dispatcher = new ActionDispatcher();
+	const library = new MemoryLibraryRepository();
+	const catalogs = new MemoryCatalogRepository([]);
+	const session = new LibrarySession(library, catalogs, host);
+	registerNavigationActions(
+		dispatcher,
+		new NavigationController(),
+		catalogs,
+		new SelectionModel(),
+		new EditorSession(),
+		library,
+		session,
+		new ActivityLog(),
+		new OperationJournal(),
+	);
+	return { dispatcher, library, session };
+}
+
+describe("Stage 7 backup actions", () => {
+	it("creates and restores a session backup", async () => {
+		const { dispatcher, library } = setup(new BackupPluginDataHost());
+		library.createPalette({ name: "Keep" });
+		const created = await dispatcher.dispatch("action.backup.create", ctx);
+		expect(created.tone).toBe("success");
+		library.createPalette({ name: "Later" });
+		expect(library.list("palette")).toHaveLength(2);
+		const restored = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+		expect(restored.tone).toBe("success");
+		expect(library.list("palette")).toHaveLength(1);
+		expect(library.list("palette")[0]?.name).toBe("Keep");
+	});
+
+	it("previews restore changes without mutating the library", async () => {
+		const { dispatcher, library } = setup(new BackupPluginDataHost());
+		library.createPalette({ name: "Original" });
+		await dispatcher.dispatch("action.backup.create", ctx);
+		library.createPalette({ name: "Extra" });
+		const preview = await dispatcher.dispatch("action.backup.restore.inspect", ctx);
+		expect(preview.tone).toBe("success");
+		expect(preview.message).toContain("1 remove");
+		expect(preview.message).toContain("1 unchanged");
+		expect(library.list("palette")).toHaveLength(2);
+	});
+
+	it("persists the pre-restore generation before replacing it", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library, session } = setup(host);
+		library.createPalette({ name: "Original" });
+		await dispatcher.dispatch("action.backup.create", ctx);
+		library.createPalette({ name: "Extra" });
+		const restored = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+		expect(restored.tone).toBe("success");
+		expect(session.getRecoveryPoint()).not.toBeNull();
+		expect(
+			host.saves.some((data) => {
+				if (!data || typeof data !== "object") return false;
+				const envelope = data as {
+					library?: { records?: { name?: string }[] };
+					recoveryPoint?: { package?: { records?: { name?: string }[] } };
+				};
+				return (
+					envelope.library?.records?.some((record) => record.name === "Extra") &&
+					envelope.recoveryPoint?.package?.records?.some(
+						(record) => record.name === "Extra",
+					)
+				);
+			}),
+		).toBe(true);
+		expect(library.list("palette").map((record) => record.name)).toEqual(["Original"]);
+	});
+
+	it("can restore from recoveryPoint after lastBackup is cleared", async () => {
+		const { dispatcher, library, session } = setup(new BackupPluginDataHost());
+		library.createPalette({ name: "A" });
+		await dispatcher.dispatch("action.backup.create", ctx);
+		library.createPalette({ name: "B" });
+		await dispatcher.dispatch("action.backup.restore.commit", ctx);
+		session.setLastBackup(null);
+		library.createPalette({ name: "C" });
+		const restored = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+		expect(restored.tone).toBe("success");
+		const names = library
+			.list("palette")
+			.map((item) => item.name)
+			.sort();
+		expect(names).toContain("A");
+		expect(names).toContain("B");
+		expect(names).not.toContain("C");
+	});
+
+	it("does not restore when pre-restore recovery cannot be persisted", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library } = setup(host);
+		library.createPalette({ name: "Original" });
+		await dispatcher.dispatch("action.backup.create", ctx);
+		library.createPalette({ name: "Extra" });
+		host.failSave = true;
+		const result = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("storage unavailable");
+		expect(
+			library
+				.list("palette")
+				.map((record) => record.name)
+				.sort(),
+		).toEqual(["Extra", "Original"]);
+	});
+
+	it("does not delete a stored backup when no creation job is active", async () => {
+		const { dispatcher, session } = setup(new BackupPluginDataHost());
+		await dispatcher.dispatch("action.backup.create", ctx);
+		const backup = session.getLastBackup();
+		const result = await dispatcher.dispatch("action.backup.cancel", ctx);
+		expect(result.tone).toBe("warning");
+		expect(session.getLastBackup()).toBe(backup);
+	});
+});

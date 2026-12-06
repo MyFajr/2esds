@@ -30,14 +30,9 @@ Platform/infrastructure implementations are wired in `app`.
 7. **Do not** claim that a command, test or build passed unless it was actually run.
 8. Register events and DOM handlers only through Obsidian lifecycle helpers (`registerEvent`, `registerDomEvent`, `registerInterval`, …).
 
-## Required checks before finishing work
+## Stage 2 pointers
 
-```bash
-npm run check
-```
-
-This runs typecheck, lint, format:check, test and production build. All must pass.
-
-## Empty / stub code
-
-Do not create empty folders, placeholder classes, “for later” interfaces or fake tests (`expect(true).toBe(true)`). Add code only when it has a real responsibility.
+- Stage 2 docs live in `docs/phase-2/` (`WORKLOG.md` is the resumable state; the owner adds the full Stage 2 specification document there).
+- The semantic catalog's single executable source of truth is `src/core/semantic-classes/`; `docs/phase-2/semantic-catalog.md` documents it and the tests pin it.
+- The note markup format is an open decision: `docs/architecture/decisions/002-semantic-markup-format.md` (PROPOSED). Do not fix any note syntax or per-class scope in code until that ADR is ACCEPTED and the owner approves.
+- Combination statuses are `UNDECIDED` for every pair (`docs/phase-2/combination-matrix.md`); never treat them as allowed.

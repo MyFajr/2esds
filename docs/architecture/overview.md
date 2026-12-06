@@ -30,17 +30,26 @@ Forbidden:
 - Circular imports
 - Global service locators
 
-## Current structure (Phase 1)
+## Current structure (Phase 1 + Stage 2 semantic domain)
 
 ```
 src/
-  main.ts                     # re-exports plugin class
+  main.ts                       # thin entry point (re-exports the plugin class)
   app/
     lifecycle/
-      plugin.ts               # ESDSPlugin extends Plugin
+      plugin.ts                 # ESDSPlugin extends Plugin
+  core/
+    semantic-classes/           # Stage 2: semantic catalog, pure domain logic
+      ids.ts                    # the 30 approved st-* IDs (single executable source)
+      groups.ts                 # the five approved groups (6/8/4/5/7)
+      registry.ts               # the 30 class definitions
+      rules.ts                  # combination rules (matrix PROPOSED, all UNDECIDED)
+      validation.ts             # pure validators with stable diagnostic codes
+      types.ts                  # public domain types
+      index.ts                  # public API of the domain module
 ```
 
-There are no placeholder modules: `core/`, `features/`, `platform/` and `infrastructure/` appear together with the first real code of the corresponding stage.
+The semantic domain is pure TypeScript: no Obsidian API, DOM, palette, color or CSS imports (see AGENTS.md). The way a semantic ID is written in a note is an open decision: [ADR-002](decisions/002-semantic-markup-format.md) is PROPOSED, so no note syntax is fixed in code and every class scope stays `undecided`.
 
 ## Design constraints retained from the product vision
 

@@ -1,0 +1,30 @@
+import type { LibraryRepository } from "../persistence/library-repository";
+import type { CatalogItem } from "./types";
+
+/** Project durable library records into Stage 6 catalog items (Palette/Background only). */
+export function catalogItemsFromLibrary(library: LibraryRepository): CatalogItem[] {
+	const items: CatalogItem[] = [];
+	for (const kind of ["palette", "background"] as const) {
+		for (const record of library.list(kind)) {
+			if (record.kind !== kind) continue;
+			items.push({
+				ref: { libraryKind: kind, id: record.id },
+				name: record.name,
+				categoryId: record.categoryId ?? "uncategorized",
+				updatedAt: record.updatedAt,
+				favorite: record.favorite,
+				lastOpenedAt: null,
+			});
+		}
+	}
+	// Overlay recents open timestamps
+	for (const event of library.listRecents()) {
+		const item = items.find(
+			(entry) => entry.ref.libraryKind === event.kind && entry.ref.id === event.recordId,
+		);
+		if (item && (item.lastOpenedAt === null || event.at > item.lastOpenedAt)) {
+			item.lastOpenedAt = event.at;
+		}
+	}
+	return items;
+}

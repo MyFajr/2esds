@@ -1,0 +1,1101 @@
+/**
+ * Framework-free renderer for the 2ESDS main view.
+ * Depends only on an injected Document, a UiLifecycleOwner and view services,
+ * so the full render/interaction surface is testable without Obsidian runtime.
+ */
+import type { ActionDispatcher } from "../actions/dispatcher";
+import { getActionVisualMetadata } from "../actions/action-visual-metadata";
+import type { ActionContext, ActionFeedback } from "../actions/types";
+import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
+import type { EditorSession } from "../editors/editor-session";
+import type { LibraryRepository } from "../persistence/library-repository";
+import type { SelectionModel } from "../selection/selection-model";
+import {
+	createButton,
+	createCard,
+	createCheckbox,
+	createInlineMessage,
+	createSelect,
+	createTextInput,
+} from "../shared-ui/components";
+import type { UiLifecycleOwner } from "../shared-ui/contracts";
+import { semanticClassIds } from "../../core/semantic-classes/ids";
+import type { NavigationController } from "./navigation-controller";
+import {
+	createTimeoutScheduler,
+	SEARCH_DEBOUNCE_MS,
+	SearchDebounceController,
+	type DebounceScheduler,
+} from "./search-debounce";
+import { PREVIEW_SCALES, type NavigationState } from "./types";
+
+export interface MainViewRendererServices {
+	readonly navigation: NavigationController;
+	readonly catalogs: MemoryCatalogRepository;
+	readonly actions: ActionDispatcher;
+	readonly editors: EditorSession;
+	readonly selection: SelectionModel;
+	readonly getActionContext: (input?: Readonly<Record<string, unknown>>) => ActionContext;
+	/** Read-only durable access (Activity History, versions) - optional so unit stacks can omit it. */
+	readonly library?: LibraryRepository;
+	/** Injectable timer source for deterministic tests; production uses real timeouts. */
+	readonly searchDebounceScheduler?: DebounceScheduler;
+}
+
+function clearChildren(root: HTMLElement): void {
+	while (root.firstChild) root.removeChild(root.firstChild);
+}
+
+interface ActivityEventLike {
+	at: number;
+	result: string;
+	source: string;
+	recordKind: string | null;
+	operation: string;
+}
+
+function filterActivityEvents<T extends ActivityEventLike>(
+	events: readonly T[],
+	state: NavigationState,
+): readonly T[] {
+	const periodMs =
+		state.activityPeriodFilter === "24h"
+			? 24 * 60 * 60 * 1000
+			: state.activityPeriodFilter === "7d"
+				? 7 * 24 * 60 * 60 * 1000
+				: state.activityPeriodFilter === "30d"
+					? 30 * 24 * 60 * 60 * 1000
+					: null;
+	const now = Date.now();
+	return events.filter((event) => {
+		if (state.activityResultFilter !== "all" && event.result !== state.activityResultFilter)
+			return false;
+		if (state.activitySourceFilter !== "all" && event.source !== state.activitySourceFilter)
+			return false;
+		if (
+			state.activityRecordKindFilter !== "all" &&
+			event.recordKind !== state.activityRecordKindFilter
+		)
+			return false;
+		if (
+			state.activityOperationFilter !== "" &&
+			!event.operation.includes(state.activityOperationFilter)
+		)
+			return false;
+		if (periodMs !== null && now - event.at > periodMs) return false;
+		return true;
+	});
+}
+
+function isHTMLElement(value: unknown): value is HTMLElement {
+	return typeof HTMLElement !== "undefined" && value instanceof HTMLElement;
+}
+
+function isHTMLInputElement(value: unknown): value is HTMLInputElement {
+	return typeof HTMLInputElement !== "undefined" && value instanceof HTMLInputElement;
+}
+
+function div(doc: Document, className: string): HTMLDivElement {
+	const node = doc.createElement("div");
+	node.className = className;
+	return node;
+}
+
+function heading(doc: Document, className: string, text: string): HTMLHeadingElement {
+	const node = doc.createElement("h2");
+	node.className = className;
+	node.textContent = text;
+	return node;
+}
+
+export class MainViewRenderer {
+	private readonly doc: Document;
+	private readonly owner: UiLifecycleOwner;
+	private readonly services: MainViewRendererServices;
+	private feedback: ActionFeedback | null = null;
+	private lastSearchFocusRevision = 0;
+	private rootEl: HTMLElement | null = null;
+	private activityClearArmed = false;
+	private readonly searchDebounce: SearchDebounceController;
+	private lastCatalogContext: string | null = null;
+
+	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
+		this.doc = doc;
+		this.owner = owner;
+		this.services = services;
+		this.searchDebounce = new SearchDebounceController(
+			services.searchDebounceScheduler ?? createTimeoutScheduler(),
+			SEARCH_DEBOUNCE_MS,
+		);
+		owner.register(() => this.searchDebounce.cancel());
+	}
+
+	setFeedback(feedback: ActionFeedback | null): void {
+		this.feedback = feedback;
+	}
+
+	render(root: HTMLElement): void {
+		this.rootEl = root;
+		this.redraw();
+	}
+
+	// prettier-ignore
+	private redraw(): void {
+		const root = this.rootEl;
+		if (!root) return;
+		const doc = this.doc;
+		const activeElement = doc.activeElement;
+		const activeId =
+			isHTMLElement(activeElement) && root.contains(activeElement) ? activeElement.id : "";
+		const selectionStart = isHTMLInputElement(activeElement)
+			? activeElement.selectionStart
+			: null;
+		const selectionEnd = isHTMLInputElement(activeElement) ? activeElement.selectionEnd : null;
+		clearChildren(root);
+		const state = this.services.navigation.getState();
+		const shell = div(doc, "esds-ui-responsive-grid");
+		root.appendChild(shell);
+		if (this.feedback) {
+			const feedbackProps = {
+				message: this.feedback.message,
+				tone: this.feedback.tone,
+				...(this.feedback.urgent !== undefined ? { urgent: this.feedback.urgent } : {}),
+			};
+			shell.appendChild(createInlineMessage(doc, feedbackProps));
+		}
+		switch (state.destination) {
+			case "library-home":
+				this.renderHome(shell);
+				break;
+			case "palette-library":
+			case "background-library":
+			case "favorites":
+			case "recents":
+			case "search-results":
+				this.renderCatalog(shell, state);
+				break;
+			case "palette-editor":
+			case "background-editor":
+				this.renderEditor(shell, state);
+				break;
+			case "details-preview":
+				this.renderDetails(shell, state);
+				break;
+			case "category":
+				this.renderCategories(shell, state);
+				break;
+			case "selection-mode":
+				this.renderSelectionMode(shell, state);
+				break;
+			case "activity-history":
+				this.renderActivityHistory(shell, state);
+				break;
+			case "settings-help":
+				shell.appendChild(
+					createCard(doc, {
+						title: "Settings / Help",
+						description: "Stage 6 session help \u2014 preferences persistence is Stage 7.",
+					}),
+				);
+				shell.appendChild(
+					createButton(doc, this.owner, {
+						label: "Copy diagnostics report",
+						onActivate: () => {
+							void this.run("action.diagnostics.copy-report");
+						},
+					}),
+				);
+				break;
+			default:
+				shell.appendChild(
+					createCard(doc, {
+						title: state.destination,
+						description: "Registered Stage 6 destination.",
+					}),
+				);
+		}
+		if (state.overlayId === "object-versions") {
+			this.renderVersionsOverlay(shell, state);
+		} else if (state.overlayId === "operation-report") {
+			this.renderOperationReportOverlay(shell);
+		}
+		if (activeId) {
+			const nextActive = root.querySelector<HTMLElement>(`#${activeId}`);
+			nextActive?.focus();
+			if (isHTMLInputElement(nextActive) && selectionStart !== null && selectionEnd !== null) {
+				nextActive.setSelectionRange(selectionStart, selectionEnd);
+			}
+		}
+	}
+
+	private renderChrome(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		const bar = div(doc, "esds-ui-field");
+		bar.appendChild(
+			createButton(doc, this.owner, {
+				label: "Back",
+				accessibleName: "Navigate back",
+				onActivate: () => {
+					const draft = this.services.editors.getDraft();
+					const dirty = Boolean(draft?.dirty);
+					if (
+						(state.destination === "palette-editor" ||
+							state.destination === "background-editor") &&
+						dirty
+					) {
+						const outcome = this.services.navigation.requestExitEditor(true);
+						this.feedback = {
+							tone: "warning",
+							message:
+								outcome === "stayed"
+									? "Draft is dirty \u2014 stay (safe default). Discard to leave."
+									: "Left editor",
+						};
+						this.redraw();
+						return;
+					}
+					const ok = this.services.navigation.goBack();
+					this.feedback = {
+						tone: ok ? "neutral" : "warning",
+						message: ok ? "Back" : "No return destination",
+					};
+					this.redraw();
+				},
+			}),
+		);
+		bar.appendChild(
+			createButton(doc, this.owner, {
+				label: "Home",
+				iconKey: getActionVisualMetadata("action.library.open.palette")?.iconKey ?? "home",
+				onActivate: () => {
+					this.services.navigation.navigate("library-home", { libraryKind: null });
+					this.redraw();
+				},
+			}),
+		);
+		parent.appendChild(bar);
+		parent.appendChild(heading(doc, "esds-ui-card-title", `2ESDS \u00b7 ${state.destination}`));
+	}
+
+	private renderHome(parent: HTMLElement): void {
+		const doc = this.doc;
+		this.renderChrome(parent, this.services.navigation.getState());
+		parent.appendChild(
+			createCard(doc, {
+				title: "Library Home",
+				description: "Open Palette and Background libraries separately.",
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Palette Library",
+				onActivate: () => {
+					void this.run("action.library.open.palette");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Background Library",
+				onActivate: () => {
+					void this.run("action.library.open.background");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Import ESDS ZIP",
+				onActivate: () => {
+					void this.run("action.import.palette");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Export ESDS ZIP",
+				onActivate: () => {
+					void this.run("action.library.export");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Activity history",
+				onActivate: () => {
+					void this.run("action.library.open.activity-log");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Operation report",
+				onActivate: () => {
+					void this.run("action.operation.report.open");
+				},
+			}),
+		);
+	}
+
+	// prettier-ignore
+	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const kind = state.libraryKind ?? "palette";
+		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
+		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
+		const catalogContext = `${state.destination}:${kind}:${state.categoryId ?? ""}`;
+		if (this.lastCatalogContext !== null && this.lastCatalogContext !== catalogContext) {
+			this.searchDebounce.cancel();
+		}
+		this.lastCatalogContext = catalogContext;
+		const page = this.services.catalogs.query({
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: state.sortKey,
+			pageIndex: state.pageIndex,
+			pageSize: 12,
+			favoritesOnly,
+			recentsOnly,
+		});
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Filters",
+				accessibleName: "Toggle filter panel",
+				onActivate: () => {
+					void this.run("action.filter.open");
+				},
+			}),
+		);
+		if (state.filterPanelOpen) {
+			const panel = div(doc, "esds-ui-filter-panel");
+			panel.setAttribute("data-esds-filter-panel", "true");
+			panel.setAttribute(
+				"data-esds-filter-state",
+				`favoritesOnly=${String(state.filterFavoritesOnly)};recentsOnly=${String(state.filterRecentsOnly)}`,
+			);
+			panel.appendChild(
+				createCheckbox(doc, this.owner, {
+					id: "esds-filter-favorites",
+					label: "Favorites only",
+					checked: state.filterFavoritesOnly,
+					onCheckedChange: (checked) => {
+						void this.run("action.filter.set", { field: "favoritesOnly", value: checked });
+					},
+				}),
+			);
+			panel.appendChild(
+				createCheckbox(doc, this.owner, {
+					id: "esds-filter-recents",
+					label: "Recents only",
+					checked: state.filterRecentsOnly,
+					onCheckedChange: (checked) => {
+						void this.run("action.filter.set", { field: "recentsOnly", value: checked });
+					},
+				}),
+			);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: "Reset filters",
+					onActivate: () => {
+						void this.run("action.filter.reset");
+					},
+				}),
+			);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: "Close filters",
+					onActivate: () => {
+						void this.run("action.filter.open");
+					},
+				}),
+			);
+			parent.appendChild(panel);
+		}
+		const search = createTextInput(doc, this.owner, {
+			id: `esds-search-${kind}`,
+			label: "Search",
+			value: state.queryText,
+			onValueChange: (value) => {
+				this.searchDebounce.schedule(value, (committed) => {
+					void this.run("action.search.query", { queryText: committed });
+				});
+			},
+		});
+		parent.appendChild(search.root);
+		if (state.searchFocusRevision !== this.lastSearchFocusRevision) {
+			this.lastSearchFocusRevision = state.searchFocusRevision;
+			search.input.focus();
+		}
+		parent.appendChild(
+			createCard(doc, {
+				title: kind === "palette" ? "Palette Library" : "Background Library",
+				description: `${page.totalCount} items \u00b7 page ${page.pageIndex + 1}/${Math.max(page.pageCount, 1)} \u00b7 ${page.status} \u00b7 ${state.layout}/${state.density} \u00b7 sort=${state.sortKey}`,
+			}),
+		);
+		if (page.status === "empty") {
+			parent.appendChild(
+				createInlineMessage(doc, {
+					message: "No items match this query.",
+					tone: "neutral",
+				}),
+			);
+		}
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Select all in query",
+				onActivate: () => {
+					void this.run("action.selection.select-all-results");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Clear selection",
+				onActivate: () => {
+					void this.run("action.selection.clear");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Previous page",
+				disabled: state.pageIndex <= 0,
+				onActivate: () => {
+					this.services.navigation.setPageIndex(state.pageIndex - 1);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Next page",
+				disabled: (state.pageIndex + 1) * 12 >= page.totalCount,
+				onActivate: () => {
+					this.services.navigation.setPageIndex(state.pageIndex + 1);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: kind === "palette" ? "New Palette" : "New Background",
+				onActivate: () => {
+					void this.run("action.object.create");
+				},
+			}),
+		);
+		const selected = this.services.selection.count();
+		parent.appendChild(
+			createInlineMessage(doc, {
+				message: `Selected: ${selected} (query snapshot, not DOM count)`,
+				tone: "neutral",
+			}),
+		);
+		for (const item of page.items) {
+			const selectedMark = this.services.selection.isSelected(item.ref) ? "\u2713 " : "";
+			const meta = state.showMetadata
+				? `${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""}`
+				: item.favorite
+					? "\u2605"
+					: "";
+			const card = createCard(doc, {
+				title: `${selectedMark}${item.name}`,
+				description: meta,
+			});
+			card.tabIndex = 0;
+			card.setAttribute("data-esds-item-id", item.ref.id);
+			card.addEventListener("click", () => {
+				if (state.destination === "selection-mode") {
+					this.services.selection.toggle(item.ref, {
+						queryText: state.queryText,
+						queryRevision: page.queryRevision,
+						categoryId: state.categoryId,
+					});
+					this.redraw();
+					return;
+				}
+				this.services.catalogs.markOpened(item.ref.libraryKind, item.ref.id);
+				this.services.navigation.navigate("details-preview", {
+					libraryKind: item.ref.libraryKind,
+					retainReturn: true,
+					focusedItemId: item.ref.id,
+				});
+			});
+			parent.appendChild(card);
+		}
+	}
+
+	private renderEditor(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const kind = state.destination === "background-editor" ? "background" : "palette";
+		let draft = this.services.editors.getDraft();
+		if (!draft || draft.kind !== kind) {
+			draft = this.services.editors.open(kind, `${kind}-draft`);
+		}
+		parent.appendChild(
+			createCard(doc, {
+				title: kind === "palette" ? "Palette Editor" : "Background Editor",
+				description: `status=${draft.status} \u00b7 dirty=${draft.dirty} \u00b7 issues=${draft.issues.length} \u00b7 no Stage 7 write`,
+			}),
+		);
+		if (draft.status === "conflict") {
+			parent.appendChild(
+				createInlineMessage(doc, {
+					message: "Revision conflict \u2014 store advanced past baseRevision (fixture).",
+					tone: "danger",
+					urgent: true,
+				}),
+			);
+		}
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: state.validationDetailsOpen
+					? "Hide validation details"
+					: "Show validation details",
+				onActivate: () => {
+					void this.run("action.editor.validation.toggle-details");
+				},
+			}),
+		);
+		if (state.validationDetailsOpen) {
+			const details = div(doc, "esds-ui-validation-details");
+			details.setAttribute("data-esds-validation-details", "true");
+			if (draft.issues.length === 0) {
+				details.appendChild(
+					createInlineMessage(doc, {
+						message: "No validation issues.",
+						tone: "success",
+					}),
+				);
+			} else {
+				for (const issue of draft.issues) {
+					details.appendChild(
+						createInlineMessage(doc, {
+							message: `${issue.severity} \u00b7 ${issue.code} \u00b7 ${issue.fieldPath} \u00b7 ${issue.messageKey}`,
+							tone: issue.severity === "error" ? "danger" : "warning",
+						}),
+					);
+				}
+			}
+			parent.appendChild(details);
+		}
+		const scaleOptions = PREVIEW_SCALES.map((scale) => ({
+			value: String(scale),
+			label: `${String(scale)}\u00d7`,
+		}));
+		const scaleSelect = createSelect(doc, this.owner, {
+			id: "esds-preview-scale",
+			label: "Preview scale",
+			value: String(state.previewScale),
+			options: scaleOptions,
+			onValueChange: (value) => {
+				void this.run("action.preview.scale.set", { scale: Number(value) });
+			},
+		});
+		parent.appendChild(scaleSelect.root);
+		parent.appendChild(this.renderPreviewSurface(draft, state.previewScale));
+		const nameField = createTextInput(doc, this.owner, {
+			id: `esds-editor-name-${kind}`,
+			label: "Name",
+			value: draft.name,
+			...(draft.fieldErrors.name ? { error: draft.fieldErrors.name } : {}),
+			onValueChange: (value) => {
+				this.services.editors.updateName(value);
+				this.redraw();
+			},
+		});
+		parent.appendChild(nameField.root);
+		const notesField = createTextInput(doc, this.owner, {
+			id: `esds-editor-notes-${kind}`,
+			label: "Notes",
+			value: draft.notes,
+			...(draft.fieldErrors.notes ? { error: draft.fieldErrors.notes } : {}),
+			onValueChange: (value) => {
+				this.services.editors.updateNotes(value);
+				this.redraw();
+			},
+		});
+		parent.appendChild(notesField.root);
+		if (kind === "palette") {
+			parent.appendChild(
+				createCard(doc, {
+					title: "Semantic roles (30)",
+					description: "Approved IDs only \u2014 no invent/rename.",
+				}),
+			);
+			for (const role of semanticClassIds) {
+				const roleField = createTextInput(doc, this.owner, {
+					id: `esds-role-${role}`,
+					label: role,
+					value: draft.roleColors[role]?.color ?? "",
+					...(draft.fieldErrors[`role.${role}.color`]
+						? { error: draft.fieldErrors[`role.${role}.color`] }
+						: {}),
+					onValueChange: (value) => {
+						this.services.editors.setRoleColor(role, value);
+						this.redraw();
+					},
+				});
+				parent.appendChild(roleField.root);
+			}
+		} else {
+			const baseField = createTextInput(doc, this.owner, {
+				id: "esds-bg-base",
+				label: "Base color",
+				value: draft.baseColor,
+				...(draft.fieldErrors.baseColor ? { error: draft.fieldErrors.baseColor } : {}),
+				onValueChange: (value) => {
+					this.services.editors.updateBaseColor(value);
+					this.redraw();
+				},
+			});
+			parent.appendChild(baseField.root);
+			parent.appendChild(
+				createCard(doc, {
+					title: "Layers",
+					description: draft.layers
+						.map((layer) => `${layer.id}:${layer.effectType}@${layer.opacity}`)
+						.join(" \u00b7 "),
+				}),
+			);
+		}
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Preview apply (session)",
+				disabled: draft.errors.length > 0 || draft.status === "conflict",
+				onActivate: () => {
+					void this.run(
+						kind === "palette" ? "action.palette.apply" : "action.background.apply",
+					);
+				},
+			}),
+		);
+	}
+
+	private renderPreviewSurface(
+		draft: NonNullable<ReturnType<EditorSession["getDraft"]>>,
+		scale: number,
+	): HTMLElement {
+		const doc = this.doc;
+		const surface = div(doc, "esds-ui-preview-surface");
+		surface.setAttribute("data-esds-preview-scale", String(scale));
+		surface.setAttribute("data-scale", String(scale));
+		surface.setAttribute("style", `width: ${Math.round(48 * scale)}px;`);
+		if (draft.kind === "palette") {
+			for (const role of semanticClassIds) {
+				const color = draft.roleColors[role]?.color;
+				if (!color) continue;
+				const swatch = div(doc, "esds-ui-preview-swatch");
+				swatch.setAttribute("data-role", role);
+				swatch.setAttribute("style", `background: ${color};`);
+				swatch.setAttribute("data-scale", String(scale));
+				surface.appendChild(swatch);
+			}
+		} else {
+			const swatch = div(doc, "esds-ui-preview-swatch");
+			swatch.setAttribute("data-role", "base");
+			swatch.setAttribute("style", `background: ${draft.baseColor};`);
+			swatch.setAttribute("data-scale", String(scale));
+			swatch.textContent = draft.layers
+				.map((layer) => `${layer.id}:${layer.effectType}@${layer.opacity}`)
+				.join(" \u00b7 ");
+			surface.appendChild(swatch);
+		}
+		return surface;
+	}
+
+	// prettier-ignore
+	private async run(
+		id: Parameters<ActionDispatcher["dispatch"]>[0],
+		input?: Readonly<Record<string, unknown>>,
+	): Promise<void> {
+		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
+		this.redraw();
+	}
+
+	private renderActivityHistory(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const library = this.services.library;
+		if (!library) {
+			parent.appendChild(
+				createCard(doc, {
+					title: "Activity History",
+					description: "Durable activity history is unavailable in this session.",
+				}),
+			);
+			return;
+		}
+		const all = library.listActivity();
+		const filtered = filterActivityEvents(all, state);
+		parent.appendChild(
+			createCard(doc, {
+				title: "Activity History",
+				description: `${all.length} durable events \u00b7 ${filtered.length} shown \u00b7 newest first \u00b7 separate from the diagnostics log`,
+			}),
+		);
+		const resultSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-result",
+			label: "Result",
+			value: state.activityResultFilter,
+			options: ["all", "success", "partial", "failed", "cancelled"].map((value) => ({
+				value,
+				label: value,
+			})),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { result: value });
+			},
+		});
+		parent.appendChild(resultSelect.root);
+		const sourceSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-source",
+			label: "Source",
+			value: state.activitySourceFilter,
+			options: ["all", "ui", "import", "restore", "migration", "system"].map((value) => ({
+				value,
+				label: value,
+			})),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { source: value });
+			},
+		});
+		parent.appendChild(sourceSelect.root);
+		const recordKindSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-record-kind",
+			label: "Object type",
+			value: state.activityRecordKindFilter,
+			options: ["all", "palette", "background"].map((value) => ({ value, label: value })),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { recordKind: value });
+			},
+		});
+		parent.appendChild(recordKindSelect.root);
+		const periodSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-period",
+			label: "Period",
+			value: state.activityPeriodFilter,
+			options: ["all", "24h", "7d", "30d"].map((value) => ({ value, label: value })),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { period: value });
+			},
+		});
+		parent.appendChild(periodSelect.root);
+		const operationInput = createTextInput(doc, this.owner, {
+			id: "esds-activity-filter-operation",
+			label: "Operation",
+			value: state.activityOperationFilter,
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { operation: value });
+			},
+		});
+		parent.appendChild(operationInput.root);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Reset activity filters",
+				onActivate: () => {
+					void this.run("action.activity-log.filter", {
+						result: "all",
+						source: "all",
+						recordKind: "all",
+						period: "all",
+						operation: "",
+					});
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: this.activityClearArmed ? "Confirm clear history" : "Clear history",
+				onActivate: () => {
+					if (!this.activityClearArmed) {
+						this.activityClearArmed = true;
+						this.feedback = {
+							tone: "warning",
+							message:
+								"Clearing is destructive \u2014 click Confirm clear history to erase all events",
+						};
+						this.redraw();
+						return;
+					}
+					this.activityClearArmed = false;
+					void this.run("action.activity-log.clear", { confirmed: true });
+				},
+			}),
+		);
+		const rotateSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-rotate-limit",
+			label: "Rotate to limit",
+			value: "50",
+			options: ["50", "100", "250", "500"].map((value) => ({ value, label: value })),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.rotate", { limit: Number(value) });
+			},
+		});
+		parent.appendChild(rotateSelect.root);
+		if (state.activityEventId) {
+			const focused = all.find((event) => event.id === state.activityEventId);
+			const details = div(doc, "esds-ui-activity-event-details");
+			details.setAttribute("data-esds-activity-event-details", "true");
+			if (focused) {
+				details.appendChild(
+					createCard(doc, {
+						title: `Event \u00b7 ${focused.operation} \u00b7 ${focused.result}`,
+						description: [
+							`at: ${new Date(focused.at).toISOString()}`,
+							`source: ${focused.source}`,
+							`object: ${focused.recordKind ?? "none"}`,
+							`id: ${focused.recordId ?? "none"}`,
+							`name: ${focused.displayName ?? "none"}`,
+							`description: ${focused.description}`,
+							`reversible: ${String(focused.reversible)}`,
+							`beforeHash: ${focused.beforeHash ?? "none"}`,
+							`afterHash: ${focused.afterHash ?? "none"}`,
+						].join(" \u00b7 "),
+					}),
+				);
+			} else {
+				details.appendChild(
+					createInlineMessage(doc, {
+						message: "Activity event not found in the durable history.",
+						tone: "warning",
+					}),
+				);
+			}
+			details.appendChild(
+				createButton(doc, this.owner, {
+					label: "Close event details",
+					onActivate: () => {
+						this.services.navigation.setActivityEventId(null);
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(details);
+		}
+		if (all.length === 0) {
+			parent.appendChild(
+				createInlineMessage(doc, {
+					message: "No activity events recorded yet.",
+					tone: "neutral",
+				}),
+			);
+			return;
+		}
+		if (filtered.length === 0) {
+			parent.appendChild(
+				createInlineMessage(doc, {
+					message: "No events match the current filters.",
+					tone: "neutral",
+				}),
+			);
+			return;
+		}
+		for (const event of filtered) {
+			const card = createCard(doc, {
+				title: `${new Date(event.at).toISOString()} \u00b7 ${event.operation}`,
+				description: `${event.recordKind ?? "none"} \u00b7 ${event.displayName ?? event.recordId ?? "no object"} \u00b7 ${event.result} \u00b7 ${event.source} \u00b7 ${event.description}`,
+			});
+			card.setAttribute("data-esds-activity-event", event.id);
+			card.tabIndex = 0;
+			card.addEventListener("click", () => {
+				void this.run("action.activity-log.event.open", { eventId: event.id });
+			});
+			parent.appendChild(card);
+		}
+	}
+
+	private renderDetails(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id) {
+			parent.appendChild(
+				createCard(doc, {
+					title: "Details / Preview",
+					description: "No focused object \u2014 open an item from a library.",
+				}),
+			);
+			return;
+		}
+		const item = this.services.catalogs.getById(kind, id);
+		if (!item) {
+			parent.appendChild(
+				createCard(doc, {
+					title: "Details / Preview",
+					description: "Object not found in session catalog.",
+				}),
+			);
+			return;
+		}
+		parent.appendChild(
+			createCard(doc, {
+				title: item.name,
+				description: `${kind} \u00b7 ${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""} \u00b7 id ${item.ref.id}`,
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Edit",
+				onActivate: () => {
+					void this.run("action.object.edit");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Version history",
+				onActivate: () => {
+					void this.run("action.object.versions.open");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Operation report",
+				onActivate: () => {
+					void this.run("action.operation.report.open");
+				},
+			}),
+		);
+	}
+
+	// prettier-ignore
+	private renderVersionsOverlay(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		const library = this.services.library;
+		if (!library) return;
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) return;
+		const container = div(doc, "esds-ui-overlay");
+		container.setAttribute("data-esds-object-versions-overlay", "true");
+		container.appendChild(heading(doc, "esds-ui-card-title", "Version history"));
+		const versions = library.listObjectVersions(kind, id);
+		for (const version of versions) {
+			const row = div(doc, "esds-ui-version-row");
+			row.setAttribute("data-esds-object-version", version.id);
+			const label = div(doc, "esds-ui-version-label");
+			label.textContent = `r${version.revision} \u00b7 ${version.source} \u00b7 ${new Date(version.at).toISOString()} \u00b7 ${version.record.name}`;
+			row.appendChild(label);
+			row.appendChild(
+				createButton(doc, this.owner, {
+					label: "Restore this version",
+					onActivate: () => {
+						void this.run("action.object.version.restore", { versionId: version.id });
+					},
+				}),
+			);
+			container.appendChild(row);
+		}
+		container.appendChild(
+			createButton(doc, this.owner, {
+				label: "Close versions",
+				onActivate: () => {
+					this.services.navigation.setOverlay(null);
+					this.redraw();
+				},
+			}),
+		);
+		parent.appendChild(container);
+	}
+
+	// prettier-ignore
+	private renderOperationReportOverlay(parent: HTMLElement): void {
+		const doc = this.doc;
+		const library = this.services.library;
+		if (!library) return;
+		const newest = library.listActivity()[0];
+		if (!newest) return;
+		const container = div(doc, "esds-ui-overlay");
+		container.setAttribute("data-esds-operation-report", "true");
+		container.appendChild(heading(doc, "esds-ui-card-title", "Operation report"));
+		const body = div(doc, "esds-ui-operation-report-body");
+		body.textContent = `Operation ${newest.operation} [${newest.result}] ${newest.description}`;
+		container.appendChild(body);
+		container.appendChild(
+			createButton(doc, this.owner, {
+				label: "Close report",
+				onActivate: () => {
+					this.services.navigation.setOverlay(null);
+					this.redraw();
+				},
+			}),
+		);
+		parent.appendChild(container);
+	}
+
+	private renderCategories(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const kind = state.libraryKind ?? "palette";
+		const categories = this.services.catalogs.listCategorySummaries(kind);
+		parent.appendChild(
+			createCard(doc, {
+				title: `${kind} categories`,
+				description: `${categories.length} categories (session)`,
+			}),
+		);
+		for (const category of categories) {
+			const card = createCard(doc, {
+				title: category.categoryId,
+				description: `${kind} · ${category.itemCount} items`,
+			});
+			card.tabIndex = 0;
+			card.addEventListener("click", () => {
+				this.services.navigation.navigate(
+					kind === "palette" ? "palette-library" : "background-library",
+					{ libraryKind: kind, categoryId: category.categoryId, retainReturn: true },
+				);
+			});
+			parent.appendChild(card);
+		}
+	}
+
+	private renderSelectionMode(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const count = this.services.selection.count();
+		parent.appendChild(
+			createCard(doc, {
+				title: "Selection mode",
+				description: `${count} selected \u00b7 query snapshot (not DOM count)`,
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Select all in query",
+				onActivate: () => {
+					void this.run("action.selection.select-all-results");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Invert",
+				onActivate: () => {
+					void this.run("action.selection.invert");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Clear",
+				onActivate: () => {
+					void this.run("action.selection.clear");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Exit selection",
+				onActivate: () => {
+					void this.run("action.selection.exit");
+				},
+			}),
+		);
+		if (state.libraryKind) {
+			this.renderCatalog(parent, state);
+		}
+	}
+}
