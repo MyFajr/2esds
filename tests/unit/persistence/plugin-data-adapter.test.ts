@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
+import { createBackupFromSnapshot } from "../../../src/features/persistence/backup-restore";
 import {
 	loadLibraryFromPluginData,
 	saveLibraryToPluginData,
@@ -185,5 +186,55 @@ describe("plugin data adapter safety checks", () => {
 		const result = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
 		expect(result).toMatchObject({ ok: false, code: "LOAD_FAILED" });
 		expect(result.message).toContain("storage unavailable");
+	});
+});
+
+describe("pre-migration backup persistence", () => {
+	it("stores the original snapshot and clears the backup only after the migrated snapshot is saved", async () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Legacy palette" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const {
+			lastUsedAt: _lastUsedAt,
+			contentHash: _contentHash,
+			importProvenance: _importProvenance,
+			...legacyFields
+		} = created.value;
+		const legacySnapshot = {
+			schemaVersion: 1,
+			records: [{ ...legacyFields, schemaVersion: 1 }],
+			recents: [],
+		};
+		const backup = createBackupFromSnapshot(legacySnapshot);
+		expect(backup).not.toBeNull();
+		if (!backup) return;
+
+		const migratedRepository = new MemoryLibraryRepository();
+		const host = new FakeHost();
+		const prepared = await saveLibraryToPluginData(
+			host,
+			migratedRepository,
+			null,
+			[],
+			null,
+			backup,
+			legacySnapshot,
+		);
+		expect(prepared.ok).toBe(true);
+
+		const loadedRepository = new MemoryLibraryRepository();
+		const loaded = await loadLibraryFromPluginData(host, loadedRepository);
+		expect(loaded.ok).toBe(true);
+		expect(loaded.appliedMigrations).toHaveLength(1);
+		expect(loaded.preMigrationSnapshot?.schemaVersion).toBe(1);
+		expect(loaded.migrationBackup?.kind).toBe("esds-backup");
+
+		const committed = await saveLibraryToPluginData(host, loadedRepository, null, [], null, null);
+		expect(committed.ok).toBe(true);
+		const finalRepository = new MemoryLibraryRepository();
+		const finalLoad = await loadLibraryFromPluginData(host, finalRepository);
+		expect(finalLoad.ok).toBe(true);
+		expect(finalLoad.appliedMigrations).toHaveLength(0);
+		expect(finalLoad.migrationBackup).toBeNull();
 	});
 });

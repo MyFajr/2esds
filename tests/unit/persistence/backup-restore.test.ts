@@ -78,13 +78,13 @@ describe("backup/restore", () => {
 		const created = source.createPalette({ name: "Pre-migration" });
 		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
 		const current = source.exportSnapshot();
-		const legacyRecord = {
-			...created.value,
-			schemaVersion: 1,
-			lastUsedAt: undefined,
-			contentHash: undefined,
-			importProvenance: undefined,
-		};
+		const {
+			lastUsedAt: _lastUsedAt,
+			contentHash: _contentHash,
+			importProvenance: _importProvenance,
+			...legacyFields
+		} = created.value;
+		const legacyRecord = { ...legacyFields, schemaVersion: 1 };
 		const legacySnapshot = {
 			schemaVersion: 1,
 			records: [legacyRecord],
