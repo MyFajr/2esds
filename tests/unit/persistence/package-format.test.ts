@@ -20,6 +20,7 @@ describe("library package format", () => {
 		expect(parsed.ok).toBe(true);
 	});
 
+	// prettier-ignore
 	it("uses standard SHA-256 for new manifest integrity tokens", () => {
 		expect(integrityHash("abc")).toBe(
 			"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -32,6 +33,7 @@ describe("library package format", () => {
 		expect(parseLibraryPackage(pkg).ok).toBe(true);
 	});
 
+	// prettier-ignore
 	it("continues to read legacy FNV-1a manifests without an algorithm marker", () => {
 		const repo = new MemoryLibraryRepository();
 		repo.createPalette({ name: "Legacy package" });
