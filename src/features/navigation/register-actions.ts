@@ -28,6 +28,7 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
 	return { tone: "warning", message, profile };
 }
 
+// prettier-ignore
 const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
 	"action.activity-log.clear",
 	"action.activity-log.rotate",
