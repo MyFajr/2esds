@@ -103,15 +103,10 @@ function extractEnvelope(raw: unknown): {
 			Object.prototype.hasOwnProperty.call(root, "generation") ||
 			Object.prototype.hasOwnProperty.call(root, "generationHash");
 		const generation = typeof root.generation === "number" ? root.generation : 0;
-		const generationHash =
-			typeof root.generationHash === "string" ? root.generationHash : null;
+		const generationHash = typeof root.generationHash === "string" ? root.generationHash : null;
 		let generationInvalid = false;
 		if (hasGeneration) {
-			if (
-				!Number.isInteger(root.generation) ||
-				generation < 0 ||
-				generationHash === null
-			) {
+			if (!Number.isInteger(root.generation) || generation < 0 || generationHash === null) {
 				generationInvalid = true;
 			} else {
 				const { generationHash: _storedHash, ...generationBody } = root;
@@ -120,9 +115,7 @@ function extractEnvelope(raw: unknown): {
 			}
 		}
 
-		const hasLibraryEnvelope = Boolean(
-			root.library && typeof root.library === "object",
-		);
+		const hasLibraryEnvelope = Boolean(root.library && typeof root.library === "object");
 		const envelopeInvalid =
 			hasLibraryEnvelope &&
 			Object.prototype.hasOwnProperty.call(root, "schemaVersion") &&
@@ -137,14 +130,10 @@ function extractEnvelope(raw: unknown): {
 				root[key] !== undefined &&
 				!isBackupArtifact(root[key]),
 		);
-		const hasJournalEntries = Object.prototype.hasOwnProperty.call(
-			root,
-			"journalEntries",
-		);
+		const hasJournalEntries = Object.prototype.hasOwnProperty.call(root, "journalEntries");
 		const journalInvalid =
 			hasJournalEntries &&
-			(!Array.isArray(root.journalEntries) ||
-				!root.journalEntries.every(isJournalEntry));
+			(!Array.isArray(root.journalEntries) || !root.journalEntries.every(isJournalEntry));
 		const journalEntries = Array.isArray(root.journalEntries)
 			? root.journalEntries.filter(isJournalEntry)
 			: [];
@@ -153,9 +142,7 @@ function extractEnvelope(raw: unknown): {
 			return {
 				libraryRaw: root.library,
 				lastBackup: isBackupArtifact(root.lastBackup) ? root.lastBackup : null,
-				recoveryPoint: isBackupArtifact(root.recoveryPoint)
-					? root.recoveryPoint
-					: null,
+				recoveryPoint: isBackupArtifact(root.recoveryPoint) ? root.recoveryPoint : null,
 				migrationBackup: isBackupArtifact(root.migrationBackup)
 					? root.migrationBackup
 					: null,
@@ -213,8 +200,7 @@ export async function loadLibraryFromPluginData(
 		return {
 			ok: false,
 			code: "LOAD_FAILED",
-			message:
-				error instanceof Error ? error.message : "Plugin data could not be read",
+			message: error instanceof Error ? error.message : "Plugin data could not be read",
 			generation: 0,
 			appliedMigrations: [],
 			lastBackup: null,
@@ -266,7 +252,8 @@ export async function loadLibraryFromPluginData(
 		return {
 			ok: false,
 			code: "ENVELOPE_VERSION",
-			message: "Stored plugin-data envelope version is not supported; refusing to overwrite it",
+			message:
+				"Stored plugin-data envelope version is not supported; refusing to overwrite it",
 			generation,
 			appliedMigrations: [],
 			lastBackup,
@@ -304,10 +291,7 @@ export async function loadLibraryFromPluginData(
 		};
 	}
 
-	const text =
-		typeof libraryRaw === "string"
-			? libraryRaw
-			: JSON.stringify(libraryRaw) ?? "";
+	const text = typeof libraryRaw === "string" ? libraryRaw : (JSON.stringify(libraryRaw) ?? "");
 	const parsed = parseSnapshot(text);
 	if (!parsed.ok) {
 		return {
@@ -360,9 +344,7 @@ export async function loadLibraryFromPluginData(
 		recoveryPoint,
 		migrationBackup,
 		journalEntries,
-		...(migrated.applied.length > 0
-			? { preMigrationSnapshot: parsed.value }
-			: {}),
+		...(migrated.applied.length > 0 ? { preMigrationSnapshot: parsed.value } : {}),
 	};
 }
 
@@ -433,9 +415,11 @@ async function saveLibraryToPluginDataUnlocked(
 	snapshotOverride: LibrarySnapshot | undefined,
 	expectedGeneration: number | undefined,
 ): Promise<SaveLibraryResult> {
-	if ([lastBackup, recoveryPoint, migrationBackup].some(
-		artifact => artifact !== null && !isBackupArtifact(artifact),
-	)) {
+	if (
+		[lastBackup, recoveryPoint, migrationBackup].some(
+			(artifact) => artifact !== null && !isBackupArtifact(artifact),
+		)
+	) {
 		return {
 			ok: false,
 			code: "BACKUP_SHAPE",
@@ -486,15 +470,11 @@ async function saveLibraryToPluginDataUnlocked(
 			return {
 				ok: false,
 				code: "JOURNAL_SHAPE",
-				message:
-					"Existing operation journal is malformed; refusing to overwrite it",
+				message: "Existing operation journal is malformed; refusing to overwrite it",
 			};
 		}
 		currentGeneration = existingEnvelope.generation;
-		if (
-			expectedGeneration !== undefined &&
-			expectedGeneration !== currentGeneration
-		) {
+		if (expectedGeneration !== undefined && expectedGeneration !== currentGeneration) {
 			return {
 				ok: false,
 				code: "GENERATION_CONFLICT",
@@ -513,8 +493,7 @@ async function saveLibraryToPluginDataUnlocked(
 		return {
 			ok: false,
 			code: "LOAD_FAILED",
-			message:
-				error instanceof Error ? error.message : "Plugin data could not be read",
+			message: error instanceof Error ? error.message : "Plugin data could not be read",
 		};
 	}
 
@@ -539,8 +518,7 @@ async function saveLibraryToPluginDataUnlocked(
 		return {
 			ok: false,
 			code: "SAVE_FAILED",
-			message:
-				error instanceof Error ? error.message : "Plugin data save failed",
+			message: error instanceof Error ? error.message : "Plugin data save failed",
 		};
 	}
 
@@ -561,10 +539,8 @@ async function saveLibraryToPluginDataUnlocked(
 	const readbackText =
 		typeof readback.libraryRaw === "string"
 			? readback.libraryRaw
-			: JSON.stringify(readback.libraryRaw) ?? "";
-	const readbackParsed = readback.journalInvalid
-		? null
-		: parseSnapshot(readbackText);
+			: (JSON.stringify(readback.libraryRaw) ?? "");
+	const readbackParsed = readback.journalInvalid ? null : parseSnapshot(readbackText);
 	if (
 		readback.backupInvalid ||
 		readback.envelopeInvalid ||
@@ -576,8 +552,7 @@ async function saveLibraryToPluginDataUnlocked(
 		JSON.stringify(readback.lastBackup) !== JSON.stringify(lastBackup) ||
 		JSON.stringify(readback.recoveryPoint) !== JSON.stringify(recoveryPoint) ||
 		JSON.stringify(readback.migrationBackup) !== JSON.stringify(migrationBackup) ||
-		JSON.stringify(readback.journalEntries) !==
-			JSON.stringify(envelope.journalEntries)
+		JSON.stringify(readback.journalEntries) !== JSON.stringify(envelope.journalEntries)
 	) {
 		return {
 			ok: false,

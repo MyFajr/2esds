@@ -18,17 +18,8 @@ export type LibraryDensity = "large" | "medium" | "compact" | "list";
 export interface LibraryViewPreferences {
 	readonly density: LibraryDensity;
 	readonly itemSort:
-		| "name-asc"
-		| "name-desc"
-		| "created-desc"
-		| "updated-desc"
-		| "last-used-desc";
-	readonly categorySort:
-		| "manual"
-		| "name-asc"
-		| "name-desc"
-		| "item-count"
-		| "updated-desc";
+		"name-asc" | "name-desc" | "created-desc" | "updated-desc" | "last-used-desc";
+	readonly categorySort: "manual" | "name-asc" | "name-desc" | "item-count" | "updated-desc";
 	readonly searchScope: "category" | "library";
 }
 

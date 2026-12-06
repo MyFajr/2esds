@@ -55,7 +55,8 @@ export function isJournalEntry(value: unknown): value is JournalEntry {
 		!["started", "committed", "rolled_back", "failed"].includes(String(value.phase)) ||
 		!isNonNegativeInteger(value.at) ||
 		typeof value.detail !== "string"
-	) return false;
+	)
+		return false;
 	if (value.progress !== undefined) {
 		if (!isObject(value.progress)) return false;
 		const progress = value.progress;
@@ -65,17 +66,20 @@ export function isJournalEntry(value: unknown): value is JournalEntry {
 			!isNonNegativeInteger(progress.failed) ||
 			!isNonNegativeInteger(progress.skipped) ||
 			typeof progress.lastRecordKey !== "string"
-		) return false;
+		)
+			return false;
 		if (
 			progress.records !== undefined &&
 			(!Array.isArray(progress.records) ||
-				!progress.records.every((record) =>
-					isObject(record) &&
-					typeof record.key === "string" &&
-					["committed", "failed", "skipped"].includes(String(record.status)) &&
-					isNonNegativeInteger(record.at)
+				!progress.records.every(
+					(record) =>
+						isObject(record) &&
+						typeof record.key === "string" &&
+						["committed", "failed", "skipped"].includes(String(record.status)) &&
+						isNonNegativeInteger(record.at),
 				))
-		) return false;
+		)
+			return false;
 	}
 	if (value.importIntent !== undefined) {
 		if (!isObject(value.importIntent)) return false;
@@ -88,13 +92,16 @@ export function isJournalEntry(value: unknown): value is JournalEntry {
 			!Array.isArray(intent.snapshot.recents) ||
 			!isObject(intent.resolutions) ||
 			!Object.values(intent.resolutions).every((action) =>
-				["skip", "replace", "duplicate"].includes(String(action))
+				["skip", "replace", "duplicate"].includes(String(action)),
 			) ||
 			!Array.isArray(intent.selectedKeys) ||
 			!intent.selectedKeys.every((key) => typeof key === "string") ||
 			!isObject(intent.categoryDestinations) ||
-			!Object.values(intent.categoryDestinations).every((id) => id === null || typeof id === "string")
-		) return false;
+			!Object.values(intent.categoryDestinations).every(
+				(id) => id === null || typeof id === "string",
+			)
+		)
+			return false;
 	}
 	return true;
 }

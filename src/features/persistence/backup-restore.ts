@@ -21,9 +21,7 @@ export function createBackup(library: LibraryRepository): BackupArtifact {
 		package: buildLibraryPackage(snapshot.records, snapshot.recents, {
 			...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
 			...(snapshot.trashRecords ? { trashRecords: snapshot.trashRecords } : {}),
-			...(snapshot.activityEvents
-				? { activityEvents: snapshot.activityEvents }
-				: {}),
+			...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
 		}),
 		snapshot,
 	};
@@ -67,15 +65,9 @@ export function restoreBackup(
 		schemaVersion: parsed.value.manifest.schemaVersion,
 		records: parsed.value.records,
 		recents: parsed.value.recents,
-		...(parsed.value.preferences
-			? { preferences: parsed.value.preferences }
-			: {}),
-		...(parsed.value.trashRecords
-			? { trashRecords: parsed.value.trashRecords }
-			: {}),
-		...(parsed.value.activityEvents
-			? { activityEvents: parsed.value.activityEvents }
-			: {}),
+		...(parsed.value.preferences ? { preferences: parsed.value.preferences } : {}),
+		...(parsed.value.trashRecords ? { trashRecords: parsed.value.trashRecords } : {}),
+		...(parsed.value.activityEvents ? { activityEvents: parsed.value.activityEvents } : {}),
 	};
 	const sourceSnapshot =
 		root.snapshot && typeof root.snapshot === "object"
@@ -94,10 +86,7 @@ export function restoreBackup(
 			message: migratedPackage.message,
 		};
 	}
-	if (
-		root.snapshot &&
-		JSON.stringify(migrated.value) !== JSON.stringify(migratedPackage.value)
-	) {
+	if (root.snapshot && JSON.stringify(migrated.value) !== JSON.stringify(migratedPackage.value)) {
 		return {
 			ok: false,
 			code: "BACKUP_SNAPSHOT_MISMATCH",

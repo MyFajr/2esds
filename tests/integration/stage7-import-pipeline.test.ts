@@ -569,7 +569,9 @@ describe("import provenance integrity", () => {
 		});
 		expect(updated.ok).toBe(true);
 		const replaced = target.get("palette", sourceRecord.id);
-		expect(replaced?.kind === "palette" ? replaced.importProvenance?.result : null).toBe("updated");
+		expect(replaced?.kind === "palette" ? replaced.importProvenance?.result : null).toBe(
+			"updated",
+		);
 	});
 });
 

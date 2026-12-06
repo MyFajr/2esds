@@ -76,7 +76,13 @@ describe("library package format", () => {
 		const repo = new MemoryLibraryRepository();
 		repo.setPreferences("palette", { density: "compact" });
 		const pkg = buildLibraryPackage(repo.exportSnapshot().records, [], repo.exportSnapshot());
-		const tampered = { ...pkg, preferences: { ...pkg.preferences, palette: { ...pkg.preferences!.palette, density: "large" } } };
+		const tampered = {
+			...pkg,
+			preferences: {
+				...pkg.preferences,
+				palette: { ...pkg.preferences!.palette, density: "large" },
+			},
+		};
 		expect(parseLibraryPackage(tampered)).toMatchObject({ ok: false, code: "STATE_INTEGRITY" });
 	});
 

@@ -1,8 +1,4 @@
-import {
-	isLibraryRecord,
-	isRecentEvent,
-	libraryRecordContentHash,
-} from "./package-format";
+import { isLibraryRecord, isRecentEvent, libraryRecordContentHash } from "./package-format";
 import { validatePaletteV2 } from "../../core/palette/validate";
 import { validateBackgroundV1 } from "../../core/background/validate";
 import {
@@ -30,9 +26,7 @@ export interface LibrarySnapshot {
 }
 
 export type ImportConflictAction = "skip" | "replace" | "duplicate";
-export type ImportConflictResolutions = Readonly<
-	Record<string, ImportConflictAction>
->;
+export type ImportConflictResolutions = Readonly<Record<string, ImportConflictAction>>;
 
 /** Stage 7 repository port — fixture memory adapter implements the same contract. */
 export interface LibraryRepository {
@@ -48,13 +42,8 @@ export interface LibraryRepository {
 	appendActivity(
 		event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number },
 	): ActivityEvent;
-	list(
-		kind: RecordKind,
-		options?: { includeTrashed?: boolean },
-	): readonly LibraryRecord[];
-	listCategoriesOrdered(
-		ownerKind: "palette" | "background",
-	): readonly CategoryRecord[];
+	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[];
+	listCategoriesOrdered(ownerKind: "palette" | "background"): readonly CategoryRecord[];
 	get(kind: RecordKind, id: string): LibraryRecord | null;
 	createPalette(input: {
 		name: string;
@@ -91,15 +80,8 @@ export interface LibraryRepository {
 			payload: PaletteRecord["payload"] | BackgroundRecord["payload"];
 		}>,
 	): OperationOutcome<LibraryRecord>;
-	duplicate(
-		kind: "palette" | "background",
-		id: string,
-	): OperationOutcome<LibraryRecord>;
-	trash(
-		kind: "palette" | "background",
-		id: string,
-		expectedRevision: number,
-	): OperationOutcome;
+	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord>;
+	trash(kind: "palette" | "background", id: string, expectedRevision: number): OperationOutcome;
 	restoreFromTrash(
 		kind: "palette" | "background",
 		id: string,
@@ -212,10 +194,16 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		patch: Partial<LibraryPreferences["palette"]>,
 	): OperationOutcome<LibraryPreferences["palette"]> {
 		const next = { ...this.preferences[kind], ...patch };
-		if (!["large", "medium", "compact", "list"].includes(next.density) ||
-			!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(next.itemSort) ||
-			!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(next.categorySort) ||
-			!["category", "library"].includes(next.searchScope)) {
+		if (
+			!["large", "medium", "compact", "list"].includes(next.density) ||
+			!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(
+				next.itemSort,
+			) ||
+			!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
+				next.categorySort,
+			) ||
+			!["category", "library"].includes(next.searchScope)
+		) {
 			return {
 				ok: false,
 				code: "PREFERENCES_INVALID",
@@ -233,9 +221,15 @@ export class MemoryLibraryRepository implements LibraryRepository {
 	listTrash(): readonly TrashRecord[] {
 		return [...this.trashRecords].sort((a, b) => b.deletedAt - a.deletedAt);
 	}
-	 listActivity(): readonly ActivityEvent[] { return [...this.activityEvents]; }
-	resetPreferences(): void { this.preferences = defaultLibraryPreferences(); }
-	clearActivity(): void { this.activityEvents = []; }
+	listActivity(): readonly ActivityEvent[] {
+		return [...this.activityEvents];
+	}
+	resetPreferences(): void {
+		this.preferences = defaultLibraryPreferences();
+	}
+	clearActivity(): void {
+		this.activityEvents = [];
+	}
 	appendActivity(
 		event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number },
 	): ActivityEvent {
@@ -277,9 +271,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		return `${kind}:${id}`;
 	}
 
-	listCategoriesOrdered(
-		ownerKind: "palette" | "background",
-	): readonly CategoryRecord[] {
+	listCategoriesOrdered(ownerKind: "palette" | "background"): readonly CategoryRecord[] {
 		return this.list("category")
 			.filter(
 				(record): record is CategoryRecord =>
@@ -288,10 +280,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 	}
 
-	list(
-		kind: RecordKind,
-		options?: { includeTrashed?: boolean },
-	): readonly LibraryRecord[] {
+	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[] {
 		const includeTrashed = options?.includeTrashed ?? false;
 		return [...this.records.values()]
 			.filter((record) => record.kind === kind)
@@ -341,13 +330,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			contentHash: contentHash(record),
 		};
 		this.records.set(this.key("palette", id), hashedRecord);
-		this.recordActivity(
-			"create",
-			hashedRecord,
-			null,
-			hashedRecord.contentHash ?? null,
-			false,
-		);
+		this.recordActivity("create", hashedRecord, null, hashedRecord.contentHash ?? null, false);
 		return { ok: true, code: "CREATED", message: "Created", value: hashedRecord };
 	}
 
@@ -380,9 +363,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			importProvenance: null,
 			itemOrder: 0,
 			baseColor: input.baseColor ?? "#000000",
-			layers:
-				input.layers ??
-				[{ id: "layer-1", effectType: "solid", opacity: 1, order: 0 }],
+			layers: input.layers ?? [{ id: "layer-1", effectType: "solid", opacity: 1, order: 0 }],
 			tags: [],
 			payload: input.payload ?? null,
 		};
@@ -391,13 +372,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			contentHash: contentHash(record),
 		};
 		this.records.set(this.key("background", id), hashedRecord);
-		this.recordActivity(
-			"create",
-			hashedRecord,
-			null,
-			hashedRecord.contentHash ?? null,
-			false,
-		);
+		this.recordActivity("create", hashedRecord, null, hashedRecord.contentHash ?? null, false);
 		return { ok: true, code: "CREATED", message: "Created", value: hashedRecord };
 	}
 
@@ -474,14 +449,24 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Palette fields cannot be applied to a Background",
 			};
 		}
-		if (current.kind === "palette" && patch.payload !== undefined && patch.payload !== null && !validatePaletteV2(patch.payload).ok) {
+		if (
+			current.kind === "palette" &&
+			patch.payload !== undefined &&
+			patch.payload !== null &&
+			!validatePaletteV2(patch.payload).ok
+		) {
 			return {
 				ok: false,
 				code: "PALETTE_PAYLOAD_INVALID",
 				message: "Palette payload failed the Palette V2 validator",
 			};
 		}
-		if (current.kind === "background" && patch.payload !== undefined && patch.payload !== null && !validateBackgroundV1(patch.payload).ok) {
+		if (
+			current.kind === "background" &&
+			patch.payload !== undefined &&
+			patch.payload !== null &&
+			!validateBackgroundV1(patch.payload).ok
+		) {
 			return {
 				ok: false,
 				code: "BACKGROUND_PAYLOAD_INVALID",
@@ -567,7 +552,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			updatedAt: deletedAt,
 		};
 		const trashRecord: TrashRecord = {
-			id: `trash-${kind}-${id}`, recordKind: kind, recordId: id,
+			id: `trash-${kind}-${id}`,
+			recordKind: kind,
+			recordId: id,
 			record: next,
 			originalCategoryId: current.categoryId,
 			originalOrder: current.itemOrder ?? null,
@@ -667,7 +654,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			false,
 		);
 		this.records.delete(this.key(kind, id));
-		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === kind && entry.recordId === id));
+		this.trashRecords = this.trashRecords.filter(
+			(entry) => !(entry.recordKind === kind && entry.recordId === id),
+		);
 		return { ok: true, code: "DELETED", message: "Permanently deleted" };
 	}
 
@@ -834,8 +823,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			return {
 				ok: false,
 				code: "NOT_EMPTY",
-				message:
-					"Category has items; move them first or choose uncategorized disposition",
+				message: "Category has items; move them first or choose uncategorized disposition",
 			};
 		}
 		const deletedAt = now();
@@ -862,20 +850,22 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			contentHash(trashedCategory),
 			true,
 		);
-		this.trashRecords = [{
-			id: `trash-category-${categoryId}`,
-			recordKind: "category",
-			recordId: categoryId,
-			record: trashedCategory,
-			originalCategoryId: null,
-			originalOrder: current.order,
-			deletedAt, operationId: `trash-category-${categoryId}-${deletedAt}`,
-			relatedRecordIds: relatedRecords.map((record) => record.id), relatedRecords,
-			dependencyPolicy: disposition === "uncategorized" ? "uncategorize" : "block",
-		},
+		this.trashRecords = [
+			{
+				id: `trash-category-${categoryId}`,
+				recordKind: "category",
+				recordId: categoryId,
+				record: trashedCategory,
+				originalCategoryId: null,
+				originalOrder: current.order,
+				deletedAt,
+				operationId: `trash-category-${categoryId}-${deletedAt}`,
+				relatedRecordIds: relatedRecords.map((record) => record.id),
+				relatedRecords,
+				dependencyPolicy: disposition === "uncategorized" ? "uncategorize" : "block",
+			},
 			...this.trashRecords.filter(
-				(entry) =>
-					!(entry.recordKind === "category" && entry.recordId === categoryId),
+				(entry) => !(entry.recordKind === "category" && entry.recordId === categoryId),
 			),
 		];
 		return { ok: true, code: "TRASHED", message: "Category moved to trash" };
@@ -890,8 +880,11 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Category is not in trash",
 			};
 		}
-		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
-		const trash = this.trashRecords.find((entry) => entry.recordKind === "category" && entry.recordId === categoryId);
+		if (current.revision !== expectedRevision)
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		const trash = this.trashRecords.find(
+			(entry) => entry.recordKind === "category" && entry.recordId === categoryId,
+		);
 		if (!trash) {
 			return {
 				ok: false,
@@ -925,8 +918,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			}
 		}
 		this.trashRecords = this.trashRecords.filter(
-			(entry) =>
-				!(entry.recordKind === "category" && entry.recordId === categoryId),
+			(entry) => !(entry.recordKind === "category" && entry.recordId === categoryId),
 		);
 		return { ok: true, code: "RESTORED", message: "Category restored" };
 	}
@@ -940,12 +932,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Permanent delete requires a trashed category",
 			};
 		}
-		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		if (current.revision !== expectedRevision)
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
 		this.recordActivity("permanent-delete", current, contentHash(current), null, false);
 		this.records.delete(this.key("category", categoryId));
 		this.trashRecords = this.trashRecords.filter(
-			(entry) =>
-				!(entry.recordKind === "category" && entry.recordId === categoryId),
+			(entry) => !(entry.recordKind === "category" && entry.recordId === categoryId),
 		);
 		return { ok: true, code: "DELETED", message: "Category permanently deleted" };
 	}
@@ -1183,44 +1175,71 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			const validView = (view: unknown) => {
 				if (!view || typeof view !== "object") return false;
 				const item = view as Record<string, unknown>;
-				return ["large", "medium", "compact", "list"].includes(String(item.density)) &&
-					["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(item.itemSort)) &&
-					["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(String(item.categorySort)) &&
-					["category", "library"].includes(String(item.searchScope));
+				return (
+					["large", "medium", "compact", "list"].includes(String(item.density)) &&
+					[
+						"name-asc",
+						"name-desc",
+						"created-desc",
+						"updated-desc",
+						"last-used-desc",
+					].includes(String(item.itemSort)) &&
+					["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
+						String(item.categorySort),
+					) &&
+					["category", "library"].includes(String(item.searchScope))
+				);
 			};
 			return validView(root.palette) && validView(root.background);
 		};
 		const validTrash = (value: unknown): value is TrashRecord => {
 			if (!value || typeof value !== "object") return false;
 			const item = value as Record<string, unknown>;
-			return typeof item.id === "string" && (item.recordKind === "palette" || item.recordKind === "background" || item.recordKind === "category") &&
-				typeof item.recordId === "string" && isLibraryRecord(item.record) &&
-				item.record.kind === item.recordKind && item.record.id === item.recordId &&
+			return (
+				typeof item.id === "string" &&
+				(item.recordKind === "palette" ||
+					item.recordKind === "background" ||
+					item.recordKind === "category") &&
+				typeof item.recordId === "string" &&
+				isLibraryRecord(item.record) &&
+				item.record.kind === item.recordKind &&
+				item.record.id === item.recordId &&
 				(item.originalCategoryId === null || typeof item.originalCategoryId === "string") &&
-				(item.originalOrder === null || Number.isInteger(item.originalOrder)) && Number.isInteger(item.deletedAt) &&
-				typeof item.operationId === "string" && Array.isArray(item.relatedRecordIds) &&
+				(item.originalOrder === null || Number.isInteger(item.originalOrder)) &&
+				Number.isInteger(item.deletedAt) &&
+				typeof item.operationId === "string" &&
+				Array.isArray(item.relatedRecordIds) &&
 				item.relatedRecordIds.every((id: unknown) => typeof id === "string") &&
-			(item.relatedRecords === undefined || (Array.isArray(item.relatedRecords) && item.relatedRecords.every(isLibraryRecord))) &&
-				["keep", "uncategorize", "block"].includes(String(item.dependencyPolicy));
+				(item.relatedRecords === undefined ||
+					(Array.isArray(item.relatedRecords) &&
+						item.relatedRecords.every(isLibraryRecord))) &&
+				["keep", "uncategorize", "block"].includes(String(item.dependencyPolicy))
+			);
 		};
 		const validActivity = (value: unknown): value is ActivityEvent => {
 			if (!value || typeof value !== "object") return false;
 			const item = value as Record<string, unknown>;
-			return typeof item.id === "string" && (item.operationId === null || typeof item.operationId === "string") &&
-				Number.isInteger(item.at) && typeof item.operation === "string" &&
+			return (
+				typeof item.id === "string" &&
+				(item.operationId === null || typeof item.operationId === "string") &&
+				Number.isInteger(item.at) &&
+				typeof item.operation === "string" &&
 				["success", "partial", "failed", "cancelled"].includes(String(item.result)) &&
-				(item.recordKind === null || (item.recordKind === "palette" || item.recordKind === "background" || item.recordKind === "category")) &&
+				(item.recordKind === null ||
+					item.recordKind === "palette" ||
+					item.recordKind === "background" ||
+					item.recordKind === "category") &&
 				(item.recordId === null || typeof item.recordId === "string") &&
-				(item.displayName === null || typeof item.displayName === "string") && typeof item.description === "string" &&
+				(item.displayName === null || typeof item.displayName === "string") &&
+				typeof item.description === "string" &&
 				(item.beforeHash === null || typeof item.beforeHash === "string") &&
-				(item.afterHash === null || typeof item.afterHash === "string") && typeof item.reversible === "boolean" &&
+				(item.afterHash === null || typeof item.afterHash === "string") &&
+				typeof item.reversible === "boolean" &&
 				(item.undoRef === null || typeof item.undoRef === "string") &&
-				["ui", "import", "restore", "migration", "system"].includes(String(item.source));
+				["ui", "import", "restore", "migration", "system"].includes(String(item.source))
+			);
 		};
-		if (
-			snapshot.preferences !== undefined &&
-			!validPreferences(snapshot.preferences)
-		) {
+		if (snapshot.preferences !== undefined && !validPreferences(snapshot.preferences)) {
 			return {
 				ok: false,
 				code: "PREFERENCES_SHAPE",
@@ -1229,8 +1248,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		}
 		if (
 			snapshot.trashRecords !== undefined &&
-			(!Array.isArray(snapshot.trashRecords) ||
-				!snapshot.trashRecords.every(validTrash))
+			(!Array.isArray(snapshot.trashRecords) || !snapshot.trashRecords.every(validTrash))
 		) {
 			return {
 				ok: false,
@@ -1301,11 +1319,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			const sourceKey = this.key(record.kind, record.id);
 			if (actions.get(sourceKey) === "skip") continue;
 			const id = duplicateIds.get(sourceKey) ?? record.id;
-			const importResult = actions.get(sourceKey) === "replace"
-				? "updated"
-				: duplicateIds.has(sourceKey)
-					? "copied"
-					: "created";
+			const importResult =
+				actions.get(sourceKey) === "replace"
+					? "updated"
+					: duplicateIds.has(sourceKey)
+						? "copied"
+						: "created";
 			let next: LibraryRecord = {
 				...record,
 				id,
@@ -1388,18 +1407,25 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			stagedRecents.push({ ...event, id, recordId });
 		}
 
-		const stagedTrash = mode === "replace" ? [...incomingTrash] : [
-			...this.trashRecords,
-			...incomingTrash.filter(
-				(item) => !this.trashRecords.some((existing) => existing.id === item.id),
-			),
-		];
-		const stagedActivity = mode === "replace" ? [...incomingActivity] : [
-			...incomingActivity,
-			...this.activityEvents.filter(
-				(item) => !incomingActivity.some((incoming) => incoming.id === item.id),
-			),
-		].slice(0, 500);
+		const stagedTrash =
+			mode === "replace"
+				? [...incomingTrash]
+				: [
+						...this.trashRecords,
+						...incomingTrash.filter(
+							(item) =>
+								!this.trashRecords.some((existing) => existing.id === item.id),
+						),
+					];
+		const stagedActivity =
+			mode === "replace"
+				? [...incomingActivity]
+				: [
+						...incomingActivity,
+						...this.activityEvents.filter(
+							(item) => !incomingActivity.some((incoming) => incoming.id === item.id),
+						),
+					].slice(0, 500);
 		this.records = stagedRecords;
 		this.recents = stagedRecents;
 		this.trashRecords = stagedTrash;

@@ -33,9 +33,7 @@ describe("migrateSnapshot", () => {
 		const migratedRecord = result.value.records[0];
 		expect(migratedRecord).toBeDefined();
 		if (migratedRecord) {
-			expect(migratedRecord.contentHash).toBe(
-				libraryRecordContentHash(migratedRecord),
-			);
+			expect(migratedRecord.contentHash).toBe(libraryRecordContentHash(migratedRecord));
 		}
 	});
 

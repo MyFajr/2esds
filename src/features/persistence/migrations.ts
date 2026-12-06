@@ -68,12 +68,13 @@ export const MIGRATIONS: readonly Migration[] = [
 				if (record.kind === "category") {
 					return {
 						...common,
-						isHiddenFromQuickBar: record.isHiddenFromQuickBar ?? record.isHidden ?? false,
-					coverMode:
-						record.coverMode ??
-						(record.coverItemId
-							? ("user-selected" as const)
-							: ("automatic" as const)),
+						isHiddenFromQuickBar:
+							record.isHiddenFromQuickBar ?? record.isHidden ?? false,
+						coverMode:
+							record.coverMode ??
+							(record.coverItemId
+								? ("user-selected" as const)
+								: ("automatic" as const)),
 					};
 				}
 				return { ...common, itemOrder: record.itemOrder ?? index };
@@ -122,9 +123,7 @@ export function migrateSnapshot(
 	let current = snapshot;
 	const applied: string[] = [];
 	while (current.schemaVersion < CURRENT_SCHEMA_VERSION) {
-		const step = MIGRATIONS.find(
-			(migration) => migration.from === current.schemaVersion,
-		);
+		const step = MIGRATIONS.find((migration) => migration.from === current.schemaVersion);
 		if (!step) {
 			return {
 				ok: false,

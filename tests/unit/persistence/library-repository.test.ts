@@ -9,7 +9,14 @@ function validPalettePayload(id: string, name: string): PaletteV2 {
 	for (const semanticId of semanticClassIds) {
 		semanticRoles[semanticId] = { color: "#ffffff" };
 	}
-	return { schemaVersion: "2.0", type: "esds-palette", id, name, paletteVersion: "1.0", semanticRoles };
+	return {
+		schemaVersion: "2.0",
+		type: "esds-palette",
+		id,
+		name,
+		paletteVersion: "1.0",
+		semanticRoles,
+	};
 }
 
 describe("MemoryLibraryRepository", () => {
@@ -44,7 +51,9 @@ describe("MemoryLibraryRepository", () => {
 		const trash = repo.listTrash();
 		expect(trash).toHaveLength(1);
 		expect(trash[0]?.record.kind).toBe("palette");
-		expect(trash[0]?.record.kind === "palette" ? trash[0].record.payload : null).toEqual(payload);
+		expect(trash[0]?.record.kind === "palette" ? trash[0].record.payload : null).toEqual(
+			payload,
+		);
 		const trashed = repo.get("palette", id)!;
 		expect(repo.restoreFromTrash("palette", id, trashed.revision).ok).toBe(true);
 		expect(repo.listTrash()).toHaveLength(0);
@@ -90,7 +99,13 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.setPreferences("background", { density: "large" }).ok).toBe(true);
 		const palette = repo.createPalette({ name: "Tracked" });
 		expect(palette.ok).toBe(true);
-		expect(repo.listActivity().some((event) => event.operation === "create" && event.recordId === palette.value?.id)).toBe(true);
+		expect(
+			repo
+				.listActivity()
+				.some(
+					(event) => event.operation === "create" && event.recordId === palette.value?.id,
+				),
+		).toBe(true);
 		const snapshot = repo.exportSnapshot();
 		const restored = new MemoryLibraryRepository();
 		expect(restored.importSnapshot(snapshot, "replace").ok).toBe(true);
@@ -185,7 +200,15 @@ describe("category trash lifecycle", () => {
 		const categoryId = category.value!.id;
 		expect(repo.trashCategory(categoryId, "uncategorized", 1).ok).toBe(true);
 		expect(repo.get("palette", item.value!.id)?.categoryId).toBeNull();
-		expect(repo.listTrash().some((entry) => entry.recordKind === "category" && entry.relatedRecordIds.includes(item.value!.id))).toBe(true);
+		expect(
+			repo
+				.listTrash()
+				.some(
+					(entry) =>
+						entry.recordKind === "category" &&
+						entry.relatedRecordIds.includes(item.value!.id),
+				),
+		).toBe(true);
 		const trashed = repo.get("category", categoryId)!;
 		expect(repo.restoreCategoryFromTrash(categoryId, trashed.revision).ok).toBe(true);
 		expect(repo.get("palette", item.value!.id)?.categoryId).toBe(categoryId);

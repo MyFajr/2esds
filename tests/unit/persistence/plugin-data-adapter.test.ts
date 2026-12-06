@@ -185,9 +185,7 @@ describe("plugin data generation control", () => {
 		const reloaded = new MemoryLibraryRepository();
 		const loaded = await loadLibraryFromPluginData(host, reloaded);
 		expect(loaded).toMatchObject({ ok: true, generation: 1 });
-		expect(reloaded.list("palette").map((record) => record.name)).toEqual([
-			"First generation",
-		]);
+		expect(reloaded.list("palette").map((record) => record.name)).toEqual(["First generation"]);
 	});
 
 	it("serializes writes from separate sessions sharing one host", async () => {
@@ -295,7 +293,9 @@ describe("plugin data adapter safety checks", () => {
 
 	it("returns a typed load error instead of throwing when the host read fails", async () => {
 		const host: PluginDataHost = {
-			loadData: async () => { throw new Error("storage unavailable"); },
+			loadData: async () => {
+				throw new Error("storage unavailable");
+			},
 			saveData: async () => {},
 		};
 		const result = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
@@ -344,7 +344,14 @@ describe("pre-migration backup persistence", () => {
 		expect(loaded.preMigrationSnapshot?.schemaVersion).toBe(1);
 		expect(loaded.migrationBackup?.kind).toBe("esds-backup");
 
-		const committed = await saveLibraryToPluginData(host, loadedRepository, null, [], null, null);
+		const committed = await saveLibraryToPluginData(
+			host,
+			loadedRepository,
+			null,
+			[],
+			null,
+			null,
+		);
 		expect(committed.ok).toBe(true);
 		const finalRepository = new MemoryLibraryRepository();
 		const finalLoad = await loadLibraryFromPluginData(host, finalRepository);

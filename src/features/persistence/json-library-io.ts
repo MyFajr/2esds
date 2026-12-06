@@ -27,9 +27,7 @@ export function serializeSnapshot(snapshot: LibrarySnapshot): string {
 
 export function parseSnapshot(
 	raw: string,
-):
-	| { ok: true; value: LibrarySnapshot }
-	| { ok: false; code: string; message: string } {
+): { ok: true; value: LibrarySnapshot } | { ok: false; code: string; message: string } {
 	let data: unknown;
 	try {
 		data = JSON.parse(raw) as unknown;
@@ -76,8 +74,7 @@ export function parseSnapshot(
 		return {
 			ok: false,
 			code: "SCHEMA_V2_FIELDS",
-			message:
-				"Schema v2 requires valid preferences, trashRecords and activityEvents",
+			message: "Schema v2 requires valid preferences, trashRecords and activityEvents",
 		};
 	}
 	if (!root.records.every(isLibraryRecord)) {
@@ -100,9 +97,7 @@ export function parseSnapshot(
 			schemaVersion: root.schemaVersion,
 			records: root.records,
 			recents: root.recents,
-			...(root.preferences
-				? { preferences: root.preferences as LibraryPreferences }
-				: {}),
+			...(root.preferences ? { preferences: root.preferences as LibraryPreferences } : {}),
 			...(Array.isArray(root.trashRecords)
 				? { trashRecords: root.trashRecords as TrashRecord[] }
 				: {}),

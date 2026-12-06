@@ -46,7 +46,9 @@ export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 	const parsed = parseLibraryPackage(raw);
 	if (!parsed.ok) return { ok: false, code: parsed.code, message: parsed.message };
 	const manifest = parsed.value.manifest;
-	const entries = new Map(manifest.entries.map((entry) => [`${entry.type}:${entry.stableId}`, entry]));
+	const entries = new Map(
+		manifest.entries.map((entry) => [`${entry.type}:${entry.stableId}`, entry]),
+	);
 	const operationId = `import-${manifest.packageId}-${Date.now()}`;
 	const sourceSnapshot: LibrarySnapshot = {
 		schemaVersion: manifest.schemaVersion,
@@ -55,12 +57,16 @@ export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 			return {
 				...record,
 				importProvenance: {
-					operationId, packageId: manifest.packageId, packageVersion: manifest.packageVersion,
-					sourceKind: record.kind, sourceId: record.id,
+					operationId,
+					packageId: manifest.packageId,
+					packageVersion: manifest.packageVersion,
+					sourceKind: record.kind,
+					sourceId: record.id,
 					sourcePath: entry?.relativePath ?? `${record.kind}/${record.id}.json`,
 					sourceSchemaVersion: entry?.schemaVersion ?? record.schemaVersion,
 					sourceSha256: integrityHash(JSON.stringify(record)),
-					importedAt: Date.now(), result: "created" as const,
+					importedAt: Date.now(),
+					result: "created" as const,
 				},
 			};
 		}),
