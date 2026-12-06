@@ -116,6 +116,7 @@ export function registerNavigationActions(
 			const beforeSnapshot = persistentWrite && library ? library.exportSnapshot() : null;
 			const previousBackup = session?.getLastBackup() ?? null;
 			const previousRecoveryPoint = session?.getRecoveryPoint() ?? null;
+			const beforeJournal = persistentWrite && journal ? journal.list() : null;
 			const result = await fn(actionId, ctx);
 			let persistence = await session?.flushPending();
 
@@ -123,6 +124,7 @@ export function registerNavigationActions(
 				persistence = await session.persist();
 			}
 			if (persistence && !persistence.ok) {
+				if (beforeJournal && journal) journal.hydrate(beforeJournal);
 				let rollbackMessage = "No library snapshot was available for rollback.";
 				if (beforeSnapshot && library) {
 					const rollback = library.importSnapshot(beforeSnapshot, "replace");
@@ -1177,10 +1179,38 @@ export function registerNavigationActions(
 			await session.persist();
 			return warn(result.message, "RESTORE");
 		}
-		if (journalEntry)
-			journal?.complete(journalEntry.id, "committed", recovery.package.manifest.packageId);
-		void session.afterMutation();
-		return ok("Backup restored (replace); pre-restore recovery persisted", "RESTORE");
+		const appliedSave = await session.afterMutation();
+		if (!appliedSave.ok) {
+			if (journalEntry) {
+				journal?.complete(journalEntry.id, "rolled_back", appliedSave.message);
+			}
+			return warn(
+				`Restored snapshot could not be durably applied: ${appliedSave.message}`,
+				"RESTORE",
+			);
+		}
+		if (journalEntry) {
+			journal?.complete(
+				journalEntry.id,
+				"committed",
+				recovery.package.manifest.packageId,
+			);
+		}
+		const commitMarkerSave = await session.persist();
+		if (!commitMarkerSave.ok) {
+			if (journalEntry) {
+				journal?.complete(
+					journalEntry.id,
+					"rolled_back",
+					`Commit marker persistence failed: ${commitMarkerSave.message}`,
+				);
+			}
+			return warn(
+				`Restored snapshot was written, but its commit marker could not be verified: ${commitMarkerSave.message}`,
+				"RESTORE",
+			);
+		}
+		return ok("Backup restored (replace); commit marker and pre-restore recovery verified", "RESTORE");
 	});
 	reg("action.backup.cancel", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");
