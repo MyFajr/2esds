@@ -44,3 +44,5 @@ The ZIP payload manifest now carries palette/background preferences, trash recor
 ## Storage coordination
 
 The plugin-data envelope is now version 2. Each committed write carries a SHA-256-protected generation number; writes are serialized per host and sessions compare their expected generation before saving. Obsidian's external-settings-change hook marks the active session read-only until reload when Sync or another external writer changes plugin data. This is a fail-closed guard, not a claim of a cross-device atomic transaction.
+
+The unit suite includes DEFLATE round-trip and nested-archive cases. Those tests are separate from the still-required Obsidian desktop and Android WebView runtime checks.
