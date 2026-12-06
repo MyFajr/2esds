@@ -760,7 +760,7 @@ export async function decodeLibraryZip(
 			};
 		} else {
 			const rebuilt = buildLibraryPackage(records, recents, {
-				preferences: manifest.preferences,
+				preferences,
 				trashRecords: manifest.trashRecords,
 				activityEvents: manifest.activityEvents,
 			});
