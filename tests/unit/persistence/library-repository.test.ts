@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { semanticClassIds } from "../../../src/core/semantic-classes/ids";
-import type { PaletteV2 } from "../../../src/core/palette/types";
+import type { PaletteColorRole, PaletteV2 } from "../../../src/core/palette/types";
+import type { SemanticClassId } from "../../../src/core/semantic-classes/ids";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 
 function validPalettePayload(id: string, name: string): PaletteV2 {
-	const semanticRoles: PaletteV2["semanticRoles"] = Object.fromEntries(
-		semanticClassIds.map((semanticId) => [semanticId, { color: "#ffffff" }]),
-	);
+	const semanticRoles = {} as Record<SemanticClassId, PaletteColorRole>;
+	for (const semanticId of semanticClassIds) {
+		semanticRoles[semanticId] = { color: "#ffffff" };
+	}
 	return { schemaVersion: "2.0", type: "esds-palette", id, name, paletteVersion: "1.0", semanticRoles };
 }
 
