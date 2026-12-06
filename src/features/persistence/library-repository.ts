@@ -634,7 +634,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const trashedCategory: CategoryRecord = { ...current, trashedAt: deletedAt, revision: current.revision + 1, updatedAt: deletedAt };
 		const relatedRecords = disposition === "uncategorized" ? members : [];
 		for (const member of relatedRecords) {
-			this.records.set(this.key(member.kind, member.id), { ...member, categoryId: null, revision: member.revision + 1, updatedAt: deletedAt } as LibraryRecord);
+			this.records.set(this.key(member.kind, member.id), { ...member, categoryId: null, revision: member.revision + 1, updatedAt: deletedAt });
 		}
 		this.records.set(this.key("category", categoryId), trashedCategory);
 		this.recordActivity("trash", trashedCategory, contentHash(current), contentHash(trashedCategory), true);
@@ -660,7 +660,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		for (const snapshot of trash.relatedRecords ?? []) {
 			const live = this.get(snapshot.kind, snapshot.id);
 			if (live && live.kind !== "category" && live.categoryId === null && live.revision === snapshot.revision + 1 && snapshot.kind === restored.ownerKind) {
-				this.records.set(this.key(live.kind, live.id), { ...live, categoryId, revision: live.revision + 1, updatedAt: now() } as LibraryRecord);
+				this.records.set(this.key(live.kind, live.id), { ...live, categoryId, revision: live.revision + 1, updatedAt: now() });
 			}
 		}
 		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId));

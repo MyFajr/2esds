@@ -276,7 +276,7 @@ export function registerNavigationActions(
 				baseRevision: current.revision,
 				knownStoreRevision: current.revision,
 				...(current.kind === "palette" ? {
-					roleColors: Object.fromEntries(Object.entries(current.roleColors).map(([role, color]) => [role, { color }])) as import("../editors/types").EditorDraft["roleColors"],
+					roleColors: Object.fromEntries(Object.entries(current.roleColors).map(([role, color]) => [role, { color }])) ,
 				} : {
 					baseColor: current.baseColor,
 					layers: current.layers.map((layer) => ({ ...layer })),
@@ -573,7 +573,7 @@ export function registerNavigationActions(
 						baseRevision: updated.value.revision,
 						knownStoreRevision: updated.value.revision,
 						...(updated.value.kind === "palette" ? {
-							roleColors: Object.fromEntries(Object.entries(updated.value.roleColors).map(([role, color]) => [role, { color }])) as import("../editors/types").EditorDraft["roleColors"],
+							roleColors: Object.fromEntries(Object.entries(updated.value.roleColors).map(([role, color]) => [role, { color }])) ,
 						} : updated.value.kind === "background" ? {
 							baseColor: updated.value.baseColor,
 							layers: updated.value.layers.map((layer) => ({ ...layer })),
