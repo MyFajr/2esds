@@ -109,57 +109,9 @@ export interface LibraryRepository {
 		targetId: string,
 		previewOnly?: boolean,
 	): OperationOutcome<{ moved: number; preview: boolean }>;
-	trashCategory(categoryId: string, disposition: "uncategorized" | "block", expectedRevision: number): OperationOutcome {
-		const current = this.get("category", categoryId);
-		if (!current || current.kind !== "category") return { ok: false, code: "NOT_FOUND", message: "Category not found" };
-		if (current.trashedAt !== null) return { ok: false, code: "ALREADY_TRASHED", message: "Category is already in trash" };
-		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
-		const members = [...this.records.values()].filter((record) => record.kind !== "category" && record.categoryId === categoryId);
-		if (disposition === "block" && members.length > 0) return { ok: false, code: "NOT_EMPTY", message: "Category has items; move them first or choose uncategorized disposition" };
-		const deletedAt = now();
-		const trashedCategory: CategoryRecord = { ...current, trashedAt: deletedAt, revision: current.revision + 1, updatedAt: deletedAt };
-		const relatedRecords = disposition === "uncategorized" ? members : [];
-		for (const member of relatedRecords) {
-			this.records.set(this.key(member.kind, member.id), { ...member, categoryId: null, revision: member.revision + 1, updatedAt: deletedAt } as LibraryRecord);
-		}
-		this.records.set(this.key("category", categoryId), trashedCategory);
-		this.trashRecords = [{
-			id: `trash-category-${categoryId}`, recordKind: "category", recordId: categoryId,
-			record: trashedCategory, originalCategoryId: null, originalOrder: current.order,
-			deletedAt, operationId: `trash-category-${categoryId}-${deletedAt}`,
-			relatedRecordIds: relatedRecords.map((record) => record.id), relatedRecords,
-			dependencyPolicy: disposition,
-		}, ...this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId))];
-		return { ok: true, code: "TRASHED", message: "Category moved to trash" };
-	}
-
-	restoreCategoryFromTrash(categoryId: string, expectedRevision: number): OperationOutcome {
-		const current = this.get("category", categoryId);
-		if (!current || current.kind !== "category" || current.trashedAt === null) return { ok: false, code: "NOT_FOUND", message: "Category is not in trash" };
-		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
-		const trash = this.trashRecords.find((entry) => entry.recordKind === "category" && entry.recordId === categoryId);
-		if (!trash) return { ok: false, code: "TRASH_RECORD_MISSING", message: "Category recovery metadata is missing" };
-		const restored: CategoryRecord = { ...current, trashedAt: null, revision: current.revision + 1, updatedAt: now() };
-		this.records.set(this.key("category", categoryId), restored);
-		for (const snapshot of trash.relatedRecords ?? []) {
-			const live = this.get(snapshot.kind, snapshot.id);
-			if (live && live.kind !== "category" && live.categoryId === null && live.revision === snapshot.revision + 1 && snapshot.kind === restored.ownerKind) {
-				this.records.set(this.key(live.kind, live.id), { ...live, categoryId, revision: live.revision + 1, updatedAt: now() } as LibraryRecord);
-			}
-		}
-		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId));
-		return { ok: true, code: "RESTORED", message: "Category restored" };
-	}
-
-	permanentDeleteCategory(categoryId: string, expectedRevision: number): OperationOutcome {
-		const current = this.get("category", categoryId);
-		if (!current || current.kind !== "category" || current.trashedAt === null) return { ok: false, code: "NOT_IN_TRASH", message: "Permanent delete requires a trashed category" };
-		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
-		this.records.delete(this.key("category", categoryId));
-		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId));
-		return { ok: true, code: "DELETED", message: "Category permanently deleted" };
-	}
-
+	trashCategory(categoryId: string, disposition: "uncategorized" | "block", expectedRevision: number): OperationOutcome;
+	restoreCategoryFromTrash(categoryId: string, expectedRevision: number): OperationOutcome;
+	permanentDeleteCategory(categoryId: string, expectedRevision: number): OperationOutcome;
 	deleteCategory(
 		categoryId: string,
 		disposition: "uncategorized" | "block",
@@ -633,6 +585,57 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			message: "Categories merged",
 			value: { moved, preview: false },
 		};
+	}
+
+	trashCategory(categoryId: string, disposition: "uncategorized" | "block", expectedRevision: number): OperationOutcome {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category") return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		if (current.trashedAt !== null) return { ok: false, code: "ALREADY_TRASHED", message: "Category is already in trash" };
+		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		const members = [...this.records.values()].filter((record) => record.kind !== "category" && record.categoryId === categoryId);
+		if (disposition === "block" && members.length > 0) return { ok: false, code: "NOT_EMPTY", message: "Category has items; move them first or choose uncategorized disposition" };
+		const deletedAt = now();
+		const trashedCategory: CategoryRecord = { ...current, trashedAt: deletedAt, revision: current.revision + 1, updatedAt: deletedAt };
+		const relatedRecords = disposition === "uncategorized" ? members : [];
+		for (const member of relatedRecords) {
+			this.records.set(this.key(member.kind, member.id), { ...member, categoryId: null, revision: member.revision + 1, updatedAt: deletedAt } as LibraryRecord);
+		}
+		this.records.set(this.key("category", categoryId), trashedCategory);
+		this.trashRecords = [{
+			id: `trash-category-${categoryId}`, recordKind: "category", recordId: categoryId,
+			record: trashedCategory, originalCategoryId: null, originalOrder: current.order,
+			deletedAt, operationId: `trash-category-${categoryId}-${deletedAt}`,
+			relatedRecordIds: relatedRecords.map((record) => record.id), relatedRecords,
+			dependencyPolicy: disposition,
+		}, ...this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId))];
+		return { ok: true, code: "TRASHED", message: "Category moved to trash" };
+	}
+
+	restoreCategoryFromTrash(categoryId: string, expectedRevision: number): OperationOutcome {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category" || current.trashedAt === null) return { ok: false, code: "NOT_FOUND", message: "Category is not in trash" };
+		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		const trash = this.trashRecords.find((entry) => entry.recordKind === "category" && entry.recordId === categoryId);
+		if (!trash) return { ok: false, code: "TRASH_RECORD_MISSING", message: "Category recovery metadata is missing" };
+		const restored: CategoryRecord = { ...current, trashedAt: null, revision: current.revision + 1, updatedAt: now() };
+		this.records.set(this.key("category", categoryId), restored);
+		for (const snapshot of trash.relatedRecords ?? []) {
+			const live = this.get(snapshot.kind, snapshot.id);
+			if (live && live.kind !== "category" && live.categoryId === null && live.revision === snapshot.revision + 1 && snapshot.kind === restored.ownerKind) {
+				this.records.set(this.key(live.kind, live.id), { ...live, categoryId, revision: live.revision + 1, updatedAt: now() } as LibraryRecord);
+			}
+		}
+		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId));
+		return { ok: true, code: "RESTORED", message: "Category restored" };
+	}
+
+	permanentDeleteCategory(categoryId: string, expectedRevision: number): OperationOutcome {
+		const current = this.get("category", categoryId);
+		if (!current || current.kind !== "category" || current.trashedAt === null) return { ok: false, code: "NOT_IN_TRASH", message: "Permanent delete requires a trashed category" };
+		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		this.records.delete(this.key("category", categoryId));
+		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId));
+		return { ok: true, code: "DELETED", message: "Category permanently deleted" };
 	}
 
 	deleteCategory(
