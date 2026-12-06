@@ -39,18 +39,6 @@ jobs:
               env:
                   npm_config_registry: https://registry.npmjs.org
 
-            - name: Format remediation files
-              run: npx prettier --write src/features/navigation/register-actions.ts src/platform/obsidian/view/esds-main-view.ts
-
-            - name: Upload formatted source
-              uses: actions/upload-artifact@v4
-              with:
-                  name: stage-6-formatted-source
-                  path: |
-                      src/features/navigation/register-actions.ts
-                      src/platform/obsidian/view/esds-main-view.ts
-                  if-no-files-found: error
-
             - name: Typecheck
               run: npm run typecheck
 
