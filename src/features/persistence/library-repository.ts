@@ -37,6 +37,8 @@ export interface LibraryRepository {
 	): OperationOutcome<LibraryPreferences["palette"]>;
 	resetPreferences(): void;
 	clearActivity(): void;
+	/** Keep only the newest `limit` durable activity events; returns the removed count. */
+	rotateActivity(limit: number): number;
 	listTrash(): readonly TrashRecord[];
 	listActivity(): readonly ActivityEvent[];
 	appendActivity(
@@ -229,6 +231,13 @@ export class MemoryLibraryRepository implements LibraryRepository {
 	}
 	clearActivity(): void {
 		this.activityEvents = [];
+	}
+	rotateActivity(limit: number): number {
+		if (!Number.isInteger(limit) || limit < 1) return 0;
+		if (this.activityEvents.length <= limit) return 0;
+		const removed = this.activityEvents.length - limit;
+		this.activityEvents = this.activityEvents.slice(0, limit);
+		return removed;
 	}
 	appendActivity(
 		event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number },

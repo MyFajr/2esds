@@ -31,6 +31,8 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
 
 // prettier-ignore
 const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
+	"action.activity-log.clear",
+	"action.activity-log.rotate",
 	"action.backup.create",
 	"action.backup.restore.commit",
 	"action.category.cover.remove",
@@ -1717,15 +1719,136 @@ export function registerNavigationActions(
 			);
 		}
 	});
-	reg("action.activity-log.filter", (_id, ctx) => {
-		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "VIEW");
-		const count = activityLog?.list().length ?? 0;
-		return ok(`Activity log entries: ${count}`, "VIEW");
+	// —— Durable Activity History (AUD-008) — distinct from the volatile diagnostics ActivityLog ——
+	const ACTIVITY_ROTATE_DEFAULT_LIMIT = 500;
+	const appendDurableActivityMeta = (
+		operation: string,
+		description: string,
+	): void => {
+		library?.appendActivity({
+			operationId: null,
+			operation,
+			result: "success",
+			recordKind: null,
+			recordId: null,
+			displayName: null,
+			description,
+			beforeHash: null,
+			afterHash: null,
+			reversible: false,
+			undoRef: null,
+			source: "system",
+		});
+	};
+
+	reg("action.library.open.activity-log", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "NAV");
+		const events = library.listActivity();
+		const newest = events[0];
+		return ok(
+			`Activity history (durable): ${events.length} events` +
+				(newest ? `; newest: ${newest.operation} ${newest.result}` : "; empty"),
+			"NAV",
+		);
 	});
+
+	reg("action.activity-log.filter", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "VIEW");
+		const input = ctx.input ?? {};
+		const validResults = ["success", "partial", "failed", "cancelled"];
+		const validSources = ["ui", "import", "restore", "migration", "system"];
+		const result = input.result;
+		const source = input.source;
+		const resultFilter =
+			typeof result === "string" && validResults.includes(result) ? result : undefined;
+		const sourceFilter =
+			typeof source === "string" && validSources.includes(source) ? source : undefined;
+		if (
+			(result !== undefined && resultFilter === undefined) ||
+			(source !== undefined && sourceFilter === undefined)
+		) {
+			return warn("Unsupported activity filter; no data was changed", "VIEW");
+		}
+		const events = library.listActivity().filter((event) => {
+			if (resultFilter !== undefined && event.result !== resultFilter) return false;
+			if (sourceFilter !== undefined && event.source !== sourceFilter) return false;
+			return true;
+		});
+		return ok(
+			`Activity history filter: ${events.length} of ${library.listActivity().length} events`,
+			"VIEW",
+		);
+	});
+
+	reg("action.activity-log.event.open", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "READ");
+		const eventId = ctx.input?.eventId;
+		if (typeof eventId !== "string" || !eventId) {
+			return warn("Specify an activity event to open; nothing was changed", "READ");
+		}
+		const event = library.listActivity().find((entry) => entry.id === eventId);
+		if (!event) {
+			return warn("Activity event not found in the durable history; nothing was changed", "READ");
+		}
+		return ok(
+			`Activity event ${event.operation} [${event.result}] ${event.description}`,
+			"READ",
+		);
+	});
+
 	reg("action.activity-log.clear", (_id, ctx) => {
-		if (ctx.stageCeiling < 7) return warn("Activity log requires Stage 7", "READ");
+		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "READ");
+		if (ctx.input?.confirmed !== true) {
+			return warn(
+				"Explicit confirmation is required; the activity history was not cleared",
+				"DESTRUCTIVE",
+			);
+		}
+		library.clearActivity();
+		appendDurableActivityMeta("activity.clear", "Activity history cleared");
 		activityLog?.clear();
-		return ok("Activity log cleared", "READ");
+		void session?.afterMutation();
+		const durable = library.listActivity();
+		if (durable.length !== 1) {
+			return warn(
+				`Activity history readback mismatch after clear (${durable.length} events); reload the plugin`,
+				"DESTRUCTIVE",
+			);
+		}
+		return ok(
+			"Activity history cleared (durable readback verified); diagnostics log cleared; library records, categories, favorites, trash and recovery journal untouched",
+			"DESTRUCTIVE",
+		);
+	});
+
+	reg("action.activity-log.rotate", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "READ");
+		const raw = ctx.input?.limit;
+		const limit = raw === undefined ? ACTIVITY_ROTATE_DEFAULT_LIMIT : raw;
+		if (
+			typeof limit !== "number" ||
+			!Number.isInteger(limit) ||
+			limit < 1 ||
+			limit > ACTIVITY_ROTATE_DEFAULT_LIMIT
+		) {
+			return warn(
+				`Rotation limit must be an integer between 1 and ${ACTIVITY_ROTATE_DEFAULT_LIMIT}; no events were removed`,
+				"DESTRUCTIVE",
+			);
+		}
+		const removed = library.rotateActivity(limit);
+		if (removed > 0) void session?.afterMutation();
+		const remaining = library.listActivity().length;
+		if (remaining > limit) {
+			return warn(
+				`Activity history readback mismatch after rotate (${remaining} events exceed the limit ${limit}); reload the plugin`,
+				"DESTRUCTIVE",
+			);
+		}
+		return ok(
+			`Activity history rotated: ${removed} removed, ${remaining} retained (durable readback verified)`,
+			"DESTRUCTIVE",
+		);
 	});
 
 	// Guard: every Stage 6 record should have a handler after this registration.
