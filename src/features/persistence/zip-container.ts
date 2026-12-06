@@ -123,6 +123,7 @@ function concat(parts: readonly Uint8Array[]): Uint8Array {
 }
 
 /** Compress in bounded chunks; STORE remains the fallback when compression is unavailable or larger. */
+// prettier-ignore
 async function deflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
 	if (typeof CompressionStream === "undefined") return null;
 	try {
@@ -158,6 +159,7 @@ async function deflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
 }
 
 /** Inflate raw DEFLATE incrementally and enforce the declared output size while reading. */
+// prettier-ignore
 async function inflateRaw(data: Uint8Array, expectedSize: number): Promise<Uint8Array> {
 	if (typeof DecompressionStream === "undefined") {
 		throw new Error("This runtime does not support DEFLATE ZIP entries");
@@ -198,6 +200,7 @@ async function inflateRaw(data: Uint8Array, expectedSize: number): Promise<Uint8
 	}
 	return output;
 }
+// prettier-ignore
 function makeLocal(
 	name: Uint8Array,
 	compressed: Uint8Array,
@@ -221,6 +224,7 @@ function makeLocal(
 	header.set(name, 30);
 	return header;
 }
+// prettier-ignore
 function makeCentral(
 	name: Uint8Array,
 	compressed: Uint8Array,
@@ -363,6 +367,7 @@ export async function encodeLibraryZip(
 	const local: Uint8Array[] = [];
 	const central: Uint8Array[] = [];
 	let offset = 0;
+	// prettier-ignore
 	for (const file of files) {
 		const name = encoder.encode(file.name);
 		const checksum = crc32(file.data);
@@ -516,6 +521,7 @@ export async function decodeLibraryZip(
 			}
 			ranges.push({ start: offset, end: finish, name: entry.name });
 			const compressed = bytes.subarray(start, finish);
+			// prettier-ignore
 			const data = entry.method === 8
 				? await inflateRaw(compressed, entry.uncompressedSize)
 				: compressed;
