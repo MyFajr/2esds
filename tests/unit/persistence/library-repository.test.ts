@@ -37,7 +37,8 @@ describe("MemoryLibraryRepository", () => {
 		const trashed = repo.get("palette", id)!;
 		expect(repo.restoreFromTrash("palette", id, trashed.revision).ok).toBe(true);
 		expect(repo.listTrash()).toHaveLength(0);
-		expect(repo.get("palette", id)?.kind === "palette" ? repo.get("palette", id)?.payload : null).toEqual(payload);
+		const restored = repo.get("palette", id);
+		expect(restored?.kind === "palette" ? restored.payload : null).toEqual(payload);
 	});
 
 	it("trashes, restores, and permanent-deletes only from trash", () => {

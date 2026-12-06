@@ -19,6 +19,7 @@ describe("backup/restore", () => {
 		expect(other.list("palette")[0]?.name).toBe("P1");
 		expect(other.list("palette")[0]?.favorite).toBe(true);
 		expect(other.listRecents("palette").length).toBe(1);
-		expect(other.list("palette")[0]?.kind === "palette" ? other.list("palette")[0]?.payload : null).toEqual({ schemaVersion: 2, id: "payload", name: "P1", roles: {} });
+		const restored = other.list("palette")[0];
+		expect(restored?.kind === "palette" ? restored.payload : null).toEqual({ schemaVersion: 2, id: "payload", name: "P1", roles: {} });
 	});
 });
