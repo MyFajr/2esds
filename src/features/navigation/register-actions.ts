@@ -30,8 +30,6 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
 
 // prettier-ignore
 const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
-	"action.activity-log.clear",
-	"action.activity-log.rotate",
 	"action.backup.create",
 	"action.backup.restore.commit",
 	"action.category.cover.remove",
