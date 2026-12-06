@@ -87,7 +87,7 @@ describe("LibrarySession", () => {
 		let stored: unknown = null;
 		let activeWrites = 0;
 		let maxActiveWrites = 0;
-		let releaseWrite: (() => void) | null = null;
+		let releaseWrite!: () => void;
 		let writeStarted = false;
 		const writeGate = new Promise<void>((resolve) => {
 			releaseWrite = resolve;
@@ -120,7 +120,7 @@ describe("LibrarySession", () => {
 
 		const second = session.persist();
 		const third = session.afterMutation();
-		releaseWrite?.();
+		releaseWrite();
 		const results = await Promise.all([first, second, third]);
 		expect(results.every((result) => result.ok)).toBe(true);
 		expect(maxActiveWrites).toBe(1);
