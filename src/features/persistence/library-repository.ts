@@ -30,6 +30,8 @@ export type ImportConflictResolutions = Readonly<Record<string, ImportConflictAc
 export interface LibraryRepository {
 	getPreferences(kind: "palette" | "background"): LibraryPreferences["palette"];
 	setPreferences(kind: "palette" | "background", patch: Partial<LibraryPreferences["palette"]>): OperationOutcome<LibraryPreferences["palette"]>;
+	resetPreferences(): void;
+	clearActivity(): void;
 	listTrash(): readonly TrashRecord[];
 	listActivity(): readonly ActivityEvent[];
 	appendActivity(event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number }): ActivityEvent;
@@ -193,7 +195,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		return { ok: true, code: "PREFERENCES_UPDATED", message: "Library preferences updated", value: next };
 	}
 	listTrash(): readonly TrashRecord[] { return [...this.trashRecords].sort((a, b) => b.deletedAt - a.deletedAt); }
-	listActivity(): readonly ActivityEvent[] { return [...this.activityEvents]; }
+	 listActivity(): readonly ActivityEvent[] { return [...this.activityEvents]; }
+	resetPreferences(): void { this.preferences = defaultLibraryPreferences(); }
+	clearActivity(): void { this.activityEvents = []; }
 	appendActivity(event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number }): ActivityEvent {
 		const value: ActivityEvent = { ...event, id: event.id ?? newId("act"), at: event.at ?? now() };
 		this.activityEvents.unshift(value);

@@ -73,6 +73,25 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.get("palette", id)?.favorite).toBe(true);
 	});
 
+	it("persists separate Palette and Background preferences and activity events in snapshots", () => {
+		const repo = new MemoryLibraryRepository();
+		expect(repo.setPreferences("palette", { density: "compact" }).ok).toBe(true);
+		expect(repo.setPreferences("background", { density: "large" }).ok).toBe(true);
+		const palette = repo.createPalette({ name: "Tracked" });
+		expect(palette.ok).toBe(true);
+		expect(repo.listActivity().some((event) => event.operation === "create" && event.recordId === palette.value?.id)).toBe(true);
+		const snapshot = repo.exportSnapshot();
+		const restored = new MemoryLibraryRepository();
+		expect(restored.importSnapshot(snapshot, "replace").ok).toBe(true);
+		expect(restored.getPreferences("palette").density).toBe("compact");
+		expect(restored.getPreferences("background").density).toBe("large");
+		expect(restored.listActivity()).toHaveLength(snapshot.activityEvents?.length ?? 0);
+		restored.clearActivity();
+		restored.clearRecents();
+		expect(restored.listTrash()).toHaveLength(0);
+		expect(restored.list("palette")).toHaveLength(1);
+	});
+
 	it("exports and imports snapshots with merge skip of existing ids", () => {
 		const repo = new MemoryLibraryRepository();
 		repo.createPalette({ name: "P1" });

@@ -1166,8 +1166,34 @@ export function registerNavigationActions(
 	});
 
 	reg("action.settings.preference.set", (_id, ctx) => {
-		if (ctx.stageCeiling < 7) return warn("Preferences persistence is Stage 7", "SETTINGS");
-		return warn("Preference key/value input is missing; no preference was changed", "SETTINGS");
+		if (ctx.stageCeiling < 7 || !library) return warn("Preferences persistence requires Stage 7", "SETTINGS");
+		const kind = ctx.input?.libraryKind;
+		const key = ctx.input?.key;
+		const value = ctx.input?.value;
+		if (kind !== "palette" && kind !== "background") return warn("Choose Palette or Background preferences", "SETTINGS");
+		let patch: Partial<import("../persistence/types").LibraryViewPreferences>;
+		switch (key) {
+			case "density":
+				if (value !== "large" && value !== "medium" && value !== "compact" && value !== "list") return warn("Unsupported density value", "SETTINGS");
+				patch = { density: value };
+				break;
+			case "itemSort":
+				if (!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(value))) return warn("Unsupported item sort value", "SETTINGS");
+				patch = { itemSort: value as import("../persistence/types").LibraryViewPreferences["itemSort"] };
+				break;
+			case "categorySort":
+				if (!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(String(value))) return warn("Unsupported category sort value", "SETTINGS");
+				patch = { categorySort: value as import("../persistence/types").LibraryViewPreferences["categorySort"] };
+				break;
+			case "searchScope":
+				if (value !== "category" && value !== "library") return warn("Unsupported search scope value", "SETTINGS");
+				patch = { searchScope: value };
+				break;
+			default:
+				return warn("Unsupported preference key", "SETTINGS");
+		}
+		const result = library.setPreferences(kind, patch);
+		return result.ok ? ok("Library preferences saved", "SETTINGS") : warn(result.message, "SETTINGS");
 	});
 	reg("action.settings.reset", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
@@ -1177,10 +1203,12 @@ export function registerNavigationActions(
 		}
 		const journalEntry = journal?.start("settings.reset");
 		library.clearRecents();
+		library.clearActivity();
+		library.resetPreferences();
 		activityLog?.clear();
 		void session?.afterMutation();
 		if (journalEntry) journal?.complete(journalEntry.id, "committed");
-		return ok("Session settings cleared (recents/activity)", "SETTINGS");
+		return ok("Library preferences, recents and activity cleared; Trash and library records preserved", "SETTINGS");
 	});
 	reg("action.settings.hotkey.configure", () =>
 		ok("Hotkey configure opens host UI only", "SETTINGS"),
