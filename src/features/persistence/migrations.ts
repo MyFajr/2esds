@@ -69,9 +69,11 @@ export const MIGRATIONS: readonly Migration[] = [
 					return {
 						...common,
 						isHiddenFromQuickBar: record.isHiddenFromQuickBar ?? record.isHidden ?? false,
-						coverMode:
-							record.coverMode ??
-							(record.coverItemId ? ("user-selected" as const) : ("automatic" as const)),
+					coverMode:
+						record.coverMode ??
+						(record.coverItemId
+							? ("user-selected" as const)
+							: ("automatic" as const)),
 					};
 				}
 				return { ...common, itemOrder: record.itemOrder ?? index };
@@ -111,12 +113,18 @@ export function migrateSnapshot(
 	| { ok: true; value: LibrarySnapshot; applied: string[] }
 	| { ok: false; code: string; message: string } {
 	if (snapshot.schemaVersion > CURRENT_SCHEMA_VERSION) {
-		return { ok: false, code: "SCHEMA_TOO_NEW", message: "Snapshot newer than runtime" };
+		return {
+			ok: false,
+			code: "SCHEMA_TOO_NEW",
+			message: "Snapshot newer than runtime",
+		};
 	}
 	let current = snapshot;
 	const applied: string[] = [];
 	while (current.schemaVersion < CURRENT_SCHEMA_VERSION) {
-		const step = MIGRATIONS.find((migration) => migration.from === current.schemaVersion);
+		const step = MIGRATIONS.find(
+			(migration) => migration.from === current.schemaVersion,
+		);
 		if (!step) {
 			return {
 				ok: false,

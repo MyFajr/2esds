@@ -1,26 +1,52 @@
 export type RecordKind = "palette" | "background" | "category";
 
 export interface ImportProvenance {
- readonly operationId: string; readonly packageId: string; readonly packageVersion: number;
- readonly sourceKind: RecordKind; readonly sourceId: string; readonly sourcePath: string;
- readonly sourceSchemaVersion: number; readonly sourceSha256: string; readonly importedAt: number;
- readonly result: "created" | "updated" | "copied" | "skipped" | "failed";
+	readonly operationId: string;
+	readonly packageId: string;
+	readonly packageVersion: number;
+	readonly sourceKind: RecordKind;
+	readonly sourceId: string;
+	readonly sourcePath: string;
+	readonly sourceSchemaVersion: number;
+	readonly sourceSha256: string;
+	readonly importedAt: number;
+	readonly result: "created" | "updated" | "copied" | "skipped" | "failed";
 }
+
 export type LibraryDensity = "large" | "medium" | "compact" | "list";
+
 export interface LibraryViewPreferences {
- readonly density: LibraryDensity;
- readonly itemSort: "name-asc" | "name-desc" | "created-desc" | "updated-desc" | "last-used-desc";
- readonly categorySort: "manual" | "name-asc" | "name-desc" | "item-count" | "updated-desc";
- readonly searchScope: "category" | "library";
+	readonly density: LibraryDensity;
+	readonly itemSort:
+		| "name-asc"
+		| "name-desc"
+		| "created-desc"
+		| "updated-desc"
+		| "last-used-desc";
+	readonly categorySort:
+		| "manual"
+		| "name-asc"
+		| "name-desc"
+		| "item-count"
+		| "updated-desc";
+	readonly searchScope: "category" | "library";
 }
+
 export interface LibraryPreferences {
- readonly palette: LibraryViewPreferences;
- readonly background: LibraryViewPreferences;
+	readonly palette: LibraryViewPreferences;
+	readonly background: LibraryViewPreferences;
 }
+
 export function defaultLibraryPreferences(): LibraryPreferences {
- const defaults: LibraryViewPreferences = { density: "medium", itemSort: "updated-desc", categorySort: "manual", searchScope: "library" };
- return { palette: { ...defaults }, background: { ...defaults } };
+	const defaults: LibraryViewPreferences = {
+		density: "medium",
+		itemSort: "updated-desc",
+		categorySort: "manual",
+		searchScope: "library",
+	};
+	return { palette: { ...defaults }, background: { ...defaults } };
 }
+
 export interface LibraryRecordMeta {
 	readonly id: string;
 	readonly kind: RecordKind;
@@ -50,7 +76,12 @@ export interface BackgroundRecord extends LibraryRecordMeta {
 	readonly kind: "background";
 	readonly notes: string;
 	readonly baseColor: string;
-	readonly layers: readonly { id: string; effectType: string; opacity: number; order: number }[];
+	readonly layers: readonly {
+		id: string;
+		effectType: string;
+		opacity: number;
+		order: number;
+	}[];
 	readonly tags: readonly string[];
 	readonly payload?: import("../../core/background/types").BackgroundV1 | null;
 }
@@ -70,18 +101,36 @@ export interface CategoryRecord extends LibraryRecordMeta {
 export type LibraryRecord = PaletteRecord | BackgroundRecord | CategoryRecord;
 
 export interface TrashRecord {
- readonly id: string; readonly recordKind: RecordKind; readonly recordId: string;
- readonly record: LibraryRecord; readonly originalCategoryId: string | null;
- readonly originalOrder: number | null; readonly deletedAt: number; readonly operationId: string;
- readonly relatedRecordIds: readonly string[]; readonly relatedRecords?: readonly LibraryRecord[]; readonly dependencyPolicy: "keep" | "uncategorize" | "block";
+	readonly id: string;
+	readonly recordKind: RecordKind;
+	readonly recordId: string;
+	readonly record: LibraryRecord;
+	readonly originalCategoryId: string | null;
+	readonly originalOrder: number | null;
+	readonly deletedAt: number;
+	readonly operationId: string;
+	readonly relatedRecordIds: readonly string[];
+	readonly relatedRecords?: readonly LibraryRecord[];
+	readonly dependencyPolicy: "keep" | "uncategorize" | "block";
 }
+
 export interface ActivityEvent {
- readonly id: string; readonly operationId: string | null; readonly at: number; readonly operation: string;
- readonly result: "success" | "partial" | "failed" | "cancelled"; readonly recordKind: RecordKind | null;
- readonly recordId: string | null; readonly displayName: string | null; readonly description: string;
- readonly beforeHash: string | null; readonly afterHash: string | null; readonly reversible: boolean;
- readonly undoRef: string | null; readonly source: "ui" | "import" | "restore" | "migration" | "system";
+	readonly id: string;
+	readonly operationId: string | null;
+	readonly at: number;
+	readonly operation: string;
+	readonly result: "success" | "partial" | "failed" | "cancelled";
+	readonly recordKind: RecordKind | null;
+	readonly recordId: string | null;
+	readonly displayName: string | null;
+	readonly description: string;
+	readonly beforeHash: string | null;
+	readonly afterHash: string | null;
+	readonly reversible: boolean;
+	readonly undoRef: string | null;
+	readonly source: "ui" | "import" | "restore" | "migration" | "system";
 }
+
 export interface RecentEvent {
 	readonly id: string;
 	readonly recordId: string;
