@@ -24,6 +24,22 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.get("palette", id)?.name).toBe("P2");
 	});
 
+	it("stores a recoverable trash record and preserves full payload through restore", () => {
+		const repo = new MemoryLibraryRepository();
+		const payload = { schemaVersion: 2, id: "p", name: "Full", roles: {} } as never;
+		const created = repo.createPalette({ name: "Full", payload });
+		const id = created.value!.id;
+		expect(repo.trash("palette", id, 1).ok).toBe(true);
+		const trash = repo.listTrash();
+		expect(trash).toHaveLength(1);
+		expect(trash[0]?.record.kind).toBe("palette");
+		expect(trash[0]?.record.kind === "palette" ? trash[0].record.payload : null).toEqual(payload);
+		const trashed = repo.get("palette", id)!;
+		expect(repo.restoreFromTrash("palette", id, trashed.revision).ok).toBe(true);
+		expect(repo.listTrash()).toHaveLength(0);
+		expect(repo.get("palette", id)?.kind === "palette" ? repo.get("palette", id)?.payload : null).toEqual(payload);
+	});
+
 	it("trashes, restores, and permanent-deletes only from trash", () => {
 		const repo = new MemoryLibraryRepository();
 		const created = repo.createBackground({ name: "B1" });

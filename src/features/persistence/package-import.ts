@@ -62,7 +62,7 @@ export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 					sourceSha256: entry?.integrityToken ?? "",
 					importedAt: Date.now(), result: "created" as const,
 				},
-			} as LibraryRecord;
+			};
 		}),
 		recents: parsed.value.recents,
 		...(parsed.value.preferences ? { preferences: parsed.value.preferences } : {}),

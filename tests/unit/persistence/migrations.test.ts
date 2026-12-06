@@ -26,7 +26,7 @@ describe("migrateSnapshot", () => {
 		});
 		expect(result.ok).toBe(true);
 		if (!result.ok) return;
-		expect(result.value.schemaVersion).toBe(1);
+		expect(result.value.schemaVersion).toBe(2);
 		expect(result.applied.length).toBeGreaterThan(0);
 		expect(result.value.records[0]?.favorite).toBe(false);
 	});

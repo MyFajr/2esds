@@ -5,7 +5,7 @@ import { MemoryLibraryRepository } from "../../../src/features/persistence/libra
 describe("backup/restore", () => {
 	it("round-trips library via backup artifact", () => {
 		const repo = new MemoryLibraryRepository();
-		repo.createPalette({ name: "P1" });
+		repo.createPalette({ name: "P1", payload: { schemaVersion: 2, id: "payload", name: "P1", roles: {} } as never });
 		repo.setFavorite("palette", repo.list("palette")[0]!.id, true, 1);
 		repo.recordRecent({
 			recordId: repo.list("palette")[0]!.id,
@@ -19,5 +19,6 @@ describe("backup/restore", () => {
 		expect(other.list("palette")[0]?.name).toBe("P1");
 		expect(other.list("palette")[0]?.favorite).toBe(true);
 		expect(other.listRecents("palette").length).toBe(1);
+		expect(other.list("palette")[0]?.kind === "palette" ? other.list("palette")[0]?.payload : null).toEqual({ schemaVersion: 2, id: "payload", name: "P1", roles: {} });
 	});
 });

@@ -816,7 +816,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			return typeof item.id === "string" && (item.operationId === null || typeof item.operationId === "string") &&
 				Number.isInteger(item.at) && typeof item.operation === "string" &&
 				["success", "partial", "failed", "cancelled"].includes(String(item.result)) &&
-				(item.recordKind === null || ["palette", "background", "category"].includes(String(item.recordKind))) &&
+				(item.recordKind === null || (item.recordKind === "palette" || item.recordKind === "background" || item.recordKind === "category")) &&
 				(item.recordId === null || typeof item.recordId === "string") &&
 				(item.displayName === null || typeof item.displayName === "string") && typeof item.description === "string" &&
 				(item.beforeHash === null || typeof item.beforeHash === "string") &&
@@ -827,8 +827,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (snapshot.preferences !== undefined && !validPreferences(snapshot.preferences)) return { ok: false, code: "PREFERENCES_SHAPE", message: "Invalid library preferences" };
 		if (snapshot.trashRecords !== undefined && (!Array.isArray(snapshot.trashRecords) || !snapshot.trashRecords.every(validTrash))) return { ok: false, code: "TRASH_SHAPE", message: "Invalid trash records" };
 		if (snapshot.activityEvents !== undefined && (!Array.isArray(snapshot.activityEvents) || !snapshot.activityEvents.every(validActivity))) return { ok: false, code: "ACTIVITY_SHAPE", message: "Invalid activity events" };
-		const incomingTrash: readonly TrashRecord[] = (snapshot.trashRecords ?? []) as readonly TrashRecord[];
-		const incomingActivity: readonly ActivityEvent[] = (snapshot.activityEvents ?? []) as readonly ActivityEvent[];
+		const incomingTrash = snapshot.trashRecords ?? [];
+		const incomingActivity = snapshot.activityEvents ?? [];
 
 		const stagedRecords =
 			mode === "replace" ? new Map<string, LibraryRecord>() : new Map(this.records);
