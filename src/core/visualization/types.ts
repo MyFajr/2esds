@@ -66,8 +66,8 @@ export interface PlannedBackgroundLayer {
 /** Immutable render plan produced by the builder. */
 export interface RenderPlan {
 	readonly version: "1.0";
-	readonly paletteId: string;
-	readonly backgroundId: string;
+	readonly paletteId?: string;
+	readonly backgroundId?: string;
 	readonly adapterKind: AdapterKind;
 	/** Styles keyed by the 30 semantic class IDs present in the palette. */
 	readonly semanticStyles: Readonly<Record<SemanticClassId, SemanticStyleEntry>>;
@@ -80,8 +80,8 @@ export interface RenderPlan {
 	/** Planned background layers after registry + budget filtering. */
 	readonly backgroundLayers: readonly PlannedBackgroundLayer[];
 	/** Solid fallback colour for constrained environments. */
-	readonly backgroundFallback: { readonly type: "solid"; readonly color: string };
-	readonly baseColor: string;
+	readonly backgroundFallback?: { readonly type: "solid"; readonly color: string };
+	readonly baseColor?: string;
 	/** Diagnostics accumulated during plan construction. */
 	readonly diagnostics: readonly ValidationIssue[];
 	/** Layer / role IDs that were skipped. */
@@ -92,7 +92,7 @@ export interface RenderPlan {
 
 /** Input to the pure builder (already validated upstream). */
 export interface RenderPlanInput {
-	readonly palette: {
+	readonly palette?: {
 		readonly id: string;
 		readonly semanticRoles: Readonly<
 			Record<
@@ -106,7 +106,7 @@ export interface RenderPlanInput {
 		readonly spacing?: Readonly<Record<string, unknown>>;
 		readonly callouts?: Readonly<Record<string, unknown>>;
 	};
-	readonly background: {
+	readonly background?: {
 		readonly id: string;
 		readonly baseColor: string;
 		readonly composition: { readonly layers: readonly LayerDescriptor[] };
