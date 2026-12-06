@@ -32,6 +32,7 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
  * Registers Stage 6 handlers for canonical Action IDs.
  * Stage 7 IDs remain unregistered → availability hidden/disabled via stageCeiling.
  */
+// prettier-ignore
 export function registerNavigationActions(
 	dispatcher: ActionDispatcher,
 	navigation: NavigationController,

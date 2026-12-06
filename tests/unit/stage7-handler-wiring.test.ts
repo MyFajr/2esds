@@ -83,6 +83,7 @@ describe("Stage 7 handler wiring", () => {
 			hasBackgroundSelection: false,
 			canApplyPreview: false,
 			stageCeiling: 7,
+			input: { name: "Study" },
 		});
 		expect(feedback.tone).toBe("success");
 		expect(library.list("category").length).toBe(1);

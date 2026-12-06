@@ -68,6 +68,7 @@ export class EsdsMainView extends ItemView {
 		this.rootEl = null;
 	}
 
+	// prettier-ignore
 	private render(): void {
 		const root = this.rootEl;
 		if (!root) return;
