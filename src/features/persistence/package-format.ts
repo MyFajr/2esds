@@ -363,6 +363,12 @@ export function parseLibraryPackage(
 	if (!raw.records.every(isLibraryRecord)) {
 		return { ok: false, code: "RECORD_SHAPE", message: "Package contains an invalid record" };
 	}
+	if (manifest.schemaVersion >= 2) {
+		if (!raw.preferences || typeof raw.preferences !== "object" ||
+			!Array.isArray(raw.trashRecords) || !Array.isArray(raw.activityEvents)) {
+			return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 package must include preferences, trash and activity data" };
+		}
+	}
 	if (!raw.recents.every(isRecentEvent)) {
 		return {
 			ok: false,

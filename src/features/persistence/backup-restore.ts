@@ -18,7 +18,11 @@ export function createBackup(library: LibraryRepository): BackupArtifact {
 	return {
 		kind: "esds-backup",
 		createdAt: Date.now(),
-		package: buildLibraryPackage(snapshot.records, snapshot.recents),
+		package: buildLibraryPackage(snapshot.records, snapshot.recents, {
+			...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
+			...(snapshot.trashRecords ? { trashRecords: snapshot.trashRecords } : {}),
+			...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
+		}),
 		snapshot,
 	};
 }

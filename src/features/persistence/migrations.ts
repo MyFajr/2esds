@@ -49,7 +49,7 @@ export const MIGRATIONS: readonly Migration[] = [
 				return base;
 			});
 			const recents: RecentEvent[] = snapshot.recents.map((event) => ({ ...event }));
-			return { schemaVersion: 1, records, recents };
+			return { ...snapshot, schemaVersion: 1, records, recents };
 		},
 	},
 	{

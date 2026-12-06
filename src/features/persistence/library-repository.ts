@@ -827,6 +827,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (snapshot.preferences !== undefined && !validPreferences(snapshot.preferences)) return { ok: false, code: "PREFERENCES_SHAPE", message: "Invalid library preferences" };
 		if (snapshot.trashRecords !== undefined && (!Array.isArray(snapshot.trashRecords) || !snapshot.trashRecords.every(validTrash))) return { ok: false, code: "TRASH_SHAPE", message: "Invalid trash records" };
 		if (snapshot.activityEvents !== undefined && (!Array.isArray(snapshot.activityEvents) || !snapshot.activityEvents.every(validActivity))) return { ok: false, code: "ACTIVITY_SHAPE", message: "Invalid activity events" };
+		const incomingTrash: readonly TrashRecord[] = (snapshot.trashRecords ?? []) as readonly TrashRecord[];
+		const incomingActivity: readonly ActivityEvent[] = (snapshot.activityEvents ?? []) as readonly ActivityEvent[];
 
 		const stagedRecords =
 			mode === "replace" ? new Map<string, LibraryRecord>() : new Map(this.records);
@@ -952,13 +954,13 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			stagedRecents.push({ ...event, id, recordId });
 		}
 
-		const stagedTrash = mode === "replace" ? [...(snapshot.trashRecords ?? [])] : [
+		const stagedTrash = mode === "replace" ? [...incomingTrash] : [
 			...this.trashRecords,
-			...(snapshot.trashRecords ?? []).filter((item) => !this.trashRecords.some((existing) => existing.id === item.id)),
+			...incomingTrash.filter((item) => !this.trashRecords.some((existing) => existing.id === item.id)),
 		];
-		const stagedActivity = mode === "replace" ? [...(snapshot.activityEvents ?? [])] : [
-			...(snapshot.activityEvents ?? []),
-			...this.activityEvents.filter((item) => !(snapshot.activityEvents ?? []).some((incoming) => incoming.id === item.id)),
+		const stagedActivity = mode === "replace" ? [...incomingActivity] : [
+			...incomingActivity,
+			...this.activityEvents.filter((item) => !incomingActivity.some((incoming) => incoming.id === item.id)),
 		].slice(0, 500);
 		this.records = stagedRecords;
 		this.recents = stagedRecents;
