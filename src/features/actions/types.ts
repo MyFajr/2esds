@@ -17,6 +17,8 @@ export interface ActionContext {
 	readonly canApplyPreview: boolean;
 	/** Highest stage features currently enabled in this build. */
 	readonly stageCeiling: 6 | 7;
+	/** Explicit, typed-at-the-boundary action arguments; handlers must validate each field. */
+	readonly input?: Readonly<Record<string, unknown>>;
 }
 
 export type ActionAvailability = "hidden" | "disabled" | "enabled" | "loading";

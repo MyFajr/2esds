@@ -24,7 +24,7 @@ export interface EsdsViewServices {
 	readonly actions: ActionDispatcher;
 	readonly editors: EditorSession;
 	readonly selection: SelectionModel;
-	readonly getActionContext: () => ActionContext;
+	readonly getActionContext: (input?: Readonly<Record<string, unknown>>) => ActionContext;
 }
 
 /**
@@ -35,6 +35,7 @@ export class EsdsMainView extends ItemView {
 	private rootEl: HTMLElement | null = null;
 	private unsubscribe: (() => void) | null = null;
 	private feedback: ActionFeedback | null = null;
+	private lastSearchFocusRevision = 0;
 
 	constructor(leaf: WorkspaceLeaf, services: EsdsViewServices) {
 		super(leaf);
@@ -70,6 +71,13 @@ export class EsdsMainView extends ItemView {
 	private render(): void {
 		const root = this.rootEl;
 		if (!root) return;
+		const activeElement = document.activeElement;
+		const activeId =
+			activeElement instanceof HTMLElement && root.contains(activeElement) ? activeElement.id : "";
+		const selectionStart =
+			activeElement instanceof HTMLInputElement ? activeElement.selectionStart : null;
+		const selectionEnd =
+			activeElement instanceof HTMLInputElement ? activeElement.selectionEnd : null;
 		root.empty();
 		const state = this.services.navigation.getState();
 		const shell = root.createDiv({ cls: "esds-ui-responsive-grid" });
@@ -121,6 +129,17 @@ export class EsdsMainView extends ItemView {
 						description: "Registered Stage 6 destination.",
 					}),
 				);
+		}
+		if (activeId) {
+			const nextActive = root.querySelector<HTMLElement>(`#${activeId}`);
+			nextActive?.focus();
+			if (
+				nextActive instanceof HTMLInputElement &&
+				selectionStart !== null &&
+				selectionEnd !== null
+			) {
+				nextActive.setSelectionRange(selectionStart, selectionEnd);
+			}
 		}
 	}
 
@@ -232,10 +251,14 @@ export class EsdsMainView extends ItemView {
 			label: "Search",
 			value: state.queryText,
 			onValueChange: (value) => {
-				this.services.navigation.setQuery(value);
+				void this.run("action.search.query", { queryText: value });
 			},
 		});
 		parent.appendChild(search.root);
+		if (state.searchFocusRevision !== this.lastSearchFocusRevision) {
+			this.lastSearchFocusRevision = state.searchFocusRevision;
+			search.input.focus();
+		}
 		parent.appendChild(
 			createCard(document, {
 				title: kind === "palette" ? "Palette Library" : "Background Library",
@@ -433,8 +456,11 @@ export class EsdsMainView extends ItemView {
 		);
 	}
 
-	private async run(id: Parameters<ActionDispatcher["dispatch"]>[0]): Promise<void> {
-		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext());
+	private async run(
+		id: Parameters<ActionDispatcher["dispatch"]>[0],
+		input?: Readonly<Record<string, unknown>>,
+	): Promise<void> {
+		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
 		this.render();
 	}
 

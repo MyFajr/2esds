@@ -39,6 +39,8 @@ export interface NavigationState {
 	readonly focusReturnKey: string | null;
 	/** Monotonic token to drop stale async UI responses. */
 	readonly renderGeneration: number;
+	/** Monotonic request consumed by the view to focus its search input. */
+	readonly searchFocusRevision: number;
 }
 
 export function createInitialNavigationState(): NavigationState {
@@ -60,5 +62,6 @@ export function createInitialNavigationState(): NavigationState {
 		overlayId: null,
 		focusReturnKey: null,
 		renderGeneration: 0,
+		searchFocusRevision: 0,
 	};
 }

@@ -35,6 +35,26 @@ describe("EditorSession", () => {
 		expect(() => session.setRoleColor(role, "#ffffff")).toThrow(/Palette/);
 	});
 
+	it("supports bounded undo and redo for editor changes", () => {
+		const session = new EditorSession();
+		session.open("palette", "p1", "Initial", "first");
+		session.updateName("Changed");
+		session.updateNotes("second");
+		expect(session.getDraft()?.name).toBe("Changed");
+		expect(session.getDraft()?.notes).toBe("second");
+		expect(session.undo()).toBe(true);
+		expect(session.getDraft()?.notes).toBe("first");
+		expect(session.undo()).toBe(true);
+		expect(session.getDraft()?.name).toBe("Initial");
+		expect(session.undo()).toBe(false);
+		expect(session.redo()).toBe(true);
+		expect(session.getDraft()?.name).toBe("Changed");
+		expect(session.redo()).toBe(true);
+		expect(session.getDraft()?.notes).toBe("second");
+		expect(session.redo()).toBe(false);
+	});
+
+	// prettier-ignore
 	it("flags revision conflict without wiping draft fields", () => {
 		const session = new EditorSession();
 		session.open("palette", "p1", "Named", "", {
