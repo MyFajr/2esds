@@ -55,8 +55,8 @@ export class ActionDispatcher {
 		const result = await handler(canonical, ctx);
 		return (
 			result ?? {
-				tone: "success",
-				message: canonical,
+				tone: "warning",
+				message: `Handler for ${canonical} returned no outcome; success was not reported.`,
 				profile: record.feedbackProfile,
 			}
 		);

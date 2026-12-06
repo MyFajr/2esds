@@ -45,7 +45,7 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 		vars[`${PREFIX}-type-title-size`] = `${Number(typo["titleSize"])}px`;
 	}
 
-	vars[`${PREFIX}-palette-id`] = plan.paletteId;
+	if (plan.paletteId !== undefined) vars[`${PREFIX}-palette-id`] = plan.paletteId;
 	return vars;
 }
 

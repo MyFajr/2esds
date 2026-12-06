@@ -61,10 +61,10 @@ describe("Stage 7 handler wiring", () => {
 		});
 		expect(feedback.tone).toBe("warning");
 		expect(feedback.message).toContain("quota exceeded");
-		expect(library.list("palette")).toHaveLength(1);
+		expect(library.list("palette")).toHaveLength(0);
 	});
 
-	it("creates a palette category through a Stage 7 action", async () => {
+	it("blocks a Stage 7 category mutation when durable storage is unavailable", async () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository([]);
@@ -83,9 +83,11 @@ describe("Stage 7 handler wiring", () => {
 			hasBackgroundSelection: false,
 			canApplyPreview: false,
 			stageCeiling: 7,
+			input: { name: "Study" },
 		});
-		expect(feedback.tone).toBe("success");
-		expect(library.list("category").length).toBe(1);
+		expect(feedback.tone).toBe("warning");
+		expect(feedback.message).toContain("Persistent storage is unavailable");
+		expect(library.list("category")).toHaveLength(0);
 	});
 
 	it("does not fake object or category metadata updates without input fields", async () => {

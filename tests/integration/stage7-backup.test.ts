@@ -31,6 +31,7 @@ const ctx = {
 	hasBackgroundSelection: false,
 	canApplyPreview: false,
 	stageCeiling: 7 as const,
+	input: { confirmed: true, strategy: "replace" },
 };
 
 function setup(host: BackupPluginDataHost) {

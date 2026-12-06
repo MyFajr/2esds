@@ -27,6 +27,10 @@ export class LibrarySession {
 		this.lastBackup = artifact;
 	}
 
+	get hasPersistenceHost(): boolean {
+		return this.host !== null;
+	}
+
 	getLastBackup(): BackupArtifact | null {
 		return this.lastBackup;
 	}
@@ -47,7 +51,11 @@ export class LibrarySession {
 
 	async persist(): Promise<PersistenceResult> {
 		if (!this.host) {
-			return { ok: true, code: "NO_HOST", message: "No plugin data host; skipped" };
+			return {
+				ok: false,
+				code: "NO_HOST",
+				message: "Persistent storage host is unavailable; no save was performed",
+			};
 		}
 		try {
 			return await saveLibraryToPluginData(
@@ -67,6 +75,13 @@ export class LibrarySession {
 	}
 
 	afterMutation(): Promise<PersistenceResult> {
+		if (!this.host) {
+			return Promise.resolve({
+				ok: false,
+				code: "NO_HOST",
+				message: "Persistent storage host is unavailable; no mutation can be committed",
+			});
+		}
 		this.syncCatalogFromLibrary();
 		const previous = this.pendingPersistence;
 		const pending = previous

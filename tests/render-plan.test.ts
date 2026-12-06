@@ -22,12 +22,15 @@ import validMesh from "./fixtures/effects/valid-third-party-provider-mesh.json";
 function makeInput(
 	paletteJson: unknown = aligned,
 	backgroundJson: unknown = validMulti,
-): RenderPlanInput {
+): RenderPlanInput & {
+	readonly palette: NonNullable<RenderPlanInput["palette"]>;
+	readonly background: NonNullable<RenderPlanInput["background"]>;
+} {
 	const p = validatePaletteV2(paletteJson);
 	const b = validateBackgroundV1(backgroundJson);
 	expect(p.ok).toBe(true);
 	expect(b.ok).toBe(true);
-	const palette: RenderPlanInput["palette"] = {
+	const palette: NonNullable<RenderPlanInput["palette"]> = {
 		id: p.value!.id,
 		semanticRoles: p.value!.semanticRoles,
 	};
@@ -70,7 +73,7 @@ describe("buildRenderPlan", () => {
 		const plan = buildRenderPlan(input);
 		expect(plan.semanticStyles["st-le"]).toBeDefined();
 		expect(plan.backgroundLayers.length).toBeGreaterThan(0);
-		expect(plan.backgroundFallback.color).toBe(validMulti.fallback.color);
+		expect(plan.backgroundFallback?.color).toBe(validMulti.fallback.color);
 		expect(plan.baseColor).toBe(validMulti.baseColor);
 		// Changing only capabilities must not clear semantic styles
 		const plan2 = buildRenderPlan({
@@ -79,6 +82,21 @@ describe("buildRenderPlan", () => {
 		});
 		expect(Object.keys(plan2.semanticStyles)).toEqual(Object.keys(plan.semanticStyles));
 		expect(plan2.backgroundLayers.length).toBeLessThanOrEqual(1);
+	});
+
+	it("builds Palette-only and Background-only plans without placeholder branches", () => {
+		const input = makeInput();
+		const paletteOnly = buildRenderPlan({ palette: input.palette });
+		expect(paletteOnly.paletteId).toBe(aligned.id);
+		expect(paletteOnly.backgroundId).toBeUndefined();
+		expect(paletteOnly.backgroundLayers).toHaveLength(0);
+		expect(paletteOnly.backgroundFallback).toBeUndefined();
+
+		const backgroundOnly = buildRenderPlan({ background: input.background });
+		expect(backgroundOnly.paletteId).toBeUndefined();
+		expect(backgroundOnly.backgroundId).toBe(validMulti.id);
+		expect(Object.keys(backgroundOnly.semanticStyles)).toHaveLength(0);
+		expect(backgroundOnly.backgroundFallback?.color).toBe(validMulti.fallback.color);
 	});
 
 	it("skips unknown semantic IDs without dropping valid ones", () => {
@@ -128,7 +146,7 @@ describe("buildRenderPlan", () => {
 		expect(plan.backgroundLayers).toHaveLength(0);
 		expect(plan.diagnostics.some((d) => d.code === "PLAN_LAYER_PRIORITY_FLOOR")).toBe(true);
 		// Fallback still present
-		expect(plan.backgroundFallback.color).toBeTruthy();
+		expect(plan.backgroundFallback?.color).toBeTruthy();
 	});
 
 	it("does not embed HTML or JavaScript in the plan", () => {
@@ -168,6 +186,16 @@ describe("isCombinationAutoStyleAllowed (D3)", () => {
 		if (status === "undecided" || status === "disallowed") {
 			expect(allowed).toBe(false);
 		}
+	});
+
+	it("does not auto-style contextual pairs without evaluating their condition", () => {
+		expect(getSemanticCombinationStatus("st-ac", "st-ar")).toBe("contextual");
+		expect(isCombinationAutoStyleAllowed("st-ac", "st-ar")).toBe(false);
+	});
+
+	it("allows only explicitly allowed pairs", () => {
+		expect(getSemanticCombinationStatus("st-ac", "st-qt")).toBe("allowed");
+		expect(isCombinationAutoStyleAllowed("st-ac", "st-qt")).toBe(true);
 	});
 
 	it("returns true for identical class ids", () => {

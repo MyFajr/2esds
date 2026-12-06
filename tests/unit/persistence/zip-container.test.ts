@@ -28,6 +28,33 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		}
 	});
 
+	it("writes and reads DEFLATE entries incrementally when compression is beneficial", async () => {
+		const library = new MemoryLibraryRepository();
+		library.createPalette({
+			name: "Compressed payload",
+			notes: "repeatable-study-content-".repeat(512),
+		});
+		const encoded = await encodeLibraryZip(
+			buildLibraryPackage(library.exportSnapshot().records, []),
+		);
+		expect(encoded.ok).toBe(true);
+		if (!encoded.ok) return;
+		const view = new DataView(
+			encoded.bytes.buffer,
+			encoded.bytes.byteOffset,
+			encoded.bytes.byteLength,
+		);
+		expect(view.getUint16(8, true)).toBe(8);
+		const decoded = await decodeLibraryZip(encoded.bytes);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			const record = decoded.value.records.find((item) => item.kind === "palette");
+			expect(record?.kind === "palette" ? record.notes.length : 0).toBe(
+				"repeatable-study-content-".repeat(512).length,
+			);
+		}
+	});
+
 	it("rejects a tampered archive", async () => {
 		const encoded = await encodeLibraryZip(packageFixture());
 		expect(encoded.ok).toBe(true);
@@ -54,7 +81,17 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(true);
 		if (!decoded.ok) return;
 		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain("archives/inner.zip");
-		expect(decoded.nestedArchives[0]?.bytes.buffer).toBe(outer.bytes.buffer);
+		const nestedBytes = decoded.nestedArchives[0]?.bytes;
+		expect(nestedBytes).toBeDefined();
+		if (nestedBytes) {
+			expect(
+				new DataView(
+					nestedBytes.buffer,
+					nestedBytes.byteOffset,
+					nestedBytes.byteLength,
+				).getUint32(0, true),
+			).toBe(0x04034b50);
+		}
 		const beforeEntries = decoded.budget.entries;
 		const nested = await openNestedLibraryZip(decoded, "archives/inner.zip");
 		expect(nested.ok).toBe(true);

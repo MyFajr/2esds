@@ -169,7 +169,7 @@ export class ESDSPlugin extends Plugin {
 			actions: this.actions,
 			editors: this.editors,
 			selection: this.selection,
-			getActionContext: () => this.buildActionContext(),
+			getActionContext: (input) => this.buildActionContext(input),
 		};
 
 		this.registerView(ESDS_VIEW_TYPE, (leaf) => new EsdsMainView(leaf, services));
@@ -216,7 +216,7 @@ export class ESDSPlugin extends Plugin {
 		return this.library;
 	}
 
-	private buildActionContext(): ActionContext {
+	private buildActionContext(input?: Readonly<Record<string, unknown>>): ActionContext {
 		const snap = this.selection?.getSnapshot();
 		return {
 			hasPaletteSelection:
@@ -227,6 +227,7 @@ export class ESDSPlugin extends Plugin {
 				this.editors?.getDraft() && (this.editors?.getDraft()?.errors.length ?? 1) === 0,
 			),
 			stageCeiling: this.libraryLoadOk ? 7 : 6,
+			...(input ? { input } : {}),
 		};
 	}
 

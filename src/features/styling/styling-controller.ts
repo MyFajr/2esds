@@ -1,13 +1,10 @@
 /**
  * Feature-level styling controller (Stage 4.8 lifecycle orchestration).
- * Holds the current StyleSession and supports independent palette/background updates.
- * Persistence/UI are out of scope for Stage 4.
+ * Palette and Background are independent branches; each may be applied or removed alone.
  */
 
 import {
 	createStyleSession,
-	replaceBackground,
-	replacePalette,
 	type SessionInput,
 	type StyleSession,
 } from "../../core/visualization/apply";
@@ -20,6 +17,7 @@ export interface StylingControllerState {
 	readonly diagnostics: readonly ValidationIssue[];
 }
 
+// prettier-ignore
 export class StylingController {
 	private session: StyleSession | null = null;
 	private lastPaletteData: unknown = null;
@@ -40,9 +38,7 @@ export class StylingController {
 		};
 	}
 
-	/**
-	 * Apply both palette and background (initial activation).
-	 */
+	/** Apply both branches during initial activation. */
 	activate(paletteData: unknown, backgroundData: unknown): boolean {
 		const result = createStyleSession({
 			palette: paletteData,
@@ -60,23 +56,13 @@ export class StylingController {
 		return true;
 	}
 
-	/**
-	 * Change palette only; background data unchanged.
-	 */
+	/** Apply or replace Palette without requiring a Background. */
 	setPalette(paletteData: unknown): boolean {
-		if (this.lastBackgroundData === null) {
-			this.diagnostics = [
-				{
-					code: "CTRL_NO_BACKGROUND",
-					severity: "error",
-					path: "background",
-					message: "Cannot set palette before a background is active",
-					safeAction: "reject",
-				},
-			];
-			return false;
-		}
-		const result = replacePalette(this.lastBackgroundData, paletteData, this.baseOptions);
+		const result = createStyleSession({
+			palette: paletteData,
+			...(this.lastBackgroundData === null ? {} : { background: this.lastBackgroundData }),
+			...this.baseOptions,
+		});
 		if (!result.ok) {
 			this.diagnostics = [...result.paletteIssues, ...result.backgroundIssues];
 			return false;
@@ -87,23 +73,13 @@ export class StylingController {
 		return true;
 	}
 
-	/**
-	 * Change background only; palette data unchanged.
-	 */
+	/** Apply or replace Background without requiring a Palette. */
 	setBackground(backgroundData: unknown): boolean {
-		if (this.lastPaletteData === null) {
-			this.diagnostics = [
-				{
-					code: "CTRL_NO_PALETTE",
-					severity: "error",
-					path: "palette",
-					message: "Cannot set background before a palette is active",
-					safeAction: "reject",
-				},
-			];
-			return false;
-		}
-		const result = replaceBackground(this.lastPaletteData, backgroundData, this.baseOptions);
+		const result = createStyleSession({
+			background: backgroundData,
+			...(this.lastPaletteData === null ? {} : { palette: this.lastPaletteData }),
+			...this.baseOptions,
+		});
 		if (!result.ok) {
 			this.diagnostics = [...result.paletteIssues, ...result.backgroundIssues];
 			return false;
@@ -114,7 +90,53 @@ export class StylingController {
 		return true;
 	}
 
-	/** Drop session (plugin unload / note close). */
+	/** Remove only Palette, preserving the active Background branch if present. */
+	clearPalette(): boolean {
+		if (this.lastPaletteData === null) return false;
+		if (this.lastBackgroundData === null) {
+			this.lastPaletteData = null;
+			this.session = null;
+			this.diagnostics = [];
+			return true;
+		}
+		const result = createStyleSession({
+			background: this.lastBackgroundData,
+			...this.baseOptions,
+		});
+		if (!result.ok) {
+			this.diagnostics = [...result.paletteIssues, ...result.backgroundIssues];
+			return false;
+		}
+		this.lastPaletteData = null;
+		this.session = result.session;
+		this.diagnostics = [...result.session.plan.diagnostics];
+		return true;
+	}
+
+	/** Remove only Background, preserving the active Palette branch if present. */
+	clearBackground(): boolean {
+		if (this.lastBackgroundData === null) return false;
+		if (this.lastPaletteData === null) {
+			this.lastBackgroundData = null;
+			this.session = null;
+			this.diagnostics = [];
+			return true;
+		}
+		const result = createStyleSession({
+			palette: this.lastPaletteData,
+			...this.baseOptions,
+		});
+		if (!result.ok) {
+			this.diagnostics = [...result.paletteIssues, ...result.backgroundIssues];
+			return false;
+		}
+		this.lastBackgroundData = null;
+		this.session = result.session;
+		this.diagnostics = [...result.session.plan.diagnostics];
+		return true;
+	}
+
+	/** Drop both branches (plugin unload / note close). */
 	deactivate(): void {
 		this.session = null;
 		this.lastPaletteData = null;

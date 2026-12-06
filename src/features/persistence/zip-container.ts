@@ -121,28 +121,117 @@ function concat(parts: readonly Uint8Array[]): Uint8Array {
 	}
 	return result;
 }
-function makeLocal(name: Uint8Array, data: Uint8Array, checksum: number): Uint8Array {
+
+/** Compress in bounded chunks; STORE remains the fallback when compression is unavailable or larger. */
+// prettier-ignore
+async function deflateRaw(data: Uint8Array): Promise<Uint8Array | null> {
+	if (typeof CompressionStream === "undefined") return null;
+	try {
+		const source = new ReadableStream<Uint8Array>({
+			start(controller) {
+				for (let offset = 0; offset < data.length; offset += 64 * 1024) {
+					controller.enqueue(data.subarray(offset, Math.min(offset + 64 * 1024, data.length)));
+				}
+				controller.close();
+			},
+		});
+		const reader = source.pipeThrough(new CompressionStream("deflate-raw")).getReader();
+		const chunks: Uint8Array[] = [];
+		let total = 0;
+		try {
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				total += value.length;
+				if (total >= data.length) {
+					await reader.cancel();
+					return null;
+				}
+				chunks.push(value);
+			}
+		} finally {
+			reader.releaseLock();
+		}
+		return total > 0 ? concat(chunks) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Inflate raw DEFLATE incrementally and enforce the declared output size while reading. */
+// prettier-ignore
+async function inflateRaw(data: Uint8Array, expectedSize: number): Promise<Uint8Array> {
+	if (typeof DecompressionStream === "undefined") {
+		throw new Error("This runtime does not support DEFLATE ZIP entries");
+	}
+	const source = new ReadableStream<Uint8Array>({
+		start(controller) {
+			for (let offset = 0; offset < data.length; offset += 64 * 1024) {
+				controller.enqueue(data.subarray(offset, Math.min(offset + 64 * 1024, data.length)));
+			}
+			controller.close();
+		},
+	});
+	let decompressor: DecompressionStream;
+	try {
+		decompressor = new DecompressionStream("deflate-raw");
+	} catch {
+		throw new Error("This runtime does not support raw DEFLATE decompression");
+	}
+	const reader = source.pipeThrough(decompressor).getReader();
+	const output = new Uint8Array(expectedSize);
+	let offset = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (offset + value.length > expectedSize) {
+				await reader.cancel();
+				throw new Error("DEFLATE output exceeds the declared uncompressed size");
+			}
+			output.set(value, offset);
+			offset += value.length;
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	if (offset !== expectedSize) {
+		throw new Error("DEFLATE output does not match the declared uncompressed size");
+	}
+	return output;
+}
+// prettier-ignore
+function makeLocal(
+	name: Uint8Array,
+	compressed: Uint8Array,
+	uncompressedSize: number,
+	checksum: number,
+	method: number,
+): Uint8Array {
 	const header = new Uint8Array(30 + name.length);
 	const view = new DataView(header.buffer);
 	write32(view, 0, 0x04034b50);
 	write16(view, 4, 20);
 	write16(view, 6, 0x0800);
-	write16(view, 8, 0);
+	write16(view, 8, method);
 	write16(view, 10, 0);
 	write16(view, 12, 0x21);
 	write32(view, 14, checksum);
-	write32(view, 18, data.length);
-	write32(view, 22, data.length);
+	write32(view, 18, compressed.length);
+	write32(view, 22, uncompressedSize);
 	write16(view, 26, name.length);
 	write16(view, 28, 0);
 	header.set(name, 30);
 	return header;
 }
+// prettier-ignore
 function makeCentral(
 	name: Uint8Array,
-	data: Uint8Array,
+	compressed: Uint8Array,
+	uncompressedSize: number,
 	checksum: number,
 	offset: number,
+	method: number,
 ): Uint8Array {
 	const header = new Uint8Array(46 + name.length);
 	const view = new DataView(header.buffer);
@@ -150,12 +239,12 @@ function makeCentral(
 	write16(view, 4, 20);
 	write16(view, 6, 20);
 	write16(view, 8, 0x0800);
-	write16(view, 10, 0);
+	write16(view, 10, method);
 	write16(view, 12, 0);
 	write16(view, 14, 0x21);
 	write32(view, 16, checksum);
-	write32(view, 20, data.length);
-	write32(view, 24, data.length);
+	write32(view, 20, compressed.length);
+	write32(view, 24, uncompressedSize);
 	write16(view, 28, name.length);
 	write16(view, 30, 0);
 	write16(view, 32, 0);
@@ -278,13 +367,17 @@ export async function encodeLibraryZip(
 	const local: Uint8Array[] = [];
 	const central: Uint8Array[] = [];
 	let offset = 0;
+	// prettier-ignore
 	for (const file of files) {
 		const name = encoder.encode(file.name);
 		const checksum = crc32(file.data);
-		const localHeader = makeLocal(name, file.data, checksum);
-		local.push(localHeader, file.data);
-		central.push(makeCentral(name, file.data, checksum, offset));
-		offset += localHeader.length + file.data.length;
+		const compressed = await deflateRaw(file.data);
+		const method = compressed && compressed.length < file.data.length ? 8 : 0;
+		const payload = method === 8 && compressed ? compressed : file.data;
+		const localHeader = makeLocal(name, payload, file.data.length, checksum, method);
+		local.push(localHeader, payload);
+		central.push(makeCentral(name, payload, file.data.length, checksum, offset, method));
+		offset += localHeader.length + payload.length;
 	}
 	const centralBytes = concat(central);
 	const bytes = concat([
@@ -302,7 +395,7 @@ function isRecordKind(value: unknown): value is ZipObjectManifestEntry["kind"] {
 	return value === "palette" || value === "background" || value === "category";
 }
 
-/** Strict reader for STORE-only ZIP entries with shared nested-archive budgets. */
+/** Strict reader for STORE and DEFLATE ZIP entries with shared nested-archive budgets. */
 export async function decodeLibraryZip(
 	input: ArrayBuffer | Uint8Array,
 	budget: ZipImportBudget = createZipImportBudget(),
@@ -360,13 +453,13 @@ export async function decodeLibraryZip(
 				diskStart !== 0 ||
 				(flags & 1) !== 0 ||
 				(flags & 0x0008) !== 0 ||
-				(flags & ~0x0800) !== 0 ||
-				method !== 0 ||
-				compressedSize !== uncompressedSize
+				(flags & ~(0x0800 | (method === 8 ? 0x0006 : 0))) !== 0 ||
+				(method !== 0 && method !== 8) ||
+				(method === 0 && compressedSize !== uncompressedSize)
 			) {
 				return fail(
 					"ZIP_FEATURE",
-					"Encrypted, compressed, descriptor-based or multi-disk ZIP entries are not supported",
+					"Encrypted, descriptor-based, multi-disk or unsupported compression ZIP entries are not supported",
 				);
 			}
 			const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
@@ -427,7 +520,11 @@ export async function decodeLibraryZip(
 				throw new Error("Local ZIP header does not match central directory");
 			}
 			ranges.push({ start: offset, end: finish, name: entry.name });
-			const data = bytes.subarray(start, finish);
+			const compressed = bytes.subarray(start, finish);
+			// prettier-ignore
+			const data = entry.method === 8
+				? await inflateRaw(compressed, entry.uncompressedSize)
+				: compressed;
 			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) {
 				throw new Error(`ZIP CRC or size validation failed for ${entry.name}`);
 			}

@@ -28,10 +28,61 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
 	return { tone: "warning", message, profile };
 }
 
+// prettier-ignore
+const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
+	"action.backup.create",
+	"action.backup.restore.commit",
+	"action.category.cover.remove",
+	"action.category.cover.set",
+	"action.category.create.background",
+	"action.category.create.palette",
+	"action.category.hide",
+	"action.category.merge",
+	"action.category.move-items",
+	"action.category.pin",
+	"action.category.reorder",
+	"action.category.rename",
+	"action.category.show",
+	"action.category.sort",
+	"action.category.trash",
+	"action.category.unpin",
+	"action.category.update-metadata",
+	"action.editor.save",
+	"action.editor.save-copy",
+	"action.import.commit",
+	"action.migration.run",
+	"action.object.create",
+	"action.object.create-from",
+	"action.object.duplicate",
+	"action.object.favorite.add",
+	"action.object.favorite.remove",
+	"action.object.move-category",
+	"action.object.rename",
+	"action.object.trash",
+	"action.object.update-metadata",
+	"action.object.version.restore",
+	"action.operation.redo",
+	"action.operation.undo",
+	"action.selection.duplicate",
+	"action.selection.favorite.add",
+	"action.selection.favorite.remove",
+	"action.selection.move-category",
+	"action.selection.tags.add",
+	"action.selection.tags.remove",
+	"action.selection.trash",
+	"action.settings.hotkey.configure",
+	"action.settings.preference.set",
+	"action.settings.reset",
+	"action.trash.delete-permanently",
+	"action.trash.empty",
+	"action.trash.restore",
+]);
+
 /**
  * Registers Stage 6 handlers for canonical Action IDs.
  * Stage 7 IDs remain unregistered → availability hidden/disabled via stageCeiling.
  */
+// prettier-ignore
 export function registerNavigationActions(
 	dispatcher: ActionDispatcher,
 	navigation: NavigationController,
@@ -46,13 +97,38 @@ export function registerNavigationActions(
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, async (actionId, ctx) => {
-			const result = await fn(actionId, ctx);
-			const persistence = await session?.flushPending();
-			if (persistence && !persistence.ok) {
-				const profile = result && result.profile ? result.profile : "EDIT";
+			const persistentWrite =
+				ctx.stageCeiling >= 7 && PERSISTENT_WRITE_ACTION_IDS.has(actionId);
+			if (persistentWrite && (!library || !session?.hasPersistenceHost)) {
 				return warn(
-					`Changes remain in memory but were not saved: ${persistence.message}`,
-					profile,
+					"Persistent storage is unavailable; no library change was made",
+					"EDIT",
+				);
+			}
+
+			const beforeSnapshot = persistentWrite && library ? library.exportSnapshot() : null;
+			const previousBackup = session?.getLastBackup() ?? null;
+			const previousRecoveryPoint = session?.getRecoveryPoint() ?? null;
+			const result = await fn(actionId, ctx);
+			let persistence = await session?.flushPending();
+
+			if (persistentWrite && result?.tone === "success" && persistence === null && session) {
+				persistence = await session.persist();
+			}
+			if (persistence && !persistence.ok) {
+				let rollbackMessage = "No library snapshot was available for rollback.";
+				if (beforeSnapshot && library) {
+					const rollback = library.importSnapshot(beforeSnapshot, "replace");
+					session?.setLastBackup(previousBackup);
+					session?.setRecoveryPoint(previousRecoveryPoint);
+					session?.syncCatalogFromLibrary();
+					rollbackMessage = rollback.ok
+						? "The in-memory library was restored to its pre-action snapshot."
+						: `Rollback failed: ${rollback.message}`;
+				}
+				return warn(
+					`Storage write failed: ${persistence.message}. ${rollbackMessage}`,
+					result?.profile ?? "EDIT",
 				);
 			}
 			return result;
@@ -91,21 +167,31 @@ export function registerNavigationActions(
 	reg("action.library.refresh", () => ok("Library refreshed (in-memory)", "READ"));
 
 	// —— Search / sort / filter / view ——
-	reg("action.search.open", () => ok("Search field focused", "NAV"));
-	reg("action.search.query", () => ok("Search applied", "READ"));
+	reg("action.search.open", () => {
+		navigation.requestSearchFocus();
+		return ok("Search field focused", "NAV");
+	});
+	reg("action.search.query", (_id, ctx) => {
+		const queryText = ctx.input?.queryText;
+		if (typeof queryText !== "string") return warn("Search query input is missing", "READ");
+		navigation.setQuery(queryText);
+		return ok("Search updated", "READ");
+	});
 	reg("action.search.clear", () => {
 		navigation.setQuery("");
 		return ok("Search cleared", "READ");
 	});
-	reg("action.search.history.clear", () => ok("Search history cleared (session)", "SETTINGS"));
+	reg("action.search.history.clear", () =>
+		warn("Search history is not stored; no history was changed", "SETTINGS"),
+	);
 	reg("action.sort.set", () => {
 		const current = navigation.getState().sortKey;
 		navigation.setSortKey(current === "name" ? "updatedAt" : "name");
 		return ok(`Sort: ${navigation.getState().sortKey}`, "VIEW");
 	});
-	reg("action.filter.open", () => ok("Filter panel", "VIEW"));
-	reg("action.filter.set", () => ok("Filter applied (session)", "VIEW"));
-	reg("action.filter.reset", () => ok("Filters reset", "VIEW"));
+	reg("action.filter.open", () => warn("Filter panel is not implemented yet", "VIEW"));
+	reg("action.filter.set", () => warn("Filter controls are not implemented; no filter was changed", "VIEW"));
+	reg("action.filter.reset", () => warn("No active filter state exists to reset", "VIEW"));
 	reg("action.view.set-density", () => {
 		const d = navigation.getState().density;
 		navigation.setDensity(d === "comfortable" ? "compact" : "comfortable");
@@ -227,7 +313,10 @@ export function registerNavigationActions(
 		navigation.navigate("details-preview", { retainReturn: true });
 		return ok("Details", "NAV");
 	});
-	reg("action.object.preview", () => ok("Object preview (session)", "VIEW"));
+	reg("action.object.preview", () => {
+		navigation.navigate("details-preview", { retainReturn: true });
+		return ok("Object details opened", "VIEW");
+	});
 	reg("action.object.rename", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Rename requires Stage 7", "EDIT");
 		const state = navigation.getState();
@@ -238,8 +327,12 @@ export function registerNavigationActions(
 		}
 		const current = library.get(kind, id);
 		if (!current) return warn("Record not found", "EDIT");
+		const newName = ctx.input?.name;
+		if (typeof newName !== "string" || !newName.trim()) {
+			return warn("A new object name is required; no name was changed", "EDIT");
+		}
 		const result = library.update(kind, id, current.revision, {
-			name: `${current.name} renamed`,
+			name: newName.trim(),
 		});
 		if (result.ok) void session?.afterMutation();
 		return result.ok
@@ -259,7 +352,17 @@ export function registerNavigationActions(
 			? ok(`Duplicated as ${result.value?.name}`, "EDIT")
 			: warn(result.message, "EDIT");
 	});
-	reg("action.object.copy-id", () => ok("ID copy acknowledged", "READ"));
+	reg("action.object.copy-id", async () => {
+		const id = navigation.getState().focusedItemId;
+		if (!id) return warn("Focus an object before copying its ID", "READ");
+		if (!navigator.clipboard?.writeText) return warn("Clipboard access is unavailable", "READ");
+		try {
+			await navigator.clipboard.writeText(id);
+			return ok("Object ID copied", "READ");
+		} catch {
+			return warn("Clipboard copy failed; the ID was not copied", "READ");
+		}
+	});
 	reg("action.object.move-category", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Move category requires Stage 7", "EDIT");
 		const state = navigation.getState();
@@ -372,6 +475,9 @@ export function registerNavigationActions(
 	});
 	reg("action.object.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit confirmation is required; the object was not moved to trash", "DESTRUCTIVE");
+		}
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
@@ -495,11 +601,17 @@ export function registerNavigationActions(
 		editors.open(draft.kind, draft.draftId, "");
 		return ok("Draft reset", "EDIT");
 	});
-	reg("action.editor.reset-field", () => ok("Field reset (session)", "EDIT"));
-	reg("action.editor.undo", () => ok("Undo not buffered in Stage 6 scaffold", "EDIT"));
-	reg("action.editor.redo", () => ok("Redo not buffered in Stage 6 scaffold", "EDIT"));
+	reg("action.editor.reset-field", () =>
+		warn("Choose a field explicitly; no editor field was reset", "EDIT"),
+	);
+	reg("action.editor.undo", () =>
+		editors.undo() ? ok("Editor change undone", "EDIT") : warn("Nothing to undo", "EDIT"),
+	);
+	reg("action.editor.redo", () =>
+		editors.redo() ? ok("Editor change restored", "EDIT") : warn("Nothing to redo", "EDIT"),
+	);
 	reg("action.editor.validation.toggle-details", () =>
-		ok("Validation details toggled", "TOGGLE"),
+		warn("Validation detail expansion is not implemented yet", "TOGGLE"),
 	);
 
 	// —— Apply / preview controls ——
@@ -508,21 +620,21 @@ export function registerNavigationActions(
 		if (!draft || draft.kind !== "palette" || draft.errors.length > 0) {
 			return warn("Palette draft not applicable", "READ");
 		}
-		return ok("Palette preview apply (session)", "READ");
+		return warn("Palette rendering is not connected to the preview surface; nothing was applied", "READ");
 	});
-	reg("action.palette.unapply", () => ok("Palette unapply (session)", "READ"));
+	reg("action.palette.unapply", () => warn("No palette preview is currently applied", "READ"));
 	reg("action.background.apply", () => {
 		const draft = editors.getDraft();
 		if (!draft || draft.kind !== "background" || draft.errors.length > 0) {
 			return warn("Background draft not applicable", "READ");
 		}
-		return ok("Background preview apply (session)", "READ");
+		return warn("Background rendering is not connected to the preview surface; nothing was applied", "READ");
 	});
-	reg("action.background.unapply", () => ok("Background unapply (session)", "READ"));
-	reg("action.preview.example.set", () => ok("Preview example set", "VIEW"));
-	reg("action.preview.next", () => ok("Next preview sample", "VIEW"));
-	reg("action.preview.previous", () => ok("Previous preview sample", "VIEW"));
-	reg("action.preview.scale.set", () => ok("Preview scale set", "VIEW"));
+	reg("action.background.unapply", () => warn("No background preview is currently applied", "READ"));
+	reg("action.preview.example.set", () => warn("Preview examples are not configurable yet", "VIEW"));
+	reg("action.preview.next", () => warn("No preview sample sequence is available", "VIEW"));
+	reg("action.preview.previous", () => warn("No preview sample sequence is available", "VIEW"));
+	reg("action.preview.scale.set", () => warn("Preview scaling is not implemented yet", "VIEW"));
 
 	// —— Selection ——
 	reg("action.selection.enter", () => {
@@ -542,24 +654,27 @@ export function registerNavigationActions(
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		if (!kind) return warn("Open a library first", "BULK");
-		const page = catalogs.query({
+		const snapshot = catalogs.queryAll({
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
 			pageIndex: 0,
-			pageSize: 10_000,
+			pageSize: 50,
 		});
+		if (!snapshot.complete) {
+			return warn("Catalog changed during Select All; no selection was created", "BULK");
+		}
 		selection.selectAllQuery(
 			kind,
 			{
 				queryText: state.queryText,
-				queryRevision: page.queryRevision,
+				queryRevision: snapshot.queryRevision,
 				categoryId: state.categoryId,
 			},
-			page.items.map((item) => item.ref.id),
+			snapshot.items.map((item) => item.ref.id),
 		);
-		return ok(`Selected ${page.totalCount} in query snapshot`, "BULK");
+		return ok(`Selected ${snapshot.totalCount} in query snapshot`, "BULK");
 	});
 	reg("action.selection.invert", () => {
 		const state = navigation.getState();
@@ -568,15 +683,26 @@ export function registerNavigationActions(
 		if (!selection.canInvert()) {
 			return warn("Invert requires complete query scope (select-all first)", "BULK");
 		}
-		const page = catalogs.query({
+		const snapshot = catalogs.queryAll({
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
 			pageIndex: 0,
-			pageSize: 10_000,
+			pageSize: 50,
 		});
-		const okInvert = selection.invert(page.items.map((item) => item.ref.id));
+		if (!snapshot.complete) {
+			return warn("Catalog changed during invert; selection was not modified", "BULK");
+		}
+		const queryScope = {
+			queryText: state.queryText,
+			queryRevision: snapshot.queryRevision,
+			categoryId: state.categoryId,
+		};
+		const okInvert = selection.invert(
+			snapshot.items.map((item) => item.ref.id),
+			queryScope,
+		);
 		if (!okInvert) return warn("Invert disabled — incomplete scope", "BULK");
 		return ok(`Inverted selection: ${selection.count()}`, "BULK");
 	});
@@ -622,36 +748,48 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library) return warn("Bulk tags require Stage 7", "BULK");
 		const snap = selection.getSnapshot();
 		if (!snap) return warn("Nothing selected", "BULK");
+		const tagInput = ctx.input?.tag;
+		if (typeof tagInput !== "string" || !tagInput.trim()) {
+			return warn("Enter a tag; no tags were changed", "BULK");
+		}
+		const tag = tagInput.trim();
 		const report = selection.bulkFavoriteSession("action.selection.tags.add", (id) => {
 			const current = library.get(snap.libraryKind, id);
 			if (!current || (current.kind !== "palette" && current.kind !== "background")) {
 				return "failed";
 			}
-			const tags = current.tags.includes("tagged")
-				? current.tags
-				: [...current.tags, "tagged"];
+			const tags = current.tags.includes(tag) ? current.tags : [...current.tags, tag];
 			const outcome = library.updateTags(snap.libraryKind, id, tags, current.revision);
 			return outcome.ok ? "succeeded" : "failed";
 		});
 		void session?.afterMutation();
-		return ok(`Tags add bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+		return report.failed > 0
+			? warn(`Tags add bulk: ${report.succeeded} updated, ${report.failed} failed`, "BULK")
+			: ok(`Tags add bulk: ${report.succeeded} updated`, "BULK");
 	});
 	reg("action.selection.tags.remove", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Bulk tags require Stage 7", "BULK");
 		const snap = selection.getSnapshot();
 		if (!snap) return warn("Nothing selected", "BULK");
+		const tagInput = ctx.input?.tag;
+		if (typeof tagInput !== "string" || !tagInput.trim()) {
+			return warn("Enter a tag; no tags were changed", "BULK");
+		}
+		const tag = tagInput.trim();
 		const report = selection.bulkFavoriteSession("action.selection.tags.remove", (id) => {
 			const current = library.get(snap.libraryKind, id);
 			if (!current || (current.kind !== "palette" && current.kind !== "background")) {
 				return "failed";
 			}
-			if (!current.tags.includes("tagged")) return "unchanged";
-			const tags = current.tags.filter((tag) => tag !== "tagged");
+			if (!current.tags.includes(tag)) return "unchanged";
+			const tags = current.tags.filter((value) => value !== tag);
 			const outcome = library.updateTags(snap.libraryKind, id, tags, current.revision);
 			return outcome.ok ? "succeeded" : "failed";
 		});
 		void session?.afterMutation();
-		return ok(`Tags remove bulk: ${report.succeeded} ok, ${report.failed} failed`, "BULK");
+		return report.failed > 0
+			? warn(`Tags remove bulk: ${report.succeeded} updated, ${report.failed} failed`, "BULK")
+			: ok(`Tags remove bulk: ${report.succeeded} updated`, "BULK");
 	});
 	reg("action.selection.duplicate", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
@@ -667,6 +805,9 @@ export function registerNavigationActions(
 	});
 	reg("action.selection.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Bulk trash is Stage 7", "DESTRUCTIVE");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit confirmation is required; selected items were not moved to trash", "DESTRUCTIVE");
+		}
 		const snap = selection.getSnapshot();
 		if (!snap) return warn("Nothing selected", "DESTRUCTIVE");
 		const report = selection.bulkTrashSession("action.selection.trash", (id) => {
@@ -686,7 +827,11 @@ export function registerNavigationActions(
 	// —— Categories (session) ——
 	reg("action.category.create.palette", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Categories require Stage 7", "EDIT");
-		const created = library.createCategory({ name: "New category", ownerKind: "palette" });
+		const name = ctx.input?.name;
+		if (typeof name !== "string" || !name.trim()) {
+			return warn("Enter a category name; no category was created", "EDIT");
+		}
+		const created = library.createCategory({ name: name.trim(), ownerKind: "palette" });
 		if (created.ok) void session?.afterMutation();
 		activityLog?.append({
 			actionId: "action.category.create.palette",
@@ -700,7 +845,11 @@ export function registerNavigationActions(
 	});
 	reg("action.category.create.background", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Categories require Stage 7", "EDIT");
-		const created = library.createCategory({ name: "New category", ownerKind: "background" });
+		const name = ctx.input?.name;
+		if (typeof name !== "string" || !name.trim()) {
+			return warn("Enter a category name; no category was created", "EDIT");
+		}
+		const created = library.createCategory({ name: name.trim(), ownerKind: "background" });
 		if (created.ok) void session?.afterMutation();
 		return created.ok
 			? ok(`Category created: ${created.value?.name}`, "EDIT")
@@ -717,11 +866,11 @@ export function registerNavigationActions(
 		if (!categoryId) return warn("Select a category", "EDIT");
 		const current = library.get("category", categoryId);
 		if (!current || current.kind !== "category") return warn("Category not found", "EDIT");
-		const result = library.renameCategory(
-			categoryId,
-			`${current.name} renamed`,
-			current.revision,
-		);
+		const name = ctx.input?.name;
+		if (typeof name !== "string" || !name.trim()) {
+			return warn("Enter a new category name; no name was changed", "EDIT");
+		}
+		const result = library.renameCategory(categoryId, name.trim(), current.revision);
 		if (result.ok) void session?.afterMutation();
 		return result.ok
 			? ok(`Renamed to ${result.value?.name}`, "EDIT")
@@ -793,16 +942,22 @@ export function registerNavigationActions(
 	});
 	reg("action.category.merge", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Merge requires Stage 7", "DESTRUCTIVE");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit merge confirmation is required; no categories were changed", "DESTRUCTIVE");
+		}
 		const state = navigation.getState();
 		const sourceId = state.categoryId;
 		if (!sourceId) return warn("Select source category", "DESTRUCTIVE");
 		const source = library.get("category", sourceId);
 		if (!source || source.kind !== "category") return warn("Source not found", "DESTRUCTIVE");
-		const ordered = library
-			.listCategoriesOrdered(source.ownerKind)
-			.filter((c) => c.id !== sourceId);
-		const target = ordered[0];
-		if (!target) return warn("No merge target category", "DESTRUCTIVE");
+		const targetId = ctx.input?.targetCategoryId;
+		if (typeof targetId !== "string" || !targetId || targetId === sourceId) {
+			return warn("Choose a different target category; no merge was performed", "DESTRUCTIVE");
+		}
+		const target = library.get("category", targetId);
+		if (!target || target.kind !== "category" || target.ownerKind !== source.ownerKind) {
+			return warn("Choose an existing target in the same library; no merge was performed", "DESTRUCTIVE");
+		}
 		const preview = library.mergeCategories(sourceId, target.id, true);
 		if (!preview.ok) return warn(preview.message, "DESTRUCTIVE");
 		const merged = library.mergeCategories(sourceId, target.id, false);
@@ -814,13 +969,19 @@ export function registerNavigationActions(
 	reg("action.category.trash", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Category trash requires Stage 7", "DESTRUCTIVE");
-		const state = navigation.getState();
-		const categoryId = state.categoryId;
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit category deletion confirmation is required", "DESTRUCTIVE");
+		}
+		const disposition = ctx.input?.disposition;
+		if (disposition !== "uncategorized" && disposition !== "block") {
+			return warn("Choose how contained items should be handled", "DESTRUCTIVE");
+		}
+		const categoryId = navigation.getState().categoryId;
 		if (!categoryId) return warn("Select a category", "DESTRUCTIVE");
 		const current = library.get("category", categoryId);
 		if (!current || current.kind !== "category")
 			return warn("Category not found", "DESTRUCTIVE");
-		const result = library.deleteCategory(categoryId, "uncategorized", current.revision);
+		const result = library.deleteCategory(categoryId, disposition, current.revision);
 		if (result.ok) void session?.afterMutation();
 		return result.ok
 			? ok(`Category deleted (${result.value?.reassigned ?? 0} reassigned)`, "DESTRUCTIVE")
@@ -883,7 +1044,9 @@ export function registerNavigationActions(
 	reg("action.command.availability.explain", () =>
 		ok("Availability explained via feedback", "SETTINGS"),
 	);
-	reg("action.diagnostics.copy-report", () => ok("Diagnostics copy acknowledged", "SETTINGS"));
+	reg("action.diagnostics.copy-report", () =>
+		warn("Diagnostics report is not assembled; nothing was copied", "SETTINGS"),
+	);
 	reg("action.backup.create", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Backup requires Stage 7", "EDIT");
 		const journalEntry = journal?.start("backup.create");
@@ -939,6 +1102,9 @@ export function registerNavigationActions(
 	reg("action.backup.restore.commit", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library || !session)
 			return warn("Backup restore requires Stage 7 and a persistence session", "RESTORE");
+		if (ctx.input?.confirmed !== true || ctx.input?.strategy !== "replace") {
+			return warn("Explicit confirmation and the replace strategy are required; no restore was performed", "RESTORE");
+		}
 		let artifact = session.getLastBackup();
 		if (!artifact) artifact = session.getRecoveryPoint();
 		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
@@ -985,6 +1151,9 @@ export function registerNavigationActions(
 	reg("action.settings.reset", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Settings reset requires Stage 7", "SETTINGS");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit confirmation is required; settings were not reset", "SETTINGS");
+		}
 		const journalEntry = journal?.start("settings.reset");
 		library.clearRecents();
 		activityLog?.clear();

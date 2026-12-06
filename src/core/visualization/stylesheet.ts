@@ -28,41 +28,51 @@ export function cssVariablesToRule(
  * Build the full scoped stylesheet for a render plan.
  * Namespace: --esds-* variables and .esds-root scope only.
  */
+// prettier-ignore
 export function buildScopedStylesheet(
 	plan: RenderPlan,
 	scopeSelector: string = `.${ESDS_ROOT_CLASS}`,
 ): string {
-	const paletteVars = buildPaletteCssVariables(plan);
-	const structuralVars = buildStructuralCssVariables({
-		typography: plan.typography,
-		surfaces: plan.surfaces,
-		borders: plan.borders,
-		spacing: plan.spacing,
-	});
-	const backgroundVars = buildBackgroundCssVariables(plan);
+	const paletteVars =
+		plan.paletteId === undefined ? {} : buildPaletteCssVariables(plan);
+	const structuralVars =
+		plan.paletteId === undefined
+			? {}
+			: buildStructuralCssVariables({
+					typography: plan.typography,
+					surfaces: plan.surfaces,
+					borders: plan.borders,
+					spacing: plan.spacing,
+				});
+	const backgroundVars =
+		plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan);
 	const merged = { ...paletteVars, ...structuralVars, ...backgroundVars };
 
-	const parts = [
-		cssVariablesToRule(scopeSelector, merged),
-		buildBackgroundScopeRule(scopeSelector),
-		buildSemanticClassRules(scopeSelector),
-		buildStructuralClassRules(scopeSelector),
-	];
+	const parts = [cssVariablesToRule(scopeSelector, merged)];
+	if (plan.backgroundId !== undefined) {
+		parts.push(buildBackgroundScopeRule(scopeSelector));
+	}
+	if (plan.paletteId !== undefined) {
+		parts.push(buildSemanticClassRules(scopeSelector), buildStructuralClassRules(scopeSelector));
+	}
 	return parts.join("");
 }
 
 /**
  * List of CSS variable names owned by ESDS (for cleanup).
  */
+// prettier-ignore
 export function listOwnedCssVariableNames(plan: RenderPlan): readonly string[] {
 	return Object.keys({
-		...buildPaletteCssVariables(plan),
-		...buildStructuralCssVariables({
-			typography: plan.typography,
-			surfaces: plan.surfaces,
-			borders: plan.borders,
-			spacing: plan.spacing,
-		}),
-		...buildBackgroundCssVariables(plan),
+		...(plan.paletteId === undefined ? {} : buildPaletteCssVariables(plan)),
+		...(plan.paletteId === undefined
+			? {}
+			: buildStructuralCssVariables({
+					typography: plan.typography,
+					surfaces: plan.surfaces,
+					borders: plan.borders,
+					spacing: plan.spacing,
+				})),
+		...(plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan)),
 	});
 }

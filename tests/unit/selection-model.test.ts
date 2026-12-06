@@ -40,15 +40,52 @@ describe("SelectionModel", () => {
 			{ queryText: "", queryRevision: 1, categoryId: null },
 		);
 		expect(model.canInvert()).toBe(false);
-		expect(model.invert(["a", "b"])).toBe(false);
+		expect(
+			model.invert(["a", "b"], { queryText: "", queryRevision: 1, categoryId: null }),
+		).toBe(false);
 		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
 			"a",
 			"b",
 			"c",
 		]);
 		expect(model.canInvert()).toBe(true);
-		expect(model.invert(["a", "b", "c"])).toBe(true);
+		expect(
+			model.invert(["a", "b", "c"], {
+				queryText: "",
+				queryRevision: 1,
+				categoryId: null,
+			}),
+		).toBe(true);
 		expect(model.count()).toBe(0);
+	});
+
+	it("rejects invert after the query snapshot becomes stale", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "old", queryRevision: 1, categoryId: null }, [
+			"a",
+			"b",
+		]);
+		expect(
+			model.invert(["a", "b", "c"], {
+				queryText: "new",
+				queryRevision: 2,
+				categoryId: null,
+			}),
+		).toBe(false);
+		expect(model.count()).toBe(2);
+	});
+
+	it("counts thrown bulk operations as failed rather than reporting success", () => {
+		const model = new SelectionModel();
+		model.selectAllQuery("palette", { queryText: "", queryRevision: 1, categoryId: null }, [
+			"a",
+		]);
+		const report = model.bulkFavoriteSession("action.selection.favorite.add", () => {
+			throw new Error("simulated failure");
+		});
+		expect(report.attempted).toBe(1);
+		expect(report.failed).toBe(1);
+		expect(report.items[0]?.reason).toBe("Session operation failed.");
 	});
 
 	it("rejects cross-kind category moves", () => {

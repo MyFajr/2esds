@@ -107,6 +107,15 @@ export class NavigationController {
 		return true;
 	}
 
+	requestSearchFocus(): void {
+		this.state = {
+			...this.state,
+			searchFocusRevision: this.state.searchFocusRevision + 1,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
 	setQuery(queryText: string): void {
 		if (queryText === this.state.queryText) return;
 		this.state = {
