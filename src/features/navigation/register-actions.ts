@@ -1,5 +1,5 @@
 import type { ActionDispatcher } from "../actions/dispatcher";
-import type { ActionFeedback, ActionId } from "../actions/types";
+import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import type { EditorSession } from "../editors/editor-session";
@@ -1422,6 +1422,7 @@ export function registerNavigationActions(
 		resolutions: ImportConflictResolutions;
 	};
 	let importOperation: ImportOperationState | null = null;
+	let activeExport: { cancelRequested: boolean } | null = null;
 
 	const importRecordKeyOf = (record: LibraryRecord): string => `${record.kind}:${record.id}`;
 
@@ -1648,27 +1649,38 @@ export function registerNavigationActions(
 		ownerKind: "palette" | "background",
 	): Promise<ActionFeedback> => {
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
-		const exportedItemIds = new Set(
-			records.filter((record) => record.kind === ownerKind).map((record) => record.id),
-		);
-		if (exportedItemIds.size === 0) return warn("No records selected for export", "EXPORT");
-		const recents = lib
-			.listRecents(ownerKind)
-			.filter((event) => exportedItemIds.has(event.recordId));
-		const pkg = buildLibraryPackage(records, recents);
-		const encoded = await encodeLibraryZip(pkg);
-		if (!encoded.ok) {
-			return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
+		activeExport = { cancelRequested: false };
+		try {
+			if (activeExport.cancelRequested) {
+				return warn("Export cancelled before save; no file was written", "EXPORT");
+			}
+			const exportedItemIds = new Set(
+				records.filter((record) => record.kind === ownerKind).map((record) => record.id),
+			);
+			if (exportedItemIds.size === 0) return warn("No records selected for export", "EXPORT");
+			const recents = lib
+				.listRecents(ownerKind)
+				.filter((event) => exportedItemIds.has(event.recordId));
+			const pkg = buildLibraryPackage(records, recents);
+			const encoded = await encodeLibraryZip(pkg);
+			if (!encoded.ok) {
+				return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
+			}
+			if (activeExport.cancelRequested) {
+				return warn("Export cancelled before save; no file was written", "EXPORT");
+			}
+			const date = new Date().toISOString().slice(0, 10);
+			await fileIO.saveZipFile(encoded.bytes, `2ESDS-${ownerKind}-${date}.zip`);
+			activityLog?.append({
+				actionId: "action.object.export",
+				code: "ZIP_DOWNLOAD_REQUESTED",
+				message: `records=${records.length}`,
+				ok: true,
+			});
+			return ok(`ZIP download requested: ${records.length} ${ownerKind} records`, "EXPORT");
+		} finally {
+			activeExport = null;
 		}
-		const date = new Date().toISOString().slice(0, 10);
-		await fileIO.saveZipFile(encoded.bytes, `2ESDS-${ownerKind}-${date}.zip`);
-		activityLog?.append({
-			actionId: "action.object.export",
-			code: "ZIP_DOWNLOAD_REQUESTED",
-			message: `records=${records.length}`,
-			ok: true,
-		});
-		return ok(`ZIP download requested: ${records.length} ${ownerKind} records`, "EXPORT");
 	};
 
 	const exportWithCategories = (
@@ -1855,7 +1867,10 @@ export function registerNavigationActions(
 		return ok("Import cancelled before durable commit; no library data was changed", "LONG");
 	});
 
-	reg("action.import.palette", async (_id, ctx) => {
+	const runScopedImport = async (
+		scope: "palette" | "background" | "bundle",
+		ctx: ActionContext,
+	): Promise<ActionFeedback> => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "IMPORT");
 		try {
@@ -1893,17 +1908,73 @@ export function registerNavigationActions(
 			if (selection === null) return warn("Import cancelled", "IMPORT");
 			if (selection.selectedKeys.length === 0)
 				return warn("No package records selected", "IMPORT");
-			const selectedKeySet = new Set(selection.selectedKeys);
-			const selectedConflicts = preview.conflicts.filter((conflict) =>
-				selectedKeySet.has(conflict.key),
+			const scopeAllows = (key: string): boolean => {
+				if (scope === "bundle") return true;
+				const record = preview.snapshot.records.find(
+					(candidate) => `${candidate.kind}:${candidate.id}` === key,
+				);
+				if (!record) return false;
+				if (record.kind === "category") return record.ownerKind === scope;
+				return record.kind === scope;
+			};
+			const scopedKeys = selection.selectedKeys.filter((key) => scopeAllows(key));
+			if (scopedKeys.length === 0) {
+				return warn(`No ${scope} records in the package; nothing was imported`, "IMPORT");
+			}
+			const scopedKeySet = new Set(scopedKeys);
+			const scopedRecords = preview.snapshot.records.filter((record) =>
+				scopedKeySet.has(`${record.kind}:${record.id}`),
 			);
+			const scopedRecordIds = new Set(scopedRecords.map((record) => record.id));
+			const selectedConflicts = preview.conflicts.filter((conflict) =>
+				scopedKeySet.has(conflict.key),
+			);
+			const scopedPreview =
+				scope === "bundle"
+					? preview
+					: {
+							...preview,
+							snapshot: {
+								...preview.snapshot,
+								records: scopedRecords,
+								recents: preview.snapshot.recents.filter((event) =>
+									scopedRecordIds.has(event.recordId),
+								),
+								...(preview.snapshot.trashRecords
+									? {
+											trashRecords: preview.snapshot.trashRecords.filter((entry) =>
+												scopedRecordIds.has(entry.recordId),
+											),
+										}
+									: {}),
+								...(preview.snapshot.activityEvents
+									? {
+											activityEvents: preview.snapshot.activityEvents.filter(
+												(event) =>
+													event.recordId === null ||
+													scopedRecordIds.has(event.recordId),
+											),
+										}
+									: {}),
+								...(preview.snapshot.objectVersions
+									? {
+											objectVersions: preview.snapshot.objectVersions.filter(
+												(version) => scopedRecordIds.has(version.recordId),
+											),
+										}
+									: {}),
+								undoEntries: [],
+								redoEntries: [],
+							},
+							conflicts: selectedConflicts,
+						};
 			const resolutions =
 				mode === "merge" ? await fileIO.reviewConflicts(selectedConflicts) : {};
 			if (resolutions === null) return warn("Import cancelled", "IMPORT");
 			const outcome = await commitPreparedImport(library, {
 				mode,
-				preview,
-				selectedKeys: selection.selectedKeys,
+				preview: scopedPreview,
+				selectedKeys: scopedKeys,
 				categoryDestinations: selection.categoryDestinations,
 				resolutions,
 			});
@@ -1929,19 +2000,18 @@ export function registerNavigationActions(
 				"IMPORT",
 			);
 		}
-	});
-	reg("action.import.background", async (_id, ctx) => {
-		const result = await dispatcher.dispatch("action.import.palette", ctx);
-		return result;
-	});
-	reg("action.import.bundle", async (_id, ctx) => {
-		const result = await dispatcher.dispatch("action.import.palette", ctx);
-		return result;
-	});
+	};
+	reg("action.import.palette", (_id, ctx) => runScopedImport("palette", ctx));
+	reg("action.import.background", (_id, ctx) => runScopedImport("background", ctx));
+	reg("action.import.bundle", (_id, ctx) => runScopedImport("bundle", ctx));
 
-	reg("action.export.cancel", () =>
-		warn("No active export operation to cancel; nothing was changed", "LONG"),
-	);
+	reg("action.export.cancel", () => {
+		if (!activeExport) {
+			return warn("No active export operation to cancel; nothing was changed", "LONG");
+		}
+		activeExport.cancelRequested = true;
+		return ok("Export cancellation requested; no file will be saved", "LONG");
+	});
 	reg("action.object.export", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 		const state = navigation.getState();
@@ -2055,6 +2125,7 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library) return warn("Operation report requires Stage 7", "READ");
 		const newest = library.listActivity()[0];
 		if (!newest) return warn("No operations recorded yet", "READ");
+		navigation.setOverlay("operation-report");
 		return ok(
 			`Operation ${newest.operation} [${newest.result}] ${newest.description}`,
 			"READ",
@@ -2100,6 +2171,7 @@ export function registerNavigationActions(
 		if (!newest) {
 			return warn("No version history recorded for this object yet", "NAV");
 		}
+		navigation.setOverlay("object-versions");
 		return ok(
 			`Version history for ${kind} "${current.name}": ${versions.length} version(s); newest revision ${newest.revision} (${new Date(newest.at).toISOString()}, ${newest.source})`,
 			"NAV",
@@ -2168,7 +2240,11 @@ export function registerNavigationActions(
 	reg("action.library.export", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
+		activeExport = { cancelRequested: false };
 		try {
+			if (activeExport.cancelRequested) {
+				return warn("Export cancelled before save; no file was written", "EXPORT");
+			}
 			const snapshot = library.exportSnapshot();
 			const currentSelection = selection.getSnapshot();
 			const currentSection = navigation.getState().libraryKind;
@@ -2212,6 +2288,9 @@ export function registerNavigationActions(
 			if (!encoded.ok) {
 				return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
 			}
+			if (activeExport.cancelRequested) {
+				return warn("Export cancelled before save; no file was written", "EXPORT");
+			}
 			const date = new Date().toISOString().slice(0, 10);
 			await fileIO.saveZipFile(encoded.bytes, `2ESDS-${ownerKind}-${date}.zip`);
 			activityLog?.append({
@@ -2226,6 +2305,8 @@ export function registerNavigationActions(
 				`Export failed: ${error instanceof Error ? error.message : "unknown error"}`,
 				"EXPORT",
 			);
+		} finally {
+			activeExport = null;
 		}
 	});
 	// —— Durable Activity History (AUD-008) — distinct from the volatile diagnostics ActivityLog ——

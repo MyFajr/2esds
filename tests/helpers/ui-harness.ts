@@ -8,6 +8,8 @@ import { ActivityLog } from "../../src/features/persistence/activity-log";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { LibrarySession } from "../../src/features/persistence/library-session";
 import type { PluginDataHost } from "../../src/features/persistence/plugin-data-adapter";
+import type { OperationJournal } from "../../src/features/persistence/operation-journal";
+import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
 import { SelectionModel } from "../../src/features/selection/selection-model";
 import { createDemoCatalogSeed } from "../../src/features/catalogs/memory-catalog-repository";
 import type { CatalogItem } from "../../src/features/catalogs/types";
@@ -175,6 +177,8 @@ export interface UiRuntimeOptions {
 	seed?: CatalogItem[];
 	library?: MemoryLibraryRepository;
 	host?: PluginDataHost;
+	journal?: OperationJournal;
+	fileIO?: PackageFileIO;
 }
 
 export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
@@ -226,6 +230,8 @@ export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
 		library,
 		session,
 		activityLog,
+		options.journal,
+		options.fileIO,
 	);
 	const renderer = new MainViewRenderer(doc as unknown as Document, owner, {
 		navigation: nav,

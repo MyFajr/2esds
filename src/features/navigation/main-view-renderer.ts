@@ -199,6 +199,11 @@ export class MainViewRenderer {
 					}),
 				);
 		}
+		if (state.overlayId === "object-versions") {
+			this.renderVersionsOverlay(shell, state);
+		} else if (state.overlayId === "operation-report") {
+			this.renderOperationReportOverlay(shell);
+		}
 		if (activeId) {
 			const nextActive = root.querySelector<HTMLElement>(`#${activeId}`);
 			nextActive?.focus();
@@ -303,6 +308,14 @@ export class MainViewRenderer {
 				label: "Activity history",
 				onActivate: () => {
 					void this.run("action.library.open.activity-log");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Operation report",
+				onActivate: () => {
+					void this.run("action.operation.report.open");
 				},
 			}),
 		);
@@ -907,6 +920,87 @@ export class MainViewRenderer {
 				},
 			}),
 		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Version history",
+				onActivate: () => {
+					void this.run("action.object.versions.open");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Operation report",
+				onActivate: () => {
+					void this.run("action.operation.report.open");
+				},
+			}),
+		);
+	}
+
+	// prettier-ignore
+	private renderVersionsOverlay(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		const library = this.services.library;
+		if (!library) return;
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) return;
+		const container = div(doc, "esds-ui-overlay");
+		container.setAttribute("data-esds-object-versions-overlay", "true");
+		container.appendChild(heading(doc, "esds-ui-card-title", "Version history"));
+		const versions = library.listObjectVersions(kind, id);
+		for (const version of versions) {
+			const row = div(doc, "esds-ui-version-row");
+			row.setAttribute("data-esds-object-version", version.id);
+			const label = div(doc, "esds-ui-version-label");
+			label.textContent = `r${version.revision} \u00b7 ${version.source} \u00b7 ${new Date(version.at).toISOString()} \u00b7 ${version.record.name}`;
+			row.appendChild(label);
+			row.appendChild(
+				createButton(doc, this.owner, {
+					label: "Restore this version",
+					onActivate: () => {
+						void this.run("action.object.version.restore", { versionId: version.id });
+					},
+				}),
+			);
+			container.appendChild(row);
+		}
+		container.appendChild(
+			createButton(doc, this.owner, {
+				label: "Close versions",
+				onActivate: () => {
+					this.services.navigation.setOverlay(null);
+					this.redraw();
+				},
+			}),
+		);
+		parent.appendChild(container);
+	}
+
+	// prettier-ignore
+	private renderOperationReportOverlay(parent: HTMLElement): void {
+		const doc = this.doc;
+		const library = this.services.library;
+		if (!library) return;
+		const newest = library.listActivity()[0];
+		if (!newest) return;
+		const container = div(doc, "esds-ui-overlay");
+		container.setAttribute("data-esds-operation-report", "true");
+		container.appendChild(heading(doc, "esds-ui-card-title", "Operation report"));
+		const body = div(doc, "esds-ui-operation-report-body");
+		body.textContent = `Operation ${newest.operation} [${newest.result}] ${newest.description}`;
+		container.appendChild(body);
+		container.appendChild(
+			createButton(doc, this.owner, {
+				label: "Close report",
+				onActivate: () => {
+					this.services.navigation.setOverlay(null);
+					this.redraw();
+				},
+			}),
+		);
+		parent.appendChild(container);
 	}
 
 	private renderCategories(parent: HTMLElement, state: NavigationState): void {
