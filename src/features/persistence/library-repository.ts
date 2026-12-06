@@ -200,6 +200,29 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (this.activityEvents.length > 500) this.activityEvents = this.activityEvents.slice(0, 500);
 		return value;
 	}
+	private recordActivity(
+		operation: string,
+		record: LibraryRecord,
+		beforeHash: string | null,
+		afterHash: string | null,
+		reversible: boolean,
+	): void {
+		this.appendActivity({
+			operationId: newId("op"),
+			operation,
+			result: "success",
+			recordKind: record.kind,
+			recordId: record.id,
+			displayName: record.name,
+			description: `${operation} ${record.kind}: ${record.name}`,
+			beforeHash,
+			afterHash,
+			reversible,
+			undoRef: reversible ? `${record.kind}:${record.id}` : null,
+			source: "system",
+		});
+	}
+
 	private key(kind: RecordKind, id: string): string {
 		return `${kind}:${id}`;
 	}
@@ -258,7 +281,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		};
 		const hashedRecord: PaletteRecord = { ...record, contentHash: contentHash(record) };
 		this.records.set(this.key("palette", id), hashedRecord);
-		return { ok: true, code: "CREATED", message: "Created", value: record };
+		this.recordActivity("create", hashedRecord, null, hashedRecord.contentHash ?? null, false);
+		return { ok: true, code: "CREATED", message: "Created", value: hashedRecord };
 	}
 
 	createBackground(input: {
@@ -296,7 +320,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		};
 		const hashedRecord: BackgroundRecord = { ...record, contentHash: contentHash(record) };
 		this.records.set(this.key("background", id), hashedRecord);
-		return { ok: true, code: "CREATED", message: "Created", value: record };
+		this.recordActivity("create", hashedRecord, null, hashedRecord.contentHash ?? null, false);
+		return { ok: true, code: "CREATED", message: "Created", value: hashedRecord };
 	}
 
 	createCategory(input: {
@@ -329,6 +354,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			coverMode: "automatic",
 		};
 		this.records.set(this.key("category", id), record);
+		this.recordActivity("create", record, null, contentHash(record), false);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
 	}
 
@@ -367,6 +393,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		};
 		const hashed = { ...next, contentHash: contentHash(next) } as LibraryRecord;
 		this.records.set(this.key(kind, id), hashed);
+		this.recordActivity("update", hashed, current.contentHash ?? contentHash(current), hashed.contentHash ?? contentHash(hashed), true);
 		return { ok: true, code: "UPDATED", message: "Updated", value: hashed };
 	}
 
@@ -413,6 +440,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		};
 		this.trashRecords = [trashRecord, ...this.trashRecords.filter((entry) => entry.recordId !== id || entry.recordKind !== kind)];
 		this.records.set(this.key(kind, id), next);
+		this.recordActivity("trash", next, current.contentHash ?? contentHash(current), contentHash(next), true);
 		// Drop cover references to the trashed item
 		for (const [key, record] of this.records) {
 			if (record.kind === "category" && record.coverItemId === id) {
@@ -444,6 +472,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const categoryId = originalCategory?.kind === "category" && originalCategory.ownerKind === kind ? originalCategory.id : null;
 		const next = { ...current, categoryId, trashedAt: null, revision: current.revision + 1, updatedAt: now() };
 		this.records.set(this.key(kind, id), next);
+		this.recordActivity("restore", next, current.contentHash ?? contentHash(current), contentHash(next), true);
 		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === kind && entry.recordId === id));
 		return { ok: true, code: "RESTORED", message: "Restored" };
 	}
@@ -460,6 +489,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (current.revision !== expectedRevision) {
 			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
 		}
+		this.recordActivity("permanent-delete", current, current.contentHash ?? contentHash(current), null, false);
 		this.records.delete(this.key(kind, id));
 		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === kind && entry.recordId === id));
 		return { ok: true, code: "DELETED", message: "Permanently deleted" };
@@ -478,7 +508,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const at = event.at ?? now();
 		this.recents.unshift({ id: newId("evt"), recordId: event.recordId, kind: event.kind, eventType: event.eventType, at });
 		const current = this.get(event.kind, event.recordId);
-		if (current && current.kind !== "category") this.records.set(this.key(event.kind, event.recordId), { ...current, lastUsedAt: at });
+		if (current && current.kind !== "category") {
+			this.records.set(this.key(event.kind, event.recordId), { ...current, lastUsedAt: at });
+			this.recordActivity(event.eventType, current, current.contentHash ?? contentHash(current), current.contentHash ?? contentHash(current), false);
+		}
 		// Cap log; history is not full payload copies.
 		if (this.recents.length > 200) this.recents = this.recents.slice(0, 200);
 	}
@@ -601,6 +634,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			this.records.set(this.key(member.kind, member.id), { ...member, categoryId: null, revision: member.revision + 1, updatedAt: deletedAt } as LibraryRecord);
 		}
 		this.records.set(this.key("category", categoryId), trashedCategory);
+		this.recordActivity("trash", trashedCategory, contentHash(current), contentHash(trashedCategory), true);
 		this.trashRecords = [{
 			id: `trash-category-${categoryId}`, recordKind: "category", recordId: categoryId,
 			record: trashedCategory, originalCategoryId: null, originalOrder: current.order,
@@ -619,6 +653,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (!trash) return { ok: false, code: "TRASH_RECORD_MISSING", message: "Category recovery metadata is missing" };
 		const restored: CategoryRecord = { ...current, trashedAt: null, revision: current.revision + 1, updatedAt: now() };
 		this.records.set(this.key("category", categoryId), restored);
+		this.recordActivity("restore", restored, contentHash(current), contentHash(restored), true);
 		for (const snapshot of trash.relatedRecords ?? []) {
 			const live = this.get(snapshot.kind, snapshot.id);
 			if (live && live.kind !== "category" && live.categoryId === null && live.revision === snapshot.revision + 1 && snapshot.kind === restored.ownerKind) {
@@ -633,6 +668,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const current = this.get("category", categoryId);
 		if (!current || current.kind !== "category" || current.trashedAt === null) return { ok: false, code: "NOT_IN_TRASH", message: "Permanent delete requires a trashed category" };
 		if (current.revision !== expectedRevision) return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		this.recordActivity("permanent-delete", current, contentHash(current), null, false);
 		this.records.delete(this.key("category", categoryId));
 		this.trashRecords = this.trashRecords.filter((entry) => !(entry.recordKind === "category" && entry.recordId === categoryId));
 		return { ok: true, code: "DELETED", message: "Category permanently deleted" };
