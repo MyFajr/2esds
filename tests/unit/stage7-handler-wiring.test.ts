@@ -147,6 +147,7 @@ describe("Stage 7 handler wiring", () => {
 		const dispatcher = new ActionDispatcher();
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository([]);
+		let stored: unknown = null;
 		registerNavigationActions(
 			dispatcher,
 			new NavigationController(),
@@ -154,7 +155,12 @@ describe("Stage 7 handler wiring", () => {
 			new SelectionModel(),
 			new EditorSession(),
 			library,
-			new LibrarySession(library, catalogs, null),
+			new LibrarySession(library, catalogs, {
+				loadData: async () => stored,
+				saveData: async (data: unknown) => {
+					stored = data;
+				},
+			}),
 			new ActivityLog(),
 		);
 		const context = {
