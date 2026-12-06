@@ -313,7 +313,14 @@ export async function encodeLibraryZip(
 		trashRecords: validated.value.trashRecords ?? [],
 		activityEvents: validated.value.activityEvents ?? [],
 	});
-	const recordFiles: { name: string; data: Uint8Array }[] = [];
+	type ZipWriteFile =
+		| { readonly name: string; readonly data: Uint8Array }
+		| {
+				readonly name: string;
+				readonly record: EsdsLibraryPackage["records"][number];
+				readonly expected: ZipObjectManifestEntry;
+		  };
+	const recordFiles: Extract<ZipWriteFile, { record: unknown }>[] = [];
 	const manifestEntries: ZipObjectManifestEntry[] = [];
 	let totalSize = 0;
 	for (const record of normalized.records) {
@@ -326,15 +333,16 @@ export async function encodeLibraryZip(
 		if (totalSize > MAX_UNCOMPRESSED_BYTES) {
 			return fail("PACKAGE_TOO_LARGE", "Package exceeds the total uncompressed size limit");
 		}
-		recordFiles.push({ name: path, data });
-		manifestEntries.push({
+		const entry: ZipObjectManifestEntry = {
 			kind: record.kind,
 			id: record.id,
 			schemaVersion: record.schemaVersion,
 			path,
 			byteSize: data.length,
 			sha256: await sha256(data),
-		});
+		};
+		recordFiles.push({ name: path, record, expected: entry });
+		manifestEntries.push(entry);
 	}
 	const recentsBytes = encoder.encode(JSON.stringify(normalized.recents));
 	if (recentsBytes.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
@@ -389,7 +397,10 @@ export async function encodeLibraryZip(
 		totalSize += nested.bytes.length;
 		nestedFiles.push({ name: nested.path, data: nested.bytes });
 	}
-	const files = [
+	if (totalSize > MAX_UNCOMPRESSED_BYTES) {
+		return fail("PACKAGE_TOO_LARGE", "Package exceeds the total uncompressed size limit");
+	}
+	const files: ZipWriteFile[] = [
 		{ name: MANIFEST_PATH, data: manifestBytes },
 		{ name: RECENTS_PATH, data: recentsBytes },
 		...recordFiles,
@@ -398,34 +409,62 @@ export async function encodeLibraryZip(
 	if (files.length > MAX_ENTRIES) {
 		return fail("ENTRY_LIMIT", "ZIP exceeds the 10,000-entry limit");
 	}
-	if (totalSize > MAX_UNCOMPRESSED_BYTES) {
-		return fail("PACKAGE_TOO_LARGE", "Package exceeds the total uncompressed size limit");
-	}
-	const local: Uint8Array[] = [];
-	const central: Uint8Array[] = [];
+	let output = new Uint8Array(64 * 1024);
 	let offset = 0;
-	// prettier-ignore
+	const append = (part: Uint8Array): boolean => {
+		const required = offset + part.length;
+		if (required > MAX_ARCHIVE_BYTES) return false;
+		if (required > output.length) {
+			let capacity = output.length;
+			while (capacity < required) {
+				capacity = Math.min(MAX_ARCHIVE_BYTES, capacity * 2);
+			}
+			const expanded = new Uint8Array(capacity);
+			expanded.set(output.subarray(0, offset));
+			output = expanded;
+		}
+		output.set(part, offset);
+		offset = required;
+		return true;
+	};
+	const central: Uint8Array[] = [];
 	for (const file of files) {
+		let data: Uint8Array;
+		if ("record" in file) {
+			data = encoder.encode(JSON.stringify(file.record));
+			if (
+				data.length !== file.expected.byteSize ||
+				(await sha256(data)) !== file.expected.sha256
+			) {
+				return fail(
+					"ZIP_SOURCE_CHANGED",
+					"Library records changed while the ZIP archive was being prepared",
+				);
+			}
+		} else {
+			data = file.data;
+		}
+		if (data.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+			return fail("ZIP_ENTRY_SIZE", "A ZIP entry exceeds the 16 MiB per-entry limit");
+		}
 		const name = encoder.encode(file.name);
-		const checksum = crc32(file.data);
-		const compressed = await deflateRaw(file.data);
-		const method = compressed && compressed.length < file.data.length ? 8 : 0;
-		const payload = method === 8 && compressed ? compressed : file.data;
-		const localHeader = makeLocal(name, payload, file.data.length, checksum, method);
-		local.push(localHeader, payload);
-		central.push(makeCentral(name, payload, file.data.length, checksum, offset, method));
-		offset += localHeader.length + payload.length;
+		const checksum = crc32(data);
+		const compressed = await deflateRaw(data);
+		const method = compressed && compressed.length < data.length ? 8 : 0;
+		const payload = method === 8 && compressed ? compressed : data;
+		const localOffset = offset;
+		const localHeader = makeLocal(name, payload, data.length, checksum, method);
+		if (!append(localHeader) || !append(payload)) {
+			return fail("ARCHIVE_TOO_LARGE", "ZIP archive exceeds 50 MiB");
+		}
+		central.push(makeCentral(name, payload, data.length, checksum, localOffset, method));
 	}
+	const centralOffset = offset;
 	const centralBytes = concat(central);
-	const bytes = concat([
-		...local,
-		centralBytes,
-		makeEnd(files.length, centralBytes.length, offset),
-	]);
-	if (bytes.length > MAX_ARCHIVE_BYTES) {
+	if (!append(centralBytes) || !append(makeEnd(files.length, centralBytes.length, centralOffset))) {
 		return fail("ARCHIVE_TOO_LARGE", "ZIP archive exceeds 50 MiB");
 	}
-	return { ok: true, bytes };
+	return { ok: true, bytes: output.subarray(0, offset) };
 }
 
 function isRecordKind(value: unknown): value is ZipObjectManifestEntry["kind"] {
