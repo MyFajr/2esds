@@ -108,107 +108,107 @@ export function buildRenderPlan(
 	// --- Background layers (independent of palette) ---
 	let backgroundLayers: PlannedBackgroundLayer[] = [];
 	if (input.background) {
-		const regResult = registry.validateLayers(input.background.composition.layers);
-	for (const i of regResult.issues) {
-		diagnostics.push(i);
-	}
-	for (const id of regResult.skippedLayerIds) {
-		skipped.push(`layer:${id}`);
-	}
-
-	// Filter by adapter-registered providers
-	const providerSet = new Set(capabilities.effectProviders);
-	let candidateLayers = regResult.acceptedLayers.filter((layer) => {
-		if (!providerSet.has(layer.providerId)) {
-			if (policy.softUnknownProviders) {
+		const regResult = registry.validateLayers(input.background.composition.layers);	
+		for (const i of regResult.issues) {
+			diagnostics.push(i);
+		}
+		for (const id of regResult.skippedLayerIds) {
+			skipped.push(`layer:${id}`);
+		}
+	
+		// Filter by adapter-registered providers
+		const providerSet = new Set(capabilities.effectProviders);
+		let candidateLayers = regResult.acceptedLayers.filter((layer) => {
+			if (!providerSet.has(layer.providerId)) {
+				if (policy.softUnknownProviders) {
+					diagnostics.push(
+						issue(
+							"PLAN_PROVIDER_NOT_IN_CAPABILITIES",
+							"warning",
+							`layer:${layer.id}`,
+							`Provider "${layer.providerId}" not in adapter capabilities; skipped`,
+							"skip-layer",
+						),
+					);
+					skipped.push(`layer:${layer.id}`);
+					return false;
+				}
 				diagnostics.push(
 					issue(
 						"PLAN_PROVIDER_NOT_IN_CAPABILITIES",
-						"warning",
+						"error",
 						`layer:${layer.id}`,
-						`Provider "${layer.providerId}" not in adapter capabilities; skipped`,
+						`Provider "${layer.providerId}" not in adapter capabilities`,
 						"skip-layer",
 					),
 				);
 				skipped.push(`layer:${layer.id}`);
 				return false;
 			}
-			diagnostics.push(
-				issue(
-					"PLAN_PROVIDER_NOT_IN_CAPABILITIES",
-					"error",
-					`layer:${layer.id}`,
-					`Provider "${layer.providerId}" not in adapter capabilities`,
-					"skip-layer",
-				),
-			);
-			skipped.push(`layer:${layer.id}`);
-			return false;
-		}
-		return true;
-	});
-
-	// Sort by order ascending (paint back-to-front), then priority descending
-	candidateLayers = [...candidateLayers].sort((a, b) => {
-		if (a.order !== b.order) return a.order - b.order;
-		return b.priority - a.priority;
-	});
-
-	// Budget: keep highest-priority layers within maxBackgroundLayers
-	const maxLayers = Math.max(0, capabilities.maxBackgroundLayers);
-	let appliedSource = candidateLayers;
-	if (candidateLayers.length > maxLayers) {
-		const byPriority = [...candidateLayers].sort((a, b) => b.priority - a.priority);
-		const kept = new Set(byPriority.slice(0, maxLayers).map((l) => l.id));
-		appliedSource = candidateLayers.filter((l) => kept.has(l.id));
-		for (const l of candidateLayers) {
-			if (!kept.has(l.id)) {
-				diagnostics.push(
-					issue(
-						"PLAN_LAYER_BUDGET",
-						"warning",
-						`layer:${l.id}`,
-						`Dropped by maxBackgroundLayers=${maxLayers}`,
-						"skip-layer",
-					),
-				);
-				skipped.push(`layer:${l.id}`);
-				degraded.push(`layer:${l.id}`);
-			}
-		}
-	}
-
-	// Optional priority floor
-	if (typeof policy.minLayerPriority === "number") {
-		const floor = policy.minLayerPriority;
-		appliedSource = appliedSource.filter((l) => {
-			if (l.priority < floor) {
-				diagnostics.push(
-					issue(
-						"PLAN_LAYER_PRIORITY_FLOOR",
-						"warning",
-						`layer:${l.id}`,
-						`Priority ${l.priority} below floor ${floor}; skipped`,
-						"skip-layer",
-					),
-				);
-				skipped.push(`layer:${l.id}`);
-				return false;
-			}
 			return true;
 		});
-	}
-
-		backgroundLayers = appliedSource.map((l) => ({
-		id: l.id,
-		providerId: l.providerId,
-		effectType: l.effectType,
-		params: l.params,
-		opacity: l.opacity,
-		blendMode: typeof l.blendMode === "string" ? l.blendMode : "normal",
-		order: l.order,
-		priority: l.priority,
-		status: "applied" as const,
+	
+		// Sort by order ascending (paint back-to-front), then priority descending
+		candidateLayers = [...candidateLayers].sort((a, b) => {
+			if (a.order !== b.order) return a.order - b.order;
+			return b.priority - a.priority;
+		});
+	
+		// Budget: keep highest-priority layers within maxBackgroundLayers
+		const maxLayers = Math.max(0, capabilities.maxBackgroundLayers);
+		let appliedSource = candidateLayers;
+		if (candidateLayers.length > maxLayers) {
+			const byPriority = [...candidateLayers].sort((a, b) => b.priority - a.priority);
+			const kept = new Set(byPriority.slice(0, maxLayers).map((l) => l.id));
+			appliedSource = candidateLayers.filter((l) => kept.has(l.id));
+			for (const l of candidateLayers) {
+				if (!kept.has(l.id)) {
+					diagnostics.push(
+						issue(
+							"PLAN_LAYER_BUDGET",
+							"warning",
+							`layer:${l.id}`,
+							`Dropped by maxBackgroundLayers=${maxLayers}`,
+							"skip-layer",
+						),
+					);
+					skipped.push(`layer:${l.id}`);
+					degraded.push(`layer:${l.id}`);
+				}
+			}
+		}
+	
+		// Optional priority floor
+		if (typeof policy.minLayerPriority === "number") {
+			const floor = policy.minLayerPriority;
+			appliedSource = appliedSource.filter((l) => {
+				if (l.priority < floor) {
+					diagnostics.push(
+						issue(
+							"PLAN_LAYER_PRIORITY_FLOOR",
+							"warning",
+							`layer:${l.id}`,
+							`Priority ${l.priority} below floor ${floor}; skipped`,
+							"skip-layer",
+						),
+					);
+					skipped.push(`layer:${l.id}`);
+					return false;
+				}
+				return true;
+			});
+		}
+	
+			backgroundLayers = appliedSource.map((l) => ({
+			id: l.id,
+			providerId: l.providerId,
+			effectType: l.effectType,
+			params: l.params,
+			opacity: l.opacity,
+			blendMode: typeof l.blendMode === "string" ? l.blendMode : "normal",
+			order: l.order,
+			priority: l.priority,
+			status: "applied" as const,
 		}));
 	}
 
