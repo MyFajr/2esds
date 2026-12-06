@@ -5,10 +5,7 @@
 import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { ActionDispatcher } from "../../features/actions/dispatcher";
 import type { ActionContext } from "../../features/actions/types";
-import {
-	createDemoCatalogSeed,
-	MemoryCatalogRepository,
-} from "../../features/catalogs/memory-catalog-repository";
+import { MemoryCatalogRepository } from "../../features/catalogs/memory-catalog-repository";
 import { EditorSession } from "../../features/editors/editor-session";
 import { NavigationController } from "../../features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../features/navigation/register-actions";
@@ -77,7 +74,7 @@ export class ESDSPlugin extends Plugin {
 		});
 
 		this.navigation = new NavigationController();
-		this.catalogs = new MemoryCatalogRepository(createDemoCatalogSeed());
+		this.catalogs = new MemoryCatalogRepository([]);
 		this.library = new MemoryLibraryRepository();
 		const loaded = await loadLibraryFromPluginData(this, this.library);
 		this.libraryLoadOk = loaded.ok;
@@ -223,6 +220,7 @@ export class ESDSPlugin extends Plugin {
 			this.journal,
 			storageGeneration,
 		);
+		this.librarySession.syncCatalogFromLibrary();
 		if (loaded.ok && loaded.lastBackup) {
 			this.librarySession.setLastBackup(loaded.lastBackup);
 		}
