@@ -32,14 +32,19 @@ export function buildScopedStylesheet(
 	plan: RenderPlan,
 	scopeSelector: string = `.${ESDS_ROOT_CLASS}`,
 ): string {
-	const paletteVars = buildPaletteCssVariables(plan);
-	const structuralVars = buildStructuralCssVariables({
-		typography: plan.typography,
-		surfaces: plan.surfaces,
-		borders: plan.borders,
-		spacing: plan.spacing,
-	});
-	const backgroundVars = buildBackgroundCssVariables(plan);
+	const paletteVars =
+		plan.paletteId === undefined ? {} : buildPaletteCssVariables(plan);
+	const structuralVars =
+		plan.paletteId === undefined
+			? {}
+			: buildStructuralCssVariables({
+					typography: plan.typography,
+					surfaces: plan.surfaces,
+					borders: plan.borders,
+					spacing: plan.spacing,
+				});
+	const backgroundVars =
+		plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan);
 	const merged = { ...paletteVars, ...structuralVars, ...backgroundVars };
 
 	const parts = [cssVariablesToRule(scopeSelector, merged)];
@@ -57,13 +62,15 @@ export function buildScopedStylesheet(
  */
 export function listOwnedCssVariableNames(plan: RenderPlan): readonly string[] {
 	return Object.keys({
-		...buildPaletteCssVariables(plan),
-		...buildStructuralCssVariables({
-			typography: plan.typography,
-			surfaces: plan.surfaces,
-			borders: plan.borders,
-			spacing: plan.spacing,
-		}),
-		...buildBackgroundCssVariables(plan),
+		...(plan.paletteId === undefined ? {} : buildPaletteCssVariables(plan)),
+		...(plan.paletteId === undefined
+			? {}
+			: buildStructuralCssVariables({
+					typography: plan.typography,
+					surfaces: plan.surfaces,
+					borders: plan.borders,
+					spacing: plan.spacing,
+				})),
+		...(plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan)),
 	});
 }
