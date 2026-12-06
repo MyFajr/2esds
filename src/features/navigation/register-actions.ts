@@ -578,24 +578,27 @@ export function registerNavigationActions(
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		if (!kind) return warn("Open a library first", "BULK");
-		const page = catalogs.query({
+		const snapshot = catalogs.queryAll({
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
 			pageIndex: 0,
-			pageSize: 10_000,
+			pageSize: 50,
 		});
+		if (!snapshot.complete) {
+			return warn("Catalog changed during Select All; no selection was created", "BULK");
+		}
 		selection.selectAllQuery(
 			kind,
 			{
 				queryText: state.queryText,
-				queryRevision: page.queryRevision,
+				queryRevision: snapshot.queryRevision,
 				categoryId: state.categoryId,
 			},
-			page.items.map((item) => item.ref.id),
+			snapshot.items.map((item) => item.ref.id),
 		);
-		return ok(`Selected ${page.totalCount} in query snapshot`, "BULK");
+		return ok(`Selected ${snapshot.totalCount} in query snapshot`, "BULK");
 	});
 	reg("action.selection.invert", () => {
 		const state = navigation.getState();
@@ -604,19 +607,26 @@ export function registerNavigationActions(
 		if (!selection.canInvert()) {
 			return warn("Invert requires complete query scope (select-all first)", "BULK");
 		}
-		const page = catalogs.query({
+		const snapshot = catalogs.queryAll({
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
 			pageIndex: 0,
-			pageSize: 10_000,
+			pageSize: 50,
 		});
-		const okInvert = selection.invert(page.items.map((item) => item.ref.id), {
+		if (!snapshot.complete) {
+			return warn("Catalog changed during invert; selection was not modified", "BULK");
+		}
+		const queryScope = {
 			queryText: state.queryText,
-			queryRevision: page.queryRevision,
+			queryRevision: snapshot.queryRevision,
 			categoryId: state.categoryId,
-		});
+		};
+		const okInvert = selection.invert(
+			snapshot.items.map((item) => item.ref.id),
+			queryScope,
+		);
 		if (!okInvert) return warn("Invert disabled — incomplete scope", "BULK");
 		return ok(`Inverted selection: ${selection.count()}`, "BULK");
 	});

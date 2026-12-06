@@ -43,6 +43,29 @@ describe("MemoryCatalogRepository", () => {
 		expect(page.totalCount).toBe(24);
 	});
 
+	it("queryAll returns every matching record beyond a single page", () => {
+		const seed = Array.from({ length: 10_037 }, (_, index) => ({
+			ref: { libraryKind: "palette" as const, id: `palette-${index}` },
+			name: `Palette ${index}`,
+			categoryId: "all",
+			updatedAt: index,
+			favorite: false,
+			lastOpenedAt: null,
+		}));
+		const repo = new MemoryCatalogRepository(seed);
+		const snapshot = repo.queryAll({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+		});
+		expect(snapshot.complete).toBe(true);
+		expect(snapshot.totalCount).toBe(10_037);
+		expect(snapshot.items).toHaveLength(10_037);
+	});
+
 	it("filters favoritesOnly and recentsOnly without mixing kinds", () => {
 		const repo = new MemoryCatalogRepository(createDemoCatalogSeed());
 		const fav = repo.query({
