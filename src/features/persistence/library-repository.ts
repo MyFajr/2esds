@@ -23,6 +23,30 @@ export interface LibrarySnapshot {
 	readonly preferences?: LibraryPreferences;
 	readonly trashRecords?: readonly TrashRecord[];
 	readonly activityEvents?: readonly ActivityEvent[];
+	readonly objectVersions?: readonly ObjectVersionSnapshot[];
+	readonly undoEntries?: readonly UndoRedoEntry[];
+	readonly redoEntries?: readonly UndoRedoEntry[];
+}
+
+export interface ObjectVersionSnapshot {
+	readonly id: string;
+	readonly kind: "palette" | "background";
+	readonly recordId: string;
+	readonly revision: number;
+	readonly at: number;
+	readonly source: "edit" | "restore";
+	readonly record: LibraryRecord;
+}
+
+export interface UndoRedoEntry {
+	readonly id: string;
+	readonly operation: string;
+	readonly kind: "palette" | "background";
+	readonly recordId: string;
+	readonly at: number;
+	readonly description: string;
+	readonly before: LibraryRecord;
+	readonly after: LibraryRecord;
 }
 
 export type ImportConflictAction = "skip" | "replace" | "duplicate";
@@ -39,6 +63,20 @@ export interface LibraryRepository {
 	clearActivity(): void;
 	/** Keep only the newest `limit` durable activity events; returns the removed count. */
 	rotateActivity(limit: number): number;
+	listObjectVersions(
+		kind: "palette" | "background",
+		id: string,
+	): readonly ObjectVersionSnapshot[];
+	restoreObjectVersion(
+		kind: "palette" | "background",
+		id: string,
+		versionId: string,
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord>;
+	listUndoEntries(): readonly UndoRedoEntry[];
+	listRedoEntries(): readonly UndoRedoEntry[];
+	undoLast(): OperationOutcome<{ entry: UndoRedoEntry; record: LibraryRecord }>;
+	redoNext(): OperationOutcome<{ entry: UndoRedoEntry; record: LibraryRecord }>;
 	listTrash(): readonly TrashRecord[];
 	listActivity(): readonly ActivityEvent[];
 	appendActivity(
@@ -181,12 +219,18 @@ function newId(prefix: string): string {
 	return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const MAX_OBJECT_VERSIONS_PER_RECORD = 20;
+const MAX_UNDO_REDO_ENTRIES = 50;
+
 export class MemoryLibraryRepository implements LibraryRepository {
 	private records = new Map<string, LibraryRecord>();
 	private recents: RecentEvent[] = [];
 	private preferences: LibraryPreferences = defaultLibraryPreferences();
 	private trashRecords: TrashRecord[] = [];
 	private activityEvents: ActivityEvent[] = [];
+	private objectVersions: ObjectVersionSnapshot[] = [];
+	private undoEntries: UndoRedoEntry[] = [];
+	private redoEntries: UndoRedoEntry[] = [];
 
 	getPreferences(kind: "palette" | "background"): LibraryPreferences["palette"] {
 		return { ...this.preferences[kind] };
@@ -274,6 +318,238 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			undoRef: reversible ? `${record.kind}:${record.id}` : null,
 			source: "system",
 		});
+	}
+
+	private captureObjectMutation(
+		operation: string,
+		before: LibraryRecord,
+		after: LibraryRecord,
+		versionSource: "edit" | "restore",
+	): void {
+		if (before.kind === "category" || after.kind === "category") return;
+		this.objectVersions.unshift({
+			id: newId("ver"),
+			kind: before.kind,
+			recordId: before.id,
+			revision: before.revision,
+			at: now(),
+			source: versionSource,
+			record: before,
+		});
+		const perRecord = this.objectVersions.filter(
+			(version) => version.kind === before.kind && version.recordId === before.id,
+		);
+		if (perRecord.length > MAX_OBJECT_VERSIONS_PER_RECORD) {
+			const dropIds = new Set(
+				perRecord.slice(MAX_OBJECT_VERSIONS_PER_RECORD).map((version) => version.id),
+			);
+			this.objectVersions = this.objectVersions.filter((version) => !dropIds.has(version.id));
+		}
+		this.undoEntries.unshift({
+			id: newId("undo"),
+			operation,
+			kind: before.kind,
+			recordId: before.id,
+			at: now(),
+			description: `${operation} ${before.kind}: ${after.name}`,
+			before,
+			after,
+		});
+		if (this.undoEntries.length > MAX_UNDO_REDO_ENTRIES) {
+			this.undoEntries = this.undoEntries.slice(0, MAX_UNDO_REDO_ENTRIES);
+		}
+		this.redoEntries = this.redoEntries.filter(
+			(entry) => !(entry.kind === before.kind && entry.recordId === before.id),
+		);
+	}
+
+	private reapplyRecordContent(current: LibraryRecord, content: LibraryRecord): LibraryRecord {
+		let categoryId = content.categoryId;
+		if (categoryId !== null) {
+			const category = this.get("category", categoryId);
+			if (
+				!category ||
+				category.kind !== "category" ||
+				category.trashedAt !== null ||
+				category.ownerKind !== current.kind
+			) {
+				categoryId = null;
+			}
+		}
+		const merged = {
+			...current,
+			...content,
+			id: current.id,
+			kind: current.kind,
+			createdAt: current.createdAt,
+			trashedAt: current.trashedAt,
+			lastUsedAt: current.lastUsedAt,
+			itemOrder: current.itemOrder,
+			categoryId,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		} as LibraryRecord;
+		return { ...merged, contentHash: contentHash(merged) };
+	}
+
+	listObjectVersions(
+		kind: "palette" | "background",
+		id: string,
+	): readonly ObjectVersionSnapshot[] {
+		return this.objectVersions.filter(
+			(version) => version.kind === kind && version.recordId === id,
+		);
+	}
+
+	restoreObjectVersion(
+		kind: "palette" | "background",
+		id: string,
+		versionId: string,
+		expectedRevision: number,
+	): OperationOutcome<LibraryRecord> {
+		const current = this.get(kind, id);
+		if (!current || current.trashedAt !== null) {
+			return { ok: false, code: "NOT_FOUND", message: "Record not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const version = this.objectVersions.find(
+			(candidate) =>
+				candidate.id === versionId && candidate.kind === kind && candidate.recordId === id,
+		);
+		if (!version || version.record.kind !== kind) {
+			return { ok: false, code: "VERSION_NOT_FOUND", message: "Version not found" };
+		}
+		const restored = this.reapplyRecordContent(current, version.record);
+		this.records.set(this.key(kind, id), restored);
+		this.captureObjectMutation("version-restore", current, restored, "restore");
+		this.recordActivity(
+			"version-restore",
+			restored,
+			current.contentHash ?? contentHash(current),
+			restored.contentHash ?? contentHash(restored),
+			true,
+		);
+		return { ok: true, code: "VERSION_RESTORED", message: "Version restored", value: restored };
+	}
+
+	listUndoEntries(): readonly UndoRedoEntry[] {
+		return [...this.undoEntries];
+	}
+
+	listRedoEntries(): readonly UndoRedoEntry[] {
+		return [...this.redoEntries];
+	}
+
+	undoLast(): OperationOutcome<{ entry: UndoRedoEntry; record: LibraryRecord }> {
+		const entry = this.undoEntries[0];
+		if (!entry) {
+			return { ok: false, code: "NO_UNDO_HISTORY", message: "Nothing to undo" };
+		}
+		const current = this.get(entry.kind, entry.recordId);
+		if (!current) {
+			this.undoEntries = this.undoEntries.filter((item) => item.id !== entry.id);
+			return {
+				ok: false,
+				code: "UNDO_TARGET_MISSING",
+				message: "Undo target no longer exists; the stale entry was discarded",
+			};
+		}
+		if (current.revision !== entry.after.revision) {
+			this.undoEntries = this.undoEntries.filter((item) => item.id !== entry.id);
+			return {
+				ok: false,
+				code: "REVISION_CONFLICT",
+				message: "Record changed after this operation; undo was not applied",
+			};
+		}
+		const next = this.reapplyRecordContent(current, entry.before);
+		this.records.set(this.key(entry.kind, entry.recordId), next);
+		this.undoEntries = this.undoEntries.filter((item) => item.id !== entry.id);
+		this.redoEntries.unshift({
+			id: newId("redo"),
+			operation: `undo:${entry.operation}`,
+			kind: entry.kind,
+			recordId: entry.recordId,
+			at: now(),
+			description: `undo ${entry.description}`,
+			before: current,
+			after: next,
+		});
+		if (this.redoEntries.length > MAX_UNDO_REDO_ENTRIES) {
+			this.redoEntries = this.redoEntries.slice(0, MAX_UNDO_REDO_ENTRIES);
+		}
+		this.appendActivity({
+			operationId: newId("op"),
+			operation: "undo",
+			result: "success",
+			recordKind: entry.kind,
+			recordId: entry.recordId,
+			displayName: next.name,
+			description: `undo ${entry.description}`,
+			beforeHash: current.contentHash ?? contentHash(current),
+			afterHash: next.contentHash ?? contentHash(next),
+			reversible: true,
+			undoRef: `${entry.kind}:${entry.recordId}`,
+			source: "ui",
+		});
+		return { ok: true, code: "UNDONE", message: "Undone", value: { entry, record: next } };
+	}
+
+	redoNext(): OperationOutcome<{ entry: UndoRedoEntry; record: LibraryRecord }> {
+		const entry = this.redoEntries[0];
+		if (!entry) {
+			return { ok: false, code: "NO_REDO_HISTORY", message: "Nothing to redo" };
+		}
+		const current = this.get(entry.kind, entry.recordId);
+		if (!current) {
+			this.redoEntries = this.redoEntries.filter((item) => item.id !== entry.id);
+			return {
+				ok: false,
+				code: "REDO_TARGET_MISSING",
+				message: "Redo target no longer exists; the stale entry was discarded",
+			};
+		}
+		if (current.revision !== entry.after.revision) {
+			this.redoEntries = this.redoEntries.filter((item) => item.id !== entry.id);
+			return {
+				ok: false,
+				code: "REVISION_CONFLICT",
+				message: "Record changed after the undo; redo was not applied",
+			};
+		}
+		const next = this.reapplyRecordContent(current, entry.before);
+		this.records.set(this.key(entry.kind, entry.recordId), next);
+		this.redoEntries = this.redoEntries.filter((item) => item.id !== entry.id);
+		this.undoEntries.unshift({
+			id: newId("undo"),
+			operation: entry.operation.replace(/^undo:/, ""),
+			kind: entry.kind,
+			recordId: entry.recordId,
+			at: now(),
+			description: entry.description.replace(/^undo /, ""),
+			before: current,
+			after: next,
+		});
+		if (this.undoEntries.length > MAX_UNDO_REDO_ENTRIES) {
+			this.undoEntries = this.undoEntries.slice(0, MAX_UNDO_REDO_ENTRIES);
+		}
+		this.appendActivity({
+			operationId: newId("op"),
+			operation: "redo",
+			result: "success",
+			recordKind: entry.kind,
+			recordId: entry.recordId,
+			displayName: next.name,
+			description: `redo ${entry.description}`,
+			beforeHash: current.contentHash ?? contentHash(current),
+			afterHash: next.contentHash ?? contentHash(next),
+			reversible: true,
+			undoRef: `${entry.kind}:${entry.recordId}`,
+			source: "ui",
+		});
+		return { ok: true, code: "REDONE", message: "Redone", value: { entry, record: next } };
 	}
 
 	private key(kind: RecordKind, id: string): string {
@@ -503,6 +779,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		} as LibraryRecord;
 		const hashed = { ...next, contentHash: contentHash(next) } as LibraryRecord;
 		this.records.set(this.key(kind, id), hashed);
+		this.captureObjectMutation("update", current, hashed, "edit");
 		this.recordActivity(
 			"update",
 			hashed,
@@ -1141,6 +1418,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			preferences: this.preferences,
 			trashRecords: [...this.trashRecords],
 			activityEvents: [...this.activityEvents],
+			objectVersions: [...this.objectVersions],
+			undoEntries: [...this.undoEntries],
+			redoEntries: [...this.redoEntries],
 		};
 	}
 
@@ -1248,6 +1528,39 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				["ui", "import", "restore", "migration", "system"].includes(String(item.source))
 			);
 		};
+		const validObjectVersion = (value: unknown): value is ObjectVersionSnapshot => {
+			if (!value || typeof value !== "object") return false;
+			const item = value as Record<string, unknown>;
+			return (
+				typeof item.id === "string" &&
+				(item.kind === "palette" || item.kind === "background") &&
+				typeof item.recordId === "string" &&
+				Number.isInteger(item.revision) &&
+				Number.isInteger(item.at) &&
+				(item.source === "edit" || item.source === "restore") &&
+				isLibraryRecord(item.record) &&
+				item.record.kind === item.kind &&
+				item.record.id === item.recordId
+			);
+		};
+		const validUndoRedoEntry = (value: unknown): value is UndoRedoEntry => {
+			if (!value || typeof value !== "object") return false;
+			const item = value as Record<string, unknown>;
+			return (
+				typeof item.id === "string" &&
+				typeof item.operation === "string" &&
+				(item.kind === "palette" || item.kind === "background") &&
+				typeof item.recordId === "string" &&
+				Number.isInteger(item.at) &&
+				typeof item.description === "string" &&
+				isLibraryRecord(item.before) &&
+				isLibraryRecord(item.after) &&
+				item.before.kind === item.kind &&
+				item.after.kind === item.before.kind &&
+				item.before.id === item.recordId &&
+				item.after.id === item.recordId
+			);
+		};
 		if (snapshot.preferences !== undefined && !validPreferences(snapshot.preferences)) {
 			return {
 				ok: false,
@@ -1274,6 +1587,31 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				ok: false,
 				code: "ACTIVITY_SHAPE",
 				message: "Invalid activity events",
+			};
+		}
+		if (
+			snapshot.objectVersions !== undefined &&
+			(!Array.isArray(snapshot.objectVersions) ||
+				!snapshot.objectVersions.every(validObjectVersion))
+		) {
+			return {
+				ok: false,
+				code: "OBJECT_VERSIONS_SHAPE",
+				message: "Invalid object version snapshots",
+			};
+		}
+		if (
+			(snapshot.undoEntries !== undefined &&
+				(!Array.isArray(snapshot.undoEntries) ||
+					!snapshot.undoEntries.every(validUndoRedoEntry))) ||
+			(snapshot.redoEntries !== undefined &&
+				(!Array.isArray(snapshot.redoEntries) ||
+					!snapshot.redoEntries.every(validUndoRedoEntry)))
+		) {
+			return {
+				ok: false,
+				code: "UNDO_REDO_SHAPE",
+				message: "Invalid undo/redo history entries",
 			};
 		}
 		const incomingTrash = snapshot.trashRecords ?? [];
@@ -1442,10 +1780,62 @@ export class MemoryLibraryRepository implements LibraryRepository {
 							(item) => !incomingActivity.some((incoming) => incoming.id === item.id),
 						),
 					].slice(0, 500);
+		const stagedObjectVersions =
+			mode === "replace"
+				? (() => {
+						const versions = snapshot.objectVersions ?? [];
+						const perRecordCounts = new Map<string, number>();
+						return versions.filter((version) => {
+							const key = this.key(version.kind, version.recordId);
+							const count = perRecordCounts.get(key) ?? 0;
+							if (count >= MAX_OBJECT_VERSIONS_PER_RECORD) return false;
+							perRecordCounts.set(key, count + 1);
+							return true;
+						});
+					})()
+				: [
+						...(snapshot.objectVersions ?? []),
+						...this.objectVersions.filter(
+							(item) =>
+								!(snapshot.objectVersions ?? []).some(
+									(incoming) =>
+										incoming.id === item.id ||
+										(incoming.kind === item.kind &&
+											incoming.recordId === item.recordId),
+								),
+						),
+					];
+		const stagedUndoEntries =
+			mode === "replace"
+				? (snapshot.undoEntries ?? []).slice(0, MAX_UNDO_REDO_ENTRIES)
+				: [
+						...(snapshot.undoEntries ?? []),
+						...this.undoEntries.filter(
+							(item) =>
+								!(snapshot.undoEntries ?? []).some(
+									(incoming) => incoming.id === item.id,
+								),
+						),
+					].slice(0, MAX_UNDO_REDO_ENTRIES);
+		const stagedRedoEntries =
+			mode === "replace"
+				? (snapshot.redoEntries ?? []).slice(0, MAX_UNDO_REDO_ENTRIES)
+				: [
+						...(snapshot.redoEntries ?? []),
+						...this.redoEntries.filter(
+							(item) =>
+								!(snapshot.redoEntries ?? []).some(
+									(incoming) => incoming.id === item.id,
+								),
+						),
+					].slice(0, MAX_UNDO_REDO_ENTRIES);
 		this.records = stagedRecords;
 		this.recents = stagedRecents;
 		this.trashRecords = stagedTrash;
 		this.activityEvents = stagedActivity;
+		this.objectVersions = stagedObjectVersions;
+		this.undoEntries = stagedUndoEntries;
+		this.redoEntries = stagedRedoEntries;
 		if (mode === "replace" && snapshot.preferences) this.preferences = snapshot.preferences;
 		return {
 			ok: true,

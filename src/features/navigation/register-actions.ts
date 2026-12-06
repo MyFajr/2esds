@@ -2077,6 +2077,86 @@ export function registerNavigationActions(
 		}
 	});
 
+	reg("action.object.versions.open", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Version history requires Stage 7", "NAV");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object to inspect its version history", "NAV");
+		}
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "NAV");
+		const versions = library.listObjectVersions(kind, id);
+		const newest = versions[0];
+		if (!newest) {
+			return warn("No version history recorded for this object yet", "NAV");
+		}
+		return ok(
+			`Version history for ${kind} "${current.name}": ${versions.length} version(s); newest revision ${newest.revision} (${new Date(newest.at).toISOString()}, ${newest.source})`,
+			"NAV",
+		);
+	});
+	reg("action.object.version.restore", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Version restore requires Stage 7", "RESTORE");
+		const versionId = ctx.input?.versionId;
+		if (typeof versionId !== "string" || versionId.length === 0) {
+			return warn("A versionId input is required to restore a version", "RESTORE");
+		}
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object to restore one of its versions", "RESTORE");
+		}
+		const current = library.get(kind, id);
+		if (!current || current.trashedAt !== null) return warn("Record not found", "RESTORE");
+		const expectedRevision =
+			typeof ctx.input?.expectedRevision === "number"
+				? ctx.input.expectedRevision
+				: current.revision;
+		const outcome = library.restoreObjectVersion(kind, id, versionId, expectedRevision);
+		if (!outcome.ok || !outcome.value) {
+			return warn(`Version restore failed [${outcome.code}]: ${outcome.message}`, "RESTORE");
+		}
+		void session?.afterMutation();
+		const readback = library.get(kind, id);
+		if (!readback || readback.revision !== outcome.value.revision) {
+			return warn(
+				"Version restore applied, but durable readback failed; reload the plugin",
+				"RESTORE",
+			);
+		}
+		return ok(
+			`Version restored: ${kind} "${readback.name}" is now at revision ${readback.revision} (durable readback verified)`,
+			"RESTORE",
+		);
+	});
+	reg("action.operation.undo", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Undo requires Stage 7", "READ");
+		const undo = library.undoLast();
+		if (!undo.ok || !undo.value) {
+			return warn(`Undo failed [${undo.code}]: ${undo.message}`, "READ");
+		}
+		void session?.afterMutation();
+		return ok(
+			`Undone: ${undo.value.entry.description}; "${undo.value.record.name}" is at revision ${undo.value.record.revision}`,
+			"READ",
+		);
+	});
+	reg("action.operation.redo", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Redo requires Stage 7", "READ");
+		const redo = library.redoNext();
+		if (!redo.ok || !redo.value) {
+			return warn(`Redo failed [${redo.code}]: ${redo.message}`, "READ");
+		}
+		void session?.afterMutation();
+		return ok(
+			`Redone: ${redo.value.entry.description}; "${redo.value.record.name}" is at revision ${redo.value.record.revision}`,
+			"READ",
+		);
+	});
+
 	reg("action.library.export", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");

@@ -11,7 +11,7 @@ import {
 	type LibraryPreferences,
 	type TrashRecord,
 } from "./types";
-import type { LibrarySnapshot } from "./library-repository";
+import type { LibrarySnapshot, ObjectVersionSnapshot, UndoRedoEntry } from "./library-repository";
 
 export interface DurableWriteResult {
 	readonly ok: boolean;
@@ -103,6 +103,15 @@ export function parseSnapshot(
 				: {}),
 			...(Array.isArray(root.activityEvents)
 				? { activityEvents: root.activityEvents as ActivityEvent[] }
+				: {}),
+			...(Array.isArray(root.objectVersions)
+				? { objectVersions: root.objectVersions as ObjectVersionSnapshot[] }
+				: {}),
+			...(Array.isArray(root.undoEntries)
+				? { undoEntries: root.undoEntries as UndoRedoEntry[] }
+				: {}),
+			...(Array.isArray(root.redoEntries)
+				? { redoEntries: root.redoEntries as UndoRedoEntry[] }
 				: {}),
 		},
 	};

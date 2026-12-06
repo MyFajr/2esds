@@ -86,12 +86,26 @@ export function restoreBackup(
 			message: migratedPackage.message,
 		};
 	}
-	if (root.snapshot && JSON.stringify(migrated.value) !== JSON.stringify(migratedPackage.value)) {
-		return {
-			ok: false,
-			code: "BACKUP_SNAPSHOT_MISMATCH",
-			message: "Backup snapshot does not match its integrity-verified package",
+	if (root.snapshot) {
+		const stripHistory = (snapshot: LibrarySnapshot): LibrarySnapshot => {
+			const {
+				objectVersions: _objectVersions,
+				undoEntries: _undoEntries,
+				redoEntries: _redoEntries,
+				...rest
+			} = snapshot;
+			return rest;
 		};
+		if (
+			JSON.stringify(stripHistory(migrated.value)) !==
+			JSON.stringify(stripHistory(migratedPackage.value))
+		) {
+			return {
+				ok: false,
+				code: "BACKUP_SNAPSHOT_MISMATCH",
+				message: "Backup snapshot does not match its integrity-verified package",
+			};
+		}
 	}
 	const imported = library.importSnapshot(migrated.value, mode);
 	return {
