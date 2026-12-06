@@ -44,6 +44,7 @@ describe("LibrarySession", () => {
 		expect(page.items[0]?.name).toBe("Live");
 	});
 
+	// prettier-ignore
 	it("fails closed when no durable storage host is available", async () => {
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository([]);
