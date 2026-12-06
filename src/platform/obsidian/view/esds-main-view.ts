@@ -233,6 +233,7 @@ export class EsdsMainView extends ItemView {
 		);
 	}
 
+	// prettier-ignore
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
 		const kind = state.libraryKind ?? "palette";
 		const favoritesOnly = state.destination === "favorites";
@@ -457,6 +458,7 @@ export class EsdsMainView extends ItemView {
 		);
 	}
 
+	// prettier-ignore
 	private async run(
 		id: Parameters<ActionDispatcher["dispatch"]>[0],
 		input?: Readonly<Record<string, unknown>>,
