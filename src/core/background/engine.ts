@@ -165,6 +165,13 @@ export function layerToBackgroundImage(layer: PlannedBackgroundLayer): string | 
  * Build CSS variables for the background system from a render plan.
  */
 export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
+	if (
+		plan.backgroundId === undefined ||
+		plan.backgroundFallback === undefined ||
+		plan.baseColor === undefined
+	) {
+		return {};
+	}
 	const vars: Record<string, string> = {};
 	vars[`${PREFIX}-base`] = plan.baseColor;
 	vars[`${PREFIX}-fallback`] = plan.backgroundFallback.color;
