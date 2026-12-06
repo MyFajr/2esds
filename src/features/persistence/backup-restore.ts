@@ -1,4 +1,4 @@
-import type { LibraryRepository } from "./library-repository";
+import type { LibraryRepository, LibrarySnapshot } from "./library-repository";
 import {
 	buildLibraryPackage,
 	parseLibraryPackage,
@@ -10,6 +10,7 @@ export interface BackupArtifact {
 	readonly kind: "esds-backup";
 	readonly createdAt: number;
 	readonly package: EsdsLibraryPackage;
+	readonly snapshot?: LibrarySnapshot;
 }
 
 export function createBackup(library: LibraryRepository): BackupArtifact {
@@ -18,6 +19,7 @@ export function createBackup(library: LibraryRepository): BackupArtifact {
 		kind: "esds-backup",
 		createdAt: Date.now(),
 		package: buildLibraryPackage(snapshot.records, snapshot.recents),
+		snapshot,
 	};
 }
 
@@ -33,13 +35,14 @@ export function restoreBackup(
 	if (root.kind !== "esds-backup" || !root.package) {
 		return { ok: false, code: "KIND", message: "Not an ESDS backup" };
 	}
-	const parsed = parseLibraryPackage(root.package);
-	if (!parsed.ok) return { ok: false, code: parsed.code, message: parsed.message };
-	const migrated = migrateSnapshot({
-		schemaVersion: parsed.value.manifest.schemaVersion,
-		records: parsed.value.records,
-		recents: parsed.value.recents,
-	});
+	let sourceSnapshot: LibrarySnapshot;
+	if (root.snapshot && typeof root.snapshot === "object") sourceSnapshot = root.snapshot as LibrarySnapshot;
+	else {
+		const parsed = parseLibraryPackage(root.package);
+		if (!parsed.ok) return { ok: false, code: parsed.code, message: parsed.message };
+		sourceSnapshot = { schemaVersion: parsed.value.manifest.schemaVersion, records: parsed.value.records, recents: parsed.value.recents };
+	}
+	const migrated = migrateSnapshot(sourceSnapshot);
 	if (!migrated.ok) return { ok: false, code: migrated.code, message: migrated.message };
 	const imported = library.importSnapshot(migrated.value, mode);
 	return {

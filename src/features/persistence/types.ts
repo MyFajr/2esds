@@ -1,5 +1,26 @@
 export type RecordKind = "palette" | "background" | "category";
 
+export interface ImportProvenance {
+ readonly operationId: string; readonly packageId: string; readonly packageVersion: number;
+ readonly sourceKind: RecordKind; readonly sourceId: string; readonly sourcePath: string;
+ readonly sourceSchemaVersion: number; readonly sourceSha256: string; readonly importedAt: number;
+ readonly result: "created" | "updated" | "copied" | "skipped" | "failed";
+}
+export type LibraryDensity = "large" | "medium" | "compact" | "list";
+export interface LibraryViewPreferences {
+ readonly density: LibraryDensity;
+ readonly itemSort: "name-asc" | "name-desc" | "created-desc" | "updated-desc" | "last-used-desc";
+ readonly categorySort: "manual" | "name-asc" | "name-desc" | "item-count" | "updated-desc";
+ readonly searchScope: "category" | "library";
+}
+export interface LibraryPreferences {
+ readonly palette: LibraryViewPreferences;
+ readonly background: LibraryViewPreferences;
+}
+export function defaultLibraryPreferences(): LibraryPreferences {
+ const defaults: LibraryViewPreferences = { density: "medium", itemSort: "updated-desc", categorySort: "manual", searchScope: "library" };
+ return { palette: { ...defaults }, background: { ...defaults } };
+}
 export interface LibraryRecordMeta {
 	readonly id: string;
 	readonly kind: RecordKind;
@@ -11,6 +32,10 @@ export interface LibraryRecordMeta {
 	readonly updatedAt: number;
 	readonly favorite: boolean;
 	readonly trashedAt: number | null;
+	readonly lastUsedAt?: number | null;
+	readonly contentHash?: string | null;
+	readonly importProvenance?: ImportProvenance | null;
+	readonly itemOrder?: number;
 }
 
 export interface PaletteRecord extends LibraryRecordMeta {
@@ -18,6 +43,7 @@ export interface PaletteRecord extends LibraryRecordMeta {
 	readonly notes: string;
 	readonly roleColors: Readonly<Record<string, string>>;
 	readonly tags: readonly string[];
+	readonly payload?: import("../../core/palette/types").PaletteV2 | null;
 }
 
 export interface BackgroundRecord extends LibraryRecordMeta {
@@ -26,6 +52,7 @@ export interface BackgroundRecord extends LibraryRecordMeta {
 	readonly baseColor: string;
 	readonly layers: readonly { id: string; effectType: string; opacity: number; order: number }[];
 	readonly tags: readonly string[];
+	readonly payload?: import("../../core/background/types").BackgroundV1 | null;
 }
 
 export interface CategoryRecord extends LibraryRecordMeta {
@@ -35,11 +62,26 @@ export interface CategoryRecord extends LibraryRecordMeta {
 	readonly isPinned: boolean;
 	readonly pinOrder: number;
 	readonly isHidden: boolean;
+	readonly isHiddenFromQuickBar?: boolean;
 	readonly coverItemId: string | null;
+	readonly coverMode?: "automatic" | "user-selected";
 }
 
 export type LibraryRecord = PaletteRecord | BackgroundRecord | CategoryRecord;
 
+export interface TrashRecord {
+ readonly id: string; readonly recordKind: RecordKind; readonly recordId: string;
+ readonly record: LibraryRecord; readonly originalCategoryId: string | null;
+ readonly originalOrder: number | null; readonly deletedAt: number; readonly operationId: string;
+ readonly relatedRecordIds: readonly string[]; readonly dependencyPolicy: "keep" | "uncategorize" | "block";
+}
+export interface ActivityEvent {
+ readonly id: string; readonly operationId: string | null; readonly at: number; readonly operation: string;
+ readonly result: "success" | "partial" | "failed" | "cancelled"; readonly recordKind: RecordKind | null;
+ readonly recordId: string | null; readonly displayName: string | null; readonly description: string;
+ readonly beforeHash: string | null; readonly afterHash: string | null; readonly reversible: boolean;
+ readonly undoRef: string | null; readonly source: "ui" | "import" | "restore" | "migration" | "system";
+}
 export interface RecentEvent {
 	readonly id: string;
 	readonly recordId: string;
@@ -55,4 +97,4 @@ export interface OperationOutcome<T = void> {
 	readonly message: string;
 }
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;

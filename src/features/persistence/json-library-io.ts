@@ -1,5 +1,5 @@
 import { isLibraryRecord, isRecentEvent } from "./package-format";
-import { CURRENT_SCHEMA_VERSION } from "./types";
+import { CURRENT_SCHEMA_VERSION, type LibraryPreferences, type TrashRecord, type ActivityEvent } from "./types";
 import type { LibrarySnapshot } from "./library-repository";
 
 export interface DurableWriteResult {
@@ -40,6 +40,9 @@ export function parseSnapshot(
 	if (!Array.isArray(root.records) || !Array.isArray(root.recents)) {
 		return { ok: false, code: "SHAPE", message: "records/recents must be arrays" };
 	}
+	if (root.schemaVersion >= 2 && (!root.preferences || typeof root.preferences !== "object" || !Array.isArray(root.trashRecords) || !Array.isArray(root.activityEvents))) {
+		return { ok: false, code: "SCHEMA_V2_FIELDS", message: "Schema v2 requires preferences, trashRecords and activityEvents" };
+	}
 	if (!root.records.every(isLibraryRecord)) {
 		return { ok: false, code: "RECORD_SHAPE", message: "Snapshot contains an invalid record" };
 	}
@@ -56,6 +59,9 @@ export function parseSnapshot(
 			schemaVersion: root.schemaVersion,
 			records: root.records,
 			recents: root.recents,
+			...(root.preferences ? { preferences: root.preferences as LibraryPreferences } : {}),
+			...(Array.isArray(root.trashRecords) ? { trashRecords: root.trashRecords as TrashRecord[] } : {}),
+			...(Array.isArray(root.activityEvents) ? { activityEvents: root.activityEvents as ActivityEvent[] } : {}),
 		},
 	};
 }

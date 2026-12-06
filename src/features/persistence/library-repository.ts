@@ -1,6 +1,10 @@
 import { isLibraryRecord, isRecentEvent } from "./package-format";
 import {
 	CURRENT_SCHEMA_VERSION,
+	defaultLibraryPreferences,
+	type ActivityEvent,
+	type LibraryPreferences,
+	type TrashRecord,
 	type BackgroundRecord,
 	type CategoryRecord,
 	type LibraryRecord,
@@ -14,6 +18,9 @@ export interface LibrarySnapshot {
 	readonly schemaVersion: number;
 	readonly records: readonly LibraryRecord[];
 	readonly recents: readonly RecentEvent[];
+	readonly preferences?: LibraryPreferences;
+	readonly trashRecords?: readonly TrashRecord[];
+	readonly activityEvents?: readonly ActivityEvent[];
 }
 
 export type ImportConflictAction = "skip" | "replace" | "duplicate";
@@ -21,6 +28,11 @@ export type ImportConflictResolutions = Readonly<Record<string, ImportConflictAc
 
 /** Stage 7 repository port — fixture memory adapter implements the same contract. */
 export interface LibraryRepository {
+	getPreferences(kind: "palette" | "background"): LibraryPreferences["palette"];
+	setPreferences(kind: "palette" | "background", patch: Partial<LibraryPreferences["palette"]>): OperationOutcome<LibraryPreferences["palette"]>;
+	listTrash(): readonly TrashRecord[];
+	listActivity(): readonly ActivityEvent[];
+	appendActivity(event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number }): ActivityEvent;
 	list(kind: RecordKind, options?: { includeTrashed?: boolean }): readonly LibraryRecord[];
 	listCategoriesOrdered(ownerKind: "palette" | "background"): readonly CategoryRecord[];
 	get(kind: RecordKind, id: string): LibraryRecord | null;
@@ -143,6 +155,30 @@ function newId(prefix: string): string {
 export class MemoryLibraryRepository implements LibraryRepository {
 	private records = new Map<string, LibraryRecord>();
 	private recents: RecentEvent[] = [];
+	private preferences: LibraryPreferences = defaultLibraryPreferences();
+	private trashRecords: TrashRecord[] = [];
+	private activityEvents: ActivityEvent[] = [];
+
+	getPreferences(kind: "palette" | "background"): LibraryPreferences["palette"] { return { ...this.preferences[kind] }; }
+	setPreferences(kind: "palette" | "background", patch: Partial<LibraryPreferences["palette"]>): OperationOutcome<LibraryPreferences["palette"]> {
+		const next = { ...this.preferences[kind], ...patch };
+		if (!["large", "medium", "compact", "list"].includes(next.density) ||
+			!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(next.itemSort) ||
+			!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(next.categorySort) ||
+			!["category", "library"].includes(next.searchScope)) {
+			return { ok: false, code: "PREFERENCES_INVALID", message: "Unsupported library preference value" };
+		}
+		this.preferences = { ...this.preferences, [kind]: next };
+		return { ok: true, code: "PREFERENCES_UPDATED", message: "Library preferences updated", value: next };
+	}
+	listTrash(): readonly TrashRecord[] { return [...this.trashRecords].sort((a, b) => b.deletedAt - a.deletedAt); }
+	listActivity(): readonly ActivityEvent[] { return [...this.activityEvents]; }
+	appendActivity(event: Omit<ActivityEvent, "id" | "at"> & { id?: string; at?: number }): ActivityEvent {
+		const value: ActivityEvent = { ...event, id: event.id ?? newId("act"), at: event.at ?? now() };
+		this.activityEvents.unshift(value);
+		if (this.activityEvents.length > 500) this.activityEvents = this.activityEvents.slice(0, 500);
+		return value;
+	}
 	private key(kind: RecordKind, id: string): string {
 		return `${kind}:${id}`;
 	}
@@ -252,7 +288,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			isPinned: false,
 			pinOrder: 0,
 			isHidden: false,
+			isHiddenFromQuickBar: false,
 			coverItemId: null,
+			coverMode: "automatic",
 		};
 		this.records.set(this.key("category", id), record);
 		return { ok: true, code: "CREATED", message: "Created", value: record };
@@ -386,13 +424,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
 	}
 
 	recordRecent(event: Omit<RecentEvent, "id" | "at"> & { at?: number }): void {
-		this.recents.unshift({
-			id: newId("evt"),
-			recordId: event.recordId,
-			kind: event.kind,
-			eventType: event.eventType,
-			at: event.at ?? now(),
-		});
+		const at = event.at ?? now();
+		this.recents.unshift({ id: newId("evt"), recordId: event.recordId, kind: event.kind, eventType: event.eventType, at });
+		const current = this.get(event.kind, event.recordId);
+		if (current && current.kind !== "category") this.records.set(this.key(event.kind, event.recordId), { ...current, lastUsedAt: at });
 		// Cap log; history is not full payload copies.
 		if (this.recents.length > 200) this.recents = this.recents.slice(0, 200);
 	}
@@ -688,6 +723,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			schemaVersion: CURRENT_SCHEMA_VERSION,
 			records: [...this.records.values()],
 			recents: [...this.recents],
+			preferences: this.preferences,
+			trashRecords: [...this.trashRecords],
+			activityEvents: [...this.activityEvents],
 		};
 	}
 
@@ -725,6 +763,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Snapshot contains an invalid recent event",
 			};
 		}
+		if (snapshot.trashRecords !== undefined && !Array.isArray(snapshot.trashRecords)) return { ok: false, code: "TRASH_SHAPE", message: "Invalid trash records" };
+		if (snapshot.activityEvents !== undefined && !Array.isArray(snapshot.activityEvents)) return { ok: false, code: "ACTIVITY_SHAPE", message: "Invalid activity events" };
 
 		const stagedRecords =
 			mode === "replace" ? new Map<string, LibraryRecord>() : new Map(this.records);
@@ -852,6 +892,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
 		this.records = stagedRecords;
 		this.recents = stagedRecents;
+		if (snapshot.preferences) this.preferences = snapshot.preferences;
+		if (snapshot.trashRecords) this.trashRecords = mode === "replace" ? [...snapshot.trashRecords] : [...this.trashRecords, ...snapshot.trashRecords.filter((item) => !this.trashRecords.some((existing) => existing.id === item.id))];
+		if (snapshot.activityEvents) this.activityEvents = mode === "replace" ? [...snapshot.activityEvents] : [...snapshot.activityEvents, ...this.activityEvents].slice(0, 500);
 		return {
 			ok: true,
 			code: "IMPORTED",
