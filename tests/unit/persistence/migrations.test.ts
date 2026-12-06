@@ -30,9 +30,13 @@ describe("migrateSnapshot", () => {
 		expect(result.value.schemaVersion).toBe(2);
 		expect(result.applied.length).toBeGreaterThan(0);
 		expect(result.value.records[0]?.favorite).toBe(false);
-		expect(result.value.records[0]?.contentHash).toBe(
-			libraryRecordContentHash(result.value.records[0]),
-		);
+		const migratedRecord = result.value.records[0];
+		expect(migratedRecord).toBeDefined();
+		if (migratedRecord) {
+			expect(migratedRecord.contentHash).toBe(
+				libraryRecordContentHash(migratedRecord),
+			);
+		}
 	});
 
 	it("rejects future schema", () => {
