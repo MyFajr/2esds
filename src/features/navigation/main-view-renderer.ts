@@ -38,6 +38,47 @@ function clearChildren(root: HTMLElement): void {
 	while (root.firstChild) root.removeChild(root.firstChild);
 }
 
+interface ActivityEventLike {
+	at: number;
+	result: string;
+	source: string;
+	recordKind: string | null;
+	operation: string;
+}
+
+function filterActivityEvents<T extends ActivityEventLike>(
+	events: readonly T[],
+	state: NavigationState,
+): readonly T[] {
+	const periodMs =
+		state.activityPeriodFilter === "24h"
+			? 24 * 60 * 60 * 1000
+			: state.activityPeriodFilter === "7d"
+				? 7 * 24 * 60 * 60 * 1000
+				: state.activityPeriodFilter === "30d"
+					? 30 * 24 * 60 * 60 * 1000
+					: null;
+	const now = Date.now();
+	return events.filter((event) => {
+		if (state.activityResultFilter !== "all" && event.result !== state.activityResultFilter)
+			return false;
+		if (state.activitySourceFilter !== "all" && event.source !== state.activitySourceFilter)
+			return false;
+		if (
+			state.activityRecordKindFilter !== "all" &&
+			event.recordKind !== state.activityRecordKindFilter
+		)
+			return false;
+		if (
+			state.activityOperationFilter !== "" &&
+			!event.operation.includes(state.activityOperationFilter)
+		)
+			return false;
+		if (periodMs !== null && now - event.at > periodMs) return false;
+		return true;
+	});
+}
+
 function isHTMLElement(value: unknown): value is HTMLElement {
 	return typeof HTMLElement !== "undefined" && value instanceof HTMLElement;
 }
@@ -66,6 +107,7 @@ export class MainViewRenderer {
 	private feedback: ActionFeedback | null = null;
 	private lastSearchFocusRevision = 0;
 	private rootEl: HTMLElement | null = null;
+	private activityClearArmed = false;
 
 	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
 		this.doc = doc;
@@ -129,6 +171,9 @@ export class MainViewRenderer {
 				break;
 			case "selection-mode":
 				this.renderSelectionMode(shell, state);
+				break;
+			case "activity-history":
+				this.renderActivityHistory(shell, state);
 				break;
 			case "settings-help":
 				shell.appendChild(
@@ -250,6 +295,14 @@ export class MainViewRenderer {
 				label: "Export ESDS ZIP",
 				onActivate: () => {
 					void this.run("action.library.export");
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Activity history",
+				onActivate: () => {
+					void this.run("action.library.open.activity-log");
 				},
 			}),
 		);
@@ -623,6 +676,197 @@ export class MainViewRenderer {
 	): Promise<void> {
 		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
 		this.redraw();
+	}
+
+	private renderActivityHistory(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const library = this.services.library;
+		if (!library) {
+			parent.appendChild(
+				createCard(doc, {
+					title: "Activity History",
+					description: "Durable activity history is unavailable in this session.",
+				}),
+			);
+			return;
+		}
+		const all = library.listActivity();
+		const filtered = filterActivityEvents(all, state);
+		parent.appendChild(
+			createCard(doc, {
+				title: "Activity History",
+				description: `${all.length} durable events \u00b7 ${filtered.length} shown \u00b7 newest first \u00b7 separate from the diagnostics log`,
+			}),
+		);
+		const resultSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-result",
+			label: "Result",
+			value: state.activityResultFilter,
+			options: ["all", "success", "partial", "failed", "cancelled"].map((value) => ({
+				value,
+				label: value,
+			})),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { result: value });
+			},
+		});
+		parent.appendChild(resultSelect.root);
+		const sourceSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-source",
+			label: "Source",
+			value: state.activitySourceFilter,
+			options: ["all", "ui", "import", "restore", "migration", "system"].map((value) => ({
+				value,
+				label: value,
+			})),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { source: value });
+			},
+		});
+		parent.appendChild(sourceSelect.root);
+		const recordKindSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-record-kind",
+			label: "Object type",
+			value: state.activityRecordKindFilter,
+			options: ["all", "palette", "background"].map((value) => ({ value, label: value })),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { recordKind: value });
+			},
+		});
+		parent.appendChild(recordKindSelect.root);
+		const periodSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-filter-period",
+			label: "Period",
+			value: state.activityPeriodFilter,
+			options: ["all", "24h", "7d", "30d"].map((value) => ({ value, label: value })),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { period: value });
+			},
+		});
+		parent.appendChild(periodSelect.root);
+		const operationInput = createTextInput(doc, this.owner, {
+			id: "esds-activity-filter-operation",
+			label: "Operation",
+			value: state.activityOperationFilter,
+			onValueChange: (value) => {
+				void this.run("action.activity-log.filter", { operation: value });
+			},
+		});
+		parent.appendChild(operationInput.root);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Reset activity filters",
+				onActivate: () => {
+					void this.run("action.activity-log.filter", {
+						result: "all",
+						source: "all",
+						recordKind: "all",
+						period: "all",
+						operation: "",
+					});
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: this.activityClearArmed ? "Confirm clear history" : "Clear history",
+				onActivate: () => {
+					if (!this.activityClearArmed) {
+						this.activityClearArmed = true;
+						this.feedback = {
+							tone: "warning",
+							message:
+								"Clearing is destructive \u2014 click Confirm clear history to erase all events",
+						};
+						this.redraw();
+						return;
+					}
+					this.activityClearArmed = false;
+					void this.run("action.activity-log.clear", { confirmed: true });
+				},
+			}),
+		);
+		const rotateSelect = createSelect(doc, this.owner, {
+			id: "esds-activity-rotate-limit",
+			label: "Rotate to limit",
+			value: "50",
+			options: ["50", "100", "250", "500"].map((value) => ({ value, label: value })),
+			onValueChange: (value) => {
+				void this.run("action.activity-log.rotate", { limit: Number(value) });
+			},
+		});
+		parent.appendChild(rotateSelect.root);
+		if (state.activityEventId) {
+			const focused = all.find((event) => event.id === state.activityEventId);
+			const details = div(doc, "esds-ui-activity-event-details");
+			details.setAttribute("data-esds-activity-event-details", "true");
+			if (focused) {
+				details.appendChild(
+					createCard(doc, {
+						title: `Event \u00b7 ${focused.operation} \u00b7 ${focused.result}`,
+						description: [
+							`at: ${new Date(focused.at).toISOString()}`,
+							`source: ${focused.source}`,
+							`object: ${focused.recordKind ?? "none"}`,
+							`id: ${focused.recordId ?? "none"}`,
+							`name: ${focused.displayName ?? "none"}`,
+							`description: ${focused.description}`,
+							`reversible: ${String(focused.reversible)}`,
+							`beforeHash: ${focused.beforeHash ?? "none"}`,
+							`afterHash: ${focused.afterHash ?? "none"}`,
+						].join(" \u00b7 "),
+					}),
+				);
+			} else {
+				details.appendChild(
+					createInlineMessage(doc, {
+						message: "Activity event not found in the durable history.",
+						tone: "warning",
+					}),
+				);
+			}
+			details.appendChild(
+				createButton(doc, this.owner, {
+					label: "Close event details",
+					onActivate: () => {
+						this.services.navigation.setActivityEventId(null);
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(details);
+		}
+		if (all.length === 0) {
+			parent.appendChild(
+				createInlineMessage(doc, {
+					message: "No activity events recorded yet.",
+					tone: "neutral",
+				}),
+			);
+			return;
+		}
+		if (filtered.length === 0) {
+			parent.appendChild(
+				createInlineMessage(doc, {
+					message: "No events match the current filters.",
+					tone: "neutral",
+				}),
+			);
+			return;
+		}
+		for (const event of filtered) {
+			const card = createCard(doc, {
+				title: `${new Date(event.at).toISOString()} \u00b7 ${event.operation}`,
+				description: `${event.recordKind ?? "none"} \u00b7 ${event.displayName ?? event.recordId ?? "no object"} \u00b7 ${event.result} \u00b7 ${event.source} \u00b7 ${event.description}`,
+			});
+			card.setAttribute("data-esds-activity-event", event.id);
+			card.tabIndex = 0;
+			card.addEventListener("click", () => {
+				void this.run("action.activity-log.event.open", { eventId: event.id });
+			});
+			parent.appendChild(card);
+		}
 	}
 
 	private renderDetails(parent: HTMLElement, state: NavigationState): void {

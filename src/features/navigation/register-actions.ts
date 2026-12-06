@@ -28,7 +28,15 @@ import {
 	type CategoryRecord,
 	type LibraryRecord,
 } from "../persistence/types";
-import { PREVIEW_SCALES, type PreviewScale } from "./types";
+import {
+	PREVIEW_SCALES,
+	type ActivityFilterPatch,
+	type ActivityPeriodFilter,
+	type ActivityRecordKindFilter,
+	type ActivityResultFilter,
+	type ActivitySourceFilter,
+	type PreviewScale,
+} from "./types";
 import type { NavigationController } from "./navigation-controller";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
@@ -2244,6 +2252,8 @@ export function registerNavigationActions(
 
 	reg("action.library.open.activity-log", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "NAV");
+		navigation.navigate("activity-history");
+		navigation.setActivityEventId(null);
 		const events = library.listActivity();
 		const newest = events[0];
 		return ok(
@@ -2256,29 +2266,88 @@ export function registerNavigationActions(
 	reg("action.activity-log.filter", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Activity history requires Stage 7", "VIEW");
 		const input = ctx.input ?? {};
-		const validResults = ["success", "partial", "failed", "cancelled"];
-		const validSources = ["ui", "import", "restore", "migration", "system"];
+		const validResults = ["all", "success", "partial", "failed", "cancelled"];
+		const validSources = ["all", "ui", "import", "restore", "migration", "system"];
+		const validRecordKinds = ["all", "palette", "background"];
+		const validPeriods = ["all", "24h", "7d", "30d"];
+		const patch: {
+			-readonly [K in keyof ActivityFilterPatch]: ActivityFilterPatch[K];
+		} = {};
+		let invalid = false;
 		const result = input.result;
 		const source = input.source;
-		const resultFilter =
-			typeof result === "string" && validResults.includes(result) ? result : undefined;
-		const sourceFilter =
-			typeof source === "string" && validSources.includes(source) ? source : undefined;
-		if (
-			(result !== undefined && resultFilter === undefined) ||
-			(source !== undefined && sourceFilter === undefined)
-		) {
+		const operation = input.operation;
+		const recordKind = input.recordKind;
+		const period = input.period;
+		if (result !== undefined) {
+			if (typeof result === "string" && validResults.includes(result)) {
+				patch.result = result as ActivityResultFilter;
+			} else {
+				invalid = true;
+			}
+		}
+		if (source !== undefined) {
+			if (typeof source === "string" && validSources.includes(source)) {
+				patch.source = source as ActivitySourceFilter;
+			} else {
+				invalid = true;
+			}
+		}
+		if (operation !== undefined) {
+			if (typeof operation === "string") {
+				patch.operation = operation;
+			} else {
+				invalid = true;
+			}
+		}
+		if (recordKind !== undefined) {
+			if (typeof recordKind === "string" && validRecordKinds.includes(recordKind)) {
+				patch.recordKind = recordKind as ActivityRecordKindFilter;
+			} else {
+				invalid = true;
+			}
+		}
+		if (period !== undefined) {
+			if (typeof period === "string" && validPeriods.includes(period)) {
+				patch.period = period as ActivityPeriodFilter;
+			} else {
+				invalid = true;
+			}
+		}
+		if (invalid) {
 			return warn("Unsupported activity filter; no data was changed", "VIEW");
 		}
-		const events = library.listActivity().filter((event) => {
-			if (resultFilter !== undefined && event.result !== resultFilter) return false;
-			if (sourceFilter !== undefined && event.source !== sourceFilter) return false;
+		navigation.setActivityFilters(patch);
+		const state = navigation.getState();
+		const periodMs =
+			state.activityPeriodFilter === "24h"
+				? 24 * 60 * 60 * 1000
+				: state.activityPeriodFilter === "7d"
+					? 7 * 24 * 60 * 60 * 1000
+					: state.activityPeriodFilter === "30d"
+						? 30 * 24 * 60 * 60 * 1000
+						: null;
+		const now = Date.now();
+		const all = library.listActivity();
+		const events = all.filter((event) => {
+			if (state.activityResultFilter !== "all" && event.result !== state.activityResultFilter)
+				return false;
+			if (state.activitySourceFilter !== "all" && event.source !== state.activitySourceFilter)
+				return false;
+			if (
+				state.activityRecordKindFilter !== "all" &&
+				event.recordKind !== state.activityRecordKindFilter
+			)
+				return false;
+			if (
+				state.activityOperationFilter !== "" &&
+				!event.operation.includes(state.activityOperationFilter)
+			)
+				return false;
+			if (periodMs !== null && now - event.at > periodMs) return false;
 			return true;
 		});
-		return ok(
-			`Activity history filter: ${events.length} of ${library.listActivity().length} events`,
-			"VIEW",
-		);
+		return ok(`Activity history filter: ${events.length} of ${all.length} events`, "VIEW");
 	});
 
 	reg("action.activity-log.event.open", (_id, ctx) => {
@@ -2291,6 +2360,10 @@ export function registerNavigationActions(
 		if (!event) {
 			return warn("Activity event not found in the durable history; nothing was changed", "READ");
 		}
+		if (navigation.getState().destination !== "activity-history") {
+			navigation.navigate("activity-history");
+		}
+		navigation.setActivityEventId(eventId);
 		return ok(
 			`Activity event ${event.operation} [${event.result}] ${event.description}`,
 			"READ",

@@ -1,5 +1,6 @@
 import {
 	createInitialNavigationState,
+	type ActivityFilterPatch,
 	type CatalogDensity,
 	type CatalogFilterField,
 	type CatalogLayout,
@@ -213,6 +214,49 @@ export class NavigationController {
 			...this.state,
 			filterFavoritesOnly: false,
 			filterRecentsOnly: false,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	/** Open/close a view overlay (event details, versions, reports) on the current destination. */
+	setOverlay(overlayId: string | null): void {
+		if (overlayId === this.state.overlayId) return;
+		this.state = {
+			...this.state,
+			overlayId,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	setActivityFilters(patch: ActivityFilterPatch): void {
+		const next = {
+			...(patch.result !== undefined ? { activityResultFilter: patch.result } : {}),
+			...(patch.source !== undefined ? { activitySourceFilter: patch.source } : {}),
+			...(patch.operation !== undefined ? { activityOperationFilter: patch.operation } : {}),
+			...(patch.recordKind !== undefined
+				? { activityRecordKindFilter: patch.recordKind }
+				: {}),
+			...(patch.period !== undefined ? { activityPeriodFilter: patch.period } : {}),
+		};
+		const changed = Object.entries(next).some(
+			([key, value]) => this.state[key as keyof NavigationState] !== value,
+		);
+		if (!changed) return;
+		this.state = {
+			...this.state,
+			...next,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	setActivityEventId(activityEventId: string | null): void {
+		if (activityEventId === this.state.activityEventId) return;
+		this.state = {
+			...this.state,
+			activityEventId,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();
