@@ -572,3 +572,19 @@ describe("import provenance integrity", () => {
 		expect(replaced?.kind === "palette" ? replaced.importProvenance?.result : null).toBe("updated");
 	});
 });
+
+describe("library preferences remain independent during merge import", () => {
+	it("does not replace local Palette and Background preferences with package defaults", () => {
+		const target = new MemoryLibraryRepository();
+		target.setPreferences("palette", { density: "compact" });
+		target.setPreferences("background", { density: "list" });
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "Imported palette" });
+		const pkg = buildLibraryPackage(source.exportSnapshot().records, []);
+
+		const result = importLibraryPackage(target, pkg, "merge");
+		expect(result.ok).toBe(true);
+		expect(target.getPreferences("palette").density).toBe("compact");
+		expect(target.getPreferences("background").density).toBe("list");
+	});
+});

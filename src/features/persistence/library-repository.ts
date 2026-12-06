@@ -141,9 +141,6 @@ export interface LibraryRepository {
 		targetId: string,
 		previewOnly?: boolean,
 	): OperationOutcome<{ moved: number; preview: boolean }>;
-	trashCategory(categoryId: string, disposition: "uncategorized" | "block", expectedRevision: number): OperationOutcome;
-	restoreCategoryFromTrash(categoryId: string, expectedRevision: number): OperationOutcome;
-	permanentDeleteCategory(categoryId: string, expectedRevision: number): OperationOutcome;
 	deleteCategory(
 		categoryId: string,
 		disposition: "uncategorized" | "block",
@@ -1336,6 +1333,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 					updatedAt: now(),
 				};
 			}
+			next = { ...next, contentHash: contentHash(next) } as LibraryRecord;
 			stagedRecords.set(targetKey, next);
 			importedRecords.push(next);
 			imported += 1;
@@ -1402,7 +1400,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		this.recents = stagedRecents;
 		this.trashRecords = stagedTrash;
 		this.activityEvents = stagedActivity;
-		if (snapshot.preferences) this.preferences = snapshot.preferences;
+		if (mode === "replace" && snapshot.preferences) this.preferences = snapshot.preferences;
 		return {
 			ok: true,
 			code: "IMPORTED",
