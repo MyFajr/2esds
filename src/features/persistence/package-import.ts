@@ -5,7 +5,7 @@ import type {
 	LibrarySnapshot,
 } from "./library-repository";
 import type { LibraryRecord, RecordKind } from "./types";
-import { parseLibraryPackage } from "./package-format";
+import { integrityHash, parseLibraryPackage } from "./package-format";
 import { migrateSnapshot } from "./migrations";
 
 export type ImportConflictClassification =
@@ -59,7 +59,7 @@ export function prepareLibraryPackage(raw: unknown): PreparedPackageResult {
 					sourceKind: record.kind, sourceId: record.id,
 					sourcePath: entry?.relativePath ?? `${record.kind}/${record.id}.json`,
 					sourceSchemaVersion: entry?.schemaVersion ?? record.schemaVersion,
-					sourceSha256: entry?.integrityToken ?? "",
+					sourceSha256: integrityHash(JSON.stringify(record)),
 					importedAt: Date.now(), result: "created" as const,
 				},
 			};

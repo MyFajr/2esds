@@ -155,6 +155,35 @@ export function integrityHash(text: string): string {
 	return hash.map((value) => value.toString(16).padStart(8, "0")).join("");
 }
 
+/** Stable content hash shared by migrations, conflict detection and record updates. */
+export function libraryRecordContentHash(record: LibraryRecord): string {
+	const content = record.kind === "palette"
+		? {
+				kind: record.kind,
+				name: record.name,
+				notes: record.notes,
+				roleColors: record.roleColors,
+				tags: record.tags,
+				payload: record.payload ?? null,
+			}
+		: record.kind === "background"
+			? {
+					kind: record.kind,
+					name: record.name,
+					notes: record.notes,
+					baseColor: record.baseColor,
+					layers: record.layers,
+					tags: record.tags,
+					payload: record.payload ?? null,
+				}
+			: {
+					kind: record.kind,
+					name: record.name,
+					ownerKind: record.ownerKind,
+				};
+	return integrityHash(JSON.stringify(content));
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }

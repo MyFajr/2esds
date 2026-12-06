@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { migrateSnapshot } from "../../../src/features/persistence/migrations";
+import { libraryRecordContentHash } from "../../../src/features/persistence/package-format";
 
 describe("migrateSnapshot", () => {
 	it("migrates v0 snapshot to current schema", () => {
@@ -29,6 +30,9 @@ describe("migrateSnapshot", () => {
 		expect(result.value.schemaVersion).toBe(2);
 		expect(result.applied.length).toBeGreaterThan(0);
 		expect(result.value.records[0]?.favorite).toBe(false);
+		expect(result.value.records[0]?.contentHash).toBe(
+			libraryRecordContentHash(result.value.records[0]!),
+		);
 	});
 
 	it("rejects future schema", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
-import { buildLibraryPackage } from "../../src/features/persistence/package-format";
+import { buildLibraryPackage, integrityHash } from "../../src/features/persistence/package-format";
 import {
 	importLibraryPackage,
 	importPreparedLibraryPackageBestEffort,
@@ -540,5 +540,35 @@ describe("Stage 7 category owner separation in conflict preview", () => {
 		);
 		expect(preview.ok).toBe(true);
 		if (preview.ok) expect(preview.conflicts).toHaveLength(0);
+	});
+});
+
+describe("import provenance integrity", () => {
+	it("stores a real SHA-256 payload digest and records the resolved outcome", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Provenance source" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const sourceRecord = created.value;
+		const pkg = buildLibraryPackage([sourceRecord], []);
+
+		const target = new MemoryLibraryRepository();
+		const imported = importLibraryPackage(target, pkg, "replace");
+		expect(imported.ok).toBe(true);
+		const first = target.get("palette", sourceRecord.id);
+		expect(first?.kind === "palette" ? first.importProvenance : null).toMatchObject({
+			sourceSha256: integrityHash(JSON.stringify(sourceRecord)),
+			result: "created",
+		});
+
+		const updatedPackage = buildLibraryPackage(
+			[{ ...sourceRecord, name: "Updated from package" }],
+			[],
+		);
+		const updated = importLibraryPackage(target, updatedPackage, "merge", {
+			[`palette:${sourceRecord.id}`]: "replace",
+		});
+		expect(updated.ok).toBe(true);
+		const replaced = target.get("palette", sourceRecord.id);
+		expect(replaced?.kind === "palette" ? replaced.importProvenance?.result : null).toBe("updated");
 	});
 });

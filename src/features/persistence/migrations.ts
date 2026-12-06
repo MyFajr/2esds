@@ -5,7 +5,7 @@ import {
 	type RecentEvent,
 	type TrashRecord,
 } from "./types";
-import { integrityHash } from "./package-format";
+import { libraryRecordContentHash } from "./package-format";
 import type { LibrarySnapshot } from "./library-repository";
 
 export interface Migration {
@@ -61,7 +61,7 @@ export const MIGRATIONS: readonly Migration[] = [
 				const common = {
 					...record,
 					lastUsedAt: record.lastUsedAt ?? null,
-					contentHash: record.contentHash ?? integrityHash(JSON.stringify(record)),
+					contentHash: record.contentHash ?? libraryRecordContentHash(record),
 					importProvenance: record.importProvenance ?? null,
 					schemaVersion: 2,
 				};

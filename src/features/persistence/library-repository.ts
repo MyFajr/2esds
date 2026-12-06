@@ -1,7 +1,7 @@
 import {
-	integrityHash,
 	isLibraryRecord,
 	isRecentEvent,
+	libraryRecordContentHash,
 } from "./package-format";
 import {
 	CURRENT_SCHEMA_VERSION,
@@ -186,31 +186,7 @@ export interface LibraryRepository {
 }
 
 function contentHash(record: LibraryRecord): string {
-	const content = record.kind === "palette"
-		? {
-				kind: record.kind,
-				name: record.name,
-				notes: record.notes,
-				roleColors: record.roleColors,
-				tags: record.tags,
-				payload: record.payload ?? null,
-			}
-		: record.kind === "background"
-			? {
-					kind: record.kind,
-					name: record.name,
-					notes: record.notes,
-					baseColor: record.baseColor,
-					layers: record.layers,
-					tags: record.tags,
-					payload: record.payload ?? null,
-				}
-			: {
-					kind: record.kind,
-					name: record.name,
-					ownerKind: record.ownerKind,
-				};
-	return integrityHash(JSON.stringify(content));
+	return libraryRecordContentHash(record);
 }
 
 function now(): number {
@@ -1300,7 +1276,18 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			const sourceKey = this.key(record.kind, record.id);
 			if (actions.get(sourceKey) === "skip") continue;
 			const id = duplicateIds.get(sourceKey) ?? record.id;
-			let next: LibraryRecord = { ...record, id };
+			const importResult = actions.get(sourceKey) === "replace"
+				? "updated"
+				: duplicateIds.has(sourceKey)
+					? "copied"
+					: "created";
+			let next: LibraryRecord = {
+				...record,
+				id,
+				...(record.importProvenance
+					? { importProvenance: { ...record.importProvenance, result: importResult } }
+					: {}),
+			};
 
 			if (record.kind === "palette" || record.kind === "background") {
 				const categoryId =
