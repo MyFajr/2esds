@@ -4,7 +4,11 @@ import { ACTION_RECORDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
-import type { LibraryRepository } from "../persistence/library-repository";
+import type {
+	ImportConflictAction,
+	ImportConflictResolutions,
+	LibraryRepository,
+} from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
 import { buildLibraryPackage, selectLibraryExportRecords } from "../persistence/package-format";
@@ -16,9 +20,14 @@ import {
 } from "../persistence/package-import";
 import type { ImportObjectFailure, ImportProgress } from "../persistence/package-import";
 import type { PackageFileIO } from "../persistence/package-file-io";
+import { migrateSnapshot } from "../persistence/migrations";
 import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
-import { CURRENT_SCHEMA_VERSION, type CategoryRecord } from "../persistence/types";
+import {
+	CURRENT_SCHEMA_VERSION,
+	type CategoryRecord,
+	type LibraryRecord,
+} from "../persistence/types";
 import { PREVIEW_SCALES, type PreviewScale } from "./types";
 import type { NavigationController } from "./navigation-controller";
 
@@ -1396,6 +1405,448 @@ export function registerNavigationActions(
 			? ok("Permanently deleted", "DESTRUCTIVE")
 			: warn(result.message, "DESTRUCTIVE");
 	});
+	type ImportPreviewOk = Extract<ReturnType<typeof previewLibraryPackage>, { ok: true }>;
+	type ImportOperationState = {
+		preview: ImportPreviewOk;
+		committed: boolean;
+		selectedKeys: string[];
+		categoryDestinations: Record<string, string | null>;
+		resolutions: ImportConflictResolutions;
+	};
+	let importOperation: ImportOperationState | null = null;
+
+	const importRecordKeyOf = (record: LibraryRecord): string => `${record.kind}:${record.id}`;
+
+	type CommitImportParams = {
+		mode: "merge" | "replace";
+		preview: ImportPreviewOk;
+		selectedKeys: readonly string[];
+		categoryDestinations: Readonly<Record<string, string | null>>;
+		resolutions: ImportConflictResolutions;
+	};
+	const commitPreparedImport = async (
+		lib: LibraryRepository,
+		params: CommitImportParams,
+	): Promise<{
+		feedback: ActionFeedback;
+		importedCount: number;
+		skippedCount: number;
+		failures: ImportObjectFailure[];
+	}> => {
+		const { mode, preview, selectedKeys, categoryDestinations, resolutions } = params;
+		const recoveryPoint = createBackup(lib);
+		session?.setRecoveryPoint(recoveryPoint);
+		const intent = journal?.start(
+			"package.import",
+			`${mode}; records=${preview.snapshot.records.length}; conflicts=${preview.conflicts.length}`,
+			{
+				mode,
+				snapshot: preview.snapshot,
+				resolutions,
+				selectedKeys: [...selectedKeys],
+				categoryDestinations: { ...categoryDestinations },
+			},
+		);
+		const intentPersistence = await session?.persist();
+		if (intentPersistence && !intentPersistence.ok) {
+			if (intent) journal?.complete(intent.id, "failed", intentPersistence.message);
+			await session?.persist();
+			return {
+				feedback: warn(
+					`Import was not started because its recovery point could not be saved: ${intentPersistence.message}`,
+					"IMPORT",
+				),
+				importedCount: 0,
+				skippedCount: 0,
+				failures: [],
+			};
+		}
+		let alreadyPersisted = false;
+		let resultOk = true;
+		let resultCode = "IMPORT_COMMITTED";
+		let resultMessage = "";
+		let importedCount = 0;
+		let skippedCount = 0;
+		let failures: ImportObjectFailure[] = [];
+		let lastFailedCount = 0;
+		if (mode === "merge") {
+			const result = await importPreparedLibraryPackageBestEffort(
+				lib,
+				preview.snapshot,
+				resolutions,
+				{
+					selectedKeys: [...selectedKeys],
+					categoryDestinations: { ...categoryDestinations },
+					onCommit: async (progress: ImportProgress) => {
+						if (intent) {
+							journal?.updateProgress(intent.id, progress);
+							journal?.updateRecord(intent.id, {
+								key: progress.lastRecordKey,
+								status: "committed",
+							});
+						}
+						return (
+							(await session?.afterMutation()) ?? {
+								ok: true,
+								code: "NO_SESSION",
+								message: "No persistence session",
+							}
+						);
+					},
+					onFailure: async (progress: ImportProgress) => {
+						if (intent) {
+							journal?.updateProgress(intent.id, progress);
+							const status = progress.failed > lastFailedCount ? "failed" : "skipped";
+							lastFailedCount = progress.failed;
+							journal?.updateRecord(intent.id, {
+								key: progress.lastRecordKey,
+								status,
+							});
+						}
+						return (
+							(await session?.persist()) ?? {
+								ok: true,
+								code: "NO_SESSION",
+								message: "No persistence session",
+							}
+						);
+					},
+					onRollback: async (progress: ImportProgress) => {
+						if (intent) {
+							journal?.updateProgress(intent.id, progress);
+							journal?.updateRecord(intent.id, {
+								key: progress.lastRecordKey,
+								status: "failed",
+							});
+						}
+						return (
+							(await session?.afterMutation()) ?? {
+								ok: true,
+								code: "NO_SESSION",
+								message: "No persistence session",
+							}
+						);
+					},
+				},
+			);
+			alreadyPersisted = result.persisted;
+			importedCount = result.imported;
+			skippedCount = result.skipped;
+			failures = [...result.failed];
+			if (result.storageFailure && !failures.some((failure) => failure.code === "SAVE_FAILED")) {
+				failures.push({
+					kind: "recents",
+					id: "persistence",
+					name: "Persistence",
+					code: "SAVE_FAILED",
+					message: result.storageFailure,
+				});
+			}
+			resultCode = result.storageFailure
+				? "IMPORT_STORAGE_PARTIAL"
+				: failures.length > 0
+					? "IMPORT_PARTIAL"
+					: "IMPORT_COMMITTED";
+			resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
+		} else {
+			const result = importPreparedLibraryPackage(
+				lib,
+				preview.snapshot,
+				mode,
+				resolutions,
+			);
+			resultOk = result.ok;
+			resultCode = result.code;
+			resultMessage = result.message;
+			if (result.ok) {
+				importedCount = result.imported ?? 0;
+				skippedCount = result.skipped ?? 0;
+			}
+		}
+		if (!resultOk) {
+			if (intent) journal?.complete(intent.id, "failed", resultCode);
+			await session?.persist();
+			activityLog?.append({
+				actionId: "action.import.commit",
+				code: resultCode,
+				message: resultMessage,
+				ok: false,
+			});
+			return {
+				feedback: warn(`Import failed [${resultCode}]: ${resultMessage}`, "IMPORT"),
+				importedCount,
+				skippedCount,
+				failures,
+			};
+		}
+		const persistence = alreadyPersisted ? null : await session?.afterMutation();
+		if (persistence && !persistence.ok) {
+			const rollback = restoreBackup(lib, recoveryPoint, "replace");
+			const rollbackPersistence = await session?.afterMutation();
+			const rollbackMessage = rollback.ok
+				? rollbackPersistence && !rollbackPersistence.ok
+					? `Memory restored; durable rollback failed: ${rollbackPersistence.message}`
+					: "Previous library snapshot restored"
+				: `Rollback failed: ${rollback.message}`;
+			if (intent) journal?.complete(intent.id, "rolled_back", rollbackMessage);
+			await session?.persist();
+			activityLog?.append({
+				actionId: "action.import.commit",
+				code: "SAVE_FAILED",
+				message: persistence.message,
+				ok: false,
+			});
+			return {
+				feedback: warn(
+					`Import could not be saved. ${rollbackMessage}. Cause: ${persistence.message}`,
+					"IMPORT",
+				),
+				importedCount,
+				skippedCount,
+				failures,
+			};
+		}
+		if (intent) {
+			journal?.complete(
+				intent.id,
+				resultCode === "IMPORT_STORAGE_PARTIAL" ? "failed" : "committed",
+				resultMessage,
+			);
+		}
+		const journalPersistence = await session?.persist();
+		activityLog?.append({
+			actionId: "action.import.commit",
+			code: resultCode,
+			message: resultMessage,
+			ok: failures.length === 0,
+		});
+		if (journalPersistence && !journalPersistence.ok) {
+			return {
+				feedback: warn(
+					`Library saved, but journal finalization failed: ${journalPersistence.message}`,
+					"IMPORT",
+				),
+				importedCount,
+				skippedCount,
+				failures,
+			};
+		}
+		return { feedback: ok(`Import committed: ${resultMessage}`, "IMPORT"), importedCount, skippedCount, failures };
+	};
+
+	const exportRecordsToZip = async (
+		lib: LibraryRepository,
+		records: readonly LibraryRecord[],
+		ownerKind: "palette" | "background",
+	): Promise<ActionFeedback> => {
+		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
+		const exportedItemIds = new Set(
+			records.filter((record) => record.kind === ownerKind).map((record) => record.id),
+		);
+		if (exportedItemIds.size === 0) return warn("No records selected for export", "EXPORT");
+		const recents = lib
+			.listRecents(ownerKind)
+			.filter((event) => exportedItemIds.has(event.recordId));
+		const pkg = buildLibraryPackage(records, recents);
+		const encoded = await encodeLibraryZip(pkg);
+		if (!encoded.ok) {
+			return warn(`ZIP export failed [${encoded.code}]: ${encoded.message}`, "EXPORT");
+		}
+		const date = new Date().toISOString().slice(0, 10);
+		await fileIO.saveZipFile(encoded.bytes, `2ESDS-${ownerKind}-${date}.zip`);
+		activityLog?.append({
+			actionId: "action.object.export",
+			code: "ZIP_DOWNLOAD_REQUESTED",
+			message: `records=${records.length}`,
+			ok: true,
+		});
+		return ok(`ZIP download requested: ${records.length} ${ownerKind} records`, "EXPORT");
+	};
+
+	const exportWithCategories = (
+		lib: LibraryRepository,
+		items: readonly LibraryRecord[],
+	): readonly LibraryRecord[] => {
+		const categoryIds = new Set(
+			items.flatMap((record) =>
+				record.kind === "category" || record.categoryId === null ? [] : [record.categoryId],
+			),
+		);
+		const categories = [...categoryIds]
+			.map((id) => lib.get("category", id))
+			.filter((record): record is CategoryRecord => Boolean(record));
+		return [...categories, ...items];
+	};
+
+	// —— Discrete import pipeline (inspect → choose-entries → resolve-conflict → commit/cancel) ——
+	reg("action.import.inspect", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+		const inputBytes = ctx.input?.bytes;
+		const bytes =
+			inputBytes instanceof Uint8Array ? inputBytes : fileIO ? await fileIO.pickZipFile() : null;
+		if (!bytes) {
+			return warn("No archive was provided; nothing was inspected", "IMPORT");
+		}
+		try {
+			const decoded = await decodeLibraryZip(bytes);
+			if (!decoded.ok) {
+				return warn(`ZIP rejected [${decoded.code}]: ${decoded.message}`, "IMPORT");
+			}
+			const inspectedArchive = await fileIO?.reviewNestedArchives?.(decoded);
+			if (inspectedArchive === null) {
+				return warn("Nested archive inspection cancelled", "IMPORT");
+			}
+			const selectedArchive = inspectedArchive ?? decoded;
+			const preview = previewLibraryPackage(library, selectedArchive.value);
+			if (!preview.ok) {
+				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
+			}
+			importOperation = {
+				preview,
+				committed: false,
+				selectedKeys: [],
+				categoryDestinations: {},
+				resolutions: {},
+			};
+			return ok(
+				`Import inspected: ${preview.snapshot.records.length} records, ${preview.conflicts.length} conflicts; nothing was imported yet`,
+				"IMPORT",
+			);
+		} catch (error) {
+			return warn(
+				`Import inspection failed: ${error instanceof Error ? error.message : "unknown error"}`,
+				"IMPORT",
+			);
+		}
+	});
+
+	reg("action.import.choose-entries", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "VIEW");
+		if (!importOperation) return warn("Run import inspect first; no entries were chosen", "VIEW");
+		const preview = importOperation.preview;
+		const inputKeys = ctx.input?.selectedKeys;
+		if (Array.isArray(inputKeys) && inputKeys.every((key) => typeof key === "string")) {
+			const recordKeys = new Set(preview.snapshot.records.map(importRecordKeyOf));
+			const unknown = inputKeys.filter((key) => !recordKeys.has(key));
+			if (unknown.length > 0) {
+				return warn(
+					`Unknown package entries: ${unknown.slice(0, 3).join(", ")}; selection was not changed`,
+					"VIEW",
+				);
+			}
+			importOperation.selectedKeys = [...new Set(inputKeys)];
+			return ok(
+				`Import entries chosen: ${importOperation.selectedKeys.length} of ${preview.snapshot.records.length}`,
+				"VIEW",
+			);
+		}
+		if (fileIO?.reviewImportEntries) {
+			const chosen = await fileIO.reviewImportEntries(
+				preview.snapshot.records,
+				library
+					.list("category")
+					.filter(
+						(record): record is CategoryRecord =>
+							record.kind === "category" && record.trashedAt === null,
+					),
+			);
+			if (chosen === null) return warn("Entry selection cancelled", "VIEW");
+			importOperation.selectedKeys = [...chosen.selectedKeys];
+			importOperation.categoryDestinations = { ...chosen.categoryDestinations };
+			return ok(`Import entries chosen: ${chosen.selectedKeys.length}`, "VIEW");
+		}
+		return warn("Provide selectedKeys input; no entries were chosen", "VIEW");
+	});
+
+	reg("action.import.resolve-conflict", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "CONFLICT");
+		if (!importOperation) {
+			return warn("Run import inspect first; no conflicts were resolved", "CONFLICT");
+		}
+		const conflicts = importOperation.preview.conflicts;
+		if (conflicts.length === 0) {
+			return ok("No conflicts in the inspected package; nothing to resolve", "CONFLICT");
+		}
+		const inputResolutions = ctx.input?.resolutions;
+		if (inputResolutions && typeof inputResolutions === "object") {
+			const conflictKeys = new Set(conflicts.map((conflict) => conflict.key));
+			const entries = Object.entries(inputResolutions as Record<string, unknown>);
+			const validActions = ["skip", "replace", "duplicate"];
+			const invalid = entries.filter(
+				([key, action]) => !conflictKeys.has(key) || !validActions.includes(String(action)),
+			);
+			if (invalid.length > 0) {
+				return warn(
+					"Resolutions must reference inspected conflicts with skip/replace/duplicate; nothing was changed",
+					"CONFLICT",
+				);
+			}
+			importOperation.resolutions = Object.fromEntries(
+				entries.map(([key, action]) => [key, String(action) as ImportConflictAction]),
+			);
+			return ok(`Conflict resolutions recorded: ${entries.length}`, "CONFLICT");
+		}
+		if (fileIO?.reviewConflicts) {
+			const resolved = await fileIO.reviewConflicts(conflicts);
+			if (resolved === null) return warn("Conflict resolution cancelled", "CONFLICT");
+			importOperation.resolutions = resolved;
+			return ok(`Conflict resolutions recorded: ${Object.keys(resolved).length}`, "CONFLICT");
+		}
+		return warn("Provide resolutions input; no conflicts were resolved", "CONFLICT");
+	});
+
+	reg("action.import.commit", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+		if (!importOperation) return warn("Run import inspect first; nothing was committed", "IMPORT");
+		if (importOperation.committed) {
+			return warn(
+				"This inspected package was already committed; run import inspect again for a new import",
+				"IMPORT",
+			);
+		}
+		const selectedKeys =
+			importOperation.selectedKeys.length > 0
+				? importOperation.selectedKeys
+				: importOperation.preview.snapshot.records.map(importRecordKeyOf);
+		if (selectedKeys.length === 0) return warn("No package records selected", "IMPORT");
+		const inputMode = ctx.input?.mode;
+		const mode =
+			inputMode === "merge" || inputMode === "replace"
+				? inputMode
+				: fileIO
+					? await fileIO.chooseImportMode()
+					: null;
+		if (!mode) return warn("Choose merge or replace; nothing was committed", "IMPORT");
+		const unresolved = importOperation.preview.conflicts.filter(
+			(conflict) =>
+				selectedKeys.includes(conflict.key) && importOperation?.resolutions[conflict.key] === undefined,
+		);
+		if (unresolved.length > 0) {
+			return warn(
+				`${unresolved.length} selected conflicts are unresolved; resolve them before commit; nothing was committed`,
+				"IMPORT",
+			);
+		}
+		const outcome = await commitPreparedImport(library, {
+			mode,
+			preview: importOperation.preview,
+			selectedKeys,
+			categoryDestinations: importOperation.categoryDestinations,
+			resolutions: importOperation.resolutions,
+		});
+		if (outcome.feedback.tone === "warning") return outcome.feedback;
+		importOperation.committed = true;
+		return outcome.feedback;
+	});
+
+	reg("action.import.cancel", () => {
+		if (!importOperation) {
+			return warn("No active import operation; nothing was cancelled", "LONG");
+		}
+		importOperation = null;
+		return ok("Import cancelled before durable commit; no library data was changed", "LONG");
+	});
+
 	reg("action.import.palette", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "IMPORT");
@@ -1428,9 +1879,7 @@ export function registerNavigationActions(
 								),
 						)
 					: {
-							selectedKeys: preview.snapshot.records.map(
-								(record) => `${record.kind}:${record.id}`,
-							),
+							selectedKeys: preview.snapshot.records.map(importRecordKeyOf),
 							categoryDestinations: {},
 						};
 			if (selection === null) return warn("Import cancelled", "IMPORT");
@@ -1443,212 +1892,29 @@ export function registerNavigationActions(
 			const resolutions =
 				mode === "merge" ? await fileIO.reviewConflicts(selectedConflicts) : {};
 			if (resolutions === null) return warn("Import cancelled", "IMPORT");
-			const recoveryPoint = createBackup(library);
-			session?.setRecoveryPoint(recoveryPoint);
-			const intent = journal?.start(
-				"package.import",
-				`${mode}; records=${preview.snapshot.records.length}; conflicts=${preview.conflicts.length}`,
-				{
-					mode,
-					snapshot: preview.snapshot,
-					resolutions,
-					selectedKeys: selection.selectedKeys,
-					categoryDestinations: selection.categoryDestinations,
-				},
-			);
-			const intentPersistence = await session?.persist();
-			if (intentPersistence && !intentPersistence.ok) {
-				if (intent) journal?.complete(intent.id, "failed", intentPersistence.message);
-				await session?.persist();
-				return warn(
-					`Import was not started because its recovery point could not be saved: ${intentPersistence.message}`,
-					"IMPORT",
-				);
-			}
-			let alreadyPersisted = false;
-			let resultOk = true;
-			let resultCode = "IMPORT_COMMITTED";
-			let resultMessage = "";
-			let importedCount = 0;
-			let skippedCount = 0;
-			let failures: ImportObjectFailure[] = [];
-			let lastFailedCount = 0;
-			if (mode === "merge") {
-				const result = await importPreparedLibraryPackageBestEffort(
-					library,
-					preview.snapshot,
-					resolutions,
-					{
-						selectedKeys: selection.selectedKeys,
-						categoryDestinations: selection.categoryDestinations,
-						onCommit: async (progress: ImportProgress) => {
-							if (intent) {
-								journal?.updateProgress(intent.id, progress);
-								journal?.updateRecord(intent.id, {
-									key: progress.lastRecordKey,
-									status: "committed",
-								});
-							}
-							return (
-								(await session?.afterMutation()) ?? {
-									ok: true,
-									code: "NO_SESSION",
-									message: "No persistence session",
-								}
-							);
-						},
-						onFailure: async (progress: ImportProgress) => {
-							if (intent) {
-								journal?.updateProgress(intent.id, progress);
-								const status =
-									progress.failed > lastFailedCount ? "failed" : "skipped";
-								lastFailedCount = progress.failed;
-								journal?.updateRecord(intent.id, {
-									key: progress.lastRecordKey,
-									status,
-								});
-							}
-							return (
-								(await session?.persist()) ?? {
-									ok: true,
-									code: "NO_SESSION",
-									message: "No persistence session",
-								}
-							);
-						},
-						onRollback: async (progress: ImportProgress) => {
-							if (intent) {
-								journal?.updateProgress(intent.id, progress);
-								journal?.updateRecord(intent.id, {
-									key: progress.lastRecordKey,
-									status: "failed",
-								});
-							}
-							return (
-								(await session?.afterMutation()) ?? {
-									ok: true,
-									code: "NO_SESSION",
-									message: "No persistence session",
-								}
-							);
-						},
-					},
-				);
-				alreadyPersisted = result.persisted;
-				importedCount = result.imported;
-				skippedCount = result.skipped;
-				failures = [...result.failed];
-				if (
-					result.storageFailure &&
-					!failures.some((failure) => failure.code === "SAVE_FAILED")
-				) {
-					failures.push({
-						kind: "recents",
-						id: "persistence",
-						name: "Persistence",
-						code: "SAVE_FAILED",
-						message: result.storageFailure,
-					});
-				}
-				resultCode = result.storageFailure
-					? "IMPORT_STORAGE_PARTIAL"
-					: failures.length > 0
-						? "IMPORT_PARTIAL"
-						: "IMPORT_COMMITTED";
-				resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
-			} else {
-				const result = importPreparedLibraryPackage(
-					library,
-					preview.snapshot,
-					mode,
-					resolutions,
-				);
-				resultOk = result.ok;
-				resultCode = result.code;
-				resultMessage = result.message;
-				if (result.ok) {
-					importedCount = result.imported ?? 0;
-					skippedCount = result.skipped ?? 0;
-				}
-			}
-			if (!resultOk) {
-				if (intent) journal?.complete(intent.id, "failed", resultCode);
-				await session?.persist();
-				activityLog?.append({
-					actionId: "action.import.palette",
-					code: resultCode,
-					message: resultMessage,
-					ok: false,
-				});
-				return warn(`Import failed [${resultCode}]: ${resultMessage}`, "IMPORT");
-			}
-			const persistence = alreadyPersisted ? null : await session?.afterMutation();
-			if (persistence && !persistence.ok) {
-				const rollback = restoreBackup(library, recoveryPoint, "replace");
-				const rollbackPersistence = await session?.afterMutation();
-				const rollbackMessage = rollback.ok
-					? rollbackPersistence && !rollbackPersistence.ok
-						? `Memory restored; durable rollback failed: ${rollbackPersistence.message}`
-						: "Previous library snapshot restored"
-					: `Rollback failed: ${rollback.message}`;
-				if (intent) journal?.complete(intent.id, "rolled_back", rollbackMessage);
-				await session?.persist();
-				activityLog?.append({
-					actionId: "action.import.palette",
-					code: "SAVE_FAILED",
-					message: persistence.message,
-					ok: false,
-				});
-				return warn(
-					`Import could not be saved. ${rollbackMessage}. Cause: ${persistence.message}`,
-					"IMPORT",
-				);
-			}
-			if (intent) {
-				journal?.complete(
-					intent.id,
-					resultCode === "IMPORT_STORAGE_PARTIAL" ? "failed" : "committed",
-					resultMessage,
-				);
-			}
-			const journalPersistence = await session?.persist();
-			activityLog?.append({
-				actionId: "action.import.palette",
-				code: resultCode,
-				message: resultMessage,
-				ok: failures.length === 0,
+			const outcome = await commitPreparedImport(library, {
+				mode,
+				preview,
+				selectedKeys: selection.selectedKeys,
+				categoryDestinations: selection.categoryDestinations,
+				resolutions,
 			});
-			if (journalPersistence && !journalPersistence.ok) {
-				return warn(
-					`Library saved, but journal finalization failed: ${journalPersistence.message}`,
-					"IMPORT",
-				);
-			}
+			const report = {
+				imported: outcome.importedCount,
+				skipped: outcome.skippedCount,
+				failed: outcome.failures,
+				diagnostics: selectedArchive.diagnostics,
+				nestedArchives: selectedArchive.nestedArchives.map((entry) => entry.path),
+			};
 			try {
-				await fileIO.showImportReport({
-					imported: importedCount,
-					skipped: skippedCount,
-					failed: failures,
-					diagnostics: selectedArchive.diagnostics,
-					nestedArchives: selectedArchive.nestedArchives.map((entry) => entry.path),
-				});
+				await fileIO.showImportReport(report);
 			} catch (error) {
 				return warn(
 					`Import committed, but the report could not be displayed: ${error instanceof Error ? error.message : "unknown error"}`,
 					"IMPORT",
 				);
 			}
-			if (failures.length > 0) {
-				const firstFailure = failures[0];
-				return warn(
-					`Import partially complete: ${importedCount} imported, ${skippedCount} kept existing, ${failures.length} failed. First failure: ${firstFailure?.name ?? "unknown"} — ${firstFailure?.message ?? "unknown error"}`,
-					"IMPORT",
-				);
-			}
-			return ok(
-				`Import complete: ${importedCount} imported, ${skippedCount} kept existing`,
-				"IMPORT",
-			);
+			return outcome.feedback;
 		} catch (error) {
 			return warn(
 				`Import failed: ${error instanceof Error ? error.message : "unknown error"}`,
@@ -1656,6 +1922,161 @@ export function registerNavigationActions(
 			);
 		}
 	});
+	reg("action.import.background", async (_id, ctx) => {
+		const result = await dispatcher.dispatch("action.import.palette", ctx);
+		return result;
+	});
+	reg("action.import.bundle", async (_id, ctx) => {
+		const result = await dispatcher.dispatch("action.import.palette", ctx);
+		return result;
+	});
+
+	reg("action.export.cancel", () =>
+		warn("No active export operation to cancel; nothing was changed", "LONG"),
+	);
+	reg("action.object.export", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+		const state = navigation.getState();
+		const kind = state.libraryKind;
+		const id = state.focusedItemId;
+		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
+			return warn("Focus an object to export", "EXPORT");
+		}
+		const current = library.get(kind, id);
+		if (!current) return warn("Record not found", "EXPORT");
+		return exportRecordsToZip(library, exportWithCategories(library, [current]), kind);
+	});
+	reg("action.category.export", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+		const state = navigation.getState();
+		const kind = state.libraryKind === "background" ? "background" : "palette";
+		const categoryId = state.categoryId;
+		if (!categoryId) return warn("Select a category to export", "EXPORT");
+		const category = library.get("category", categoryId);
+		if (!category || category.kind !== "category") return warn("Category not found", "EXPORT");
+		const items = library
+			.list(kind)
+			.filter((record) => record.kind !== "category" && record.categoryId === categoryId);
+		if (items.length === 0) {
+			return warn("Category has no items to export", "EXPORT");
+		}
+		return exportRecordsToZip(library, [category, ...items], kind);
+	});
+	reg("action.selection.export", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "EXPORT");
+		const kind = snap.libraryKind;
+		const items = [...snap.explicitIds]
+			.map((id) => library.get(kind, id))
+			.filter((record): record is Exclude<LibraryRecord, CategoryRecord> => Boolean(record));
+		if (items.length === 0) return warn("Nothing selected", "EXPORT");
+		return exportRecordsToZip(library, exportWithCategories(library, items), kind);
+	});
+
+	reg("action.trash.empty", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit confirmation is required; the Trash was not emptied", "DESTRUCTIVE");
+		}
+		const entries = library.listTrash();
+		let deleted = 0;
+		let failed = 0;
+		for (const entry of entries) {
+			const outcome =
+				entry.recordKind === "category"
+					? library.permanentDeleteCategory(entry.recordId, entry.record.revision)
+					: library.permanentDelete(entry.recordKind, entry.recordId, entry.record.revision);
+			if (outcome.ok) deleted += 1;
+			else failed += 1;
+		}
+		void session?.afterMutation();
+		const remaining = library.listTrash().length;
+		if (remaining === 0 && failed === 0) {
+			return ok(`Trash emptied: ${deleted} records permanently deleted`, "DESTRUCTIVE");
+		}
+		if (remaining === 0) {
+			return warn(`Trash emptied with failures: ${deleted} deleted, ${failed} failed`, "DESTRUCTIVE");
+		}
+		return warn(
+			`Trash partially emptied: ${deleted} deleted, ${failed} failed, ${remaining} remain`,
+			"DESTRUCTIVE",
+		);
+	});
+
+	reg("action.migration.run", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Migration requires Stage 7", "RESTORE");
+		const snapshot = library.exportSnapshot();
+		if (snapshot.schemaVersion === CURRENT_SCHEMA_VERSION) {
+			return ok(
+				`Data is already at the supported schema version ${CURRENT_SCHEMA_VERSION}; no migration was needed`,
+				"RESTORE",
+			);
+		}
+		if (snapshot.schemaVersion > CURRENT_SCHEMA_VERSION) {
+			return warn(
+				"Data schema is newer than this plugin supports; migration refused (fail-closed)",
+				"RESTORE",
+			);
+		}
+		const migrated = migrateSnapshot(snapshot);
+		if (!migrated.ok) {
+			return warn(`Migration failed [${migrated.code}]: ${migrated.message}`, "RESTORE");
+		}
+		const recoveryPoint = createBackup(library);
+		session?.setRecoveryPoint(recoveryPoint);
+		const applied = library.importSnapshot(migrated.value, "replace");
+		if (!applied.ok) {
+			return warn(`Migration could not be applied [${applied.code}]: ${applied.message}`, "RESTORE");
+		}
+		void session?.afterMutation();
+		const readback = library.exportSnapshot();
+		if (readback.schemaVersion !== CURRENT_SCHEMA_VERSION) {
+			return warn(
+				`Migration readback mismatch (schema ${readback.schemaVersion}); reload the plugin`,
+				"RESTORE",
+			);
+		}
+		return ok(
+			`Migration applied: ${migrated.applied.join(", ")} (durable readback verified; recovery point stored)`,
+			"RESTORE",
+		);
+	});
+
+	reg("action.operation.report.open", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Operation report requires Stage 7", "READ");
+		const newest = library.listActivity()[0];
+		if (!newest) return warn("No operations recorded yet", "READ");
+		return ok(
+			`Operation ${newest.operation} [${newest.result}] ${newest.description}`,
+			"READ",
+		);
+	});
+	reg("action.operation.report.copy", async (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Operation report requires Stage 7", "READ");
+		const newest = library.listActivity()[0];
+		if (!newest) return warn("No operations recorded yet; nothing was copied", "READ");
+		const lines = [
+			"2ESDS operation report",
+			`operation: ${newest.operation}`,
+			`result: ${newest.result}`,
+			`description: ${newest.description}`,
+			`at: ${new Date(newest.at).toISOString()}`,
+			`recordKind: ${newest.recordKind ?? "none"}`,
+			`recordId: ${newest.recordId ?? "none"}`,
+			`reversible: ${String(newest.reversible)}`,
+		];
+		if (!navigator.clipboard?.writeText) {
+			return warn("Clipboard access is unavailable; the report was not copied", "READ");
+		}
+		try {
+			await navigator.clipboard.writeText(lines.join("\n"));
+			return ok("Operation report copied", "READ");
+		} catch {
+			return warn("Clipboard copy failed; the report was not copied", "READ");
+		}
+	});
+
 	reg("action.library.export", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
