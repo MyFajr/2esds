@@ -450,6 +450,9 @@ export async function encodeLibraryZip(
 		const name = encoder.encode(file.name);
 		const checksum = crc32(data);
 		const compressed = await deflateRaw(data);
+		if (crc32(data) !== checksum) {
+			return fail("ZIP_SOURCE_CHANGED", "ZIP source bytes changed while compression was in progress");
+		}
 		const method = compressed && compressed.length < data.length ? 8 : 0;
 		const payload = method === 8 && compressed ? compressed : data;
 		const localOffset = offset;
@@ -623,7 +626,7 @@ export async function decodeLibraryZip(
 			// prettier-ignore
 			const data = entry.method === 8
 				? await inflateRaw(compressed, entry.uncompressedSize)
-				: compressed;
+				: compressed.slice();
 			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) {
 				throw new Error(`ZIP CRC or size validation failed for ${entry.name}`);
 			}
