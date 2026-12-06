@@ -63,3 +63,33 @@ jobs:
 
             - name: Build
               run: npm run build
+
+    format_once:
+        name: One-time Stage 7 formatter
+        if: "${{ github.event.head_commit.message == 'chore(stage-7): run one-time Prettier normalization' }}"
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version-file: ".nvmrc"
+                  cache: "npm"
+            - name: Install dependencies
+              run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+            - name: Format repository
+              run: npx prettier --write .
+            - name: Commit formatting
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git add -A
+                  if git diff --cached --quiet; then
+                    echo "No formatting changes."
+                    exit 0
+                  fi
+                  git commit -m "style(stage-7): apply Prettier formatting"
+                  git push origin "HEAD:${GITHUB_REF_NAME}"
