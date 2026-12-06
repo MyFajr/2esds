@@ -175,7 +175,7 @@ describe("library package format", () => {
 	it("reports the zero-dependency STORE ZIP container as available", () => {
 		expect(zipContainerStatus()).toMatchObject({
 			implemented: true,
-			method: "STORE",
+			method: "STORE+DEFLATE",
 		});
 	});
 });
