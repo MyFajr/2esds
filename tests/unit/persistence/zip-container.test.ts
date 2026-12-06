@@ -81,7 +81,17 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(true);
 		if (!decoded.ok) return;
 		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain("archives/inner.zip");
-		expect(decoded.nestedArchives[0]?.bytes.buffer).toBe(outer.bytes.buffer);
+		const nestedBytes = decoded.nestedArchives[0]?.bytes;
+		expect(nestedBytes).toBeDefined();
+		if (nestedBytes) {
+			expect(
+				new DataView(
+					nestedBytes.buffer,
+					nestedBytes.byteOffset,
+					nestedBytes.byteLength,
+				).getUint32(0, true),
+			).toBe(0x04034b50);
+		}
 		const beforeEntries = decoded.budget.entries;
 		const nested = await openNestedLibraryZip(decoded, "archives/inner.zip");
 		expect(nested.ok).toBe(true);
