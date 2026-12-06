@@ -42,33 +42,50 @@ export function restoreBackup(
 		return { ok: false, code: "KIND", message: "Not an ESDS backup" };
 	}
 
-	let sourceSnapshot: LibrarySnapshot;
-	if (root.snapshot && typeof root.snapshot === "object") {
-		sourceSnapshot = root.snapshot as LibrarySnapshot;
-	} else {
-		const parsed = parseLibraryPackage(root.package);
-		if (!parsed.ok) {
-			return { ok: false, code: parsed.code, message: parsed.message };
-		}
-		sourceSnapshot = {
-			schemaVersion: parsed.value.manifest.schemaVersion,
-			records: parsed.value.records,
-			recents: parsed.value.recents,
-			...(parsed.value.preferences
-				? { preferences: parsed.value.preferences }
-				: {}),
-			...(parsed.value.trashRecords
-				? { trashRecords: parsed.value.trashRecords }
-				: {}),
-			...(parsed.value.activityEvents
-				? { activityEvents: parsed.value.activityEvents }
-				: {}),
-		};
+	const parsed = parseLibraryPackage(root.package);
+	if (!parsed.ok) {
+		return { ok: false, code: parsed.code, message: parsed.message };
 	}
+	const packageSnapshot: LibrarySnapshot = {
+		schemaVersion: parsed.value.manifest.schemaVersion,
+		records: parsed.value.records,
+		recents: parsed.value.recents,
+		...(parsed.value.preferences
+			? { preferences: parsed.value.preferences }
+			: {}),
+		...(parsed.value.trashRecords
+			? { trashRecords: parsed.value.trashRecords }
+			: {}),
+		...(parsed.value.activityEvents
+			? { activityEvents: parsed.value.activityEvents }
+			: {}),
+	};
+	const sourceSnapshot =
+		root.snapshot && typeof root.snapshot === "object"
+			? (root.snapshot as LibrarySnapshot)
+			: packageSnapshot;
 
 	const migrated = migrateSnapshot(sourceSnapshot);
 	if (!migrated.ok) {
 		return { ok: false, code: migrated.code, message: migrated.message };
+	}
+	const migratedPackage = migrateSnapshot(packageSnapshot);
+	if (!migratedPackage.ok) {
+		return {
+			ok: false,
+			code: migratedPackage.code,
+			message: migratedPackage.message,
+		};
+	}
+	if (
+		root.snapshot &&
+		JSON.stringify(migrated.value) !== JSON.stringify(migratedPackage.value)
+	) {
+		return {
+			ok: false,
+			code: "BACKUP_SNAPSHOT_MISMATCH",
+			message: "Backup snapshot does not match its integrity-verified package",
+		};
 	}
 	const imported = library.importSnapshot(migrated.value, mode);
 	return {

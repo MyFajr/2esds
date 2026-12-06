@@ -35,6 +35,44 @@ describe("backup/restore", () => {
 		expect(updated).toMatchObject({ ok: false, code: "PALETTE_PAYLOAD_INVALID" });
 	});
 
+	it("rejects a tampered package even when the embedded snapshot is intact", () => {
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "Trusted" });
+		const backup = createBackup(source);
+		const tampered = {
+			...backup,
+			package: {
+				...backup.package,
+				records: backup.package.records.map((record) =>
+					record.kind === "palette" ? { ...record, name: "Tampered" } : record,
+				),
+			},
+		};
+		const target = new MemoryLibraryRepository();
+		const result = restoreBackup(target, tampered);
+		expect(result.ok).toBe(false);
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("rejects a snapshot that diverges from its verified package", () => {
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "Package copy" });
+		const backup = createBackup(source);
+		const tampered = {
+			...backup,
+			snapshot: {
+				...backup.snapshot!,
+				records: backup.snapshot!.records.map((record) =>
+					record.kind === "palette" ? { ...record, name: "Different snapshot" } : record,
+				),
+			},
+		};
+		const target = new MemoryLibraryRepository();
+		const result = restoreBackup(target, tampered);
+		expect(result).toMatchObject({ ok: false, code: "BACKUP_SNAPSHOT_MISMATCH" });
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
 	it("round-trips library via backup artifact", () => {
 		const repo = new MemoryLibraryRepository();
 		repo.createPalette({ name: "P1", payload: validPalettePayload("payload", "P1") });
