@@ -34,3 +34,7 @@ The current implementation is in `src/features/persistence/zip-container.ts`.
 - DEFLATE import requires `DecompressionStream("deflate-raw")`; STORE remains the portable export fallback when compression is unavailable.
 
 Do not describe the ZIP implementation as blocked or as requiring an external dependency. The remaining work is host-runtime and memory verification, not dependency selection.
+
+## Repository formatting
+
+The Stage 7 changes use the repository's existing Prettier configuration. No formatter configuration or dependency was changed.
