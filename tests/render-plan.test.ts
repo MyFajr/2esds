@@ -146,7 +146,7 @@ describe("buildRenderPlan", () => {
 		expect(plan.backgroundLayers).toHaveLength(0);
 		expect(plan.diagnostics.some((d) => d.code === "PLAN_LAYER_PRIORITY_FLOOR")).toBe(true);
 		// Fallback still present
-		expect(plan.backgroundFallback.color).toBeTruthy();
+		expect(plan.backgroundFallback?.color).toBeTruthy();
 	});
 
 	it("does not embed HTML or JavaScript in the plan", () => {
