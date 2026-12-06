@@ -84,8 +84,8 @@ export class SelectionModel {
 	 * Invert requires complete query scope (select-all or known full id set).
 	 * Returns false when invert is disabled.
 	 */
-	invert(allMatchingIds: readonly string[]): boolean {
-		if (!this.snapshot?.completeScope) return false;
+	invert(allMatchingIds: readonly string[], query: QueryScope): boolean {
+		if (!this.snapshot?.completeScope || this.isStaleFor(query)) return false;
 		const current = this.snapshot.explicitIds;
 		const inverted = allMatchingIds.filter((id) => !current.has(id));
 		this.snapshot = {
@@ -151,8 +151,17 @@ export class SelectionModel {
 		let failed = 0;
 		let skipped = 0;
 		for (const id of snap.explicitIds) {
-			const status = apply(id);
-			items.push({ id, status });
+			let status: ReturnType<typeof apply>;
+			try {
+				status = apply(id);
+			} catch {
+				status = "failed";
+			}
+			items.push({
+				id,
+				status,
+				...(status === "failed" ? { reason: "Session operation failed." } : {}),
+			});
 			if (status === "succeeded") succeeded += 1;
 			else if (status === "unchanged") unchanged += 1;
 			else if (status === "skipped") skipped += 1;
@@ -199,8 +208,17 @@ export class SelectionModel {
 		let unchanged = 0;
 		let failed = 0;
 		for (const id of snap.explicitIds) {
-			const status = apply(id);
-			items.push({ id, status });
+			let status: ReturnType<typeof apply>;
+			try {
+				status = apply(id);
+			} catch {
+				status = "failed";
+			}
+			items.push({
+				id,
+				status,
+				...(status === "failed" ? { reason: "Session operation failed." } : {}),
+			});
 			if (status === "succeeded") succeeded += 1;
 			else if (status === "unchanged") unchanged += 1;
 			else failed += 1;

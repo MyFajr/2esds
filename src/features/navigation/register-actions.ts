@@ -612,7 +612,11 @@ export function registerNavigationActions(
 			pageIndex: 0,
 			pageSize: 10_000,
 		});
-		const okInvert = selection.invert(page.items.map((item) => item.ref.id));
+		const okInvert = selection.invert(page.items.map((item) => item.ref.id), {
+			queryText: state.queryText,
+			queryRevision: page.queryRevision,
+			categoryId: state.categoryId,
+		});
 		if (!okInvert) return warn("Invert disabled — incomplete scope", "BULK");
 		return ok(`Inverted selection: ${selection.count()}`, "BULK");
 	});
