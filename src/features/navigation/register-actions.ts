@@ -1,4 +1,3 @@
-// Temporary formatting workflow trigger; removed from the remediation branch after readback.
 import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS } from "../actions/canonical-registry";
