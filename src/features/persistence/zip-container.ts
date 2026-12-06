@@ -14,6 +14,8 @@ import {
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const MAX_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;
+const MAX_ENTRY_UNCOMPRESSED_BYTES = 16 * 1024 * 1024;
+const MAX_NESTED_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const MAX_ENTRIES = 10_000;
 const MAX_NESTING_DEPTH = 3;
 const encoder = new TextEncoder();
@@ -39,6 +41,7 @@ export interface ZipEntryDiagnostic {
 export interface ZipImportBudget {
 	entries: number;
 	uncompressedBytes: number;
+	nestedArchiveBytes?: number;
 }
 export interface NestedZipArchive {
 	readonly path: string;
@@ -88,7 +91,7 @@ interface CentralEntry {
 }
 
 export function createZipImportBudget(): ZipImportBudget {
-	return { entries: 0, uncompressedBytes: 0 };
+	return { entries: 0, uncompressedBytes: 0, nestedArchiveBytes: 0 };
 }
 function fail(code: string, message: string): ZipPackageError {
 	return { ok: false, code, message };
@@ -316,6 +319,9 @@ export async function encodeLibraryZip(
 	for (const record of normalized.records) {
 		const path = recordPath(record.kind, record.id);
 		const data = encoder.encode(JSON.stringify(record));
+		if (data.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+			return fail("ZIP_ENTRY_SIZE", "A ZIP record exceeds the 16 MiB per-entry limit");
+		}
 		totalSize += data.length;
 		if (totalSize > MAX_UNCOMPRESSED_BYTES) {
 			return fail("PACKAGE_TOO_LARGE", "Package exceeds the total uncompressed size limit");
@@ -331,6 +337,9 @@ export async function encodeLibraryZip(
 		});
 	}
 	const recentsBytes = encoder.encode(JSON.stringify(normalized.recents));
+	if (recentsBytes.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+		return fail("ZIP_ENTRY_SIZE", "The recents payload exceeds the 16 MiB per-entry limit");
+	}
 	totalSize += recentsBytes.length;
 	if (totalSize > MAX_UNCOMPRESSED_BYTES) {
 		return fail("PACKAGE_TOO_LARGE", "Package exceeds the total uncompressed size limit");
@@ -350,8 +359,12 @@ export async function encodeLibraryZip(
 		},
 	};
 	const manifestBytes = encoder.encode(JSON.stringify(manifest));
+	if (manifestBytes.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+		return fail("ZIP_ENTRY_SIZE", "The ZIP manifest exceeds the 16 MiB per-entry limit");
+	}
 	totalSize += manifestBytes.length;
 	const nestedFiles: { name: string; data: Uint8Array }[] = [];
+	let nestedArchiveBytes = 0;
 	const usedPaths = new Set([
 		MANIFEST_PATH,
 		RECENTS_PATH,
@@ -366,6 +379,13 @@ export async function encodeLibraryZip(
 			return fail("ZIP_NESTED_PATH", "Nested ZIP path is unsafe or duplicated");
 		}
 		usedPaths.add(nested.path);
+		if (nested.bytes.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+			return fail("ZIP_ENTRY_SIZE", "A nested ZIP exceeds the 16 MiB per-entry limit");
+		}
+		nestedArchiveBytes += nested.bytes.length;
+		if (nestedArchiveBytes > MAX_NESTED_ARCHIVE_BYTES) {
+			return fail("ZIP_NESTED_BUDGET", "Nested ZIP payloads exceed the 32 MiB memory budget");
+		}
 		totalSize += nested.bytes.length;
 		nestedFiles.push({ name: nested.path, data: nested.bytes });
 	}
@@ -491,6 +511,16 @@ export async function decodeLibraryZip(
 			if (isDirectory && uncompressedSize !== 0) {
 				return fail("ZIP_DIRECTORY_ENTRY", "ZIP directory entries must be empty");
 			}
+			if (uncompressedSize > MAX_ENTRY_UNCOMPRESSED_BYTES) {
+				return fail("ZIP_ENTRY_SIZE", "A ZIP entry exceeds the 16 MiB per-entry memory limit");
+			}
+			if (!isDirectory && name.toLowerCase().endsWith(".zip")) {
+				const nestedBytes = (budget.nestedArchiveBytes ?? 0) + uncompressedSize;
+				if (nestedBytes > MAX_NESTED_ARCHIVE_BYTES) {
+					return fail("ZIP_NESTED_BUDGET", "Nested ZIP payloads exceed the 32 MiB memory budget");
+				}
+				budget.nestedArchiveBytes = nestedBytes;
+			}
 			budget.uncompressedBytes += uncompressedSize;
 			if (budget.uncompressedBytes > MAX_UNCOMPRESSED_BYTES) {
 				return fail("ZIP_BOMB", "Nested ZIP tree exceeds 150 MiB uncompressed");
@@ -512,7 +542,7 @@ export async function decodeLibraryZip(
 			return fail("ZIP_DIRECTORY", "ZIP central directory size mismatch");
 		}
 		const ranges: { start: number; end: number; name: string }[] = [];
-		const dataEntries = new Map<string, Uint8Array>();
+		const localRanges = new Map<string, { start: number; finish: number }>();
 		for (const entry of entries.values()) {
 			const offset = entry.localOffset;
 			if (offset + 30 > centralOffset || read32(view, offset) !== 0x04034b50) {
@@ -537,15 +567,7 @@ export async function decodeLibraryZip(
 				throw new Error("Local ZIP header does not match central directory");
 			}
 			ranges.push({ start: offset, end: finish, name: entry.name });
-			const compressed = bytes.subarray(start, finish);
-			// prettier-ignore
-			const data = entry.method === 8
-				? await inflateRaw(compressed, entry.uncompressedSize)
-				: compressed;
-			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) {
-				throw new Error(`ZIP CRC or size validation failed for ${entry.name}`);
-			}
-			dataEntries.set(entry.name, data);
+			localRanges.set(entry.name, { start, finish });
 		}
 		ranges.sort((a, b) => a.start - b.start);
 		for (let index = 1; index < ranges.length; index += 1) {
@@ -555,13 +577,32 @@ export async function decodeLibraryZip(
 				return fail("ZIP_OVERLAP", "ZIP local entries overlap");
 			}
 		}
-
-		const nestedArchives = [...dataEntries.entries()]
-			.filter(([path]) => path.toLowerCase().endsWith(".zip"))
-			.map(([path, data]) => ({ path, bytes: data }));
+		const readEntry = async (entry: CentralEntry): Promise<Uint8Array> => {
+			const range = localRanges.get(entry.name);
+			if (!range) throw new Error(`ZIP local data range is missing for ${entry.name}`);
+			const compressed = bytes.subarray(range.start, range.finish);
+			// prettier-ignore
+			const data = entry.method === 8
+				? await inflateRaw(compressed, entry.uncompressedSize)
+				: compressed;
+			if (crc32(data) !== entry.checksum || data.length !== entry.uncompressedSize) {
+				throw new Error(`ZIP CRC or size validation failed for ${entry.name}`);
+			}
+			return data;
+		};
+		const collectNestedArchives = async (): Promise<NestedZipArchive[]> => {
+			const nested: NestedZipArchive[] = [];
+			for (const entry of entries.values()) {
+				if (!entry.isDirectory && entry.name.toLowerCase().endsWith(".zip")) {
+					nested.push({ path: entry.name, bytes: await readEntry(entry) });
+				}
+			}
+			return nested;
+		};
 		const diagnostics: ZipEntryDiagnostic[] = [];
-		const manifestBytes = dataEntries.get(MANIFEST_PATH);
-		if (!manifestBytes) return fail("ZIP_MANIFEST", "manifest.json is missing");
+		const manifestEntry = entries.get(MANIFEST_PATH);
+		if (!manifestEntry) return fail("ZIP_MANIFEST", "manifest.json is missing");
+		const manifestBytes = await readEntry(manifestEntry);
 		const manifest = JSON.parse(decoder.decode(manifestBytes)) as Record<string, unknown>;
 
 		// Read packages produced by the earlier flat ZIP format for backwards compatibility.
@@ -570,7 +611,8 @@ export async function decodeLibraryZip(
 			manifest.version === 1 &&
 			manifest.payload === LEGACY_PACKAGE_PATH
 		) {
-			const payloadBytes = dataEntries.get(LEGACY_PACKAGE_PATH);
+			const payloadEntry = entries.get(LEGACY_PACKAGE_PATH);
+			const payloadBytes = payloadEntry ? await readEntry(payloadEntry) : undefined;
 			if (!payloadBytes || manifest.byteSize !== payloadBytes.length) {
 				return fail("ZIP_INTEGRITY", "Legacy ZIP payload size does not match its manifest");
 			}
@@ -586,7 +628,7 @@ export async function decodeLibraryZip(
 				ok: true,
 				value: parsed.value,
 				diagnostics,
-				nestedArchives,
+				nestedArchives: await collectNestedArchives(),
 				budget,
 				depth,
 			};
@@ -658,7 +700,8 @@ export async function decodeLibraryZip(
 			}
 			seenIds.add(key);
 			expectedPaths.add(entry.path);
-			const data = dataEntries.get(entry.path);
+			const payloadEntry = entries.get(entry.path);
+			const data = payloadEntry ? await readEntry(payloadEntry) : undefined;
 			if (!data) {
 				diagnostics.push({
 					path: entry.path,
@@ -705,8 +748,9 @@ export async function decodeLibraryZip(
 			sha256?: unknown;
 		};
 		let recents: EsdsLibraryPackage["recents"] = [];
-		const recentsBytes =
-			typeof recentsInfo.path === "string" ? dataEntries.get(recentsInfo.path) : undefined;
+		const recentsEntry =
+			typeof recentsInfo.path === "string" ? entries.get(recentsInfo.path) : undefined;
+		const recentsBytes = recentsEntry ? await readEntry(recentsEntry) : undefined;
 		let recentsInvalid = false;
 		if (
 			recentsInfo.path !== RECENTS_PATH ||
@@ -737,8 +781,9 @@ export async function decodeLibraryZip(
 				recentsInvalid = true;
 			}
 		}
-		for (const path of dataEntries.keys()) {
-			if (entries.get(path)?.isDirectory) continue;
+		for (const entry of entries.values()) {
+			const path = entry.name;
+			if (entry.isDirectory) continue;
 			if (!expectedPaths.has(path) && !path.toLowerCase().endsWith(".zip")) {
 				diagnostics.push({
 					path,
@@ -780,7 +825,7 @@ export async function decodeLibraryZip(
 			ok: true,
 			value: parsed.value,
 			diagnostics,
-			nestedArchives,
+			nestedArchives: await collectNestedArchives(),
 			budget,
 			depth,
 		};
