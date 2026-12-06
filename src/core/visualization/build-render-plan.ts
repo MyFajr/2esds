@@ -55,6 +55,9 @@ export function buildRenderPlan(
 	input: RenderPlanInput,
 	registry: EffectRegistry = createDefaultEffectRegistry(),
 ): RenderPlan {
+	if (!input.palette && !input.background) {
+		throw new Error("Render plan requires at least one independent style branch");
+	}
 	const capabilities: AdapterCapabilities = input.capabilities ?? DEFAULT_CAPABILITIES;
 	const policy: RuntimePolicy = input.policy ?? DEFAULT_RUNTIME_POLICY;
 	const diagnostics: ValidationIssue[] = [];
@@ -63,7 +66,7 @@ export function buildRenderPlan(
 
 	// --- Semantic styles (Palette) ---
 	const semanticStyles = {} as Record<SemanticClassId, SemanticStyleEntry>;
-	const roleKeys = Object.keys(input.palette.semanticRoles);
+	const roleKeys = Object.keys(input.palette?.semanticRoles ?? {});
 
 	for (const key of roleKeys) {
 		if (!isSemanticClassId(key)) {
@@ -79,7 +82,7 @@ export function buildRenderPlan(
 			skipped.push(`semantic:${key}`);
 			continue;
 		}
-		const role = input.palette.semanticRoles[key];
+		const role = input.palette?.semanticRoles[key];
 		if (!role || typeof role.color !== "string") {
 			diagnostics.push(
 				issue(
@@ -103,7 +106,9 @@ export function buildRenderPlan(
 	}
 
 	// --- Background layers (independent of palette) ---
-	const regResult = registry.validateLayers(input.background.composition.layers);
+	let backgroundLayers: PlannedBackgroundLayer[] = [];
+	if (input.background) {
+		const regResult = registry.validateLayers(input.background.composition.layers);
 	for (const i of regResult.issues) {
 		diagnostics.push(i);
 	}
@@ -194,7 +199,7 @@ export function buildRenderPlan(
 		});
 	}
 
-	const backgroundLayers: PlannedBackgroundLayer[] = appliedSource.map((l) => ({
+		backgroundLayers = appliedSource.map((l) => ({
 		id: l.id,
 		providerId: l.providerId,
 		effectType: l.effectType,
@@ -204,18 +209,19 @@ export function buildRenderPlan(
 		order: l.order,
 		priority: l.priority,
 		status: "applied" as const,
-	}));
+		}));
+	}
 
-	// Stable empty objects for missing optional palette sections
-	const typography = input.palette.typography ?? {};
-	const surfaces = input.palette.surfaces ?? {};
-	const borders = input.palette.borders ?? {};
-	const spacing = input.palette.spacing ?? {};
+	// Empty token bags represent an absent Palette branch, not a placeholder Palette.
+	const typography = input.palette?.typography ?? {};
+	const surfaces = input.palette?.surfaces ?? {};
+	const borders = input.palette?.borders ?? {};
+	const spacing = input.palette?.spacing ?? {};
 
 	const plan: RenderPlan = {
 		version: "1.0",
-		paletteId: input.palette.id,
-		backgroundId: input.background.id,
+		...(input.palette ? { paletteId: input.palette.id } : {}),
+		...(input.background ? { backgroundId: input.background.id } : {}),
 		adapterKind: capabilities.kind,
 		semanticStyles,
 		typography,
@@ -223,11 +229,15 @@ export function buildRenderPlan(
 		borders,
 		spacing,
 		backgroundLayers,
-		backgroundFallback: {
-			type: "solid",
-			color: input.background.fallback.color,
-		},
-		baseColor: input.background.baseColor,
+		...(input.background
+			? {
+					backgroundFallback: {
+						type: "solid" as const,
+						color: input.background.fallback.color,
+					},
+					baseColor: input.background.baseColor,
+				}
+			: {}),
 		diagnostics,
 		skipped,
 		degraded,
