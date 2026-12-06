@@ -108,7 +108,7 @@ export function createStyleSession(input: SessionInput): SessionResult {
 
 /** Rebuild a session with a new palette, preserving an optional background branch. */
 export function replacePalette(
-	backgroundData: unknown | undefined,
+	backgroundData: unknown,
 	newPaletteData: unknown,
 	options?: Omit<SessionInput, "palette" | "background">,
 ): SessionResult {
@@ -121,7 +121,7 @@ export function replacePalette(
 
 /** Rebuild a session with a new background, preserving an optional palette branch. */
 export function replaceBackground(
-	paletteData: unknown | undefined,
+	paletteData: unknown,
 	newBackgroundData: unknown,
 	options?: Omit<SessionInput, "palette" | "background">,
 ): SessionResult {
