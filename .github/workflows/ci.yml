@@ -66,7 +66,7 @@ jobs:
 
     format_once:
         name: One-time Stage 7 formatter
-        if: github.event.head_commit.message == 'chore(stage-7): run one-time Prettier normalization'
+        if: "${{ github.event.head_commit.message == 'chore(stage-7): run one-time Prettier normalization' }}"
         runs-on: ubuntu-latest
         permissions:
             contents: write
