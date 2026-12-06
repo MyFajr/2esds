@@ -981,10 +981,10 @@ export function registerNavigationActions(
 		const current = library.get("category", categoryId);
 		if (!current || current.kind !== "category")
 			return warn("Category not found", "DESTRUCTIVE");
-		const result = library.deleteCategory(categoryId, disposition, current.revision);
+		const result = library.trashCategory(categoryId, disposition, current.revision);
 		if (result.ok) void session?.afterMutation();
 		return result.ok
-			? ok(`Category deleted (${result.value?.reassigned ?? 0} reassigned)`, "DESTRUCTIVE")
+			? ok("Category moved to trash", "DESTRUCTIVE")
 			: warn(result.message, "DESTRUCTIVE");
 	});
 	reg("action.category.pin", (_id, ctx) => {
@@ -1170,9 +1170,7 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
 		const state = navigation.getState();
 		const kind = state.libraryKind === "background" ? "background" : "palette";
-		const trashed = library
-			.list(kind, { includeTrashed: true })
-			.filter((r) => r.trashedAt !== null);
+		const trashed = library.listTrash().filter((entry) => entry.recordKind === kind || entry.recordKind === "category");
 		return ok(`Trash items (${kind}): ${trashed.length}`, "NAV");
 	});
 

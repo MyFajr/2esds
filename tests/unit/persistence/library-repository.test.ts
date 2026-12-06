@@ -147,6 +147,30 @@ describe("MemoryLibraryRepository category merge", () => {
 	});
 });
 
+describe("category trash lifecycle", () => {
+	it("trashes a category with dependency snapshots and restores links without overwriting moved items", () => {
+		const repo = new MemoryLibraryRepository();
+		const category = repo.createCategory({ name: "Study", ownerKind: "palette" });
+		const item = repo.createPalette({ name: "Core", categoryId: category.value!.id });
+		const categoryId = category.value!.id;
+		expect(repo.trashCategory(categoryId, "uncategorized", 1).ok).toBe(true);
+		expect(repo.get("palette", item.value!.id)?.categoryId).toBeNull();
+		expect(repo.listTrash().some((entry) => entry.recordKind === "category" && entry.relatedRecordIds.includes(item.value!.id))).toBe(true);
+		const trashed = repo.get("category", categoryId)!;
+		expect(repo.restoreCategoryFromTrash(categoryId, trashed.revision).ok).toBe(true);
+		expect(repo.get("palette", item.value!.id)?.categoryId).toBe(categoryId);
+		expect(repo.listTrash()).toHaveLength(0);
+	});
+
+	it("blocks category trash with members when the disposition is block", () => {
+		const repo = new MemoryLibraryRepository();
+		const category = repo.createCategory({ name: "Study", ownerKind: "palette" });
+		repo.createPalette({ name: "Core", categoryId: category.value!.id });
+		expect(repo.trashCategory(category.value!.id, "block", 1).code).toBe("NOT_EMPTY");
+		expect(repo.get("category", category.value!.id)?.trashedAt).toBeNull();
+	});
+});
+
 describe("category reorder and rename", () => {
 	it("reorders and renames with revision checks", () => {
 		const repo = new MemoryLibraryRepository();

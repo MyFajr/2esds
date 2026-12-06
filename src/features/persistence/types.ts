@@ -73,7 +73,7 @@ export interface TrashRecord {
  readonly id: string; readonly recordKind: RecordKind; readonly recordId: string;
  readonly record: LibraryRecord; readonly originalCategoryId: string | null;
  readonly originalOrder: number | null; readonly deletedAt: number; readonly operationId: string;
- readonly relatedRecordIds: readonly string[]; readonly dependencyPolicy: "keep" | "uncategorize" | "block";
+ readonly relatedRecordIds: readonly string[]; readonly relatedRecords?: readonly LibraryRecord[]; readonly dependencyPolicy: "keep" | "uncategorize" | "block";
 }
 export interface ActivityEvent {
  readonly id: string; readonly operationId: string | null; readonly at: number; readonly operation: string;
