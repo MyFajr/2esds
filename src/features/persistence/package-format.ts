@@ -519,6 +519,13 @@ export function parseLibraryPackage(
 	if (!raw.records.every(isLibraryRecord)) {
 		return { ok: false, code: "RECORD_SHAPE", message: "Package contains an invalid record" };
 	}
+	if (!raw.recents.every(isRecentEvent)) {
+		return {
+			ok: false,
+			code: "RECENTS_SHAPE",
+			message: "Package contains an invalid recent event",
+		};
+	}
 	if (manifest.schemaVersion >= 2) {
 		if (
 			!isLibraryPreferences(raw.preferences) ||
@@ -549,13 +556,6 @@ export function parseLibraryPackage(
 				message: "Package metadata integrity mismatch",
 			};
 		}
-	}
-	if (!raw.recents.every(isRecentEvent)) {
-		return {
-			ok: false,
-			code: "RECENTS_SHAPE",
-			message: "Package contains an invalid recent event",
-		};
 	}
 
 	const records = raw.records;

@@ -1,4 +1,5 @@
 import type { EsdsLibraryPackage, PackageManifest } from "./package-format";
+import { defaultLibraryPreferences } from "./types";
 import {
 	buildLibraryPackage,
 	isLibraryRecord,
@@ -60,6 +61,9 @@ interface ZipPayloadManifest {
 	readonly version: 1;
 	readonly packageManifest: PackageManifest;
 	readonly entries: readonly ZipObjectManifestEntry[];
+	readonly preferences: NonNullable<EsdsLibraryPackage["preferences"]>;
+	readonly trashRecords: NonNullable<EsdsLibraryPackage["trashRecords"]>;
+	readonly activityEvents: NonNullable<EsdsLibraryPackage["activityEvents"]>;
 	readonly recents: {
 		readonly path: string;
 		readonly byteSize: number;
@@ -296,10 +300,15 @@ export async function encodeLibraryZip(
 ): Promise<ZipPackageSuccess | ZipPackageError> {
 	const validated = parseLibraryPackage(pkg);
 	if (!validated.ok) return fail(validated.code, validated.message);
+	const normalized = buildLibraryPackage(validated.value.records, validated.value.recents, {
+		preferences: validated.value.preferences ?? defaultLibraryPreferences(),
+		trashRecords: validated.value.trashRecords ?? [],
+		activityEvents: validated.value.activityEvents ?? [],
+	});
 	const recordFiles: { name: string; data: Uint8Array }[] = [];
 	const manifestEntries: ZipObjectManifestEntry[] = [];
 	let totalSize = 0;
-	for (const record of validated.value.records) {
+	for (const record of normalized.records) {
 		const path = recordPath(record.kind, record.id);
 		const data = encoder.encode(JSON.stringify(record));
 		totalSize += data.length;
@@ -316,7 +325,7 @@ export async function encodeLibraryZip(
 			sha256: await sha256(data),
 		});
 	}
-	const recentsBytes = encoder.encode(JSON.stringify(validated.value.recents));
+	const recentsBytes = encoder.encode(JSON.stringify(normalized.recents));
 	totalSize += recentsBytes.length;
 	if (totalSize > MAX_UNCOMPRESSED_BYTES) {
 		return fail("PACKAGE_TOO_LARGE", "Package exceeds the total uncompressed size limit");
@@ -324,8 +333,11 @@ export async function encodeLibraryZip(
 	const manifest: ZipPayloadManifest = {
 		format: "2esds-zip",
 		version: 1,
-		packageManifest: validated.value.manifest,
+		packageManifest: normalized.manifest,
 		entries: manifestEntries,
+		preferences: normalized.preferences ?? defaultLibraryPreferences(),
+		trashRecords: normalized.trashRecords ?? [],
+		activityEvents: normalized.activityEvents ?? [],
 		recents: {
 			path: RECENTS_PATH,
 			byteSize: recentsBytes.length,
@@ -581,7 +593,11 @@ export async function decodeLibraryZip(
 			!manifest.packageManifest ||
 			!Array.isArray(manifest.entries) ||
 			!manifest.recents ||
-			typeof manifest.recents !== "object"
+			typeof manifest.recents !== "object" ||
+			!manifest.preferences ||
+			typeof manifest.preferences !== "object" ||
+			!Array.isArray(manifest.trashRecords) ||
+			!Array.isArray(manifest.activityEvents)
 		) {
 			return fail("ZIP_MANIFEST", "ZIP manifest format or required fields are invalid");
 		}
@@ -732,9 +748,16 @@ export async function decodeLibraryZip(
 				manifest: sourceManifest,
 				records,
 				recents,
+				preferences: manifest.preferences,
+				trashRecords: manifest.trashRecords,
+				activityEvents: manifest.activityEvents,
 			};
 		} else {
-			const rebuilt = buildLibraryPackage(records, recents);
+			const rebuilt = buildLibraryPackage(records, recents, {
+				preferences: manifest.preferences,
+				trashRecords: manifest.trashRecords,
+				activityEvents: manifest.activityEvents,
+			});
 			packageCandidate = {
 				...rebuilt,
 				manifest: {

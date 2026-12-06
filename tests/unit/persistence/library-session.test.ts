@@ -26,9 +26,12 @@ describe("LibrarySession", () => {
 	it("projects library records into catalog after mutation sync", async () => {
 		const library = new MemoryLibraryRepository();
 		const catalogs = new MemoryCatalogRepository([]);
+		let stored: unknown = null;
 		const session = new LibrarySession(library, catalogs, {
-			loadData: async () => null,
-			saveData: async () => {},
+			loadData: async () => stored,
+			saveData: async (data: unknown) => {
+				stored = data;
+			},
 		});
 		library.createPalette({ name: "Live" });
 		await session.afterMutation();
