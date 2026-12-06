@@ -1344,7 +1344,14 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				const coverItemId =
 					duplicateIds.get(this.key(record.ownerKind, record.coverItemId)) ??
 					record.coverItemId;
-				next = { ...next, coverItemId };
+				next = {
+					...record,
+					id,
+					coverItemId,
+					...(next.importProvenance !== undefined
+						? { importProvenance: next.importProvenance }
+						: {}),
+				};
 			}
 
 			const targetKey = this.key(record.kind, id);

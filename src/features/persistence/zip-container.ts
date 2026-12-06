@@ -1,5 +1,6 @@
 import type { EsdsLibraryPackage, PackageManifest } from "./package-format";
 import { defaultLibraryPreferences } from "./types";
+import type { ActivityEvent, LibraryPreferences, TrashRecord } from "./types";
 import {
 	buildLibraryPackage,
 	isLibraryRecord,
@@ -61,9 +62,9 @@ interface ZipPayloadManifest {
 	readonly version: 1;
 	readonly packageManifest: PackageManifest;
 	readonly entries: readonly ZipObjectManifestEntry[];
-	readonly preferences: NonNullable<EsdsLibraryPackage["preferences"]>;
-	readonly trashRecords: NonNullable<EsdsLibraryPackage["trashRecords"]>;
-	readonly activityEvents: NonNullable<EsdsLibraryPackage["activityEvents"]>;
+	readonly preferences: LibraryPreferences;
+	readonly trashRecords: readonly TrashRecord[];
+	readonly activityEvents: readonly ActivityEvent[];
 	readonly recents: {
 		readonly path: string;
 		readonly byteSize: number;
