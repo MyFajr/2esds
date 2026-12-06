@@ -50,6 +50,7 @@ const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
 	"action.editor.save",
 	"action.editor.save-copy",
 	"action.import.commit",
+	"action.import.palette",
 	"action.migration.run",
 	"action.object.create",
 	"action.object.create-from",

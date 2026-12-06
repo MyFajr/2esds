@@ -6,6 +6,7 @@ import { NavigationController } from "../../src/features/navigation/navigation-c
 import { registerNavigationActions } from "../../src/features/navigation/register-actions";
 import { ActivityLog } from "../../src/features/persistence/activity-log";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { LibrarySession } from "../../src/features/persistence/library-session";
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
 import {
@@ -25,16 +26,30 @@ const context = {
 
 function dispatcherFor(library: MemoryLibraryRepository, fileIO: PackageFileIO): ActionDispatcher {
 	const dispatcher = new ActionDispatcher();
+	const catalogs = new MemoryCatalogRepository([]);
+	const journal = new OperationJournal();
+	let stored: unknown = null;
+	const session = new LibrarySession(
+		library,
+		catalogs,
+		{
+			loadData: async () => stored,
+			saveData: async (data: unknown) => {
+				stored = data;
+			},
+		},
+		journal,
+	);
 	registerNavigationActions(
 		dispatcher,
 		new NavigationController(),
-		new MemoryCatalogRepository([]),
+		catalogs,
 		new SelectionModel(),
 		new EditorSession(),
 		library,
-		undefined,
+		session,
 		new ActivityLog(),
-		new OperationJournal(),
+		journal,
 		fileIO,
 	);
 	return dispatcher;
