@@ -19,7 +19,7 @@ describe("Stage 7 library integration", () => {
 			kind: "palette",
 			eventType: "open",
 		});
-		await session.afterMutation();
+		session.syncCatalogFromLibrary();
 		expect(
 			catalogs.query({
 				libraryKind: "palette",
