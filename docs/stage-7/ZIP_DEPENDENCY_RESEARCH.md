@@ -48,3 +48,9 @@ The plugin-data envelope is now version 2. Each committed write carries a SHA-25
 The unit suite includes DEFLATE round-trip and nested-archive cases. Those tests are separate from the still-required Obsidian desktop and Android WebView runtime checks.
 
 The Stage 7 source changes were normalized with the repository's existing Prettier configuration; no formatter dependency or configuration was added.
+
+## Bounded ZIP working set
+
+The ZIP writer now serializes and compresses one record at a time into a bounded growable output buffer. The decoder validates local ranges first, then inflates and parses each record on demand instead of retaining a map of every expanded payload. STORE entries are copied on demand so the bytes checked by CRC/SHA cannot be changed through the caller's input buffer.
+
+Enforced limits: 50 MiB per archive, 150 MiB total uncompressed content across a nested tree, 16 MiB per entry, 32 MiB retained nested ZIP payloads, 10,000 entries, and nesting depth 3. The raw-byte working set is bounded to approximately 50 + 32 + 16 = 98 MiB, plus parsed JavaScript objects; the 150 MiB expanded-content budget bounds the source data represented by those objects. This is a code-enforced budget, not a measured Android heap benchmark. Obsidian desktop and Android WebView runtime checks remain outstanding.
