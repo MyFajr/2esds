@@ -8,7 +8,12 @@ import { validateBackgroundV1 } from "../background/validate";
 import { createDefaultEffectRegistry, type EffectRegistry } from "../effects";
 import { buildRenderPlan } from "./build-render-plan";
 import { buildScopedStylesheet, listOwnedCssVariableNames } from "./stylesheet";
-import type { AdapterCapabilities, RenderPlan, RenderPlanInput, RuntimePolicy } from "./types";
+import type {
+	AdapterCapabilities,
+	RenderPlan,
+	RenderPlanInput,
+	RuntimePolicy,
+} from "./types";
 import { DEFAULT_CAPABILITIES, DEFAULT_RUNTIME_POLICY } from "./types";
 
 export interface StyleSession {
@@ -40,6 +45,7 @@ export type SessionResult =
  * Validate whichever independent style branches are present and build one scoped session.
  * At least one branch is required; absent branches are omitted, never replaced with placeholders.
  */
+// prettier-ignore
 export function createStyleSession(input: SessionInput): SessionResult {
 	const paletteResult = input.palette === undefined ? null : validatePaletteV2(input.palette);
 	const backgroundResult =
@@ -107,6 +113,7 @@ export function createStyleSession(input: SessionInput): SessionResult {
 }
 
 /** Rebuild a session with a new palette, preserving an optional background branch. */
+// prettier-ignore
 export function replacePalette(
 	backgroundData: unknown,
 	newPaletteData: unknown,
@@ -120,6 +127,7 @@ export function replacePalette(
 }
 
 /** Rebuild a session with a new background, preserving an optional palette branch. */
+// prettier-ignore
 export function replaceBackground(
 	paletteData: unknown,
 	newBackgroundData: unknown,
