@@ -515,6 +515,21 @@ export class ESDSPlugin extends Plugin {
 		);
 	}
 
+	/**
+	 * Obsidian invokes this when plugin data is changed by Sync or another
+	 * external writer. Keep the current view read-only until the plugin is
+	 * reloaded and the newer generation has been loaded.
+	 */
+	override onExternalSettingsChange(): void {
+		if (!this.libraryLoadOk) return;
+		this.librarySession?.markUnhealthy(
+			"Plugin data changed externally. Reload the plugin before editing.",
+		);
+		new Notice(
+			"ESDS data changed outside Obsidian. Reload the plugin before editing to avoid overwriting newer changes.",
+		);
+	}
+
 	private async activateMainView(): Promise<void> {
 		const { workspace } = this.app;
 		const existing = workspace.getLeavesOfType(ESDS_VIEW_TYPE);

@@ -43,6 +43,8 @@ type SaveLibraryResult = {
 	readonly generation?: number;
 };
 
+const ENVELOPE_SCHEMA_VERSION = 2;
+
 const ENVELOPE_KEYS = new Set([
 	"schemaVersion",
 	"generation",
@@ -77,6 +79,7 @@ function extractEnvelope(raw: unknown): {
 	generation: number;
 	generationHash: string | null;
 	generationInvalid: boolean;
+	envelopeInvalid: boolean;
 } {
 	if (!raw || typeof raw === "string") {
 		return {
@@ -89,6 +92,7 @@ function extractEnvelope(raw: unknown): {
 			generation: 0,
 			generationHash: null,
 			generationInvalid: false,
+			envelopeInvalid: false,
 		};
 	}
 	if (typeof raw === "object") {
@@ -114,6 +118,13 @@ function extractEnvelope(raw: unknown): {
 			}
 		}
 
+		const envelopeVersion =
+			typeof root.schemaVersion === "number" ? root.schemaVersion : 1;
+		const envelopeInvalid =
+			root.library !== undefined &&
+			(!Number.isInteger(envelopeVersion) ||
+				envelopeVersion < 1 ||
+				envelopeVersion > ENVELOPE_SCHEMA_VERSION);
 		const hasJournalEntries = Object.prototype.hasOwnProperty.call(
 			root,
 			"journalEntries",
@@ -141,6 +152,7 @@ function extractEnvelope(raw: unknown): {
 				generation,
 				generationHash,
 				generationInvalid,
+				envelopeInvalid,
 			};
 		}
 		if ("schemaVersion" in root && "records" in root) {
@@ -154,6 +166,7 @@ function extractEnvelope(raw: unknown): {
 				generation,
 				generationHash,
 				generationInvalid,
+				envelopeInvalid,
 			};
 		}
 	}
@@ -167,6 +180,7 @@ function extractEnvelope(raw: unknown): {
 		generation: 0,
 		generationHash: null,
 		generationInvalid: false,
+		envelopeInvalid: false,
 	};
 }
 
@@ -218,7 +232,21 @@ export async function loadLibraryFromPluginData(
 		journalInvalid,
 		generation,
 		generationInvalid,
+		envelopeInvalid,
 	} = extractEnvelope(raw);
+	if (envelopeInvalid) {
+		return {
+			ok: false,
+			code: "ENVELOPE_VERSION",
+			message: "Stored plugin-data envelope version is not supported; refusing to overwrite it",
+			generation,
+			appliedMigrations: [],
+			lastBackup,
+			recoveryPoint,
+			migrationBackup,
+			journalEntries: [],
+		};
+	}
 	if (generationInvalid) {
 		return {
 			ok: false,
@@ -396,6 +424,13 @@ async function saveLibraryToPluginDataUnlocked(
 	try {
 		const existing = await host.loadData();
 		const existingEnvelope = extractEnvelope(existing);
+		if (existingEnvelope.envelopeInvalid) {
+			return {
+				ok: false,
+				code: "ENVELOPE_VERSION",
+				message: "Existing plugin-data envelope version is not supported",
+			};
+		}
 		if (existingEnvelope.generationInvalid) {
 			return {
 				ok: false,
@@ -442,7 +477,7 @@ async function saveLibraryToPluginDataUnlocked(
 	const nextGeneration = currentGeneration + 1;
 	const baseEnvelope = {
 		...preservedFields,
-		schemaVersion: 1,
+		schemaVersion: ENVELOPE_SCHEMA_VERSION,
 		generation: nextGeneration,
 		library: parsed.value,
 		lastBackup,
@@ -487,6 +522,7 @@ async function saveLibraryToPluginDataUnlocked(
 		? null
 		: parseSnapshot(readbackText);
 	if (
+		readback.envelopeInvalid ||
 		readback.generationInvalid ||
 		readback.generation !== nextGeneration ||
 		readback.generationHash !== envelope.generationHash ||
