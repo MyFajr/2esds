@@ -302,6 +302,18 @@ describe("plugin data adapter safety checks", () => {
 		expect(result).toMatchObject({ ok: false, code: "LOAD_FAILED" });
 		expect(result.message).toContain("storage unavailable");
 	});
+
+	it("returns a typed save error instead of throwing when the host write fails", async () => {
+		const host: PluginDataHost = {
+			loadData: async () => null,
+			saveData: async () => {
+				throw new Error("disk full");
+			},
+		};
+		const result = await saveLibraryToPluginData(host, new MemoryLibraryRepository());
+		expect(result).toMatchObject({ ok: false, code: "SAVE_FAILED" });
+		expect(result.message).toContain("disk full");
+	});
 });
 
 describe("pre-migration backup persistence", () => {
