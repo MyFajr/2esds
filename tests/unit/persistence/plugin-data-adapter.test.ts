@@ -218,6 +218,24 @@ describe("plugin data generation control", () => {
 		expect(loaded.generation).toBe(2);
 	});
 
+	it("rejects a future envelope version without loading or overwriting it", async () => {
+		const host = new FakeHost();
+		const source = new MemoryLibraryRepository();
+		source.createPalette({ name: "Future schema" });
+		host.data = {
+			schemaVersion: 99,
+			library: source.exportSnapshot(),
+			lastBackup: null,
+			recoveryPoint: null,
+			migrationBackup: null,
+			journalEntries: [],
+		};
+		const loaded = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
+		expect(loaded).toMatchObject({ ok: false, code: "ENVELOPE_VERSION" });
+		const saved = await saveLibraryToPluginData(host, new MemoryLibraryRepository());
+		expect(saved).toMatchObject({ ok: false, code: "ENVELOPE_VERSION" });
+	});
+
 	it("rejects a generation whose checksum no longer matches its envelope", async () => {
 		const host = new FakeHost();
 		const source = new MemoryLibraryRepository();

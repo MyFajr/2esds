@@ -118,13 +118,16 @@ function extractEnvelope(raw: unknown): {
 			}
 		}
 
-		const envelopeVersion =
-			typeof root.schemaVersion === "number" ? root.schemaVersion : 1;
+		const hasLibraryEnvelope = Boolean(
+			root.library && typeof root.library === "object",
+		);
 		const envelopeInvalid =
-			root.library !== undefined &&
-			(!Number.isInteger(envelopeVersion) ||
-				envelopeVersion < 1 ||
-				envelopeVersion > ENVELOPE_SCHEMA_VERSION);
+			hasLibraryEnvelope &&
+			Object.prototype.hasOwnProperty.call(root, "schemaVersion") &&
+			(typeof root.schemaVersion !== "number" ||
+				!Number.isInteger(root.schemaVersion) ||
+				root.schemaVersion < 1 ||
+				root.schemaVersion > ENVELOPE_SCHEMA_VERSION);
 		const hasJournalEntries = Object.prototype.hasOwnProperty.call(
 			root,
 			"journalEntries",

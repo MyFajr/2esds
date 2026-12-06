@@ -1337,7 +1337,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 					updatedAt: now(),
 				};
 			}
-			next = { ...next, contentHash: contentHash(next) } as LibraryRecord;
+			next = { ...next, contentHash: contentHash(next) };
 			stagedRecords.set(targetKey, next);
 			importedRecords.push(next);
 			imported += 1;
