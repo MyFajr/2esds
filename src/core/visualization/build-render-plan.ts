@@ -108,14 +108,14 @@ export function buildRenderPlan(
 	// --- Background layers (independent of palette) ---
 	let backgroundLayers: PlannedBackgroundLayer[] = [];
 	if (input.background) {
-		const regResult = registry.validateLayers(input.background.composition.layers);	
+		const regResult = registry.validateLayers(input.background.composition.layers);
 		for (const i of regResult.issues) {
 			diagnostics.push(i);
 		}
 		for (const id of regResult.skippedLayerIds) {
 			skipped.push(`layer:${id}`);
 		}
-	
+
 		// Filter by adapter-registered providers
 		const providerSet = new Set(capabilities.effectProviders);
 		let candidateLayers = regResult.acceptedLayers.filter((layer) => {
@@ -147,13 +147,13 @@ export function buildRenderPlan(
 			}
 			return true;
 		});
-	
+
 		// Sort by order ascending (paint back-to-front), then priority descending
 		candidateLayers = [...candidateLayers].sort((a, b) => {
 			if (a.order !== b.order) return a.order - b.order;
 			return b.priority - a.priority;
 		});
-	
+
 		// Budget: keep highest-priority layers within maxBackgroundLayers
 		const maxLayers = Math.max(0, capabilities.maxBackgroundLayers);
 		let appliedSource = candidateLayers;
@@ -177,7 +177,7 @@ export function buildRenderPlan(
 				}
 			}
 		}
-	
+
 		// Optional priority floor
 		if (typeof policy.minLayerPriority === "number") {
 			const floor = policy.minLayerPriority;
@@ -198,8 +198,8 @@ export function buildRenderPlan(
 				return true;
 			});
 		}
-	
-			backgroundLayers = appliedSource.map((l) => ({
+
+		backgroundLayers = appliedSource.map((l) => ({
 			id: l.id,
 			providerId: l.providerId,
 			effectType: l.effectType,

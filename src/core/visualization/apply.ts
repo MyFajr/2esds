@@ -10,12 +10,7 @@ import { validateBackgroundV1 } from "../background/validate";
 import { createDefaultEffectRegistry, type EffectRegistry } from "../effects";
 import { buildRenderPlan } from "./build-render-plan";
 import { buildScopedStylesheet, listOwnedCssVariableNames } from "./stylesheet";
-import type {
-	AdapterCapabilities,
-	RenderPlan,
-	RenderPlanInput,
-	RuntimePolicy,
-} from "./types";
+import type { AdapterCapabilities, RenderPlan, RenderPlanInput, RuntimePolicy } from "./types";
 import { DEFAULT_CAPABILITIES, DEFAULT_RUNTIME_POLICY } from "./types";
 
 export interface StyleSession {

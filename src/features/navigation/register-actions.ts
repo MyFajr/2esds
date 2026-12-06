@@ -80,7 +80,6 @@ const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
 	"action.trash.restore",
 ]);
 
-
 /**
  * Registers Stage 6 handlers for canonical Action IDs.
  * Stage 7 IDs remain unregistered → availability hidden/disabled via stageCeiling.
