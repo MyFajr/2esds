@@ -63,7 +63,7 @@ function legacyIntegrityHash(text: string): string {
 	return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-/** Synchronous SHA-256 over UTF-8 bytes, suitable for deterministic package manifests. */
+/** Synchronous SHA-256 over UTF-8 bytes for deterministic package manifest integrity. */
 export function integrityHash(text: string): string {
 	const bytes = new TextEncoder().encode(text);
 	const paddedLength = Math.ceil((bytes.length + 9) / 64) * 64;
