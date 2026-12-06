@@ -36,7 +36,8 @@ function issue(
 
 /**
  * Returns whether a pair of distinct semantic class IDs may be co-styled
- * on the same fragment. UNDECIDED and DISALLOWED => false (D3).
+ * on the same fragment. Only explicitly ALLOWED pairs pass; CONTEXTUAL pairs
+ * require a separately evaluated condition and are not auto-styled here.
  */
 export function isCombinationAutoStyleAllowed(
 	first: SemanticClassId,
@@ -44,7 +45,7 @@ export function isCombinationAutoStyleAllowed(
 ): boolean {
 	if (first === second) return true;
 	const status = getSemanticCombinationStatus(first, second);
-	return status === "allowed" || status === "contextual";
+	return status === "allowed";
 }
 
 /**

@@ -170,6 +170,16 @@ describe("isCombinationAutoStyleAllowed (D3)", () => {
 		}
 	});
 
+	it("does not auto-style contextual pairs without evaluating their condition", () => {
+		expect(getSemanticCombinationStatus("st-ac", "st-ar")).toBe("contextual");
+		expect(isCombinationAutoStyleAllowed("st-ac", "st-ar")).toBe(false);
+	});
+
+	it("allows only explicitly allowed pairs", () => {
+		expect(getSemanticCombinationStatus("st-ac", "st-qt")).toBe("allowed");
+		expect(isCombinationAutoStyleAllowed("st-ac", "st-qt")).toBe(true);
+	});
+
 	it("returns true for identical class ids", () => {
 		expect(isCombinationAutoStyleAllowed("st-le", "st-le")).toBe(true);
 	});
