@@ -48,5 +48,16 @@ export function buildUiStylesheet(): string {
 		`@container esds-ui (max-width:479px){${ROOT} .esds-ui-responsive-grid{grid-template-columns:minmax(0,1fr);}${ROOT} .esds-ui-dialog{position:fixed;inset:auto 0 0;width:100%;max-width:100%;max-height:85vh;margin:0;border-radius:var(--esds-ui-radius-large) var(--esds-ui-radius-large) 0 0;border-bottom:0;}${ROOT} .esds-ui-dialog-footer{padding-bottom:calc(var(--esds-ui-space-5) + env(safe-area-inset-bottom, 0px));}}`,
 		`@container esds-ui (min-width:480px) and (max-width:899px){${ROOT} .esds-ui-responsive-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}`,
 		`@media (prefers-reduced-motion:reduce){${ROOT} *,${ROOT} *::before,${ROOT} *::after{scroll-behavior:auto!important;animation-duration:0.01ms!important;transition-duration:0.01ms!important;}}`,
+		/* Neon / cyberpunk enhancements — glow borders, depth, accent states */
+		`${ROOT} .esds-ui-card{box-shadow:0 0 0 1px rgba(0,240,255,0.08),0 8px 24px rgba(0,0,0,0.45);background:linear-gradient(145deg,var(--esds-ui-surface-1) 0%,var(--esds-ui-surface-2) 100%);}`,
+		`${ROOT} .esds-ui-card:hover{border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 12px rgba(0,240,255,0.25),0 8px 28px rgba(0,0,0,0.5);}`,
+		`${ROOT} .esds-ui-selected{border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 16px rgba(0,240,255,0.35);}`,
+		`${ROOT} .esds-ui-button{border-color:var(--esds-ui-accent-blue);background:linear-gradient(180deg,var(--esds-ui-surface-3) 0%,var(--esds-ui-surface-2) 100%);transition:border-color var(--esds-ui-motion-fast),box-shadow var(--esds-ui-motion-fast);}`,
+		`${ROOT} .esds-ui-button:hover:not(:disabled){border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 10px rgba(0,240,255,0.3);background:var(--esds-ui-surface-3);}`,
+		`${ROOT} .esds-ui-button:focus-visible{box-shadow:0 0 0 2px var(--esds-ui-bg),0 0 0 4px var(--esds-ui-focus);}`,
+		`${ROOT} .esds-ui-input{border-color:var(--esds-ui-accent-blue);box-shadow:inset 0 0 0 1px rgba(61,143,217,0.15);}`,
+		`${ROOT} .esds-ui-input:focus{border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 8px rgba(0,240,255,0.25);}`,
+		`${ROOT} .esds-ui-dialog{border-color:var(--esds-ui-accent-violet);box-shadow:0 0 24px rgba(178,75,255,0.2),0 16px 48px rgba(0,0,0,0.6);}`,
+		`${ROOT} .esds-ui-message{border-color:var(--esds-ui-accent-cyan);}`,
 	].join("");
 }

@@ -339,6 +339,10 @@ export class ESDSPlugin extends Plugin {
 				void this.activateMainView();
 			},
 		});
+		// Ribbon via official Obsidian API (may be hidden on some Android builds).
+		this.addRibbonIcon("palette", "Open 2ESDS library", () => {
+			void this.activateMainView();
+		});
 
 		this.registerEditorExtension(createLivePreviewExtensions());
 

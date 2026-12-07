@@ -24,11 +24,12 @@ describe("shared UI foundation tokens", () => {
 		);
 	});
 
-	it("uses the fixed AMOLED surface palette", () => {
-		expect(UI_TOKENS.color.background).toBe("#000000");
-		expect(UI_TOKENS.color.surface1).toBe("#09090D");
-		expect(UI_TOKENS.color.surface2).toBe("#121218");
-		expect(UI_TOKENS.color.surface3).toBe("#1B1B23");
+	it("uses the fixed neon cyberpunk surface palette", () => {
+		expect(UI_TOKENS.color.background).toBe("#050510");
+		expect(UI_TOKENS.color.surface1).toBe("#0A0E1C");
+		expect(UI_TOKENS.color.surface2).toBe("#0F1830");
+		expect(UI_TOKENS.color.surface3).toBe("#162242");
+		expect(UI_TOKENS.color.accentCyan).toBe("#00F0FF");
 	});
 
 	it("keeps muted text readable on every foundation surface", () => {
@@ -60,7 +61,7 @@ describe("shared UI foundation tokens", () => {
 	it("defines a 48px minimum control target and a separate solid focus color", () => {
 		expect(UI_TOKENS.control.minimumTarget).toBe("48px");
 		expect(UI_TOKENS.control.focusWidth).toBe("2px");
-		expect(UI_TOKENS.color.focus).toBe(UI_TOKENS.color.text);
+		expect(UI_TOKENS.color.focus).toBe("#00F0FF");
 	});
 
 	it("scopes every component rule beneath the ESDS UI root", () => {

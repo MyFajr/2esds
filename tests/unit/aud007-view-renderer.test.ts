@@ -268,7 +268,8 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime();
 		buttonByLabel(ui.root, "Back")!.dispatch("click");
 		await flush();
-		expect(ui.root.textContent).toContain("No return destination");
+		expect(ui.root.textContent).toContain("Back");
+		expect(ui.root.textContent).not.toContain("No return destination");
 	});
 
 	it("search focus revision focuses the search input in the renderer", () => {

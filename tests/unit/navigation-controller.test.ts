@@ -81,3 +81,44 @@ describe("NavigationController", () => {
 		expect(nav.isStale(gen)).toBe(true);
 	});
 });
+
+	it("Back falls back to library-home when history is empty", () => {
+		const nav = new NavigationController();
+		nav.navigate("palette-library");
+		expect(nav.goBack()).toBe(true);
+		expect(nav.getState().destination).toBe("library-home");
+		expect(nav.goBack()).toBe(true);
+		expect(nav.getState().destination).toBe("library-home");
+	});
+
+	it("Home → Palette Library → Back restores previous", () => {
+		const nav = new NavigationController();
+		nav.navigate("palette-library");
+		expect(nav.goBack()).toBe(true);
+		expect(nav.getState().destination).toBe("library-home");
+	});
+
+	it("Home → Background Library → Back restores previous", () => {
+		const nav = new NavigationController();
+		nav.navigate("background-library");
+		expect(nav.goBack()).toBe(true);
+		expect(nav.getState().destination).toBe("library-home");
+	});
+
+	it("multiple forward then multiple Back unwind history", () => {
+		const nav = new NavigationController();
+		nav.navigate("palette-library");
+		nav.navigate("details-preview", { retainReturn: true });
+		nav.navigate("activity-history");
+		expect(nav.goBack()).toBe(true);
+		expect(nav.goBack()).toBe(true);
+		expect(nav.goBack()).toBe(true);
+		expect(nav.goBack()).toBe(true);
+	});
+
+	it("Activity History → Back does not dead-end", () => {
+		const nav = new NavigationController();
+		nav.navigate("activity-history");
+		expect(nav.goBack()).toBe(true);
+		expect(nav.getState().destination).toBe("library-home");
+	});

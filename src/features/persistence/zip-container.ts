@@ -676,11 +676,42 @@ export async function decodeLibraryZip(
 			) {
 				return fail("ZIP_INTEGRITY", "Legacy ZIP SHA-256 integrity check failed");
 			}
-			const parsed = parseLibraryPackage(JSON.parse(decoder.decode(payloadBytes)));
-			if (!parsed.ok) return fail(parsed.code, parsed.message);
+			const rawPkg = JSON.parse(decoder.decode(payloadBytes));
+			const preParsed = parseLibraryPackage(rawPkg);
+			if (!preParsed.ok) {
+				// Bytes already verified via size+SHA-256. Rebuild from records if
+				// only the stored manifest entries are non-canonical.
+				if (
+					rawPkg &&
+					typeof rawPkg === "object" &&
+					Array.isArray((rawPkg as EsdsLibraryPackage).records)
+				) {
+					const legacy = rawPkg as EsdsLibraryPackage;
+					const rebuilt = buildLibraryPackage(
+						legacy.records,
+						legacy.recents ?? [],
+						{
+							...(legacy.preferences ? { preferences: legacy.preferences } : {}),
+							...(legacy.trashRecords ? { trashRecords: legacy.trashRecords } : {}),
+							...(legacy.activityEvents ? { activityEvents: legacy.activityEvents } : {}),
+						},
+					);
+					const parsed = parseLibraryPackage(rebuilt);
+					if (!parsed.ok) return fail(parsed.code, parsed.message);
+					return {
+						ok: true,
+						value: parsed.value,
+						diagnostics,
+						nestedArchives: await collectNestedArchives(),
+						budget,
+						depth,
+					};
+				}
+				return fail(preParsed.code, preParsed.message);
+			}
 			return {
 				ok: true,
-				value: parsed.value,
+				value: preParsed.value,
 				diagnostics,
 				nestedArchives: await collectNestedArchives(),
 				budget,
@@ -846,33 +877,42 @@ export async function decodeLibraryZip(
 				});
 			}
 		}
-		let packageCandidate: EsdsLibraryPackage;
-		if (recordErrors === 0 && !recentsInvalid) {
-			packageCandidate = {
-				format: "esds-library-package",
-				manifest: sourceManifest,
-				records,
-				recents,
-				preferences,
-				trashRecords: manifest.trashRecords,
-				activityEvents: manifest.activityEvents,
-			};
-		} else {
-			const rebuilt = buildLibraryPackage(records, recents, {
-				preferences,
-				trashRecords: manifest.trashRecords,
-				activityEvents: manifest.activityEvents,
-			});
-			packageCandidate = {
-				...rebuilt,
-				manifest: {
-					...rebuilt.manifest,
-					schemaVersion: sourceManifest.schemaVersion,
-					packageId: sourceManifest.packageId,
-					createdAt: sourceManifest.createdAt,
-				},
-			};
+		// Hard-fail on any record or recents integrity error. Silent rebuild of
+		// a partially-validated package would accept damaged payloads.
+		if (recordErrors > 0 || recentsInvalid) {
+			const first = diagnostics.find(
+				(d) =>
+					d.code === "PAYLOAD_HASH" ||
+					d.code === "PAYLOAD_MISSING" ||
+					d.code === "PAYLOAD_INVALID" ||
+					d.code === "RECENTS_INTEGRITY" ||
+					d.code === "RECENTS_INVALID" ||
+					d.code === "MANIFEST_ENTRY" ||
+					d.code === "MANIFEST_PATH",
+			);
+			return fail(
+				first?.code ?? "ZIP_INTEGRITY",
+				first?.message ??
+					`Package rejected: ${recordErrors} record error(s)${recentsInvalid ? ", recents invalid" : ""}`,
+			);
 		}
+
+		// Re-canonicalize so parseLibraryPackage size/integrity checks match
+		// runtime JSON.stringify (avoids false SIZE_MISMATCH on key-order/whitespace).
+		const canonical = buildLibraryPackage(records, recents, {
+			...(preferences ? { preferences } : {}),
+			...(manifest.trashRecords ? { trashRecords: manifest.trashRecords } : {}),
+			...(manifest.activityEvents ? { activityEvents: manifest.activityEvents } : {}),
+		});
+		const packageCandidate: EsdsLibraryPackage = {
+			...canonical,
+			manifest: {
+				...canonical.manifest,
+				schemaVersion: sourceManifest.schemaVersion,
+				packageId: sourceManifest.packageId,
+				createdAt: sourceManifest.createdAt,
+			},
+		};
 		const parsed = parseLibraryPackage(packageCandidate);
 		if (!parsed.ok) return fail(parsed.code, parsed.message);
 		return {
