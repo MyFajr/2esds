@@ -231,7 +231,7 @@ export class ESDSPlugin extends Plugin {
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
-		this.packageFileIO = new ObsidianPackageFileIO(this.app, document);
+		this.packageFileIO = new ObsidianPackageFileIO(this.app, activeDocument);
 		registerNavigationActions(
 			this.actions,
 			this.navigation,
@@ -280,9 +280,14 @@ export class ESDSPlugin extends Plugin {
 
 	override onunload(): void {
 		try {
-			clearAllEsdsRoots(document);
+			const docs = new Set<Document>([document, activeDocument]);
+			this.app.workspace.iterateAllLeaves((leaf) => {
+				const doc = leaf.view.containerEl?.ownerDocument;
+				if (doc) docs.add(doc);
+			});
+			docs.forEach((doc) => clearAllEsdsRoots(doc));
 		} catch {
-			// document may be unavailable in some test hosts
+			// workspace/document may be unavailable in some test hosts
 		}
 		if (this.libraryLoadOk && this.librarySession) {
 			void this.librarySession.persist();

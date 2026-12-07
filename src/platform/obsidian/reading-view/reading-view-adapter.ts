@@ -40,9 +40,9 @@ export function clearReadingViewSession(root: StyleHostElement): void {
  */
 export function resolveReadingViewStyleRoot(el: HTMLElement): HTMLElement {
 	const section = el.closest(".markdown-preview-section");
-	if (section instanceof HTMLElement) return section;
+	if (section?.instanceOf(HTMLElement)) return section;
 	const preview = el.closest(".markdown-preview-view");
-	if (preview instanceof HTMLElement) return preview;
+	if (preview?.instanceOf(HTMLElement)) return preview;
 	return el;
 }
 
@@ -59,7 +59,9 @@ export function registerReadingViewProcessor(plugin: Plugin, getSession: Session
 			return;
 		}
 		const root = resolveReadingViewStyleRoot(el);
-		applyReadingViewSession(root as unknown as StyleHostElement, session, { document });
+		applyReadingViewSession(root as unknown as StyleHostElement, session, {
+			document: el.ownerDocument,
+		});
 	});
 }
 
@@ -67,7 +69,7 @@ export function registerReadingViewProcessor(plugin: Plugin, getSession: Session
 export function clearAllEsdsRoots(container: ParentNode): void {
 	const nodes = container.querySelectorAll(`.${ESDS_ROOT_CLASS}[data-esds-owned="1"]`);
 	nodes.forEach((node) => {
-		if (node instanceof HTMLElement) {
+		if (node.instanceOf(HTMLElement)) {
 			clearReadingViewSession(node as unknown as StyleHostElement);
 		}
 	});

@@ -57,12 +57,12 @@ export function resolveLivePreviewRoot(leaf: WorkspaceLeaf | null): HTMLElement 
 		editor?: { cm?: { dom?: HTMLElement } };
 	};
 	const cmDom = view.editor?.cm?.dom;
-	if (cmDom instanceof HTMLElement) {
+	if (cmDom?.instanceOf(HTMLElement)) {
 		const scroller = cmDom.closest(".cm-editor") ?? cmDom;
-		if (scroller instanceof HTMLElement) return scroller;
+		if (scroller.instanceOf(HTMLElement)) return scroller;
 	}
-	if (view.contentEl instanceof HTMLElement) return view.contentEl;
-	if (view.containerEl instanceof HTMLElement) return view.containerEl;
+	if (view.contentEl?.instanceOf(HTMLElement)) return view.contentEl;
+	if (view.containerEl?.instanceOf(HTMLElement)) return view.containerEl;
 	return null;
 }
 
@@ -81,7 +81,7 @@ export function registerLivePreviewLeafHandler(plugin: Plugin, getSession: Sessi
 			clearLivePreviewSession(root as unknown as StyleHostElement);
 			return;
 		}
-		applyLivePreviewSession(root as unknown as StyleHostElement, session, document);
+		applyLivePreviewSession(root as unknown as StyleHostElement, session, root.ownerDocument);
 	};
 
 	plugin.registerEvent(plugin.app.workspace.on("active-leaf-change", applyActive));

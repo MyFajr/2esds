@@ -8,10 +8,22 @@ export interface DebounceScheduler {
 	clearTimeout(handle: unknown): void;
 }
 
+const fallbackSetTimeout = setTimeout;
+const fallbackClearTimeout = clearTimeout;
+
 export function createTimeoutScheduler(): DebounceScheduler {
 	return {
-		setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
-		clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+		setTimeout: (callback, delayMs) =>
+			typeof window === "undefined"
+				? fallbackSetTimeout(callback, delayMs)
+				: window.setTimeout(callback, delayMs),
+		clearTimeout: (handle) => {
+			if (typeof window === "undefined") {
+				fallbackClearTimeout(handle as ReturnType<typeof fallbackSetTimeout>);
+				return;
+			}
+			window.clearTimeout(handle as number);
+		},
 	};
 }
 
