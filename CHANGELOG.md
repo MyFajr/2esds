@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Validation status
 
-- Automated CI quality gate: verify on the release-preparation commit before tagging.
+- The tag-triggered release workflow reruns typecheck, lint, formatting, tests, production build, and package validation before creating the draft release.
 - Obsidian Desktop and Android runtime smoke tests: **not yet verified**; owner testing is required after installation.
 - Accessibility host QA and performance measurements: **not measured**.
 - Production parser / CM6 semantic decorations remain deferred pending ADR-002 acceptance.
