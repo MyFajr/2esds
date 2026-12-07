@@ -71,13 +71,13 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		renderItemLibrary(ui);
 		record();
 
-		clickButton(ui, "Next page");
+		clickButton(ui, "Следующая страница");
 		record();
 
-		clickButton(ui, "Next page");
+		clickButton(ui, "Следующая страница");
 		record();
 
-		clickButton(ui, "Previous page");
+		clickButton(ui, "Предыдущая страница");
 		record();
 
 		await ui.dispatcher.dispatch("action.search.query", {
@@ -89,7 +89,7 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		expect(ui.nav.getState().pageIndex).toBe(0);
 		expect(countItemCards(ui)).toBe(1);
 
-		clickButton(ui, "Next page");
+		clickButton(ui, "Следующая страница");
 		expect(ui.nav.getState().pageIndex).toBe(1);
 		expect(countItemCards(ui)).toBe(1);
 
@@ -113,7 +113,7 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		record();
 		expect(countItemCards(ui)).toBe(0);
-		expect(ui.root.textContent).toContain("No items match this query.");
+		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 
 		expect(Math.max(...observed)).toBeLessThanOrEqual(12);
 	});

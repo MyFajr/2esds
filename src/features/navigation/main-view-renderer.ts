@@ -634,14 +634,14 @@ export class MainViewRenderer {
 		if (page.status === "empty") {
 			parent.appendChild(
 				createInlineMessage(doc, {
-					message: "No items match this query.",
+					message: RU.noItemsMatch,
 					tone: "neutral",
 				}),
 			);
 		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Select all in query",
+				label: RU.selectAllQuery,
 				onActivate: () => {
 					void this.run("action.selection.select-all-results");
 				},
@@ -649,7 +649,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Clear selection",
+				label: RU.clearSelectionShort,
 				onActivate: () => {
 					void this.run("action.selection.clear");
 				},
@@ -657,7 +657,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Previous page",
+				label: RU.prevPage,
 				disabled: state.pageIndex <= 0,
 				onActivate: () => {
 					this.services.navigation.setPageIndex(state.pageIndex - 1);
@@ -666,7 +666,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Next page",
+				label: RU.nextPage,
 				disabled: (state.pageIndex + 1) * 12 >= page.totalCount,
 				onActivate: () => {
 					this.services.navigation.setPageIndex(state.pageIndex + 1);
@@ -675,7 +675,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: kind === "palette" ? "New Palette" : "New Background",
+				label: kind === "palette" ? RU.newPalette : RU.newBackground,
 				onActivate: () => {
 					void this.run("action.object.create");
 				},
@@ -688,7 +688,17 @@ export class MainViewRenderer {
 				tone: "neutral",
 			}),
 		);
+		let lastGroup: string | null = null;
 		for (const item of page.items) {
+			// Group headers by category when browsing the whole library
+			if (!state.categoryId && item.categoryId !== lastGroup) {
+				lastGroup = item.categoryId;
+				const header = doc.createElement("div");
+				header.className = "esds-group-header";
+				header.setAttribute("data-esds-group", item.categoryId);
+				header.textContent = item.categoryId || "Без категории";
+				parent.appendChild(header);
+			}
 			const selectedMark = this.services.selection.isSelected(item.ref) ? "\u2713 " : "";
 			const meta = state.showMetadata
 				? `${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""}`
@@ -1274,11 +1284,38 @@ export class MainViewRenderer {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
 		const kind = state.libraryKind ?? "palette";
-		const categories = this.services.catalogs.listCategorySummaries(kind);
+		const library = this.services.library;
+		const summaries = this.services.catalogs.listCategorySummaries(kind);
+		const ordered = library?.listCategoriesOrdered?.(kind) ?? [];
+		const byId = new Map(ordered.map((record) => [record.id, record]));
+		// Prefer durable ordered list when available; fall back to catalog summaries
+		const rows =
+			ordered.length > 0
+				? ordered
+						.filter((record) => record.ownerKind === kind)
+						.map((record) => ({
+							categoryId: record.id,
+							itemCount:
+								summaries.find((s) => s.categoryId === record.id)?.itemCount ?? 0,
+							name: record.name,
+							isPinned: record.isPinned,
+							isHidden: record.isHidden,
+							coverItemId: record.coverItemId,
+							revision: record.revision,
+						}))
+				: summaries.map((s) => ({
+						categoryId: s.categoryId,
+						itemCount: s.itemCount,
+						name: s.categoryId,
+						isPinned: false,
+						isHidden: false,
+						coverItemId: null as string | null,
+						revision: 0,
+					}));
 		parent.appendChild(
 			createCard(doc, {
 				title: RU.albumsTitle,
-				description: `${categories.length} · ${kind === "palette" ? RU.navPalettes : RU.navBackgrounds}`,
+				description: `${rows.length} · ${kind === "palette" ? RU.navPalettes : RU.navBackgrounds}`,
 			}),
 		);
 		parent.appendChild(
@@ -1295,7 +1332,7 @@ export class MainViewRenderer {
 		);
 		const grid = div(doc, "esds-albums-grid");
 		grid.setAttribute("data-esds-albums", kind);
-		if (categories.length === 0) {
+		if (rows.length === 0) {
 			grid.appendChild(
 				createInlineMessage(doc, {
 					message: RU.albumEmpty,
@@ -1303,42 +1340,113 @@ export class MainViewRenderer {
 				}),
 			);
 		}
-		for (const category of categories) {
+		for (const category of rows) {
+			if (category.isHidden) {
+				// Still list hidden albums with muted style so they remain manageable
+			}
 			const album = div(doc, "esds-album-card");
 			album.tabIndex = 0;
 			album.setAttribute("data-esds-category-id", category.categoryId);
+			if (category.isPinned) album.setAttribute("data-esds-pinned", "true");
+			if (category.isHidden) album.setAttribute("data-esds-hidden", "true");
 			const cover = div(doc, "esds-album-cover");
 			cover.setAttribute("aria-hidden", "true");
-			const title = doc.createElement("div");
-			title.className = "esds-album-title";
-			title.textContent = category.categoryId;
-			const meta = doc.createElement("div");
-			meta.className = "esds-album-meta";
-			meta.textContent = `${category.itemCount} items`;
-			if (category.itemCount === 0) {
+			// Cover: prefer explicit cover item, else first page item name
+			let coverLabel: string | null = null;
+			if (category.coverItemId) {
+				const coverItem = this.services.catalogs.getById(kind, category.coverItemId);
+				coverLabel = coverItem?.name ?? category.coverItemId;
+			}
+			if (!coverLabel && category.itemCount > 0) {
+				const page = this.services.catalogs.query({
+					libraryKind: kind,
+					queryText: "",
+					categoryId: category.categoryId,
+					sortKey: "updatedAt",
+					pageIndex: 0,
+					pageSize: 1,
+					favoritesOnly: false,
+					recentsOnly: false,
+				});
+				coverLabel = page.items[0]?.name ?? null;
+			}
+			if (coverLabel) {
+				cover.textContent = coverLabel;
+			} else {
 				cover.classList.add("is-empty");
 				cover.textContent = "—";
 			}
-			album.append(cover, title, meta);
-			album.addEventListener("click", () => {
-				this.services.navigation.navigate(
-					kind === "palette" ? "palette-library" : "background-library",
-					{ libraryKind: kind, categoryId: category.categoryId, retainReturn: true },
-				);
-				this.redraw();
+			const title = doc.createElement("div");
+			title.className = "esds-album-title";
+			title.textContent = category.name || category.categoryId;
+			const meta = doc.createElement("div");
+			meta.className = "esds-album-meta";
+			const badges: string[] = [`${category.itemCount} items`];
+			if (category.isPinned) badges.push("📌");
+			if (category.isHidden) badges.push("скрыт");
+			meta.textContent = badges.join(" · ");
+			const actions = div(doc, "esds-album-actions");
+			// Rename via text input + apply
+			const renameField = createTextInput(doc, this.owner, {
+				id: `esds-rename-${category.categoryId}`,
+				label: RU.renameCategory,
+				value: category.name || category.categoryId,
+				placeholder: "Новое имя",
 			});
+			actions.appendChild(renameField.root);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: "OK",
+					onActivate: () => {
+						const name = renameField.input.value.trim();
+						if (!name || !library) return;
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.rename", { name });
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: category.isPinned ? RU.unpinCategory : RU.pinCategory,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.pin");
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: category.isHidden ? RU.showCategory : RU.hideCategory,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run(
+							category.isHidden ? "action.category.show" : "action.category.hide",
+						);
+					},
+				}),
+			);
 			const del = doc.createElement("button");
 			del.type = "button";
 			del.className = "esds-category-chip";
-			del.textContent = "Удалить";
+			del.textContent = RU.deleteCategory;
 			del.addEventListener("click", (event) => {
 				event.stopPropagation();
-				const library = this.services.library;
 				if (!library) return;
-				const record = library
-					.list("category")
-					.find((entry) => entry.id === category.categoryId);
-				if (!record) {
+				const record =
+					byId.get(category.categoryId) ?? library.get("category", category.categoryId);
+				if (!record || record.kind !== "category") {
 					this.feedback = {
 						tone: "warning",
 						message: "Категория не найдена в хранилище",
@@ -1346,7 +1454,6 @@ export class MainViewRenderer {
 					this.redraw();
 					return;
 				}
-				// Safe default: reassign objects to uncategorized, never silent wipe
 				const outcome = library.deleteCategory(
 					category.categoryId,
 					"uncategorized",
@@ -1360,7 +1467,24 @@ export class MainViewRenderer {
 				};
 				this.redraw();
 			});
-			album.appendChild(del);
+			actions.appendChild(del);
+			album.append(cover, title, meta, actions);
+			album.addEventListener("click", (event) => {
+				const target = event.target as HTMLElement | null;
+				if (
+					target &&
+					(target.tagName === "BUTTON" ||
+						target.tagName === "INPUT" ||
+						target.closest?.(".esds-album-actions"))
+				) {
+					return;
+				}
+				this.services.navigation.navigate(
+					kind === "palette" ? "palette-library" : "background-library",
+					{ libraryKind: kind, categoryId: category.categoryId, retainReturn: true },
+				);
+				this.redraw();
+			});
 			grid.appendChild(album);
 		}
 		parent.appendChild(grid);

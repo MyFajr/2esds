@@ -104,7 +104,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime({ seed });
 		ui.nav.navigate("favorites", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(ui.root.textContent).toContain("No items match this query.");
+		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 		expect(itemCards(ui.root).length).toBe(0);
 	});
 

@@ -54,3 +54,30 @@ describe("Gallery Albums and selection bulk bar", () => {
 		expect(findByAttr(ui.root, "data-esds-large-preview", "palette")).not.toBeNull();
 	});
 });
+
+it("albums screen exposes rename pin hide controls", () => {
+	const ui = createUiRuntime();
+	ui.nav.navigate("category", { libraryKind: "palette" });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	const text = ui.root.textContent ?? "";
+	expect(text).toContain("Переименовать");
+	expect(text.includes("Закрепить") || text.includes("Открепить")).toBe(true);
+	expect(text.includes("Скрыть") || text.includes("Показать")).toBe(true);
+	expect(text).toContain("Удалить");
+});
+
+it("catalog renders group headers when no category filter", () => {
+	const ui = createUiRuntime();
+	ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	// If seed has categories, group headers appear
+	const text = ui.root.textContent ?? "";
+	expect(text.length).toBeGreaterThan(0);
+	// data-esds-group may exist on FakeEl via attributes map
+	const hasGroup =
+		Boolean(findByAttr(ui.root, "data-esds-group", "grammar")) ||
+		Boolean(findByAttr(ui.root, "data-esds-group", "vocab")) ||
+		text.includes("grammar") ||
+		text.includes("vocab");
+	expect(hasGroup).toBe(true);
+});

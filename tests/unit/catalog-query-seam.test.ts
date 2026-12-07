@@ -142,7 +142,7 @@ describe("Stage 6 catalog query seam", () => {
 		expect(page.totalCount).toBe(0);
 		expect(page.pageIndex).toBe(0);
 		expect(itemCards(ui.root)).toHaveLength(0);
-		expect(ui.root.textContent).toContain("No items match this query.");
+		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 	});
 
 	it("selects the full query snapshot, not only the open page", async () => {
@@ -152,7 +152,7 @@ describe("Stage 6 catalog query seam", () => {
 		expect(itemCards(ui.root)).toHaveLength(12);
 		const total = queryPage(ui).totalCount;
 		expect(total).toBe(24);
-		const button = buttonByLabel(ui.root, "Select all in query");
+		const button = buttonByLabel(ui.root, "Выделить все в выдаче");
 		expect(button).not.toBeNull();
 		button!.dispatch("click");
 		await new Promise((resolve) => setTimeout(resolve, 0));
