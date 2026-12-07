@@ -700,8 +700,6 @@ class ImportReportModal extends Modal {
 	}
 }
 
-/** Browser-backed file handoff supported by Obsidian Desktop and Android WebViews. */
-
 /** Destructive button styling compatible with minAppVersion 1.5.0 (setDestructive needs 1.13.0). */
 function applyDestructiveStyle(button: ButtonComponent): ButtonComponent {
 	if (requireApiVersion("1.13.0")) {
@@ -710,6 +708,7 @@ function applyDestructiveStyle(button: ButtonComponent): ButtonComponent {
 	return button.setWarning();
 }
 
+/** Browser-backed file handoff supported by Obsidian Desktop and Android WebViews. */
 export class ObsidianPackageFileIO implements PackageFileIO {
 	constructor(
 		private readonly app: App,
