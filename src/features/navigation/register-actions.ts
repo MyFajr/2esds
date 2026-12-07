@@ -38,6 +38,8 @@ import {
 	type PreviewScale,
 } from "./types";
 import type { NavigationController } from "./navigation-controller";
+import { PREVIEW_EXAMPLES, type PreviewExampleId } from "./types";
+import type { NoteStylingService, StylingRecordKind } from "../styling/note-styling-service";
 
 function ok(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
 	return { tone: "success", message, profile };
@@ -115,6 +117,7 @@ export function registerNavigationActions(
 	activityLog?: ActivityLog,
 	journal?: OperationJournal,
 	fileIO?: PackageFileIO,
+	styling?: NoteStylingService,
 ): void {
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, async (actionId, ctx) => {
@@ -648,6 +651,9 @@ export function registerNavigationActions(
 					},
 				);
 			}
+			if (styling && id) {
+				void styling.commitPending(kind, id);
+			}
 		}
 		void session?.afterMutation();
 		activityLog?.append({
@@ -704,25 +710,69 @@ export function registerNavigationActions(
 	});
 
 	// —— Apply / preview controls ——
-	reg("action.palette.apply", () => {
-		const draft = editors.getDraft();
-		if (!draft || draft.kind !== "palette" || draft.errors.length > 0) {
-			return warn("Palette draft not applicable", "READ");
+	const draftRecordData = (
+		draft: NonNullable<ReturnType<EditorSession["getDraft"]>>,
+		recordId: string | null,
+	): unknown => {
+		const id = recordId ?? "esds-preview-draft";
+		if (draft.kind === "palette") {
+			return {
+				id,
+				name: draft.name,
+				notes: draft.notes,
+				roleColors: Object.fromEntries(
+					Object.entries(draft.roleColors).map(([role, value]) => [role, value.color]),
+				),
+			};
 		}
-		return warn("Palette rendering is not connected to the preview surface; nothing was applied", "READ");
-	});
-	reg("action.palette.unapply", () => warn("No palette preview is currently applied", "READ"));
-	reg("action.background.apply", () => {
+		return {
+			id,
+			name: draft.name,
+			notes: draft.notes,
+			baseColor: draft.baseColor,
+			layers: draft.layers,
+		};
+	};
+	const applyDraft = async (kind: StylingRecordKind) => {
 		const draft = editors.getDraft();
-		if (!draft || draft.kind !== "background" || draft.errors.length > 0) {
-			return warn("Background draft not applicable", "READ");
+		if (!styling) {
+			return warn("Styling is unavailable; nothing was applied", "READ");
 		}
-		return warn("Background rendering is not connected to the preview surface; nothing was applied", "READ");
+		if (!draft || draft.kind !== kind || draft.errors.length > 0) {
+			return warn(`${kind === "palette" ? "Palette" : "Background"} draft not applicable`, "READ");
+		}
+		const recordId = navigation.getState().focusedItemId;
+		const result = styling.previewDraft(kind, draftRecordData(draft, recordId), recordId);
+		return result.ok ? ok(result.message, "READ") : warn(result.message, "READ");
+	};
+	const unapplyBranch = async (kind: StylingRecordKind) => {
+		if (!styling) return warn("Styling is unavailable; nothing was removed", "READ");
+		const result = await styling.unapply(kind);
+		return result.ok ? ok(result.message, "READ") : warn(result.message, "READ");
+	};
+	reg("action.palette.apply", () => applyDraft("palette"));
+	reg("action.palette.unapply", () => unapplyBranch("palette"));
+	reg("action.background.apply", () => applyDraft("background"));
+	reg("action.background.unapply", () => unapplyBranch("background"));
+	reg("action.preview.example.set", (_id, ctx) => {
+		const example = ctx.input?.exampleId;
+		if (typeof example !== "string" || !PREVIEW_EXAMPLES.includes(example as PreviewExampleId)) {
+			return warn(
+				`Choose a built-in preview example (${PREVIEW_EXAMPLES.join(", ")}); example was not changed`,
+				"VIEW",
+			);
+		}
+		navigation.setPreviewExample(example as PreviewExampleId);
+		return ok(`Preview example set to ${example}`, "VIEW");
 	});
-	reg("action.background.unapply", () => warn("No background preview is currently applied", "READ"));
-	reg("action.preview.example.set", () => warn("Preview examples are not configurable yet", "VIEW"));
-	reg("action.preview.next", () => warn("No preview sample sequence is available", "VIEW"));
-	reg("action.preview.previous", () => warn("No preview sample sequence is available", "VIEW"));
+	reg("action.preview.next", () => {
+		const example = navigation.cyclePreviewExample(1);
+		return ok(`Preview example: ${example}`, "VIEW");
+	});
+	reg("action.preview.previous", () => {
+		const example = navigation.cyclePreviewExample(-1);
+		return ok(`Preview example: ${example}`, "VIEW");
+	});
 	reg("action.preview.scale.set", (_id, ctx) => {
 		const scale = ctx.input?.scale;
 		const supported = PREVIEW_SCALES.some((value) => value === scale);

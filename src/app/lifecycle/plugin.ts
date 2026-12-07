@@ -35,11 +35,18 @@ import { OperationJournal } from "../../features/persistence/operation-journal";
 import { recoverInterruptedImport } from "../../features/persistence/startup-recovery";
 import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
+import { NoteStylingService } from "../../features/styling/note-styling-service";
+import {
+	extractNoteAssignments,
+	saveNoteAssignmentsToPluginData,
+} from "../../features/persistence/plugin-data-adapter";
+import { TFile } from "obsidian";
 import type { StyleSession } from "../../core/visualization/apply";
 import {
 	createLivePreviewExtensions,
 	registerLivePreviewLeafHandler,
 } from "../../platform/obsidian/live-preview/live-preview-adapter";
+import { normalizeNoteAssignments } from "../../features/styling/note-assignments";
 import {
 	clearAllEsdsRoots,
 	registerReadingViewProcessor,
@@ -63,6 +70,8 @@ export class ESDSPlugin extends Plugin {
 	private pendingImportIntent: ImportOperationIntent | null = null;
 	private pendingImportEntryId: string | null = null;
 	private actions: ActionDispatcher | null = null;
+	private noteStyling: NoteStylingService | null = null;
+	private livePreviewRefresh: { applyActive: () => void } | null = null;
 	private editors: EditorSession | null = null;
 	private selection: SelectionModel | null = null;
 
@@ -246,6 +255,7 @@ export class ESDSPlugin extends Plugin {
 			this.activityLog,
 			this.journal,
 			this.packageFileIO,
+			this.noteStyling ?? undefined,
 		);
 		if (this.pendingImportIntent && this.libraryLoadOk) {
 			this.addCommand({
@@ -277,9 +287,84 @@ export class ESDSPlugin extends Plugin {
 		});
 
 		this.registerEditorExtension(createLivePreviewExtensions());
+
+		const storedAssignments = extractNoteAssignments(await this.loadData());
+		const normalizedAssignments = normalizeNoteAssignments(storedAssignments);
+		this.noteStyling = new NoteStylingService(
+			{
+				getActiveNotePath: () => {
+					const active = this.app.workspace.getActiveFile();
+					return active instanceof TFile && active.extension === "md"
+						? active.path
+						: null;
+				},
+				getRecordData: (kind, id) => {
+					if (kind === "palette") {
+						const record = this.library?.get("palette", id);
+						if (!record || record.trashedAt !== null || record.kind !== "palette")
+							return null;
+						if (record.payload) return structuredClone(record.payload);
+						return {
+							id: record.id,
+							name: record.name,
+							notes: record.notes,
+							roleColors: { ...record.roleColors },
+						};
+					}
+					const record = this.library?.get("background", id);
+					if (!record || record.trashedAt !== null || record.kind !== "background")
+						return null;
+					if (record.payload) return structuredClone(record.payload);
+					return {
+						id: record.id,
+						name: record.name,
+						notes: record.notes,
+						baseColor: record.baseColor,
+						layers: record.layers.map((layer) => ({ ...layer })),
+					};
+				},
+				controller: this.controller,
+				onSessionChanged: (_session) => {
+					try {
+						const docs = new Set<Document>([document, activeDocument]);
+						this.app.workspace.iterateAllLeaves((leaf) => {
+							const doc = leaf.view.containerEl?.ownerDocument;
+							if (doc) docs.add(doc);
+						});
+						docs.forEach((doc) => clearAllEsdsRoots(doc));
+					} catch {
+						// workspace may be unavailable in some test hosts
+					}
+					this.livePreviewRefresh?.applyActive();
+				},
+				loadSaved: () => this.noteStyling?.getSavedData() ?? { version: 1, notes: {} },
+				save: (data) => saveNoteAssignmentsToPluginData(this, data).then((r) => r.ok),
+			},
+			normalizedAssignments.ok ? normalizedAssignments.value : { version: 1, notes: {} },
+		);
+
 		const getSession = (): StyleSession | null => this.controller?.getState().session ?? null;
+		this.registerEvent(
+			this.app.workspace.on("active-leaf-change", () => {
+				void this.noteStyling?.restoreForActiveNote();
+			}),
+		);
 		registerReadingViewProcessor(this, getSession);
-		registerLivePreviewLeafHandler(this, getSession);
+		this.livePreviewRefresh = registerLivePreviewLeafHandler(this, getSession);
+		this.registerEvent(
+			this.app.vault.on("rename", (file, oldPath) => {
+				if (file instanceof TFile && file.extension === "md") {
+					void this.noteStyling?.handleRename(oldPath, file.path);
+				}
+			}),
+		);
+		this.registerEvent(
+			this.app.vault.on("delete", (file) => {
+				if (file instanceof TFile && file.extension === "md") {
+					void this.noteStyling?.handleDelete(file.path);
+				}
+			}),
+		);
 	}
 
 	override onunload(): void {
@@ -296,6 +381,8 @@ export class ESDSPlugin extends Plugin {
 		if (this.libraryLoadOk && this.librarySession) {
 			void this.librarySession.persist();
 		}
+		this.noteStyling = null;
+		this.livePreviewRefresh = null;
 		this.controller?.deactivate();
 		this.controller = null;
 		this.navigation = null;
