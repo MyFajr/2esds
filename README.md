@@ -48,7 +48,7 @@ Platform and infrastructure adapters are composed at the application boundary.
 
 ## License
 
-Source is currently **UNLICENSED** (private development). A licence decision will be recorded before public community-directory submission. See `CHANGELOG.md` and the release report for the exact status of this release.
+Released under the [MIT License](LICENSE) (SPDX: `MIT`). Copyright © 2026 MyFajr. Third-party bundled code and Obsidian itself remain under their own licenses; the MIT license applies to the 2ESDS project code only.
 
 ## Links
 
