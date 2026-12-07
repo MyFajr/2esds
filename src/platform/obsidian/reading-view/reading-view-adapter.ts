@@ -16,6 +16,7 @@ import {
 	type DocumentLike,
 	type StyleHostElement,
 } from "../styles/style-injector";
+import { decorateSemanticSpans } from "./semantic-dom";
 
 export interface ReadingViewAdapterOptions {
 	readonly document: DocumentLike;
@@ -50,10 +51,12 @@ export type SessionProvider = () => StyleSession | null;
 
 /**
  * Register Reading View post-processor on the plugin.
- * Applies current session styles to the resolved root; does not parse markup.
+ * Decorates inline bracketed semantic spans (ADR-004) and applies the current
+ * session styles to the resolved root.
  */
 export function registerReadingViewProcessor(plugin: Plugin, getSession: SessionProvider): void {
 	plugin.registerMarkdownPostProcessor((el: HTMLElement, _ctx: MarkdownPostProcessorContext) => {
+		decorateSemanticSpans(el, el.ownerDocument);
 		const session = getSession();
 		if (!session) {
 			return;
