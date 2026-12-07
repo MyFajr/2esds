@@ -117,6 +117,7 @@ export class MainViewRenderer {
 	private lastSearchFocusRevision = 0;
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
+	private pendingCategoryDeleteId: string | null = null;
 	private readonly searchDebounce: SearchDebounceController;
 	private lastCatalogContext: string | null = null;
 
@@ -1148,7 +1149,15 @@ export class MainViewRenderer {
 		const sample = doc.createElement("div");
 		sample.className = "esds-large-preview-sample";
 		if (kind === "palette") {
-			const line = (parts: { cls: string; text: string }[]): HTMLElement => {
+			const roleColors =
+				this.services.library?.get("palette", id)?.kind === "palette"
+					? (
+							this.services.library.get("palette", id) as {
+								roleColors?: Readonly<Record<string, string>>;
+							}
+						).roleColors
+					: undefined;
+			const line = (parts: { role: string; text: string }[]): HTMLElement => {
 				const p = doc.createElement("p");
 				parts.forEach((part, index) => {
 					if (index > 0) {
@@ -1157,35 +1166,45 @@ export class MainViewRenderer {
 						p.appendChild(sep);
 					}
 					const span = doc.createElement("span");
-					span.className = part.cls;
+					span.className = `st-${part.role}`;
 					span.textContent = part.text;
+					const color = roleColors?.[part.role];
+					if (color) span.style.color = color;
 					p.appendChild(span);
 				});
 				return p;
 			};
 			sample.appendChild(
 				line([
-					{ cls: "st-le", text: "lexical" },
-					{ cls: "st-fo", text: "foreign" },
-					{ cls: "st-te", text: "term" },
+					{ role: "le", text: "lexical" },
+					{ role: "fo", text: "foreign" },
+					{ role: "te", text: "term" },
 				]),
 			);
 			sample.appendChild(
 				line([
-					{ cls: "st-de", text: "definition" },
-					{ cls: "st-ex", text: "example" },
-					{ cls: "st-wa", text: "warning" },
+					{ role: "de", text: "definition" },
+					{ role: "ex", text: "example" },
+					{ role: "wa", text: "warning" },
 				]),
 			);
 			sample.appendChild(
 				line([
-					{ cls: "st-qu", text: "question?" },
-					{ cls: "st-su", text: "summary" },
+					{ role: "qu", text: "question?" },
+					{ role: "su", text: "summary" },
 				]),
 			);
 		} else {
 			sample.classList.add("esds-large-preview-background");
-			sample.textContent = item.name;
+			const bg = this.services.library?.get("background", id);
+			if (bg && bg.kind === "background") {
+				sample.style.background = `linear-gradient(145deg, ${bg.baseColor}, rgba(178,75,255,0.35), rgba(5,5,16,0.9))`;
+				const layerNote = doc.createElement("div");
+				layerNote.textContent = `${bg.layers.length} layers · ${item.name}`;
+				sample.appendChild(layerNote);
+			} else {
+				sample.textContent = item.name;
+			}
 		}
 		preview.appendChild(sample);
 		parent.appendChild(preview);
@@ -1444,6 +1463,17 @@ export class MainViewRenderer {
 			del.addEventListener("click", (event) => {
 				event.stopPropagation();
 				if (!library) return;
+				if (this.pendingCategoryDeleteId !== category.categoryId) {
+					this.pendingCategoryDeleteId = category.categoryId;
+					this.feedback = {
+						tone: "warning",
+						message:
+							"Подтвердите удаление: объекты перейдут в «Без категории». Нажмите Удалить ещё раз.",
+					};
+					this.redraw();
+					return;
+				}
+				this.pendingCategoryDeleteId = null;
 				const record =
 					byId.get(category.categoryId) ?? library.get("category", category.categoryId);
 				if (!record || record.kind !== "category") {
