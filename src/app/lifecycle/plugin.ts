@@ -36,7 +36,10 @@ import { recoverInterruptedImport } from "../../features/persistence/startup-rec
 import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
 import type { StyleSession } from "../../core/visualization/apply";
-import { registerLivePreviewLeafHandler } from "../../platform/obsidian/live-preview/live-preview-adapter";
+import {
+	createLivePreviewExtensions,
+	registerLivePreviewLeafHandler,
+} from "../../platform/obsidian/live-preview/live-preview-adapter";
 import {
 	clearAllEsdsRoots,
 	registerReadingViewProcessor,
@@ -273,6 +276,7 @@ export class ESDSPlugin extends Plugin {
 			},
 		});
 
+		this.registerEditorExtension(createLivePreviewExtensions());
 		const getSession = (): StyleSession | null => this.controller?.getState().session ?? null;
 		registerReadingViewProcessor(this, getSession);
 		registerLivePreviewLeafHandler(this, getSession);
