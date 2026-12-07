@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import {
+	createBackup,
+	createBackupFromSnapshot,
+	restoreBackup,
+} from "../../../src/features/persistence/backup-restore";
+import {
 	extractNoteAssignments,
 	loadLibraryFromPluginData,
 	saveLibraryToPluginData,
@@ -89,5 +94,52 @@ describe("note assignments persistence", () => {
 		const result = await saveNoteAssignmentsToPluginData(host, emptyAssignments());
 		expect(result.ok).toBe(false);
 		expect(result.code).toBe("GENERATION_INVALID");
+	});
+});
+
+describe("package F note assignment data integrity", () => {
+	it("preserves unrelated plugin data fields when saving note assignments", async () => {
+		const host = new FakeHost();
+		host.data = {
+			unrelatedSetting: { enabled: true, label: "keep" },
+			legacyPluginFlag: "preserve-me",
+		};
+		let saved = emptyAssignments();
+		saved = withNotePalette(saved, "notes/today.md", "palette-1");
+		const result = await saveNoteAssignmentsToPluginData(host, saved);
+		expect(result.ok).toBe(true);
+		expect(host.data).toMatchObject({
+			unrelatedSetting: { enabled: true, label: "keep" },
+			legacyPluginFlag: "preserve-me",
+		});
+	});
+
+	it("keeps note assignments when a backup artifact is restored into the library", async () => {
+		const host = new FakeHost();
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Restored" });
+		await saveLibraryToPluginData(host, repo);
+		let saved = emptyAssignments();
+		saved = withNotePalette(saved, "notes/today.md", "palette-1");
+		expect((await saveNoteAssignmentsToPluginData(host, saved)).ok).toBe(true);
+
+		const restoreTarget = new MemoryLibraryRepository();
+		const load = await loadLibraryFromPluginData(host, restoreTarget);
+		expect(load.ok).toBe(true);
+		const artifact = createBackupFromSnapshot(restoreTarget.exportSnapshot());
+		expect(artifact).not.toBeNull();
+		const restored = restoreBackup(restoreTarget, artifact, "replace");
+		expect(restored.ok).toBe(true);
+
+		const afterRestore = await saveLibraryToPluginData(host, restoreTarget);
+		expect(afterRestore.ok).toBe(true);
+		expect(extractNoteAssignments(await host.loadData())).toEqual(saved);
+	});
+
+	it("does not embed note assignments into portable library packages", () => {
+		const repo = new MemoryLibraryRepository();
+		repo.createPalette({ name: "Portable" });
+		const artifact = createBackup(repo);
+		expect(JSON.stringify(artifact.package)).not.toContain("noteAssignments");
 	});
 });
