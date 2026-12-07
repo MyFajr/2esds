@@ -296,7 +296,7 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 			source: "ui",
 		});
 
-		buttonByLabel(ui.root, "Operation report")!.dispatch("click");
+		buttonByLabel(ui.root, "Отчёт об операции")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().overlayId).toBe("operation-report");
 		const overlay = findByAttr(ui.root, "data-esds-operation-report", "true");

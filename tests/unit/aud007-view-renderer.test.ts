@@ -16,7 +16,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(findByAttr(ui.root, "data-esds-filter-panel", "true")).toBeNull();
 
-		const filtersButton = buttonByLabel(ui.root, "Filters");
+		const filtersButton = buttonByLabel(ui.root, "Фильтры");
 		expect(filtersButton).not.toBeNull();
 		filtersButton!.dispatch("click");
 		await flush();
@@ -27,7 +27,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		expect(findById(ui.root, "esds-filter-favorites")).not.toBeNull();
 		expect(findById(ui.root, "esds-filter-recents")).not.toBeNull();
 
-		const close = buttonByLabel(ui.root, "Close filters");
+		const close = buttonByLabel(ui.root, "Закрыть фильтры");
 		expect(close).not.toBeNull();
 		close!.dispatch("click");
 		await flush();
@@ -42,7 +42,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(itemCards(ui.root).length).toBe(12);
 
-		const favoritesButton = buttonByLabel(ui.root, "Filters")!;
+		const favoritesButton = buttonByLabel(ui.root, "Фильтры")!;
 		favoritesButton.dispatch("click");
 		await flush();
 		const favoritesCheckbox = findById(ui.root, "esds-filter-favorites")!;
@@ -70,7 +70,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		buttonByLabel(ui.root, "Filters")!.dispatch("click");
+		buttonByLabel(ui.root, "Фильтры")!.dispatch("click");
 		await flush();
 		const favoritesCheckbox = findById(ui.root, "esds-filter-favorites")!;
 		favoritesCheckbox.checked = true;
@@ -78,7 +78,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		await flush();
 		expect(itemCards(ui.root).length).toBe(4);
 
-		buttonByLabel(ui.root, "Reset filters")!.dispatch("click");
+		buttonByLabel(ui.root, "Сбросить фильтры")!.dispatch("click");
 		await flush();
 
 		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
@@ -171,7 +171,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("settings-help", { libraryKind: null });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		const copyButton = buttonByLabel(ui.root, "Copy diagnostics report");
+		const copyButton = buttonByLabel(ui.root, "Копировать диагностику");
 		expect(copyButton).not.toBeNull();
 
 		const writeText = vi.fn(async () => undefined);
@@ -193,7 +193,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 
 		vi.stubGlobal("navigator", {});
 		try {
-			buttonByLabel(ui.root, "Copy diagnostics report")!.dispatch("click");
+			buttonByLabel(ui.root, "Копировать диагностику")!.dispatch("click");
 			await flush();
 			expect(ui.root.textContent).toContain(
 				"Clipboard access is unavailable; the diagnostics report was not copied",
@@ -216,7 +216,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 			},
 		});
 		try {
-			buttonByLabel(ui.root, "Copy diagnostics report")!.dispatch("click");
+			buttonByLabel(ui.root, "Копировать диагностику")!.dispatch("click");
 			await flush();
 			expect(ui.root.textContent).toContain(
 				"Clipboard copy failed; the diagnostics report was not copied",
@@ -237,7 +237,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		});
 		vi.stubGlobal("navigator", { clipboard: { writeText } });
 		try {
-			buttonByLabel(ui.root, "Copy diagnostics report")!.dispatch("click");
+			buttonByLabel(ui.root, "Копировать диагностику")!.dispatch("click");
 			await flush();
 		} finally {
 			vi.unstubAllGlobals();
@@ -253,12 +253,12 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 	it("chrome Home navigation survives the renderer extraction", async () => {
 		const ui = createUiRuntime();
 		expect(ui.root.textContent).toContain("2ESDS \u00b7 library-home");
-		buttonByLabel(ui.root, "Palette Library")!.dispatch("click");
+		buttonByLabel(ui.root, "Библиотека палитр")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().destination).toBe("palette-library");
-		expect(ui.root.textContent).toContain("Palette Library");
+		expect(ui.root.textContent).toContain("Библиотека палитр");
 
-		buttonByLabel(ui.root, "Home")!.dispatch("click");
+		buttonByLabel(ui.root, "Главная")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().destination).toBe("library-home");
 		expect(ui.root.textContent).toContain("2ESDS \u00b7 library-home");
@@ -266,9 +266,9 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 
 	it("Back without a return destination renders the warning feedback", async () => {
 		const ui = createUiRuntime();
-		buttonByLabel(ui.root, "Back")!.dispatch("click");
+		buttonByLabel(ui.root, "Назад")!.dispatch("click");
 		await flush();
-		expect(ui.root.textContent).toContain("Back");
+		expect(ui.root.textContent).toContain("Назад");
 		expect(ui.root.textContent).not.toContain("No return destination");
 	});
 

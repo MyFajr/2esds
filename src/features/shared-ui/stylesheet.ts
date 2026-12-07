@@ -59,5 +59,19 @@ export function buildUiStylesheet(): string {
 		`${ROOT} .esds-ui-input:focus{border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 8px rgba(0,240,255,0.25);}`,
 		`${ROOT} .esds-ui-dialog{border-color:var(--esds-ui-accent-violet);box-shadow:0 0 24px rgba(178,75,255,0.2),0 16px 48px rgba(0,0,0,0.6);}`,
 		`${ROOT} .esds-ui-message{border-color:var(--esds-ui-accent-cyan);}`,
+		/* Gallery shell + Samsung-style bottom navigation */
+		`${ROOT}.esds-gallery-shell,.esds-gallery-shell{display:flex;flex-direction:column;min-height:100%;height:100%;background:var(--esds-ui-bg);}`,
+		`.esds-gallery-content{flex:1 1 auto;overflow:auto;padding:var(--esds-ui-space-3);padding-bottom:calc(4.5rem + env(safe-area-inset-bottom,0px));}`,
+		`.esds-bottom-nav{position:sticky;bottom:0;z-index:20;display:flex;justify-content:space-around;align-items:stretch;gap:0;min-height:3.5rem;padding:0.25rem 0 calc(0.25rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--esds-ui-outline-accessible);background:linear-gradient(180deg,var(--esds-ui-surface-2) 0%,var(--esds-ui-surface-1) 100%);box-shadow:0 -4px 16px rgba(0,0,0,0.35);}`,
+		`.esds-bottom-nav-item{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.125rem;min-height:3rem;min-width:0;padding:0.35rem 0.25rem;border:0;border-radius:0;background:transparent;color:var(--esds-ui-text-secondary);font:inherit;font-size:0.7rem;font-weight:500;line-height:1.15;cursor:pointer;}`,
+		`.esds-bottom-nav-item.is-active{color:var(--esds-ui-accent-cyan);text-shadow:0 0 8px rgba(0,240,255,0.35);}`,
+		`.esds-bottom-nav-item:focus-visible{outline:2px solid var(--esds-ui-focus);outline-offset:-2px;}`,
+		/* Larger library card previews (~3x previous visual area) */
+		`${ROOT} .esds-ui-card[data-esds-item-id]{min-height:12rem;}`,
+		`${ROOT} .esds-ui-preview-surface{min-height:9rem;border-radius:var(--esds-ui-radius-medium);overflow:hidden;}`,
+		`${ROOT} .esds-ui-preview-swatch{min-height:2.5rem;flex:1 1 20%;}`,
+		`.esds-category-strip{display:flex;flex-wrap:nowrap;gap:0.4rem;overflow-x:auto;padding:0.35rem 0 0.6rem;-webkit-overflow-scrolling:touch;}`,
+		`.esds-category-chip{flex:0 0 auto;min-height:2rem;padding:0.3rem 0.75rem;border:1px solid var(--esds-ui-outline-accessible);border-radius:999px;background:var(--esds-ui-surface-2);color:var(--esds-ui-text-secondary);font:inherit;font-size:0.75rem;cursor:pointer;}`,
+		`.esds-category-chip.is-active{border-color:var(--esds-ui-accent-cyan);color:var(--esds-ui-accent-cyan);box-shadow:0 0 8px rgba(0,240,255,0.25);}`,
 	].join("");
 }

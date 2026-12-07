@@ -53,7 +53,7 @@ describe("AUD-008 Activity History UI (Task 29 Batch 2)", () => {
 	it("home entry opens the activity-history screen through action.library.open.activity-log", async () => {
 		const ui = createUiRuntime();
 		appendDurable(ui.library, "rename", "success");
-		buttonByLabel(ui.root, "Activity history")!.dispatch("click");
+		buttonByLabel(ui.root, "История действий")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().destination).toBe("activity-history");
 		expect(ui.root.textContent).toContain("Activity History");

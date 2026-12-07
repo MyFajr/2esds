@@ -60,7 +60,7 @@ export const UI_TOKENS = {
 		disabledOpacity: "0.55",
 	},
 	state: { selectedSurface: "#0D1C3D" },
-	responsive: { compactMax: "479px", mediumMax: "899px", cardMinWidth: "15rem" },
+	responsive: { compactMax: "479px", mediumMax: "899px", cardMinWidth: "18rem" },
 	motion: { fast: "120ms", normal: "180ms", slow: "260ms" },
 } as const;
 

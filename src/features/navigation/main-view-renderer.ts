@@ -19,6 +19,7 @@ import {
 	createTextInput,
 } from "../shared-ui/components";
 import type { UiLifecycleOwner } from "../shared-ui/contracts";
+import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
 import type { NavigationController } from "./navigation-controller";
 import {
@@ -153,8 +154,11 @@ export class MainViewRenderer {
 		const selectionEnd = isHTMLInputElement(activeElement) ? activeElement.selectionEnd : null;
 		clearChildren(root);
 		const state = this.services.navigation.getState();
-		const shell = div(doc, "esds-ui-responsive-grid");
-		root.appendChild(shell);
+		// Gallery shell: scrollable content + fixed bottom navigation (Samsung Gallery IA).
+		const gallery = div(doc, "esds-gallery-shell");
+		root.appendChild(gallery);
+		const shell = div(doc, "esds-ui-responsive-grid esds-gallery-content");
+		gallery.appendChild(shell);
 		if (this.feedback) {
 			const feedbackProps = {
 				message: this.feedback.message,
@@ -191,21 +195,30 @@ export class MainViewRenderer {
 				this.renderActivityHistory(shell, state);
 				break;
 			case "settings-help":
+				this.renderChrome(shell, state);
 				shell.appendChild(
 					createCard(doc, {
-						title: "Settings / Help",
-						description: "Stage 6 session help \u2014 preferences persistence is Stage 7.",
+						title: RU.navMenu,
+						description: RU.settingsHelpDesc,
 					}),
 				);
+				for (const item of [
+				{ label: RU.importZip, action: "action.import.palette" },
+				{ label: RU.exportZip, action: "action.library.export" },
+				{ label: RU.activityHistory, action: "action.library.open.activity-log" },
+				{ label: RU.operationReport, action: "action.operation.report.open" },
+				{ label: RU.copyDiagnostics, action: "action.diagnostics.copy-report" },
+			] as const) {
 				shell.appendChild(
 					createButton(doc, this.owner, {
-						label: "Copy diagnostics report",
+						label: item.label,
 						onActivate: () => {
-							void this.run("action.diagnostics.copy-report");
+							void this.run(item.action);
 						},
 					}),
 				);
-				break;
+			}
+			break;
 			default:
 				shell.appendChild(
 					createCard(doc, {
@@ -219,6 +232,8 @@ export class MainViewRenderer {
 		} else if (state.overlayId === "operation-report") {
 			this.renderOperationReportOverlay(shell);
 		}
+		// Fixed bottom navigation — always present, does not scroll with content.
+		gallery.appendChild(this.renderBottomNav(state));
 		if (activeId) {
 			const nextActive = root.querySelector<HTMLElement>(`#${activeId}`);
 			nextActive?.focus();
@@ -228,12 +243,89 @@ export class MainViewRenderer {
 		}
 	}
 
+
+	/** Samsung Gallery-style bottom navigation (5 tabs). Fixed, non-scrolling. */
+	private renderBottomNav(state: NavigationState): HTMLElement {
+		const doc = this.doc;
+		const nav = div(doc, "esds-bottom-nav");
+		nav.setAttribute("role", "tablist");
+		nav.setAttribute("aria-label", "Основная навигация");
+		const tabs: {
+			id: string;
+			label: string;
+			active: boolean;
+			onActivate: () => void;
+		}[] = [
+			{
+				id: "palettes",
+				label: RU.navPalettes,
+				active:
+					state.destination === "palette-library" ||
+					(state.destination === "library-home" && state.libraryKind === "palette"),
+				onActivate: () => {
+					void this.run("action.library.open.palette");
+				},
+			},
+			{
+				id: "backgrounds",
+				label: RU.navBackgrounds,
+				active:
+					state.destination === "background-library" ||
+					(state.destination === "library-home" && state.libraryKind === "background"),
+				onActivate: () => {
+					void this.run("action.library.open.background");
+				},
+			},
+			{
+				id: "favorites",
+				label: RU.navFavorites,
+				active: state.destination === "favorites",
+				onActivate: () => {
+					this.services.navigation.navigate("favorites", { retainReturn: true });
+					this.redraw();
+				},
+			},
+			{
+				id: "recents",
+				label: RU.navRecents,
+				active: state.destination === "recents",
+				onActivate: () => {
+					this.services.navigation.navigate("recents", { retainReturn: true });
+					this.redraw();
+				},
+			},
+			{
+				id: "menu",
+				label: RU.navMenu,
+				active:
+					state.destination === "settings-help" ||
+					state.destination === "activity-history",
+				onActivate: () => {
+					this.services.navigation.navigate("settings-help", { retainReturn: true });
+					this.redraw();
+				},
+			},
+		];
+		for (const tab of tabs) {
+			const btn = doc.createElement("button");
+			btn.type = "button";
+			btn.className = "esds-bottom-nav-item" + (tab.active ? " is-active" : "");
+			btn.setAttribute("role", "tab");
+			btn.setAttribute("aria-selected", tab.active ? "true" : "false");
+			btn.setAttribute("data-esds-nav-tab", tab.id);
+			btn.textContent = tab.label;
+			btn.addEventListener("click", () => tab.onActivate());
+			nav.appendChild(btn);
+		}
+		return nav;
+	}
+
 	private renderChrome(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		const bar = div(doc, "esds-ui-field");
 		bar.appendChild(
 			createButton(doc, this.owner, {
-				label: "Back",
+				label: RU.back,
 				accessibleName: "Navigate back",
 				onActivate: () => {
 					const draft = this.services.editors.getDraft();
@@ -257,7 +349,7 @@ export class MainViewRenderer {
 					const ok = this.services.navigation.goBack();
 					this.feedback = {
 						tone: ok ? "neutral" : "warning",
-						message: ok ? "Back" : "No return destination",
+						message: ok ? RU.backOk : RU.noReturnSafe,
 					};
 					this.redraw();
 				},
@@ -265,7 +357,7 @@ export class MainViewRenderer {
 		);
 		bar.appendChild(
 			createButton(doc, this.owner, {
-				label: "Home",
+				label: RU.home,
 				iconKey: getActionVisualMetadata("action.library.open.palette")?.iconKey ?? "home",
 				onActivate: () => {
 					this.services.navigation.navigate("library-home", { libraryKind: null });
@@ -282,13 +374,13 @@ export class MainViewRenderer {
 		this.renderChrome(parent, this.services.navigation.getState());
 		parent.appendChild(
 			createCard(doc, {
-				title: "Library Home",
-				description: "Open Palette and Background libraries separately.",
+				title: RU.libraryHome,
+				description: RU.libraryHomeDesc,
 			}),
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Palette Library",
+				label: RU.paletteLibrary,
 				onActivate: () => {
 					void this.run("action.library.open.palette");
 				},
@@ -296,7 +388,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Background Library",
+				label: RU.backgroundLibrary,
 				onActivate: () => {
 					void this.run("action.library.open.background");
 				},
@@ -304,7 +396,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Import ESDS ZIP",
+				label: RU.importZip,
 				onActivate: () => {
 					void this.run("action.import.palette");
 				},
@@ -312,7 +404,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Export ESDS ZIP",
+				label: RU.exportZip,
 				onActivate: () => {
 					void this.run("action.library.export");
 				},
@@ -320,7 +412,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Activity history",
+				label: RU.activityHistory,
 				onActivate: () => {
 					void this.run("action.library.open.activity-log");
 				},
@@ -328,7 +420,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Operation report",
+				label: RU.operationReport,
 				onActivate: () => {
 					void this.run("action.operation.report.open");
 				},
@@ -360,7 +452,7 @@ export class MainViewRenderer {
 		});
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Filters",
+				label: RU.filters,
 				accessibleName: "Toggle filter panel",
 				onActivate: () => {
 					void this.run("action.filter.open");
@@ -377,7 +469,7 @@ export class MainViewRenderer {
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
 					id: "esds-filter-favorites",
-					label: "Favorites only",
+					label: RU.favoritesOnly,
 					checked: state.filterFavoritesOnly,
 					onCheckedChange: (checked) => {
 						void this.run("action.filter.set", { field: "favoritesOnly", value: checked });
@@ -387,7 +479,7 @@ export class MainViewRenderer {
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
 					id: "esds-filter-recents",
-					label: "Recents only",
+					label: RU.recentsOnly,
 					checked: state.filterRecentsOnly,
 					onCheckedChange: (checked) => {
 						void this.run("action.filter.set", { field: "recentsOnly", value: checked });
@@ -396,7 +488,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createButton(doc, this.owner, {
-					label: "Reset filters",
+					label: RU.resetFilters,
 					onActivate: () => {
 						void this.run("action.filter.reset");
 					},
@@ -404,7 +496,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createButton(doc, this.owner, {
-					label: "Close filters",
+					label: RU.closeFilters,
 					onActivate: () => {
 						void this.run("action.filter.open");
 					},
@@ -414,7 +506,7 @@ export class MainViewRenderer {
 		}
 		const search = createTextInput(doc, this.owner, {
 			id: `esds-search-${kind}`,
-			label: "Search",
+			label: RU.search,
 			value: state.queryText,
 			onValueChange: (value) => {
 				this.searchDebounce.schedule(value, (committed) => {
@@ -427,9 +519,44 @@ export class MainViewRenderer {
 			this.lastSearchFocusRevision = state.searchFocusRevision;
 			search.input.focus();
 		}
+		// Quick category strip (Gallery Albums-style chips)
+		const chipRow = div(doc, "esds-category-strip");
+		chipRow.setAttribute("role", "toolbar");
+		chipRow.setAttribute("aria-label", RU.categories);
+		const allChip = doc.createElement("button");
+		allChip.type = "button";
+		allChip.className =
+			"esds-category-chip" + (state.categoryId === null ? " is-active" : "");
+		allChip.textContent = RU.allCategories;
+		allChip.addEventListener("click", () => {
+			this.services.navigation.navigate(state.destination, {
+				libraryKind: kind,
+				categoryId: null,
+			});
+			this.redraw();
+		});
+		chipRow.appendChild(allChip);
+		const categories = this.services.catalogs.listCategorySummaries(kind);
+		for (const cat of categories.slice(0, 12)) {
+			const chip = doc.createElement("button");
+			chip.type = "button";
+			chip.className =
+				"esds-category-chip" +
+				(state.categoryId === cat.categoryId ? " is-active" : "");
+			chip.textContent = `${cat.categoryId} (${cat.itemCount})`;
+			chip.addEventListener("click", () => {
+				this.services.navigation.navigate(state.destination, {
+					libraryKind: kind,
+					categoryId: cat.categoryId,
+				});
+				this.redraw();
+			});
+			chipRow.appendChild(chip);
+		}
+		parent.appendChild(chipRow);
 		parent.appendChild(
 			createCard(doc, {
-				title: kind === "palette" ? "Palette Library" : "Background Library",
+				title: kind === "palette" ? RU.paletteLibrary : RU.backgroundLibrary,
 				description: `${page.totalCount} items \u00b7 page ${page.pageIndex + 1}/${Math.max(page.pageCount, 1)} \u00b7 ${page.status} \u00b7 ${state.layout}/${state.density} \u00b7 sort=${state.sortKey}`,
 			}),
 		);
@@ -952,7 +1079,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Operation report",
+				label: RU.operationReport,
 				onActivate: () => {
 					void this.run("action.operation.report.open");
 				},
