@@ -244,50 +244,6 @@ export class ESDSPlugin extends Plugin {
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
 		this.packageFileIO = new ObsidianPackageFileIO(this.app, activeDocument);
-		registerNavigationActions(
-			this.actions,
-			this.navigation,
-			this.catalogs,
-			this.selection,
-			this.editors,
-			this.library,
-			this.librarySession,
-			this.activityLog,
-			this.journal,
-			this.packageFileIO,
-			this.noteStyling ?? undefined,
-		);
-		if (this.pendingImportIntent && this.libraryLoadOk) {
-			this.addCommand({
-				id: "esds-resume-interrupted-import",
-				name: "Resume interrupted import",
-				callback: () => {
-					void this.resumeInterruptedImport();
-				},
-			});
-		}
-
-		const services: EsdsViewServices = {
-			navigation: this.navigation,
-			catalogs: this.catalogs,
-			actions: this.actions,
-			editors: this.editors,
-			selection: this.selection,
-			getActionContext: (input) => this.buildActionContext(input),
-			library: this.library,
-		};
-
-		this.registerView(ESDS_VIEW_TYPE, (leaf) => new EsdsMainView(leaf, services));
-		this.addCommand({
-			id: "esds-open-main",
-			name: "Open library shell",
-			callback: () => {
-				void this.activateMainView();
-			},
-		});
-
-		this.registerEditorExtension(createLivePreviewExtensions());
-
 		const storedAssignments = extractNoteAssignments(await this.loadData());
 		const normalizedAssignments = normalizeNoteAssignments(storedAssignments);
 		this.noteStyling = new NoteStylingService(
@@ -342,6 +298,49 @@ export class ESDSPlugin extends Plugin {
 			},
 			normalizedAssignments.ok ? normalizedAssignments.value : { version: 1, notes: {} },
 		);
+		registerNavigationActions(
+			this.actions,
+			this.navigation,
+			this.catalogs,
+			this.selection,
+			this.editors,
+			this.library,
+			this.librarySession,
+			this.activityLog,
+			this.journal,
+			this.packageFileIO,
+			this.noteStyling,
+		);
+		if (this.pendingImportIntent && this.libraryLoadOk) {
+			this.addCommand({
+				id: "esds-resume-interrupted-import",
+				name: "Resume interrupted import",
+				callback: () => {
+					void this.resumeInterruptedImport();
+				},
+			});
+		}
+
+		const services: EsdsViewServices = {
+			navigation: this.navigation,
+			catalogs: this.catalogs,
+			actions: this.actions,
+			editors: this.editors,
+			selection: this.selection,
+			getActionContext: (input) => this.buildActionContext(input),
+			library: this.library,
+		};
+
+		this.registerView(ESDS_VIEW_TYPE, (leaf) => new EsdsMainView(leaf, services));
+		this.addCommand({
+			id: "esds-open-main",
+			name: "Open library shell",
+			callback: () => {
+				void this.activateMainView();
+			},
+		});
+
+		this.registerEditorExtension(createLivePreviewExtensions());
 
 		const getSession = (): StyleSession | null => this.controller?.getState().session ?? null;
 		this.registerEvent(
