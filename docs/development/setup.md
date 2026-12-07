@@ -14,6 +14,14 @@ git checkout foundation/phase-1-project-foundation   # or the current working br
 npm ci
 ```
 
+## npm version note (lockfile generated with npm 11)
+
+The committed `package-lock.json` (lockfileVersion 3) is generated with npm 11. npm 10.9.9 (shipped with Node 22) has an arborist bug: `npm install` on this dependency tree can crash with `Cannot read properties of null (reading 'edgesOut')` inside `#loadPeerSet`, even on a clean checkout and without overrides. This is an npm defect, not a project misconfiguration.
+
+- Installing dependencies with `npm ci` works under npm 10.9.9 (this is what CI runs) — do not regenerate the lockfile with npm 10.
+- To add, remove, or update a dependency, run the install step with npm 11 (for example `npx -y npm@11 install <pkg>`), verify the result with `npm ci` under the pinned npm 10, and commit the regenerated lockfile.
+- After any lockfile change, re-run `npm audit` and the full quality gate (`npm run check:full`) before pushing.
+
 ## Scripts
 
 | Command                | Purpose                                        |
