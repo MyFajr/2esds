@@ -1,4 +1,3 @@
-
 import { writeFileSync } from "node:fs";
 import { buildUiStylesheet } from "../src/features/shared-ui/stylesheet.ts";
 const css = `/* 2ESDS plugin-owned UI shell — generated from UI tokens */

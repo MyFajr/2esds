@@ -39,8 +39,8 @@ function countItemCards(ui: UiRuntime): number {
 function renderItemLibrary(ui: UiRuntime): string {
 	ui.nav.navigate("palette-library", { libraryKind: "palette" });
 	ui.renderer.render(ui.root as unknown as HTMLElement);
-	const summary = ui.root.children.find((child) =>
-		child.textContent.includes("эл.") || child.textContent.includes("items"),
+	const summary = ui.root.children.find(
+		(child) => child.textContent.includes("эл.") || child.textContent.includes("items"),
 	);
 	return summary?.textContent ?? "";
 }

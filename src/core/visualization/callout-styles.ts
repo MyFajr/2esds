@@ -99,12 +99,8 @@ export function buildCalloutStyles(scopeSelector: string = ".esds-root"): string
 		rules.push(
 			`${selectors}{--callout-color:${rgb};border:1px solid rgba(${rgb},0.45);border-radius:0.5rem;background:rgba(${rgb},0.08);}`,
 		);
-		rules.push(
-			`${selectors} .callout-title{color:rgb(${rgb});font-weight:600;}`,
-		);
-		rules.push(
-			`${selectors} .callout-content{color:inherit;}`,
-		);
+		rules.push(`${selectors} .callout-title{color:rgb(${rgb});font-weight:600;}`);
+		rules.push(`${selectors} .callout-content{color:inherit;}`);
 	}
 
 	return rules.join("");

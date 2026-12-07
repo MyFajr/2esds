@@ -16,7 +16,7 @@ export type NavigationDestination =
 	| "settings-help"
 	| "activity-history";
 
-export type CatalogDensity = "comfortable" | "compact";
+export type CatalogDensity = "large" | "comfortable" | "compact";
 export type CatalogLayout = "grid" | "list";
 export type CatalogSortKey = "name" | "updatedAt";
 

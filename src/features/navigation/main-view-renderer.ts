@@ -156,6 +156,7 @@ export class MainViewRenderer {
 		const state = this.services.navigation.getState();
 		// Gallery shell: scrollable content + fixed bottom navigation (Samsung Gallery IA).
 		const gallery = div(doc, "esds-gallery-shell");
+		root.setAttribute("data-esds-density", state.density);
 		root.appendChild(gallery);
 		const shell = div(doc, "esds-ui-responsive-grid esds-gallery-content");
 		gallery.appendChild(shell);
@@ -242,7 +243,6 @@ export class MainViewRenderer {
 			}
 		}
 	}
-
 
 	/** Samsung Gallery-style bottom navigation (5 tabs). Fixed, non-scrolling. */
 	private renderBottomNav(state: NavigationState): HTMLElement {
@@ -586,6 +586,7 @@ export class MainViewRenderer {
 			viewBar.appendChild(b);
 		}
 		for (const [density, label] of [
+			["large", RU.densityLarge],
 			["comfortable", RU.densityComfortable],
 			["compact", RU.densityCompact],
 		] as const) {
@@ -1209,24 +1210,59 @@ export class MainViewRenderer {
 		const categories = this.services.catalogs.listCategorySummaries(kind);
 		parent.appendChild(
 			createCard(doc, {
-				title: `${kind} categories`,
-				description: `${categories.length} categories (session)`,
+				title: RU.albumsTitle,
+				description: `${categories.length} · ${kind === "palette" ? RU.navPalettes : RU.navBackgrounds}`,
 			}),
 		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: RU.createCategory,
+				onActivate: () => {
+					void this.run(
+						kind === "palette"
+							? "action.category.create.palette"
+							: "action.category.create.background",
+					);
+				},
+			}),
+		);
+		const grid = div(doc, "esds-albums-grid");
+		grid.setAttribute("data-esds-albums", kind);
+		if (categories.length === 0) {
+			grid.appendChild(
+				createInlineMessage(doc, {
+					message: RU.albumEmpty,
+					tone: "neutral",
+				}),
+			);
+		}
 		for (const category of categories) {
-			const card = createCard(doc, {
-				title: category.categoryId,
-				description: `${kind} · ${category.itemCount} items`,
-			});
-			card.tabIndex = 0;
-			card.addEventListener("click", () => {
+			const album = div(doc, "esds-album-card");
+			album.tabIndex = 0;
+			album.setAttribute("data-esds-category-id", category.categoryId);
+			const cover = div(doc, "esds-album-cover");
+			cover.setAttribute("aria-hidden", "true");
+			const title = doc.createElement("div");
+			title.className = "esds-album-title";
+			title.textContent = category.categoryId;
+			const meta = doc.createElement("div");
+			meta.className = "esds-album-meta";
+			meta.textContent = `${category.itemCount} items`;
+			if (category.itemCount === 0) {
+				cover.classList.add("is-empty");
+				cover.textContent = "—";
+			}
+			album.append(cover, title, meta);
+			album.addEventListener("click", () => {
 				this.services.navigation.navigate(
 					kind === "palette" ? "palette-library" : "background-library",
 					{ libraryKind: kind, categoryId: category.categoryId, retainReturn: true },
 				);
+				this.redraw();
 			});
-			parent.appendChild(card);
+			grid.appendChild(album);
 		}
+		parent.appendChild(grid);
 	}
 
 	private renderSelectionMode(parent: HTMLElement, state: NavigationState): void {
@@ -1235,42 +1271,33 @@ export class MainViewRenderer {
 		const count = this.services.selection.count();
 		parent.appendChild(
 			createCard(doc, {
-				title: "Selection mode",
-				description: `${count} selected \u00b7 query snapshot (not DOM count)`,
+				title: RU.selectionTitle,
+				description: RU.selectedCount(count),
 			}),
 		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Select all in query",
-				onActivate: () => {
-					void this.run("action.selection.select-all-results");
-				},
-			}),
-		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Invert",
-				onActivate: () => {
-					void this.run("action.selection.invert");
-				},
-			}),
-		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Clear",
-				onActivate: () => {
-					void this.run("action.selection.clear");
-				},
-			}),
-		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Exit selection",
-				onActivate: () => {
-					void this.run("action.selection.exit");
-				},
-			}),
-		);
+		const bar = div(doc, "esds-bulk-bar");
+		bar.setAttribute("role", "toolbar");
+		bar.setAttribute("aria-label", RU.selectionTitle);
+		const actions: { label: string; action: string }[] = [
+			{ label: RU.selectAll, action: "action.selection.select-all-results" },
+			{ label: RU.invertSelection, action: "action.selection.invert" },
+			{ label: RU.clearSelection, action: "action.selection.clear" },
+			{ label: RU.bulkFavorite, action: "action.selection.favorite.add" },
+			{ label: RU.bulkUnfavorite, action: "action.selection.favorite.remove" },
+			{ label: RU.bulkTrash, action: "action.selection.trash" },
+			{ label: RU.exitSelection, action: "action.selection.exit" },
+		];
+		for (const item of actions) {
+			bar.appendChild(
+				createButton(doc, this.owner, {
+					label: item.label,
+					onActivate: () => {
+						void this.run(item.action);
+					},
+				}),
+			);
+		}
+		parent.appendChild(bar);
 		if (state.libraryKind) {
 			this.renderCatalog(parent, state);
 		}

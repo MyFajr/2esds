@@ -676,7 +676,7 @@ export async function decodeLibraryZip(
 			) {
 				return fail("ZIP_INTEGRITY", "Legacy ZIP SHA-256 integrity check failed");
 			}
-			const rawPkg = JSON.parse(decoder.decode(payloadBytes));
+			const rawPkg: unknown = JSON.parse(decoder.decode(payloadBytes));
 			const preParsed = parseLibraryPackage(rawPkg);
 			if (!preParsed.ok) {
 				// Bytes already verified via size+SHA-256. Rebuild from records if
@@ -687,15 +687,11 @@ export async function decodeLibraryZip(
 					Array.isArray((rawPkg as EsdsLibraryPackage).records)
 				) {
 					const legacy = rawPkg as EsdsLibraryPackage;
-					const rebuilt = buildLibraryPackage(
-						legacy.records,
-						legacy.recents ?? [],
-						{
-							...(legacy.preferences ? { preferences: legacy.preferences } : {}),
-							...(legacy.trashRecords ? { trashRecords: legacy.trashRecords } : {}),
-							...(legacy.activityEvents ? { activityEvents: legacy.activityEvents } : {}),
-						},
-					);
+					const rebuilt = buildLibraryPackage(legacy.records, legacy.recents ?? [], {
+						...(legacy.preferences ? { preferences: legacy.preferences } : {}),
+						...(legacy.trashRecords ? { trashRecords: legacy.trashRecords } : {}),
+						...(legacy.activityEvents ? { activityEvents: legacy.activityEvents } : {}),
+					});
 					const parsed = parseLibraryPackage(rebuilt);
 					if (!parsed.ok) return fail(parsed.code, parsed.message);
 					return {
