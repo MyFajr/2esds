@@ -90,9 +90,11 @@ describe("Reading View root resolution", () => {
 	});
 });
 
-describe("Live Preview ADR-002 boundary", () => {
-	it("does not create semantic CM6 extensions", () => {
-		expect(createLivePreviewExtensions(null)).toEqual([]);
+describe("Live Preview ADR-004 decorations", () => {
+	it("creates a semantic CM6 decoration extension", () => {
+		const extensions = createLivePreviewExtensions();
+		expect(extensions).toHaveLength(1);
+		expect(typeof extensions[0]).toBe("object");
 	});
 });
 

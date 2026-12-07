@@ -1,11 +1,11 @@
 /**
- * Live Preview adapter (Stage 4.7) within ADR-002 constraints.
+ * Live Preview adapter (Stage 4.7, ADR-004).
  *
  * - Applies palette/background CSS variables to the editor scroll DOM when found.
- * - Does NOT add semantic mark decorations or parse markup yet
- *   (ADR-002 accepted; per-class applicability is still undecided).
+ * - Provides CM6 mark decorations for inline bracketed semantic spans.
  */
 
+import type { Extension } from "@codemirror/state";
 import type { Plugin, WorkspaceLeaf } from "obsidian";
 import type { StyleSession } from "../../../core/visualization/apply";
 import type { AdapterCapabilities } from "../../../core/visualization/types";
@@ -15,6 +15,7 @@ import {
 	type DocumentLike,
 	type StyleHostElement,
 } from "../styles/style-injector";
+import { createSemanticDecorationExtension } from "./semantic-decoration";
 
 export function livePreviewCapabilities(): AdapterCapabilities {
 	return {
@@ -38,12 +39,11 @@ export function clearLivePreviewSession(editorRoot: StyleHostElement): void {
 }
 
 /**
- * CM6 extension factory.
- * Returns an empty list: ADR-002 is accepted, but semantic decoration
- * support is not implemented yet.
+ * CM6 extension factory (ADR-004): semantic mark decorations for inline
+ * bracketed spans, viewport-bounded, code-excluded, text-preserving.
  */
-export function createLivePreviewExtensions(_session: StyleSession | null): readonly unknown[] {
-	return [];
+export function createLivePreviewExtensions(): readonly Extension[] {
+	return [createSemanticDecorationExtension()];
 }
 
 /**
