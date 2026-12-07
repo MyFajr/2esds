@@ -73,5 +73,6 @@ export function buildUiStylesheet(): string {
 		`.esds-category-strip{display:flex;flex-wrap:nowrap;gap:0.4rem;overflow-x:auto;padding:0.35rem 0 0.6rem;-webkit-overflow-scrolling:touch;}`,
 		`.esds-category-chip{flex:0 0 auto;min-height:2rem;padding:0.3rem 0.75rem;border:1px solid var(--esds-ui-outline-accessible);border-radius:999px;background:var(--esds-ui-surface-2);color:var(--esds-ui-text-secondary);font:inherit;font-size:0.75rem;cursor:pointer;}`,
 		`.esds-category-chip.is-active{border-color:var(--esds-ui-accent-cyan);color:var(--esds-ui-accent-cyan);box-shadow:0 0 8px rgba(0,240,255,0.25);}`,
+		`.esds-view-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0.4rem;padding:0.25rem 0 0.5rem;}`,
 	].join("");
 }

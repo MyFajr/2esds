@@ -554,10 +554,60 @@ export class MainViewRenderer {
 			chipRow.appendChild(chip);
 		}
 		parent.appendChild(chipRow);
+		// Sort / layout / density toolbar (Gallery-style view controls)
+		const viewBar = div(doc, "esds-view-toolbar");
+		viewBar.setAttribute("role", "toolbar");
+		const sortSelect = createSelect(doc, this.owner, {
+			id: `esds-sort-${kind}`,
+			label: "Сортировка",
+			value: state.sortKey,
+			options: [
+				{ value: "name", label: RU.sortName },
+				{ value: "updatedAt", label: RU.sortUpdated },
+			],
+			onValueChange: (value) => {
+				this.services.navigation.setSortKey(value as "name" | "updatedAt");
+				this.redraw();
+			},
+		});
+		viewBar.appendChild(sortSelect.root);
+		for (const [layout, label] of [
+			["grid", RU.layoutGrid],
+			["list", RU.layoutList],
+		] as const) {
+			const b = doc.createElement("button");
+			b.type = "button";
+			b.className = "esds-category-chip" + (state.layout === layout ? " is-active" : "");
+			b.textContent = label;
+			b.addEventListener("click", () => {
+				this.services.navigation.setLayout(layout);
+				this.redraw();
+			});
+			viewBar.appendChild(b);
+		}
+		for (const [density, label] of [
+			["comfortable", RU.densityComfortable],
+			["compact", RU.densityCompact],
+		] as const) {
+			const b = doc.createElement("button");
+			b.type = "button";
+			b.className = "esds-category-chip" + (state.density === density ? " is-active" : "");
+			b.textContent = label;
+			b.addEventListener("click", () => {
+				this.services.navigation.setDensity(density);
+				this.redraw();
+			});
+			viewBar.appendChild(b);
+		}
+		parent.appendChild(viewBar);
 		parent.appendChild(
 			createCard(doc, {
 				title: kind === "palette" ? RU.paletteLibrary : RU.backgroundLibrary,
-				description: `${page.totalCount} items \u00b7 page ${page.pageIndex + 1}/${Math.max(page.pageCount, 1)} \u00b7 ${page.status} \u00b7 ${state.layout}/${state.density} \u00b7 sort=${state.sortKey}`,
+				description: RU.itemsPage(
+					page.totalCount,
+					page.pageIndex + 1,
+					Math.max(page.pageCount, 1),
+				),
 			}),
 		);
 		if (page.status === "empty") {

@@ -40,7 +40,7 @@ function renderItemLibrary(ui: UiRuntime): string {
 	ui.nav.navigate("palette-library", { libraryKind: "palette" });
 	ui.renderer.render(ui.root as unknown as HTMLElement);
 	const summary = ui.root.children.find((child) =>
-		child.textContent.includes("items \u00b7 page"),
+		child.textContent.includes("эл.") || child.textContent.includes("items"),
 	);
 	return summary?.textContent ?? "";
 }
@@ -56,8 +56,8 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 	it("keeps rendered item cards at the fixed page size for a 10000-item catalog", () => {
 		const ui = createUiRuntime({ seed: largeSeed() });
 		const summary = renderItemLibrary(ui);
-		expect(summary).toContain(`${LARGE_CATALOG_SIZE} items`);
-		expect(summary).toContain("page 1/834");
+		expect(summary).toContain(`${LARGE_CATALOG_SIZE} эл.`);
+		expect(summary).toContain("стр. 1/834");
 		expect(countItemCards(ui)).toBe(12);
 	});
 
