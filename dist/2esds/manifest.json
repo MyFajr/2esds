@@ -1,0 +1,10 @@
+{
+	"id": "2esds",
+	"name": "2ESDS",
+	"version": "0.1.2",
+	"minAppVersion": "1.5.0",
+	"description": "Professional semantic styling for educational notes. Stage 1\u20137 foundation: semantic catalog, palette/background libraries, styling engine, library UI, persistence, import/export.",
+	"author": "MyFajr",
+	"authorUrl": "https://github.com/MyFajr",
+	"isDesktopOnly": false
+}
