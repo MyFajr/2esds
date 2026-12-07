@@ -1443,6 +1443,19 @@ export class MainViewRenderer {
 			);
 			actions.appendChild(
 				createButton(doc, this.owner, {
+					label: "↓",
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.reorder");
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
 					label: category.isHidden ? RU.showCategory : RU.hideCategory,
 					onActivate: () => {
 						this.services.navigation.navigate("category", {
@@ -1554,6 +1567,26 @@ export class MainViewRenderer {
 		}
 		parent.appendChild(bar);
 		if (state.libraryKind) {
+			const kind = state.libraryKind;
+			const categories = this.services.catalogs.listCategorySummaries(kind);
+			const moveSelect = createSelect(doc, this.owner, {
+				id: "esds-bulk-move-category",
+				label: "Переместить в категорию",
+				value: state.categoryId ?? "",
+				options: [
+					{ value: "", label: "Без категории" },
+					...categories.map((c) => ({
+						value: c.categoryId,
+						label: `${c.categoryId} (${c.itemCount})`,
+					})),
+				],
+				onValueChange: (value) => {
+					void this.run("action.selection.move-category", {
+						categoryId: value === "" ? null : value,
+					});
+				},
+			});
+			parent.appendChild(moveSelect.root);
 			this.renderCatalog(parent, state);
 		}
 	}

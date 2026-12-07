@@ -856,13 +856,38 @@ export function registerNavigationActions(
 		if (!okInvert) return warn("Invert disabled — incomplete scope", "BULK");
 		return ok(`Inverted selection: ${selection.count()}`, "BULK");
 	});
-	reg("action.selection.move-category", () => {
+	reg("action.selection.move-category", (_id, ctx) => {
+		if (ctx.stageCeiling < 7 || !library) return warn("Bulk move requires Stage 7", "BULK");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
-		if (!kind) return warn("Open a library first", "BULK");
+		if (!kind || (kind !== "palette" && kind !== "background")) {
+			return warn("Open a library first", "BULK");
+		}
 		const gate = selection.assertMoveKind(kind);
 		if (!gate.ok) return warn(gate.reason, "BULK");
-		return ok("Move category staged in session (no Stage 7 write)", "BULK");
+		const snap = selection.getSnapshot();
+		if (!snap) return warn("Nothing selected", "BULK");
+		const targetRaw = ctx.input?.categoryId;
+		const targetCategoryId =
+			targetRaw === null
+				? null
+				: typeof targetRaw === "string"
+					? targetRaw
+					: state.categoryId;
+		let succeeded = 0;
+		let failed = 0;
+		for (const id of snap.explicitIds) {
+			const current = library.get(kind, id);
+			if (!current) {
+				failed += 1;
+				continue;
+			}
+			const outcome = library.moveToCategory(kind, id, targetCategoryId, current.revision);
+			if (outcome.ok) succeeded += 1;
+			else failed += 1;
+		}
+		void session?.afterMutation();
+		return ok(`Moved ${succeeded}, failed ${failed}`, "BULK");
 	});
 	reg("action.selection.toggle-item", () => ok("Toggle via catalog UI", "TOGGLE"));
 	reg("action.selection.favorite.add", (_id, ctx) => {
