@@ -3,9 +3,9 @@
 **2ESDS** (English Study Design Studio) is an Obsidian plugin for professional semantic styling of educational notes.
 
 > **Current status:** Stage 1–7 integrated on default branch `foundation/phase-1-project-foundation`.  
-> Version **0.1.0** — first release candidate.  
-> CI quality gate (typecheck, lint, formatting, tests, production build) passes.  
-> **Runtime behaviour in a real Obsidian vault (Desktop and Android) is not verified yet** — host smoke tests are deferred until after this release.
+> Version **0.1.1** — post-integration release candidate.  
+> CI quality gate (typecheck, lint, formatting, tests, production build) passes on the current default-branch commit.  
+> **Runtime behaviour in a real Obsidian vault (Desktop and Android) is not verified yet** — host smoke tests remain the next owner validation step.
 
 ## What is included (Stage 1–7)
 
@@ -26,7 +26,7 @@ Until the plugin is published to the Obsidian Community directory:
 
 ## Development
 
-See [docs/development/setup.md](docs/development/setup.md) for Node/npm requirements, install steps and scripts.
+See [docs/development/setup.md](docs/development/setup.md) for Node/npm requirements and scripts.
 
 ```bash
 npm ci
