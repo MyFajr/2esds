@@ -18,7 +18,7 @@ export interface CatalogQuery {
 	readonly libraryKind: LibraryKind;
 	readonly queryText: string;
 	readonly categoryId: string | null;
-	readonly sortKey: "name" | "updatedAt";
+	readonly sortKey: "name" | "updatedAt" | "lastOpenedAt";
 	readonly pageIndex: number;
 	readonly pageSize: number;
 	readonly favoritesOnly?: boolean;

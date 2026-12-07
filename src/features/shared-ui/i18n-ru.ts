@@ -36,6 +36,7 @@ export const RU = {
 		`${total} эл. · стр. ${page}/${pages}`,
 	sortName: "По имени",
 	sortUpdated: "По дате изменения",
+	sortOpened: "По дате открытия",
 	layoutGrid: "Сетка",
 	layoutList: "Список",
 	densityLarge: "Очень крупные",

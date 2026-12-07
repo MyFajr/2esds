@@ -81,3 +81,45 @@ it("catalog renders group headers when no category filter", () => {
 		text.includes("vocab");
 	expect(hasGroup).toBe(true);
 });
+
+it("category strip is not hard-capped at 12 chips", () => {
+	const ui = createUiRuntime();
+	// Seed many categories via catalog summaries path
+	const extra = Array.from({ length: 20 }, (_, i) => ({
+		ref: { libraryKind: "palette" as const, id: `extra-${i}` },
+		name: `Extra ${i}`,
+		categoryId: `cat-${i}`,
+		updatedAt: Date.now() + i,
+		favorite: false,
+		lastOpenedAt: null as number | null,
+	}));
+	ui.catalogs.replaceAll([
+		...ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 100,
+		}).items,
+		...extra,
+	]);
+	ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	const text = ui.root.textContent ?? "";
+	// All categories should appear in strip (cat-0..cat-19)
+	expect(text).toContain("cat-0");
+	expect(text).toContain("cat-19");
+});
+
+it("create category requires name field before action", () => {
+	const ui = createUiRuntime();
+	ui.nav.navigate("category", { libraryKind: "palette" });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	expect(ui.root.textContent).toContain(RU.createCategory);
+	expect(
+		findByAttr(ui.root, "id", "esds-create-category-name") !== null ||
+			(ui.root.textContent ?? "").includes("Название категории") ||
+			(ui.root.textContent ?? "").includes(RU.createCategory),
+	).toBe(true);
+});

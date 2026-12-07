@@ -118,6 +118,8 @@ export class MainViewRenderer {
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
 	private pendingCategoryDeleteId: string | null = null;
+	private showHiddenCategories = false;
+	private createCategoryDraft = "";
 	private readonly searchDebounce: SearchDebounceController;
 	private lastCatalogContext: string | null = null;
 
@@ -555,7 +557,7 @@ export class MainViewRenderer {
 		});
 		chipRow.appendChild(allChip);
 		const categories = this.services.catalogs.listCategorySummaries(kind);
-		for (const cat of categories.slice(0, 12)) {
+		for (const cat of categories) {
 			const chip = doc.createElement("button");
 			chip.type = "button";
 			chip.className =
@@ -582,9 +584,12 @@ export class MainViewRenderer {
 			options: [
 				{ value: "name", label: RU.sortName },
 				{ value: "updatedAt", label: RU.sortUpdated },
+				{ value: "lastOpenedAt", label: RU.sortOpened },
 			],
 			onValueChange: (value) => {
-				this.services.navigation.setSortKey(value as "name" | "updatedAt");
+				this.services.navigation.setSortKey(
+					value as "name" | "updatedAt" | "lastOpenedAt",
+				);
 				this.syncViewPreferences(kind);
 				this.redraw();
 			},
@@ -1337,21 +1342,52 @@ export class MainViewRenderer {
 				description: `${rows.length} · ${kind === "palette" ? RU.navPalettes : RU.navBackgrounds}`,
 			}),
 		);
+		const createField = createTextInput(doc, this.owner, {
+			id: "esds-create-category-name",
+			label: RU.createCategory,
+			value: this.createCategoryDraft,
+			placeholder: "Название категории",
+			onValueChange: (value) => {
+				this.createCategoryDraft = value;
+			},
+		});
+		parent.appendChild(createField.root);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: RU.createCategory,
 				onActivate: () => {
+					const name = this.createCategoryDraft.trim();
+					if (!name) {
+						this.feedback = {
+							tone: "warning",
+							message: "Введите название категории",
+						};
+						this.redraw();
+						return;
+					}
 					void this.run(
 						kind === "palette"
 							? "action.category.create.palette"
 							: "action.category.create.background",
+						{ name },
 					);
+					this.createCategoryDraft = "";
 				},
 			}),
 		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: this.showHiddenCategories ? "Скрыть скрытые" : "Показать скрытые",
+				onActivate: () => {
+					this.showHiddenCategories = !this.showHiddenCategories;
+					this.redraw();
+				},
+			}),
+		);
+		const visibleRows = this.showHiddenCategories ? rows : rows.filter((row) => !row.isHidden);
 		const grid = div(doc, "esds-albums-grid");
 		grid.setAttribute("data-esds-albums", kind);
-		if (rows.length === 0) {
+		if (visibleRows.length === 0) {
 			grid.appendChild(
 				createInlineMessage(doc, {
 					message: RU.albumEmpty,
@@ -1359,7 +1395,8 @@ export class MainViewRenderer {
 				}),
 			);
 		}
-		for (const category of rows) {
+		const visibleOrdered = visibleRows;
+		for (const [index, category] of visibleOrdered.entries()) {
 			if (category.isHidden) {
 				// Still list hidden albums with muted style so they remain manageable
 			}
@@ -1370,13 +1407,9 @@ export class MainViewRenderer {
 			if (category.isHidden) album.setAttribute("data-esds-hidden", "true");
 			const cover = div(doc, "esds-album-cover");
 			cover.setAttribute("aria-hidden", "true");
-			// Cover: prefer explicit cover item, else first page item name
-			let coverLabel: string | null = null;
-			if (category.coverItemId) {
-				const coverItem = this.services.catalogs.getById(kind, category.coverItemId);
-				coverLabel = coverItem?.name ?? category.coverItemId;
-			}
-			if (!coverLabel && category.itemCount > 0) {
+			// Cover: explicit coverItemId → first item; palette roleColors swatches when available
+			let coverItemId = category.coverItemId;
+			if (!coverItemId && category.itemCount > 0) {
 				const page = this.services.catalogs.query({
 					libraryKind: kind,
 					queryText: "",
@@ -1387,10 +1420,30 @@ export class MainViewRenderer {
 					favoritesOnly: false,
 					recentsOnly: false,
 				});
-				coverLabel = page.items[0]?.name ?? null;
+				coverItemId = page.items[0]?.ref.id ?? null;
 			}
-			if (coverLabel) {
-				cover.textContent = coverLabel;
+			if (coverItemId && library) {
+				const record = library.get(kind, coverItemId);
+				if (record && record.kind === "palette" && record.roleColors) {
+					const strip = div(doc, "esds-cover-swatches");
+					const colors = Object.values(record.roleColors).slice(0, 6);
+					for (const color of colors) {
+						const sw = doc.createElement("span");
+						sw.className = "esds-cover-swatch";
+						sw.style.background = color;
+						strip.appendChild(sw);
+					}
+					cover.appendChild(strip);
+				} else if (record && record.kind === "background") {
+					cover.style.background = `linear-gradient(145deg, ${record.baseColor}, rgba(178,75,255,0.35))`;
+					cover.textContent = `${record.layers.length} layers`;
+				} else {
+					const item = this.services.catalogs.getById(kind, coverItemId);
+					cover.textContent = item?.name ?? coverItemId;
+				}
+			} else if (coverItemId) {
+				const item = this.services.catalogs.getById(kind, coverItemId);
+				cover.textContent = item?.name ?? coverItemId;
 			} else {
 				cover.classList.add("is-empty");
 				cover.textContent = "—";
@@ -1443,14 +1496,29 @@ export class MainViewRenderer {
 			);
 			actions.appendChild(
 				createButton(doc, this.owner, {
-					label: "↓",
+					label: "↑",
+					disabled: index === 0,
 					onActivate: () => {
 						this.services.navigation.navigate("category", {
 							libraryKind: kind,
 							categoryId: category.categoryId,
 							retainReturn: true,
 						});
-						void this.run("action.category.reorder");
+						void this.run("action.category.reorder", { delta: -1 });
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: "↓",
+					disabled: index >= visibleOrdered.length - 1,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.reorder", { delta: 1 });
 					},
 				}),
 			);
@@ -1480,8 +1548,7 @@ export class MainViewRenderer {
 					this.pendingCategoryDeleteId = category.categoryId;
 					this.feedback = {
 						tone: "warning",
-						message:
-							"Подтвердите удаление: объекты перейдут в «Без категории». Нажмите Удалить ещё раз.",
+						message: `Подтвердите удаление «${category.name || category.categoryId}»: ${category.itemCount} объектов перейдут в «Без категории». Нажмите Удалить ещё раз.`,
 					};
 					this.redraw();
 					return;

@@ -1070,9 +1070,28 @@ export function registerNavigationActions(
 		if (!categoryId) return warn("Select a category", "TOGGLE");
 		const current = library.get("category", categoryId);
 		if (!current || current.kind !== "category") return warn("Category not found", "TOGGLE");
-		const result = library.reorderCategory(categoryId, current.order + 1, current.revision);
-		if (result.ok) void session?.afterMutation();
-		return result.ok ? ok("Category reordered", "TOGGLE") : warn(result.message, "TOGGLE");
+		const deltaRaw = ctx.input?.delta;
+		const delta = typeof deltaRaw === "number" ? deltaRaw : 1;
+		const ordered = library.listCategoriesOrdered(current.ownerKind).filter((c) => !c.isHidden);
+		const index = ordered.findIndex((c) => c.id === categoryId);
+		if (index < 0) return warn("Category not in ordered list", "TOGGLE");
+		const targetIndex = index + delta;
+		if (targetIndex < 0 || targetIndex >= ordered.length) {
+			return warn("Already at boundary", "TOGGLE");
+		}
+		const neighbor = ordered[targetIndex]!;
+		// Swap orders
+		const aOrder = current.order;
+		const bOrder = neighbor.order;
+		const r1 = library.reorderCategory(categoryId, bOrder, current.revision);
+		if (!r1.ok || !r1.value) return warn(r1.message, "TOGGLE");
+		const neighborFresh = library.get("category", neighbor.id);
+		if (!neighborFresh || neighborFresh.kind !== "category") {
+			return warn("Neighbor missing after reorder", "TOGGLE");
+		}
+		const r2 = library.reorderCategory(neighbor.id, aOrder, neighborFresh.revision);
+		if (r2.ok) void session?.afterMutation();
+		return r2.ok ? ok("Category reordered", "TOGGLE") : warn(r2.message, "TOGGLE");
 	});
 	reg("action.category.sort", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Category sort requires Stage 7", "VIEW");

@@ -25,7 +25,7 @@ export class MemoryCatalogRepository {
 			list = list.filter((item) => item.name.toLowerCase().includes(normalized));
 		}
 		list = [...list].sort((a, b) => {
-			if (input.recentsOnly) {
+			if (input.recentsOnly || input.sortKey === "lastOpenedAt") {
 				const byRecent = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0);
 				if (byRecent !== 0) return byRecent;
 			} else if (input.sortKey === "updatedAt") {

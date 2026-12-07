@@ -18,7 +18,7 @@ export type NavigationDestination =
 
 export type CatalogDensity = "large" | "comfortable" | "compact";
 export type CatalogLayout = "grid" | "list";
-export type CatalogSortKey = "name" | "updatedAt";
+export type CatalogSortKey = "name" | "updatedAt" | "lastOpenedAt";
 
 /** Filter dimensions the catalog repository actually supports (CatalogQuery). */
 export type CatalogFilterField = "favoritesOnly" | "recentsOnly";
