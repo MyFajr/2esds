@@ -1,4 +1,4 @@
-import { Modal, Setting, type App } from "obsidian";
+import { Modal, Setting, requireApiVersion, type App, type ButtonComponent } from "obsidian";
 import type {
 	ImportConflictAction,
 	ImportConflictResolutions,
@@ -142,10 +142,9 @@ class ImportModeModal extends Modal {
 				.onClick(() => this.finish("merge")),
 		);
 		new Setting(this.contentEl).addButton((button) =>
-			button
-				.setButtonText("Replace entire library")
-				.setWarning()
-				.onClick(() => this.finish("replace")),
+			applyDestructiveStyle(button.setButtonText("Replace entire library")).onClick(() =>
+				this.finish("replace"),
+			),
 		);
 		new Setting(this.contentEl).addButton((button) =>
 			button.setButtonText("Cancel").onClick(() => this.finish(null)),
@@ -592,10 +591,9 @@ class ImportReplaceConfirmModal extends Modal {
 		}
 		new Setting(this.contentEl)
 			.addButton((button) =>
-				button
-					.setButtonText("Confirm replacement")
-					.setWarning()
-					.onClick(() => this.finish(true)),
+				applyDestructiveStyle(button.setButtonText("Confirm replacement")).onClick(() =>
+					this.finish(true),
+				),
 			)
 			.addButton((button) =>
 				button.setButtonText("Cancel").onClick(() => this.finish(false)),
@@ -700,6 +698,14 @@ class ImportReportModal extends Modal {
 		this.resolveReport();
 		this.close();
 	}
+}
+
+/** Destructive button styling compatible with minAppVersion 1.5.0 (setDestructive needs 1.13.0). */
+function applyDestructiveStyle(button: ButtonComponent): ButtonComponent {
+	if (requireApiVersion("1.13.0")) {
+		return button.setDestructive();
+	}
+	return button.setWarning();
 }
 
 /** Browser-backed file handoff supported by Obsidian Desktop and Android WebViews. */

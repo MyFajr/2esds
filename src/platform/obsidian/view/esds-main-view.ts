@@ -15,14 +15,13 @@ export type EsdsViewServices = MainViewRendererServices;
  */
 export class EsdsMainView extends ItemView {
 	private readonly services: EsdsViewServices;
-	private readonly renderer: MainViewRenderer;
+	private renderer: MainViewRenderer | null = null;
 	private rootEl: HTMLElement | null = null;
 	private unsubscribe: (() => void) | null = null;
 
 	constructor(leaf: WorkspaceLeaf, services: EsdsViewServices) {
 		super(leaf);
 		this.services = services;
-		this.renderer = new MainViewRenderer(document, this, services);
 	}
 
 	getViewType(): string {
@@ -34,6 +33,9 @@ export class EsdsMainView extends ItemView {
 	}
 
 	override async onOpen(): Promise<void> {
+		if (!this.renderer) {
+			this.renderer = new MainViewRenderer(this.contentEl.ownerDocument, this, this.services);
+		}
 		const container = this.containerEl.children[1] as HTMLElement;
 		container.empty();
 		this.rootEl = container.createDiv({ cls: UI_ROOT_CLASS });
@@ -52,7 +54,7 @@ export class EsdsMainView extends ItemView {
 	}
 
 	private renderView(): void {
-		if (!this.rootEl) return;
+		if (!this.rootEl || !this.renderer) return;
 		this.renderer.render(this.rootEl);
 	}
 }
