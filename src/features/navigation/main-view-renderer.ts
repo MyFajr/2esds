@@ -320,6 +320,23 @@ export class MainViewRenderer {
 		return nav;
 	}
 
+	/** Persist catalog view preferences when library API is available. */
+	private syncViewPreferences(kind: "palette" | "background"): void {
+		const library = this.services.library;
+		if (!library?.setPreferences) return;
+		const state = this.services.navigation.getState();
+		const density =
+			state.layout === "list"
+				? "list"
+				: state.density === "comfortable"
+					? "medium"
+					: state.density === "large"
+						? "large"
+						: "compact";
+		const itemSort = state.sortKey === "name" ? "name-asc" : "updated-desc";
+		library.setPreferences(kind, { density, itemSort });
+	}
+
 	private renderChrome(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		const bar = div(doc, "esds-ui-field");
@@ -567,6 +584,7 @@ export class MainViewRenderer {
 			],
 			onValueChange: (value) => {
 				this.services.navigation.setSortKey(value as "name" | "updatedAt");
+				this.syncViewPreferences(kind);
 				this.redraw();
 			},
 		});
@@ -581,6 +599,7 @@ export class MainViewRenderer {
 			b.textContent = label;
 			b.addEventListener("click", () => {
 				this.services.navigation.setLayout(layout);
+				this.syncViewPreferences(kind);
 				this.redraw();
 			});
 			viewBar.appendChild(b);
@@ -596,6 +615,7 @@ export class MainViewRenderer {
 			b.textContent = label;
 			b.addEventListener("click", () => {
 				this.services.navigation.setDensity(density);
+				this.syncViewPreferences(kind);
 				this.redraw();
 			});
 			viewBar.appendChild(b);
@@ -1307,6 +1327,40 @@ export class MainViewRenderer {
 				);
 				this.redraw();
 			});
+			const del = doc.createElement("button");
+			del.type = "button";
+			del.className = "esds-category-chip";
+			del.textContent = "Удалить";
+			del.addEventListener("click", (event) => {
+				event.stopPropagation();
+				const library = this.services.library;
+				if (!library) return;
+				const record = library
+					.list("category")
+					.find((entry) => entry.id === category.categoryId);
+				if (!record) {
+					this.feedback = {
+						tone: "warning",
+						message: "Категория не найдена в хранилище",
+					};
+					this.redraw();
+					return;
+				}
+				// Safe default: reassign objects to uncategorized, never silent wipe
+				const outcome = library.deleteCategory(
+					category.categoryId,
+					"uncategorized",
+					record.revision,
+				);
+				this.feedback = {
+					tone: outcome.ok ? "success" : "danger",
+					message: outcome.ok
+						? `Категория удалена, объектов перенесено: ${outcome.value?.reassigned ?? 0}`
+						: (outcome.message ?? "Не удалось удалить категорию"),
+				};
+				this.redraw();
+			});
+			album.appendChild(del);
 			grid.appendChild(album);
 		}
 		parent.appendChild(grid);
