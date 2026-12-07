@@ -33,3 +33,4 @@ npm-debug.log*
 tmp/
 temp/
 .cache/
+dist/2ESDS-Android-install/
