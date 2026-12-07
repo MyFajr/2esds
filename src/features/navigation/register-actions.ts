@@ -1397,7 +1397,10 @@ export function registerNavigationActions(
 		return ok("Library preferences, recents and activity cleared; Trash and library records preserved", "SETTINGS");
 	});
 	reg("action.settings.hotkey.configure", () =>
-		ok("Hotkey configure opens host UI only", "SETTINGS"),
+		warn(
+			"Hotkeys are managed by the host (Obsidian Settings > Hotkeys); no plugin hotkey was changed",
+			"SETTINGS",
+		),
 	);
 
 	// G-09 canonical trash open (alias resolves here); still Stage 7 product
