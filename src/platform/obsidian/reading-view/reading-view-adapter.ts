@@ -1,10 +1,10 @@
 /**
- * Reading View adapter (Stage 4.6).
+ * Reading View adapter (Stage 4.6, ADR-004).
  *
- * Registers a Markdown post-processor that applies StyleSession styles to the
- * preview root without parsing semantic markup yet (semantic decoration
- * support is not implemented; per-class applicability is still undecided).
- * Semantic colours apply only when elements already carry Stage-2 class names.
+ * Registers a Markdown post-processor that decorates inline bracketed
+ * semantic spans and applies StyleSession styles to the preview root.
+ * Session-scoped semantic colours also apply to elements that already carry
+ * Stage-2 class names.
  */
 
 import type { MarkdownPostProcessorContext, Plugin } from "obsidian";
