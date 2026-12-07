@@ -84,6 +84,7 @@ export function buildUiStylesheet(): string {
 		`.esds-cover-swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:100%;height:100%;min-height:6rem;}`,
 		`.esds-cover-swatch{display:block;min-height:1.8rem;border-radius:2px;}`,
 		`.esds-category-strip{overflow-x:auto;flex-wrap:nowrap;max-width:100%;}`,
+		`.esds-delete-disposition{display:flex;flex-direction:column;gap:0.35rem;width:100%;margin-top:0.35rem;padding:0.4rem;border:1px solid var(--esds-ui-accent-magenta);border-radius:var(--esds-ui-radius-medium);background:var(--esds-ui-surface-2);}`,
 		`.esds-bulk-bar{display:flex;flex-wrap:wrap;gap:0.4rem;padding:0.5rem 0;position:sticky;top:0;z-index:5;background:var(--esds-ui-bg);}`,
 		`.esds-group-header{margin:0.85rem 0 0.35rem;padding:0.25rem 0.15rem;font-size:0.8rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--esds-ui-accent-cyan);border-bottom:1px solid var(--esds-ui-outline);}`,
 		`.esds-album-actions{display:flex;flex-wrap:wrap;gap:0.25rem;margin-top:0.35rem;}`,

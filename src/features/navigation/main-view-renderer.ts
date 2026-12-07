@@ -120,6 +120,7 @@ export class MainViewRenderer {
 	private pendingCategoryDeleteId: string | null = null;
 	private showHiddenCategories = false;
 	private createCategoryDraft = "";
+	private prefsHydratedKind: "palette" | "background" | null = null;
 	private readonly searchDebounce: SearchDebounceController;
 	private lastCatalogContext: string | null = null;
 
@@ -324,6 +325,39 @@ export class MainViewRenderer {
 	}
 
 	/** Persist catalog view preferences when library API is available. */
+	private hydrateViewPreferences(kind: "palette" | "background"): void {
+		if (this.prefsHydratedKind === kind) return;
+		const library = this.services.library;
+		if (!library?.getPreferences) {
+			this.prefsHydratedKind = kind;
+			return;
+		}
+		const prefs = library.getPreferences(kind);
+		const nav = this.services.navigation;
+		// Map library density → UI density/layout
+		if (prefs.density === "list") {
+			nav.setLayout("list");
+			nav.setDensity("comfortable");
+		} else if (prefs.density === "large") {
+			nav.setLayout("grid");
+			nav.setDensity("large");
+		} else if (prefs.density === "compact") {
+			nav.setLayout("grid");
+			nav.setDensity("compact");
+		} else {
+			nav.setLayout("grid");
+			nav.setDensity("comfortable");
+		}
+		if (prefs.itemSort === "name-asc" || prefs.itemSort === "name-desc") {
+			nav.setSortKey("name");
+		} else if (prefs.itemSort === "last-used-desc") {
+			nav.setSortKey("lastOpenedAt");
+		} else {
+			nav.setSortKey("updatedAt");
+		}
+		this.prefsHydratedKind = kind;
+	}
+
 	private syncViewPreferences(kind: "palette" | "background"): void {
 		const library = this.services.library;
 		if (!library?.setPreferences) return;
@@ -451,8 +485,10 @@ export class MainViewRenderer {
 	// prettier-ignore
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
-		this.renderChrome(parent, state);
 		const kind = state.libraryKind ?? "palette";
+		this.hydrateViewPreferences(kind);
+		state = this.services.navigation.getState();
+		this.renderChrome(parent, state);
 		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
 		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
 		const catalogContext = `${state.destination}:${kind}:${state.categoryId ?? ""}`;
@@ -690,7 +726,7 @@ export class MainViewRenderer {
 		const selected = this.services.selection.count();
 		parent.appendChild(
 			createInlineMessage(doc, {
-				message: `Selected: ${selected} (query snapshot, not DOM count)`,
+				message: `${RU.selectedCount(selected)} (снимок выдачи)`,
 				tone: "neutral",
 			}),
 		);
@@ -1543,41 +1579,70 @@ export class MainViewRenderer {
 			del.textContent = RU.deleteCategory;
 			del.addEventListener("click", (event) => {
 				event.stopPropagation();
-				if (!library) return;
-				if (this.pendingCategoryDeleteId !== category.categoryId) {
-					this.pendingCategoryDeleteId = category.categoryId;
-					this.feedback = {
-						tone: "warning",
-						message: `Подтвердите удаление «${category.name || category.categoryId}»: ${category.itemCount} объектов перейдут в «Без категории». Нажмите Удалить ещё раз.`,
-					};
-					this.redraw();
-					return;
-				}
-				this.pendingCategoryDeleteId = null;
-				const record =
-					byId.get(category.categoryId) ?? library.get("category", category.categoryId);
-				if (!record || record.kind !== "category") {
-					this.feedback = {
-						tone: "warning",
-						message: "Категория не найдена в хранилище",
-					};
-					this.redraw();
-					return;
-				}
-				const outcome = library.deleteCategory(
-					category.categoryId,
-					"uncategorized",
-					record.revision,
-				);
-				this.feedback = {
-					tone: outcome.ok ? "success" : "danger",
-					message: outcome.ok
-						? `Категория удалена, объектов перенесено: ${outcome.value?.reassigned ?? 0}`
-						: (outcome.message ?? "Не удалось удалить категорию"),
-				};
+				this.pendingCategoryDeleteId = category.categoryId;
 				this.redraw();
 			});
 			actions.appendChild(del);
+			if (this.pendingCategoryDeleteId === category.categoryId) {
+				const panel = div(doc, "esds-delete-disposition");
+				panel.setAttribute("data-esds-delete-panel", category.categoryId);
+				const info = doc.createElement("div");
+				info.className = "esds-album-meta";
+				info.textContent = `Удалить «${category.name || category.categoryId}» (${category.itemCount} объектов)?`;
+				panel.appendChild(info);
+				const runTrash = (disposition: "uncategorized" | "block") => {
+					if (!library) return;
+					const record =
+						byId.get(category.categoryId) ??
+						library.get("category", category.categoryId);
+					if (!record || record.kind !== "category") {
+						this.feedback = {
+							tone: "warning",
+							message: "Категория не найдена в хранилище",
+						};
+						this.pendingCategoryDeleteId = null;
+						this.redraw();
+						return;
+					}
+					const outcome = library.trashCategory(
+						category.categoryId,
+						disposition,
+						record.revision,
+					);
+					this.pendingCategoryDeleteId = null;
+					this.feedback = {
+						tone: outcome.ok ? "success" : "danger",
+						message: outcome.ok
+							? disposition === "uncategorized"
+								? `В корзине; ${category.itemCount} объектов → «Без категории»`
+								: "Категория в корзине"
+							: (outcome.message ?? "Не удалось удалить"),
+					};
+					this.redraw();
+				};
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "В корзину + без категории",
+						onActivate: () => runTrash("uncategorized"),
+					}),
+				);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Только если пуста",
+						onActivate: () => runTrash("block"),
+					}),
+				);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Отмена",
+						onActivate: () => {
+							this.pendingCategoryDeleteId = null;
+							this.redraw();
+						},
+					}),
+				);
+				actions.appendChild(panel);
+			}
 			album.append(cover, title, meta, actions);
 			album.addEventListener("click", (event) => {
 				const target = event.target as HTMLElement | null;
