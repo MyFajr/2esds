@@ -7,6 +7,7 @@ import { buildPaletteCssVariables, buildSemanticClassRules } from "../palette/en
 import { buildStructuralCssVariables, buildStructuralClassRules } from "../palette/structural";
 import { buildBackgroundCssVariables, buildBackgroundScopeRule } from "../background/engine";
 import type { RenderPlan } from "./types";
+import { buildCalloutStyles } from "./callout-styles";
 
 /** Default scope class applied by adapters to owned note roots. */
 export const ESDS_ROOT_CLASS = "esds-root";
@@ -54,6 +55,7 @@ export function buildScopedStylesheet(
 	}
 	if (plan.paletteId !== undefined) {
 		parts.push(buildSemanticClassRules(scopeSelector), buildStructuralClassRules(scopeSelector));
+		parts.push(buildCalloutStyles(scopeSelector));
 	}
 	return parts.join("");
 };
