@@ -1,0 +1,130 @@
+name: Package
+
+on:
+    push:
+        branches:
+            - "delivery/**"
+    pull_request:
+        branches:
+            - "delivery/**"
+    workflow_dispatch:
+
+concurrency:
+    group: package-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    verify-package:
+        name: Rebuild and verify installable package
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: ".nvmrc"
+                  cache: "npm"
+
+            - name: Install dependencies
+              run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+              env:
+                  npm_config_registry: https://registry.npmjs.org
+
+            - name: Rebuild production bundle from sources
+              run: npm run build
+
+            - name: Quality gate on exact source commit
+              run: npm run check:full
+
+            - name: Verify manifest and version consistency
+              run: node scripts/validate-package.mjs
+
+            - name: Verify dist inventory (exactly the four installable files)
+              run: |
+                  expected="main.js
+                  manifest.json
+                  styles.css
+                  versions.json"
+                  actual="$(ls dist/2esds)"
+                  if [ "$actual" != "$expected" ]; then
+                      echo "dist/2esds inventory mismatch:" >&2
+                      echo "expected: $expected" >&2
+                      echo "actual:   $actual" >&2
+                      exit 1
+                  fi
+                  for f in main.js manifest.json styles.css versions.json; do
+                      if [ ! -s "dist/2esds/$f" ]; then
+                          echo "dist/2esds/$f is missing or empty" >&2
+                          exit 1
+                      fi
+                  done
+
+            - name: Verify committed build is reproducible from sources
+              run: |
+                  for f in main.js styles.css; do
+                      if ! cmp -s "$f" "dist/2esds/$f"; then
+                          echo "dist/2esds/$f differs from a fresh production build; do not hand-edit generated files" >&2
+                          exit 1
+                      fi
+                  done
+                  if ! cmp -s manifest.json dist/2esds/manifest.json; then
+                      echo "dist/2esds/manifest.json differs from the source manifest" >&2
+                      exit 1
+                  fi
+                  if ! cmp -s versions.json dist/2esds/versions.json; then
+                      echo "dist/2esds/versions.json differs from the source versions.json" >&2
+                      exit 1
+                  fi
+
+            - name: Verify SHA-256 checksums
+              run: |
+                  cd dist/2esds
+                  sha256sum -c ../SHA256SUMS.txt
+
+            - name: Verify ZIP structure and entry integrity
+              run: |
+                  set -eu
+                  zip_file="dist/2ESDS-Android-install-$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version").zip"
+                  if [ ! -f "$zip_file" ]; then
+                      echo "missing $zip_file" >&2
+                      exit 1
+                  fi
+                  rm -rf /tmp/package-zip-verify
+                  mkdir -p /tmp/package-zip-verify
+                  unzip -q "$zip_file" -d /tmp/package-zip-verify
+                  entries="$(cd /tmp/package-zip-verify && find 2ESDS-Android-install -type f | sort)"
+                  expected_entries="2ESDS-Android-install/2esds/main.js
+                  2ESDS-Android-install/2esds/manifest.json
+                  2ESDS-Android-install/2esds/styles.css
+                  2ESDS-Android-install/2esds/versions.json
+                  2ESDS-Android-install/INSTALL-ANDROID.txt
+                  2ESDS-Android-install/SHA256SUMS.txt"
+                  if [ "$entries" != "$expected_entries" ]; then
+                      echo "ZIP inventory mismatch:" >&2
+                      echo "expected:" >&2
+                      echo "$expected_entries" >&2
+                      echo "actual:" >&2
+                      echo "$entries" >&2
+                      exit 1
+                  fi
+                  for f in main.js manifest.json styles.css versions.json; do
+                      if ! cmp -s "dist/2esds/$f" "/tmp/package-zip-verify/2ESDS-Android-install/2esds/$f"; then
+                          echo "ZIP entry 2esds/$f does not match dist/2esds/$f" >&2
+                          exit 1
+                      fi
+                  done
+                  if ! cmp -s dist/SHA256SUMS.txt /tmp/package-zip-verify/2ESDS-Android-install/SHA256SUMS.txt; then
+                      echo "ZIP SHA256SUMS.txt does not match dist/SHA256SUMS.txt" >&2
+                      exit 1
+                  fi
+                  if ! cmp -s dist/INSTALL-ANDROID.txt /tmp/package-zip-verify/2ESDS-Android-install/INSTALL-ANDROID.txt; then
+                      echo "ZIP INSTALL-ANDROID.txt does not match dist/INSTALL-ANDROID.txt" >&2
+                      exit 1
+                  fi
+                  echo "Package verified: inventory, SHA-256 and ZIP structure OK"

@@ -44,6 +44,18 @@ export interface ActivityFilterPatch {
 export const PREVIEW_SCALES = [0.5, 0.75, 1, 1.5, 2] as const;
 export type PreviewScale = (typeof PREVIEW_SCALES)[number];
 
+/**
+ * Built-in preview sample documents — fixed, bounded sequence; the preview
+ * screen renders one of these instead of fake placeholder buttons.
+ */
+export const PREVIEW_EXAMPLES = [
+	"esds-full",
+	"esds-headings",
+	"esds-callouts",
+	"esds-blank",
+] as const;
+export type PreviewExampleId = (typeof PREVIEW_EXAMPLES)[number];
+
 export interface NavigationState {
 	readonly destination: NavigationDestination;
 	readonly libraryKind: LibraryKind | null;
@@ -65,6 +77,7 @@ export interface NavigationState {
 	readonly filterRecentsOnly: boolean;
 	readonly validationDetailsOpen: boolean;
 	readonly previewScale: PreviewScale;
+	readonly previewExampleId: PreviewExampleId;
 	readonly activityResultFilter: ActivityResultFilter;
 	readonly activitySourceFilter: ActivitySourceFilter;
 	readonly activityOperationFilter: string;
@@ -101,6 +114,7 @@ export function createInitialNavigationState(): NavigationState {
 		filterRecentsOnly: false,
 		validationDetailsOpen: false,
 		previewScale: 1,
+		previewExampleId: "esds-full",
 		activityResultFilter: "all",
 		activitySourceFilter: "all",
 		activityOperationFilter: "",

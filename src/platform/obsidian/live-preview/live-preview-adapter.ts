@@ -70,8 +70,13 @@ export type SessionProvider = () => StyleSession | null;
 
 /**
  * Register workspace listener to re-apply styles when the active leaf changes.
+ * Returns the re-apply routine so callers can refresh surfaces after the
+ * session state changes programmatically (note assignment restore/clear).
  */
-export function registerLivePreviewLeafHandler(plugin: Plugin, getSession: SessionProvider): void {
+export function registerLivePreviewLeafHandler(
+	plugin: Plugin,
+	getSession: SessionProvider,
+): { applyActive: () => void } {
 	const applyActive = (): void => {
 		const session = getSession();
 		const leaf = plugin.app.workspace.getMostRecentLeaf();
@@ -88,4 +93,5 @@ export function registerLivePreviewLeafHandler(plugin: Plugin, getSession: Sessi
 	plugin.app.workspace.onLayoutReady(() => {
 		applyActive();
 	});
+	return { applyActive };
 }

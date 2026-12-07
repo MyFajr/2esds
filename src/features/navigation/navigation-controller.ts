@@ -8,7 +8,9 @@ import {
 	type LibraryKind,
 	type NavigationDestination,
 	type NavigationState,
+	type PreviewExampleId,
 	type PreviewScale,
+	PREVIEW_EXAMPLES,
 } from "./types";
 
 /**
@@ -276,6 +278,25 @@ export class NavigationController {
 		};
 		this.emit();
 		return validationDetailsOpen;
+	}
+
+	setPreviewExample(id: PreviewExampleId): void {
+		if (id === this.state.previewExampleId) return;
+		this.state = {
+			...this.state,
+			previewExampleId: id,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	/** Cycle the built-in preview samples; returns the selected example id. */
+	cyclePreviewExample(delta: number): PreviewExampleId {
+		const index = PREVIEW_EXAMPLES.indexOf(this.state.previewExampleId);
+		const count = PREVIEW_EXAMPLES.length;
+		const next = PREVIEW_EXAMPLES[(index + (delta % count) + count) % count]!;
+		this.setPreviewExample(next);
+		return next;
 	}
 
 	setPreviewScale(scale: PreviewScale): void {

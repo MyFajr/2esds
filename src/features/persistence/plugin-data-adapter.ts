@@ -4,6 +4,11 @@ import { migrateSnapshot } from "./migrations";
 import type { BackupArtifact } from "./backup-restore";
 import { integrityHash } from "./package-format";
 import { isJournalEntry, type JournalEntry } from "./operation-journal";
+import {
+	NOTE_ASSIGNMENTS_KEY,
+	normalizeNoteAssignments,
+	type NoteAssignmentsData,
+} from "../styling/note-assignments";
 
 /** Minimal host surface — Obsidian Plugin exposes compatible methods. */
 export interface PluginDataHost {
@@ -573,4 +578,116 @@ async function saveLibraryToPluginDataUnlocked(
 		message: "Library generation saved and verified by readback",
 		generation: nextGeneration,
 	};
+}
+
+/**
+ * Extract (and validate/migrate) the per-note style assignments stored in
+ * plugin data. Returns an empty structure when absent or malformed-shaped.
+ */
+export function extractNoteAssignments(raw: unknown): NoteAssignmentsData | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const value = (raw as Record<string, unknown>)[NOTE_ASSIGNMENTS_KEY];
+	const normalized = normalizeNoteAssignments(value);
+	return normalized.ok ? normalized.value : null;
+}
+
+/**
+ * Persist per-note style assignments into plugin data without touching the
+ * library envelope. The generation counter and integrity hash are preserved
+ * and recomputed so library saves keep passing readback verification.
+ * Serialized through the same per-host write queue as library saves.
+ */
+export async function saveNoteAssignmentsToPluginData(
+	host: PluginDataHost,
+	assignments: NoteAssignmentsData,
+): Promise<SaveLibraryResult> {
+	const run = async (): Promise<SaveLibraryResult> => {
+		let existingRaw: unknown;
+		try {
+			existingRaw = await host.loadData();
+		} catch (error) {
+			return {
+				ok: false,
+				code: "LOAD_FAILED",
+				message: error instanceof Error ? error.message : "Plugin data could not be read",
+			};
+		}
+		if (existingRaw && typeof existingRaw === "object" && !Array.isArray(existingRaw)) {
+			const envelope = extractEnvelope(existingRaw);
+			if (envelope.generationInvalid) {
+				return {
+					ok: false,
+					code: "GENERATION_INVALID",
+					message: "Existing generation metadata failed integrity validation",
+				};
+			}
+			if (envelope.envelopeInvalid) {
+				return {
+					ok: false,
+					code: "ENVELOPE_VERSION",
+					message: "Existing plugin-data envelope version is not supported",
+				};
+			}
+		}
+		const root: Record<string, unknown> =
+			existingRaw && typeof existingRaw === "object" && !Array.isArray(existingRaw)
+				? { ...(existingRaw as Record<string, unknown>) }
+				: {};
+		root[NOTE_ASSIGNMENTS_KEY] = assignments;
+		if (typeof root.generation === "number" && typeof root.generationHash === "string") {
+			const { generationHash: _stored, ...body } = root;
+			root.generationHash = integrityHash(JSON.stringify(body));
+		}
+		try {
+			await host.saveData(root);
+		} catch (error) {
+			return {
+				ok: false,
+				code: "SAVE_FAILED",
+				message: error instanceof Error ? error.message : "Plugin data save failed",
+			};
+		}
+		let readback: unknown;
+		try {
+			readback = await host.loadData();
+		} catch (error) {
+			return {
+				ok: false,
+				code: "OUTCOME_UNKNOWN",
+				message:
+					error instanceof Error
+						? "Save completed but readback failed: " + error.message
+						: "Save completed but readback failed",
+			};
+		}
+		const normalized = extractNoteAssignments(readback);
+		if (
+			!normalized ||
+			JSON.stringify(normalized) !== JSON.stringify(assignments) ||
+			extractEnvelope(readback).generationInvalid
+		) {
+			return {
+				ok: false,
+				code: "OUTCOME_UNKNOWN",
+				message:
+					"Save returned, but the committed assignments did not pass readback verification",
+			};
+		}
+		return {
+			ok: true,
+			code: "SAVED",
+			message: "Note assignments saved and verified by readback",
+		};
+	};
+	const previous = hostWriteQueues.get(host);
+	const operation = previous ? previous.then(run, run) : run();
+	const pending = operation.catch((error: unknown) => ({
+		ok: false,
+		code: "SAVE_FAILED",
+		message: error instanceof Error ? error.message : "Plugin data save failed",
+	}));
+	hostWriteQueues.set(host, pending);
+	return pending.finally(() => {
+		if (hostWriteQueues.get(host) === pending) hostWriteQueues.delete(host);
+	});
 }
