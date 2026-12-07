@@ -105,7 +105,7 @@ export function createStyleSession(input: SessionInput): SessionResult {
 			...(background ? { backgroundId: background.id } : {}),
 		},
 	};
-}
+};
 
 /** Rebuild a session with a new palette, preserving an optional background branch. */
 // prettier-ignore
@@ -119,7 +119,7 @@ export function replacePalette(
 		...(backgroundData === undefined ? {} : { background: backgroundData }),
 		...options,
 	});
-}
+};
 
 /** Rebuild a session with a new background, preserving an optional palette branch. */
 // prettier-ignore
@@ -133,4 +133,4 @@ export function replaceBackground(
 		...(paletteData === undefined ? {} : { palette: paletteData }),
 		...options,
 	});
-}
+};

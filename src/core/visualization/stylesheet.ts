@@ -56,7 +56,7 @@ export function buildScopedStylesheet(
 		parts.push(buildSemanticClassRules(scopeSelector), buildStructuralClassRules(scopeSelector));
 	}
 	return parts.join("");
-}
+};
 
 /**
  * List of CSS variable names owned by ESDS (for cleanup).
@@ -75,4 +75,4 @@ export function listOwnedCssVariableNames(plan: RenderPlan): readonly string[] {
 				})),
 		...(plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan)),
 	});
-}
+};

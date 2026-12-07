@@ -161,7 +161,7 @@ export function integrityHash(text: string): string {
 	}
 
 	return hash.map((value) => value.toString(16).padStart(8, "0")).join("");
-}
+};
 
 /** Stable content hash shared by migrations, conflict detection and record updates. */
 export function libraryRecordContentHash(record: LibraryRecord): string {

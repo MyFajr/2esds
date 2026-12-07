@@ -143,4 +143,4 @@ export class StylingController {
 		this.lastBackgroundData = null;
 		this.diagnostics = [];
 	}
-}
+};
