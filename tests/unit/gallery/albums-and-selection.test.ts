@@ -30,4 +30,27 @@ describe("Gallery Albums and selection bulk bar", () => {
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(ui.root.getAttribute("data-esds-density")).toBe("large");
 	});
+
+	it("details view mounts large preview when catalog item is focused", () => {
+		const ui = createUiRuntime();
+		const page = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 1,
+			favoritesOnly: false,
+			recentsOnly: false,
+		});
+		const id = page.items[0]?.ref.id;
+		if (!id) return;
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "data-esds-large-preview", "palette")).not.toBeNull();
+	});
 });

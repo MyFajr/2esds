@@ -1112,6 +1112,53 @@ export class MainViewRenderer {
 				description: `${kind} \u00b7 ${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""} \u00b7 id ${item.ref.id}`,
 			}),
 		);
+		// Large preview (~90% width of content area) — sample educational note surface
+		const preview = div(doc, "esds-large-preview");
+		preview.setAttribute("data-esds-large-preview", kind);
+		const sample = doc.createElement("div");
+		sample.className = "esds-large-preview-sample";
+		if (kind === "palette") {
+			const line = (parts: { cls: string; text: string }[]): HTMLElement => {
+				const p = doc.createElement("p");
+				parts.forEach((part, index) => {
+					if (index > 0) {
+						const sep = doc.createElement("span");
+						sep.textContent = " · ";
+						p.appendChild(sep);
+					}
+					const span = doc.createElement("span");
+					span.className = part.cls;
+					span.textContent = part.text;
+					p.appendChild(span);
+				});
+				return p;
+			};
+			sample.appendChild(
+				line([
+					{ cls: "st-le", text: "lexical" },
+					{ cls: "st-fo", text: "foreign" },
+					{ cls: "st-te", text: "term" },
+				]),
+			);
+			sample.appendChild(
+				line([
+					{ cls: "st-de", text: "definition" },
+					{ cls: "st-ex", text: "example" },
+					{ cls: "st-wa", text: "warning" },
+				]),
+			);
+			sample.appendChild(
+				line([
+					{ cls: "st-qu", text: "question?" },
+					{ cls: "st-su", text: "summary" },
+				]),
+			);
+		} else {
+			sample.classList.add("esds-large-preview-background");
+			sample.textContent = item.name;
+		}
+		preview.appendChild(sample);
+		parent.appendChild(preview);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Edit",
