@@ -269,7 +269,9 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 			title.push(`gap:${style.spacing.titleGapPx}px;`);
 		}
 		if (style.typography?.titleAlign !== undefined) {
-			title.push(`justify-content:${style.typography.titleAlign === "start" ? "flex-start" : style.typography.titleAlign === "end" ? "flex-end" : "center"};`);
+			title.push(
+				`justify-content:${style.typography.titleAlign === "start" ? "flex-start" : style.typography.titleAlign === "end" ? "flex-end" : "center"};`,
+			);
 			title.push(`text-align:${style.typography.titleAlign};`);
 		}
 		if (style.spacing?.headerPaddingYPx !== undefined) {

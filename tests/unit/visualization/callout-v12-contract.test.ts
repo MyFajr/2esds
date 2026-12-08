@@ -563,7 +563,14 @@ describe("Cycle04 F01: border sides mode", () => {
 	it("parses mode sides with top/bottom", () => {
 		const { contract, issues } = parseCalloutContract({
 			defaults: {
-				border: { mode: "sides", top: true, bottom: true, start: false, end: false, widthPx: 2 },
+				border: {
+					mode: "sides",
+					top: true,
+					bottom: true,
+					start: false,
+					end: false,
+					widthPx: 2,
+				},
 			},
 		});
 		expect(issues.filter((i) => i.severity === "error")).toHaveLength(0);
@@ -576,7 +583,13 @@ describe("Cycle04 F01: border sides mode", () => {
 			semanticStyles: STYLES,
 			callouts: {
 				defaults: {
-					border: { mode: "sides", top: true, bottom: false, color: "#112233", widthPx: 3 },
+					border: {
+						mode: "sides",
+						top: true,
+						bottom: false,
+						color: "#112233",
+						widthPx: 3,
+					},
 				},
 			},
 		});
