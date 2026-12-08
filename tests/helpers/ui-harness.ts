@@ -31,6 +31,25 @@ export class FakeEl {
 	tabIndex = 0;
 	open = false;
 	isConnected = true;
+	private classTokens = new Set<string>();
+	readonly classList = {
+		add: (...tokens: string[]) => {
+			for (const token of tokens) this.classTokens.add(token);
+			this.className = [...this.classTokens].join(" ");
+		},
+		remove: (...tokens: string[]) => {
+			for (const token of tokens) this.classTokens.delete(token);
+			this.className = [...this.classTokens].join(" ");
+		},
+		contains: (token: string) => this.classTokens.has(token),
+		toggle: (token: string, force?: boolean) => {
+			const should = force ?? !this.classTokens.has(token);
+			if (should) this.classTokens.add(token);
+			else this.classTokens.delete(token);
+			this.className = [...this.classTokens].join(" ");
+			return should;
+		},
+	};
 	dataset: Record<string, string> = {};
 	children: FakeEl[] = [];
 	parent: FakeEl | null = null;

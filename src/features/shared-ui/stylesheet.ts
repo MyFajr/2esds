@@ -81,6 +81,8 @@ export function buildUiStylesheet(): string {
 		`.esds-album-cover.is-empty{background:var(--esds-ui-surface-3);}`,
 		`.esds-album-title{font-weight:600;font-size:0.875rem;color:var(--esds-ui-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}`,
 		`.esds-album-meta{font-size:0.75rem;color:var(--esds-ui-text-secondary);}`,
+		`.esds-cover-canvas{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:2px;width:100%;height:100%;min-height:6rem;}`,
+		`.esds-cover-cell{display:block;min-height:1.4rem;border-radius:2px;}`,
 		`.esds-cover-swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:100%;height:100%;min-height:6rem;}`,
 		`.esds-cover-swatch{display:block;min-height:1.8rem;border-radius:2px;}`,
 		`.esds-category-strip{overflow-x:auto;flex-wrap:nowrap;max-width:100%;}`,

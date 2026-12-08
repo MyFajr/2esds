@@ -22,6 +22,7 @@ import type { UiLifecycleOwner } from "../shared-ui/contracts";
 import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
 import { applyBackgroundPreviewStyles } from "./background-preview";
+import { renderCategoryCover, resolveCoverItemId } from "./category-cover";
 import type { NavigationController } from "./navigation-controller";
 import {
 	createTimeoutScheduler,
@@ -1449,7 +1450,7 @@ export class MainViewRenderer {
 			if (category.isHidden) album.setAttribute("data-esds-hidden", "true");
 			const cover = div(doc, "esds-album-cover");
 			cover.setAttribute("aria-hidden", "true");
-			// Cover: explicit coverItemId → first item; palette roleColors swatches when available
+			// Cover from real category content (stable, not text-only)
 			let coverItemId = category.coverItemId;
 			if (!coverItemId && category.itemCount > 0) {
 				const page = this.services.catalogs.query({
@@ -1458,38 +1459,17 @@ export class MainViewRenderer {
 					categoryId: category.categoryId,
 					sortKey: "updatedAt",
 					pageIndex: 0,
-					pageSize: 1,
+					pageSize: 24,
 					favoritesOnly: false,
 					recentsOnly: false,
 				});
-				coverItemId = page.items[0]?.ref.id ?? null;
+				coverItemId = resolveCoverItemId(null, page.items);
 			}
-			if (coverItemId && library) {
-				const record = library.get(kind, coverItemId);
-				if (record && record.kind === "palette" && record.roleColors) {
-					const strip = div(doc, "esds-cover-swatches");
-					const colors = Object.values(record.roleColors).slice(0, 6);
-					for (const color of colors) {
-						const sw = doc.createElement("span");
-						sw.className = "esds-cover-swatch";
-						sw.style.background = color;
-						strip.appendChild(sw);
-					}
-					cover.appendChild(strip);
-				} else if (record && record.kind === "background") {
-					applyBackgroundPreviewStyles(cover, record);
-					cover.setAttribute("data-esds-cover-kind", "background");
-				} else {
-					const item = this.services.catalogs.getById(kind, coverItemId);
-					cover.textContent = item?.name ?? coverItemId;
-				}
-			} else if (coverItemId) {
-				const item = this.services.catalogs.getById(kind, coverItemId);
-				cover.textContent = item?.name ?? coverItemId;
-			} else {
-				cover.classList.add("is-empty");
-				cover.textContent = "—";
-			}
+			const coverLabel =
+				coverItemId != null
+					? (this.services.catalogs.getById(kind, coverItemId)?.name ?? coverItemId)
+					: null;
+			renderCategoryCover(doc, cover, kind, coverItemId, library, coverLabel);
 			const title = doc.createElement("div");
 			title.className = "esds-album-title";
 			title.textContent = category.name || category.categoryId;
