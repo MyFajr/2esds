@@ -249,8 +249,8 @@ export function registerNavigationActions(
 			"lastUsedAtOld",
 		] as const;
 		const current = navigation.getState().sortKey;
-		const idx = order.indexOf(current as (typeof order)[number]);
-		const next = order[(idx >= 0 ? idx + 1 : 0) % order.length]!;
+		const idx = (order as readonly string[]).indexOf(current);
+		const next = order[(idx >= 0 ? idx + 1 : 0) % order.length] ?? "default";
 		navigation.setSortKey(next);
 		return ok(`Sort: ${navigation.getState().sortKey}`, "VIEW");
 	});
