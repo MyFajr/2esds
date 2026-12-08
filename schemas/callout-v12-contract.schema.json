@@ -1,0 +1,37 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/callout-v12-contract.schema.json",
+	"title": "2ESDS Callout v1.2 style contract (palette.callouts tree)",
+	"type": "object",
+	"properties": {
+		"defaults": { "$ref": "#/$defs/familyStyle" },
+		"families": {
+			"type": "object",
+			"additionalProperties": { "$ref": "#/$defs/familyStyle" }
+		}
+	},
+	"additionalProperties": false,
+	"$defs": {
+		"familyStyle": {
+			"type": "object",
+			"properties": {
+				"color": { "type": "string" },
+				"surface": { "type": "object" },
+				"headerSurface": { "type": "object" },
+				"contentSurface": { "type": "object" },
+				"separatorColor": { "type": "string" },
+				"titleColor": { "type": "string" },
+				"bodyColor": { "type": "string" },
+				"linkColor": { "type": "string" },
+				"icon": { "type": "object" },
+				"border": { "type": "object" },
+				"radius": { "type": "object" },
+				"shadow": { "type": "object" },
+				"glow": { "type": "object" },
+				"typography": { "type": "object" },
+				"spacing": { "type": "object" }
+			},
+			"additionalProperties": false
+		}
+	}
+}

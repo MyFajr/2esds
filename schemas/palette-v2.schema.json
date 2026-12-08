@@ -1,47 +1,47 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://2esds.local/schemas/palette-v2.schema.json",
-  "title": "2ESDS Palette v2",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["schemaVersion", "type", "id", "name", "roleColors"],
-  "properties": {
-    "schemaVersion": {
-      "type": "string",
-      "pattern": "^2\\.\\d+$",
-      "description": "Major must be 2; compatible minor accepted with warning at runtime."
-    },
-    "type": { "const": "esds-palette" },
-    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
-    "description": { "type": "string", "maxLength": 2000 },
-    "roleColors": {
-      "type": "object",
-      "minProperties": 1,
-      "additionalProperties": {
-        "oneOf": [
-          { "type": "string", "minLength": 1 },
-          {
-            "type": "object",
-            "required": ["color"],
-            "properties": {
-              "color": { "type": "string", "minLength": 1 },
-              "surface": { "type": "string" },
-              "accent": { "type": "string" },
-              "weight": { "type": "number" },
-              "size": { "type": "string" }
-            },
-            "additionalProperties": true
-          }
-        ]
-      }
-    },
-    "callouts": { "type": "object" },
-    "structural": { "type": "object" },
-    "code": { "type": "object" },
-    "mermaid": { "type": "object" },
-    "accessibility": { "type": "object" },
-    "paletteEffects": { "type": "object" },
-    "tokens": { "type": "object" }
-  }
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/palette-v2.schema.json",
+	"title": "2ESDS Palette v2",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["schemaVersion", "type", "id", "name", "roleColors"],
+	"properties": {
+		"schemaVersion": {
+			"type": "string",
+			"pattern": "^2\\.\\d+$",
+			"description": "Major must be 2; compatible minor accepted with warning at runtime."
+		},
+		"type": { "const": "esds-palette" },
+		"id": { "type": "string", "minLength": 1, "maxLength": 128 },
+		"name": { "type": "string", "minLength": 1, "maxLength": 200 },
+		"description": { "type": "string", "maxLength": 2000 },
+		"roleColors": {
+			"type": "object",
+			"minProperties": 1,
+			"additionalProperties": {
+				"oneOf": [
+					{ "type": "string", "minLength": 1 },
+					{
+						"type": "object",
+						"required": ["color"],
+						"properties": {
+							"color": { "type": "string", "minLength": 1 },
+							"surface": { "type": "string" },
+							"accent": { "type": "string" },
+							"weight": { "type": "number" },
+							"size": { "type": "string" }
+						},
+						"additionalProperties": true
+					}
+				]
+			}
+		},
+		"callouts": { "type": "object" },
+		"structural": { "type": "object" },
+		"code": { "type": "object" },
+		"mermaid": { "type": "object" },
+		"accessibility": { "type": "object" },
+		"paletteEffects": { "type": "object" },
+		"tokens": { "type": "object" }
+	}
 }
