@@ -210,3 +210,9 @@ The owner clarified that `:::` belongs to flashcard markup, not ESDS. ESDS uses 
 ## 2026-12-02 — Quality gate result after targeted fixes
 
 CI run #95 on code commit `e872c10d37c9047cec5411b31cc86fdce9bf21cb` completed successfully: install, typecheck, lint, format check, tests, and build all PASS. The subsequent current HEAD `a279c641ad41103ac36ae388f06d90f87683bcd0` changes documentation only; no code changed after the green code commit.
+
+## Addendum 2026-12-08 (post-0.1.3)
+
+- Structural/callout/budget residual closed in code; see Draft PR #28.
+- Token-level syntax theme deferred (ADR-011).
+- Package version 0.1.3; Android install ZIP on feature branch.

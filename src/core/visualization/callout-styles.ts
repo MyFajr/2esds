@@ -207,6 +207,8 @@ export function buildCalloutStyles(
 	rules.push(`${scopeSelector} .callout .callout-content{margin:0;}`);
 	rules.push(`${scopeSelector} .callout .callout-content > :first-child{margin-top:0;}`);
 	rules.push(`${scopeSelector} .callout .callout-content > :last-child{margin-bottom:0;}`);
+	rules.push(`${scopeSelector} .callout .callout{margin-top:0.5rem;}`);
+	rules.push(`${scopeSelector} .callout.is-collapsed .callout-content{display:none;}`);
 	return rules.join("");
 }
 

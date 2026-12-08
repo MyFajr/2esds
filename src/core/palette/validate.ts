@@ -378,6 +378,27 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 	}
 	if (isPlainObject(input["accessibility"])) {
 		extras["accessibility"] = input["accessibility"];
+		issues.push(
+			issue(
+				"PALETTE_ACCESSIBILITY_METADATA",
+				"warning",
+				"accessibility",
+				"accessibility retained as metadata; not mapped to CSS in this stage",
+				"report-only",
+			),
+		);
+	}
+	if (isPlainObject(input["paletteEffects"])) {
+		extras["paletteEffects"] = input["paletteEffects"];
+		issues.push(
+			issue(
+				"PALETTE_EFFECTS_METADATA",
+				"warning",
+				"paletteEffects",
+				"paletteEffects retained as metadata; not mapped to CSS in this stage",
+				"report-only",
+			),
+		);
 	}
 	for (const key of [
 		"surfaces",

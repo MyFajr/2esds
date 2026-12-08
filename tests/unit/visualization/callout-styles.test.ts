@@ -87,3 +87,12 @@ describe("Callout colours come from palette, not hard-coded core table", () => {
 		expect(rgb).toBe("17, 34, 51");
 	});
 });
+
+it("emits structural geometry and collapsed rules", () => {
+	const css = buildCalloutStyles(".esds-root", {
+		semanticStyles: { "st-da": { classId: "st-da", color: "#ff0000" } },
+	});
+	expect(css).toContain("padding:0.75rem 1rem");
+	expect(css).toContain("is-collapsed");
+	expect(css).toContain("callout-icon");
+});

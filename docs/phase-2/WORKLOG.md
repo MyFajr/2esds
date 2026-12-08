@@ -52,3 +52,9 @@
 - PR #10 contains the Stage 2 implementation, accepted conservative matrix v1, exhaustive tests and markup ADR recommendation.
 - PR #11, #12 and #13 were closed as superseded; their changes were consolidated into PR #10.
 - Main unresolved technical risk: Obsidian rendering/editor behaviour is NOT VERIFIED on Desktop or Android.
+
+## Addendum 2026-12-08 (post-0.1.3)
+
+- ADR-004 scope set to `inline` for all 30 IDs in registry + validation.
+- Residual visual contract work continues on `feature/android-gallery-ux` (Draft PR #28).
+- Host Obsidian/Android QA remains owner-gated; CI is not host evidence.
