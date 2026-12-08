@@ -494,10 +494,33 @@ export function registerNavigationActions(
 		if (!current || (current.kind !== "palette" && current.kind !== "background")) {
 			return warn("Record not found", "EDIT");
 		}
-		return warn(
-			"Metadata editor needs explicit description/tags input; no values were changed",
-			"EDIT",
-		);
+		const input = ctx.input ?? {};
+		const hasTags = input.tags !== undefined;
+		const hasNotes = input.notes !== undefined;
+		if (!hasTags && !hasNotes) {
+			return warn("Provide tags or notes input; no values were changed", "EDIT");
+		}
+		if (hasNotes && typeof input.notes !== "string") {
+			return warn("Notes must be a string; no values were changed", "EDIT");
+		}
+		if (hasNotes && (input.notes as string).trim() !== "") {
+			return warn("Notes are edited in the object editor; no values were changed", "EDIT");
+		}
+		if (!hasTags) {
+			return warn("Notes alone are edited in the object editor; no values were changed", "EDIT");
+		}
+		const rawTags = Array.isArray(input.tags) ? input.tags : [input.tags];
+		const tags: string[] = [];
+		for (const entry of rawTags) {
+			if (typeof entry !== "string") {
+				return warn("Tags must be strings; no values were changed", "EDIT");
+			}
+			const tag = entry.trim();
+			if (tag !== "" && !tags.includes(tag)) tags.push(tag);
+		}
+		const outcome = library.updateTags(kind, id, tags, current.revision);
+		if (!outcome.ok) return warn(`Metadata update failed: ${outcome.message}`, "EDIT");
+		return ok(`Metadata updated: ${tags.length} tag(s)`, "EDIT");
 	});
 	reg("action.object.favorite.add", () => {
 		const state = navigation.getState();

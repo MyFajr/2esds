@@ -358,3 +358,50 @@ describe("AUD-009 retention indication in Activity History UI", () => {
 		expect(ui.root.textContent).toContain("oldest version(s) dropped");
 	});
 });
+
+describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
+	it("updates tags with typed input and reports success", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Metadata target" });
+		if (!created.ok || !created.value) throw new Error("fixture failed");
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setFocusedItem(created.value.id);
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...STAGE7_CONTEXT,
+			input: { tags: ["edu", " exam ", "edu"] },
+		});
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", created.value.id)?.kind === "palette" &&
+			ui.library.get("palette", created.value.id)?.tags).toEqual(["edu", "exam"]);
+		expect(ui.library.listUndoEntries()).toHaveLength(1);
+	});
+
+	it("rejects non-string tags without changing values", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Bad tags" });
+		if (!created.ok || !created.value) throw new Error("fixture failed");
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setFocusedItem(created.value.id);
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...STAGE7_CONTEXT,
+			input: { tags: [1, 2] },
+		});
+		expect(result.tone).toBe("warning");
+		expect(ui.library.get("palette", created.value.id)?.kind === "palette" &&
+			ui.library.get("palette", created.value.id)?.tags).toEqual([]);
+	});
+
+	it("without input stays honestly unavailable", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "No input" });
+		if (!created.ok || !created.value) throw new Error("fixture failed");
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setFocusedItem(created.value.id);
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", STAGE7_CONTEXT);
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("no values were changed");
+	});
+});
