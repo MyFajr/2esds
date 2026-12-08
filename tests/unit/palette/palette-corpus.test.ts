@@ -20,14 +20,14 @@ describe("F10 palette fixture corpus", () => {
 
 	it("accepts all valid-* fixtures", () => {
 		for (const file of files.filter((f) => f.startsWith("valid-"))) {
-			const result = validatePaletteV2(loadJson(file) as Record<string, unknown>);
+			const result = validatePaletteV2(loadJson(file));
 			expect(result.ok, file).toBe(true);
 		}
 	});
 
 	it("rejects invalid-schema-major", () => {
 		const result = validatePaletteV2(
-			loadJson("invalid-schema-major.json") as Record<string, unknown>,
+			loadJson("invalid-schema-major.json"),
 		);
 		expect(result.ok).toBe(false);
 		expect(result.issues.some((i) => i.code === "PALETTE_SCHEMA_VERSION")).toBe(true);
@@ -35,7 +35,7 @@ describe("F10 palette fixture corpus", () => {
 
 	it("does not accept CSS injection via code bag unknown keys as errors that pass through", () => {
 		const result = validatePaletteV2(
-			loadJson("invalid-injection-code-bag.json") as Record<string, unknown>,
+			loadJson("invalid-injection-code-bag.json"),
 		);
 		// Either rejected or accepted with unknown-key warnings; must not be silent pass-through of evil.
 		if (result.ok && result.value) {
@@ -46,7 +46,7 @@ describe("F10 palette fixture corpus", () => {
 
 	it("does not accept CSS-breaking fontFamily as validated value", () => {
 		const result = validatePaletteV2(
-			loadJson("invalid-css-fontfamily.json") as Record<string, unknown>,
+			loadJson("invalid-css-fontfamily.json"),
 		);
 		if (result.ok && result.value) {
 			const typography = (result.value as { typography?: { fontFamily?: string } })
