@@ -47,6 +47,8 @@ export interface SemanticStyleEntry {
 	readonly color: string;
 	readonly weight?: number;
 	readonly size?: number;
+	readonly surface?: string;
+	readonly accent?: string;
 }
 
 /** Resolved background layer ready for an adapter (CSS-safe values only). */
@@ -102,7 +104,13 @@ export interface RenderPlanInput {
 		readonly semanticRoles: Readonly<
 			Record<
 				string,
-				{ readonly color: string; readonly weight?: number; readonly size?: number }
+				{
+					readonly color: string;
+					readonly weight?: number;
+					readonly size?: number;
+					readonly surface?: string;
+					readonly accent?: string;
+				}
 			>
 		>;
 		readonly typography?: Readonly<Record<string, unknown>>;

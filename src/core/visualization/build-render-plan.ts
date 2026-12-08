@@ -101,6 +101,8 @@ export function buildRenderPlan(
 			color: role.color,
 			...(typeof role.weight === "number" ? { weight: role.weight } : {}),
 			...(typeof role.size === "number" ? { size: role.size } : {}),
+			...(typeof role.surface === "string" ? { surface: role.surface } : {}),
+			...(typeof role.accent === "string" ? { accent: role.accent } : {}),
 		};
 		semanticStyles[key] = entry;
 	}

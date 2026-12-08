@@ -28,6 +28,12 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 		if (typeof entry.size === "number") {
 			vars[`${PREFIX}-role-${id}-size`] = `${entry.size}px`;
 		}
+		if (typeof entry.surface === "string") {
+			vars[`${PREFIX}-role-${id}-surface`] = entry.surface;
+		}
+		if (typeof entry.accent === "string") {
+			vars[`${PREFIX}-role-${id}-accent`] = entry.accent;
+		}
 	}
 
 	// Pass-through known typography numbers if present
@@ -57,7 +63,14 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 export function buildSemanticClassRules(scopeSelector: string): string {
 	const lines: string[] = [];
 	for (const id of semanticClassIds) {
-		lines.push(`${scopeSelector} .${id}{color:var(${PREFIX}-role-${id}-color);}`);
+		lines.push(
+			`${scopeSelector} .${id}{` +
+				`color:var(${PREFIX}-role-${id}-color);` +
+				`font-weight:var(${PREFIX}-role-${id}-weight,inherit);` +
+				`font-size:var(${PREFIX}-role-${id}-size,inherit);` +
+				`background-color:var(${PREFIX}-role-${id}-surface,transparent);` +
+			`}`,
+		);
 	}
 	return lines.join("");
 }

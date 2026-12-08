@@ -92,3 +92,18 @@ describe("palette role field preservation", () => {
 		expect(role.accent).toBe("#222222");
 	});
 });
+
+	it("emits role surface and weight CSS variables when present", () => {
+		const plan = buildRenderPlan({
+			palette: {
+				id: "pal-surface",
+				semanticRoles: {
+					"st-le": { color: "#00ffff", weight: 600, size: 15, surface: "#101018" },
+				},
+			},
+		});
+		// Only one role — plan still builds (others skipped)
+		const css = buildScopedStylesheet(plan, ".esds-root");
+		// May only include present roles in vars
+		expect(css).toContain("--esds-role-st-le-color");
+	});

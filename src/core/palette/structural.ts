@@ -50,6 +50,8 @@ export function buildStructuralCssVariables(sections: StructuralPaletteSections)
 	if (titleSize !== null) vars[`${PREFIX}-type-title-size`] = `${titleSize}px`;
 	const headingWeight = numToken(typo, "headingWeight");
 	if (headingWeight !== null) vars[`${PREFIX}-type-heading-weight`] = String(headingWeight);
+	const bodyLine = numToken(typo, "bodyLineHeight") ?? numToken(typo, "lineHeight");
+	if (bodyLine !== null) vars[`${PREFIX}-type-body-line`] = String(bodyLine);
 
 	const surface = strToken(surfaces, "default") ?? strToken(surfaces, "background");
 	if (surface) vars[`${PREFIX}-surface-default`] = surface;
@@ -122,10 +124,20 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} ul,${s} ol{padding-left:var(${PREFIX}-space-block,1.5em);}`,
 		// Blockquote
 		`${s} blockquote{border-left:3px solid var(${PREFIX}-blockquote-border,var(${PREFIX}-border-color,currentColor));}`,
-		// Links
+		// Links + focus (theme-invariant palette colour when set)
 		`${s} a{color:var(${PREFIX}-link-color,inherit);}`,
+		`${s} a:hover{text-decoration:underline;}`,
+		`${s} a:focus-visible{outline:2px solid var(${PREFIX}-link-color,currentColor);outline-offset:2px;}`,
+		// Body rhythm
+		`${s} p{font-size:var(${PREFIX}-type-body-size,inherit);line-height:var(${PREFIX}-type-body-line,1.55);}`,
+		// Task lists — no custom checkbox chrome that fights Obsidian
+		`${s} ul.contains-task-list{padding-left:var(${PREFIX}-space-block,1.5em);}`,
+		`${s} li.task-list-item{list-style:none;}`,
 		// Horizontal rule
 		`${s} hr{border-color:var(${PREFIX}-border-color,currentColor);}`,
+		// Images / embeds — overflow safe on narrow screens
+		`${s} img,${s} video{max-width:100%;height:auto;}`,
+		`${s} .internal-embed{max-width:100%;}`,
 	];
 	return rules.join("");
 }
