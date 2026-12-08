@@ -2,7 +2,7 @@
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
 
-import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
+import { apiVersion, Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { ActionDispatcher } from "../../features/actions/dispatcher";
 import type { ActionContext } from "../../features/actions/types";
 import { MemoryCatalogRepository } from "../../features/catalogs/memory-catalog-repository";
@@ -83,6 +83,7 @@ export class ESDSPlugin extends Plugin {
 				maxBackgroundLayers: 8,
 				cssVariables: true,
 			},
+			hostApiVersion: apiVersion,
 		});
 
 		this.navigation = new NavigationController();

@@ -265,6 +265,7 @@ export function buildRenderPlan(
 		...(Object.keys(code).length ? { code } : {}),
 		...(Object.keys(mermaid).length ? { mermaid } : {}),
 		...(input.palette?.callouts ? { callouts: input.palette.callouts } : {}),
+		...(input.hostApiVersion === undefined ? {} : { hostApiVersion: input.hostApiVersion }),
 		backgroundLayers,
 		...(input.background
 			? {

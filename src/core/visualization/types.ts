@@ -89,6 +89,12 @@ export interface RenderPlan {
 	readonly baseColor?: string;
 	/** Palette callout tokens when present on the validated palette. */
 	readonly callouts?: Readonly<Record<string, unknown>>;
+	/**
+	 * Host Obsidian apiVersion (official public export). Drives the
+	 * version-adaptive --callout-color serialization (ADR-012); absent or
+	 * unparseable versions fall back to the legacy triplet, unproven.
+	 */
+	readonly hostApiVersion?: string | null;
 	/** Diagnostics accumulated during plan construction. */
 	readonly diagnostics: readonly ValidationIssue[];
 	/** Layer / role IDs that were skipped. */
@@ -130,4 +136,6 @@ export interface RenderPlanInput {
 	};
 	readonly capabilities?: AdapterCapabilities;
 	readonly policy?: RuntimePolicy;
+	/** Host Obsidian apiVersion (official public export) — see RenderPlan. */
+	readonly hostApiVersion?: string | null;
 }

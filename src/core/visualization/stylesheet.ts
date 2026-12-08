@@ -62,6 +62,7 @@ export function buildScopedStylesheet(
 			buildCalloutStyles(scopeSelector, {
 				...(plan.callouts ? { callouts: plan.callouts } : {}),
 				semanticStyles: plan.semanticStyles,
+				...(plan.hostApiVersion === undefined ? {} : { hostApiVersion: plan.hostApiVersion }),
 			}),
 		);
 	}
