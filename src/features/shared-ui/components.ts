@@ -142,6 +142,42 @@ export function createButton(
 	return button;
 }
 
+export interface IconButtonProps {
+	readonly accessibleName: string;
+	readonly iconKey?: string;
+	readonly disabled?: boolean;
+	readonly className?: string;
+	readonly onActivate?: (event: MouseEvent) => void;
+}
+
+export function createIconButton(
+	document: Document,
+	owner: UiLifecycleOwner,
+	props: IconButtonProps,
+): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = ["esds-ui-button", "esds-ui-icon-button", props.className]
+		.filter(Boolean)
+		.join(" ");
+	button.setAttribute("aria-label", props.accessibleName);
+	button.disabled = props.disabled ?? false;
+	const append = (parent: HTMLElement, child: HTMLElement): void => {
+		const anyParent = parent as HTMLElement & { append?: (...nodes: Node[]) => void };
+		if (typeof anyParent.append === "function") anyParent.append(child);
+		else if (typeof parent.appendChild === "function") parent.appendChild(child);
+	};
+	const iconSpan = document.createElement("span");
+	iconSpan.className = "esds-ui-button-icon";
+	iconSpan.setAttribute("aria-hidden", "true");
+	trySetHostIcon(iconSpan, props.iconKey);
+	append(button, iconSpan);
+	if (props.onActivate) {
+		registerUiListener(owner, button, "click", props.onActivate);
+	}
+	return button;
+}
+
 export function createCard(document: Document, props: CardProps): HTMLElement {
 	const card = document.createElement("article");
 	card.className = ["esds-ui-card", props.className].filter(Boolean).join(" ");

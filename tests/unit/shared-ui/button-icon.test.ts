@@ -28,3 +28,17 @@ describe("F05 createButton icon rendering", () => {
 		expect(btn.querySelector(".esds-ui-button-label")?.textContent).toBe("Close");
 	});
 });
+
+import { createIconButton } from "../../../src/features/shared-ui/components";
+
+describe("F08 createIconButton", () => {
+	it("requires accessible name and keeps 48px target class", () => {
+		const btn = createIconButton(document, owner, {
+			accessibleName: "Close dialog",
+			iconKey: "x",
+		});
+		expect(btn.getAttribute("aria-label")).toBe("Close dialog");
+		expect(btn.className).toContain("esds-ui-icon-button");
+		expect(btn.querySelector(".esds-ui-button-icon")).not.toBeNull();
+	});
+});

@@ -55,6 +55,7 @@ export function buildUiStylesheet(): string {
 		`${ROOT} .esds-ui-button{border-color:var(--esds-ui-accent-blue);background:linear-gradient(180deg,var(--esds-ui-surface-3) 0%,var(--esds-ui-surface-2) 100%);transition:border-color var(--esds-ui-motion-fast),box-shadow var(--esds-ui-motion-fast);}`,
 		`${ROOT} .esds-ui-button:hover:not(:disabled){border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 10px rgba(0,240,255,0.3);background:var(--esds-ui-surface-3);}`,
 		`${ROOT} .esds-ui-button:focus-visible{box-shadow:0 0 0 2px var(--esds-ui-bg),0 0 0 4px var(--esds-ui-focus);}`,
+		`${ROOT} .esds-ui-icon-button{min-width:var(--esds-ui-target-min);min-height:var(--esds-ui-target-min);padding:var(--esds-ui-space-2);}`,
 		`${ROOT} .esds-ui-input{border-color:var(--esds-ui-accent-blue);box-shadow:inset 0 0 0 1px rgba(61,143,217,0.15);}`,
 		`${ROOT} .esds-ui-input:focus{border-color:var(--esds-ui-accent-cyan);box-shadow:0 0 8px rgba(0,240,255,0.25);}`,
 		`${ROOT} .esds-ui-dialog{border-color:var(--esds-ui-accent-violet);box-shadow:0 0 24px rgba(178,75,255,0.2),0 16px 48px rgba(0,0,0,0.6);}`,
