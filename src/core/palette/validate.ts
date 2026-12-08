@@ -324,7 +324,7 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 					),
 				);
 			}
-			normalizedRoles[classId] = roleOut as PaletteColorRole;
+			normalizedRoles[classId] = roleOut;
 		}
 	}
 	// Optional description / author — type check only
