@@ -76,3 +76,14 @@ The obvious off-the-shelf option is a JSON-Schema runtime (e.g. Ajv with
   validator remains the enforcement point and the schema becomes a
   conformance test fixture.
 - Unknown-optional policy is uniform: warn + ignore, never emit to CSS.
+
+## Cycle 04 addendum — canonical schema document
+
+A machine-readable JSON Schema Draft 2020-12 document is checked in at:
+
+`schemas/palette-v2.schema.json`
+
+It is a **conformance contract / documentation fixture**, not a runtime dependency.
+Enforcement remains the handwritten validator in `src/core/palette/validate.ts` (this ADR).
+Background v1 and Callout v1.2 schema documents may be added under `schemas/` on the same terms.
+Ajv is not added to production or test dependencies in this cycle; optional offline Ajv checks can be run by the owner when desired.
