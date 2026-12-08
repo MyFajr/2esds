@@ -21,6 +21,7 @@ interface Harness {
 	library: MemoryLibraryRepository;
 	sessions: Array<StyleSession | null>;
 	saves: NoteAssignmentsData[];
+	saveControl: { failNext: number; failAll: boolean };
 	setActive(path: string | null): void;
 }
 
@@ -44,6 +45,7 @@ function makeHarness(initialSaved?: NoteAssignmentsData): Harness {
 	let savedState: NoteAssignmentsData = initialSaved ?? emptyAssignments();
 	const sessions: Array<StyleSession | null> = [];
 	const saves: NoteAssignmentsData[] = [];
+	const saveControl = { failNext: 0, failAll: false };
 	const service = new NoteStylingService(
 		{
 			getActiveNotePath: () => activePath,
@@ -74,8 +76,12 @@ function makeHarness(initialSaved?: NoteAssignmentsData): Harness {
 			},
 			loadSaved: () => savedState,
 			save: (data) => {
-				savedState = data;
 				saves.push(data);
+				if (saveControl.failAll || saveControl.failNext > 0) {
+					if (saveControl.failNext > 0) saveControl.failNext -= 1;
+					return Promise.resolve(false);
+				}
+				savedState = data;
 				return Promise.resolve(true);
 			},
 		},
@@ -87,6 +93,7 @@ function makeHarness(initialSaved?: NoteAssignmentsData): Harness {
 		library,
 		sessions,
 		saves,
+		saveControl,
 		setActive: (path) => {
 			activePath = path;
 		},
@@ -269,6 +276,96 @@ describe("note styling service", () => {
 		await service.restoreForActiveNote();
 		expect(h.controller.getState().session).toBeNull();
 		expect(service.getSavedData().notes["notes/today.md"]).toBeUndefined();
+	});
+
+	it("commitPending keeps the pending draft when assignment persistence fails", async () => {
+		const h = makeHarness();
+		const paletteRecord = h.library.list("palette")[0]!;
+		h.setActive("notes/today.md");
+		h.service.previewDraft("palette", PALETTE_DATA, paletteRecord.id);
+		h.saveControl.failNext = 1;
+		const committed = await h.service.commitPending("palette", paletteRecord.id);
+		expect(committed).toBe(false);
+		expect(h.service.getSavedData().notes["notes/today.md"]).toBeUndefined();
+		expect(h.service.getPending()).toEqual({
+			path: "notes/today.md",
+			paletteId: paletteRecord.id,
+			backgroundId: null,
+		});
+		const retried = await h.service.commitPending("palette", paletteRecord.id);
+		expect(retried).toBe(true);
+		expect(h.service.getSavedData().notes["notes/today.md"]).toEqual({
+			paletteId: paletteRecord.id,
+			backgroundId: null,
+		});
+		expect(h.service.getPending()).toBeNull();
+	});
+
+	it("unapply rolls back the session and saved assignment when persistence fails", async () => {
+		const h = makeHarness();
+		const paletteRecord = h.library.list("palette")[0]!;
+		const backgroundRecord = h.library.list("background")[0]!;
+		h.setActive("notes/today.md");
+		h.service.previewDraft("palette", PALETTE_DATA, paletteRecord.id);
+		await h.service.commitPending("palette", paletteRecord.id);
+		h.service.previewDraft("background", BACKGROUND_DATA, backgroundRecord.id);
+		await h.service.commitPending("background", backgroundRecord.id);
+		const sessionsBefore = h.sessions.length;
+
+		h.saveControl.failAll = true;
+		const result = await h.service.unapply("palette");
+		expect(result.ok).toBe(false);
+		const state = h.controller.getState();
+		expect(state.lastPaletteData).not.toBeNull();
+		expect(state.lastBackgroundData).not.toBeNull();
+		expect(state.session).not.toBeNull();
+		expect(h.sessions.length).toBeGreaterThan(sessionsBefore);
+		expect(h.service.getSavedData().notes["notes/today.md"]).toEqual({
+			paletteId: paletteRecord.id,
+			backgroundId: backgroundRecord.id,
+		});
+
+		h.saveControl.failAll = false;
+		const retried = await h.service.unapply("palette");
+		expect(retried.ok).toBe(true);
+		expect(h.controller.getState().lastPaletteData).toBeNull();
+		expect(h.service.getSavedData().notes["notes/today.md"]).toEqual({
+			paletteId: null,
+			backgroundId: backgroundRecord.id,
+		});
+	});
+
+	it("handleRename and handleDelete roll back when persistence fails", async () => {
+		const h = makeHarness();
+		const paletteRecord = h.library.list("palette")[0]!;
+		h.setActive("notes/today.md");
+		h.service.previewDraft("palette", PALETTE_DATA, paletteRecord.id);
+		expect(await h.service.commitPending("palette", paletteRecord.id)).toBe(true);
+
+		h.saveControl.failAll = true;
+		await h.service.handleRename("notes/today.md", "notes/moved.md");
+		expect(h.service.getSavedData().notes["notes/today.md"]).toEqual({
+			paletteId: paletteRecord.id,
+			backgroundId: null,
+		});
+		expect(h.service.getSavedData().notes["notes/moved.md"]).toBeUndefined();
+		await h.service.handleDelete("notes/today.md");
+		expect(h.service.getSavedData().notes["notes/today.md"]).toEqual({
+			paletteId: paletteRecord.id,
+			backgroundId: null,
+		});
+	});
+
+	it("applySaved rolls back memory when assignment persistence fails", async () => {
+		const h = makeHarness();
+		const paletteRecord = h.library.list("palette")[0]!;
+		h.setActive("notes/today.md");
+		h.saveControl.failNext = 1;
+		const result = await h.service.applySaved("palette", paletteRecord.id);
+		expect(result.ok).toBe(false);
+		expect(h.service.getSavedData().notes["notes/today.md"]).toBeUndefined();
+		expect(h.controller.getState().lastPaletteData).toBeNull();
+		expect(h.controller.getState().session).toBeNull();
 	});
 
 	it("handles vault rename and delete through port callbacks", async () => {

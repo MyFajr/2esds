@@ -596,7 +596,7 @@ export function registerNavigationActions(
 		if (!draft || draft.errors.length > 0) return warn("Draft invalid", "VIEW");
 		return ok(`Preview ready for ${draft.kind} "${draft.name}"`, "VIEW");
 	});
-	reg("action.editor.save", (_id, ctx) => {
+	reg("action.editor.save", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Durable save requires Stage 7", "EDIT");
 		const draft = editors.getDraft();
 		if (!draft) return warn("No active draft", "EDIT");
@@ -652,7 +652,21 @@ export function registerNavigationActions(
 				);
 			}
 			if (styling && id) {
-				void styling.commitPending(kind, id);
+				const committed = await styling.commitPending(kind, id);
+				if (!committed) {
+					if (journalEntry) journal?.complete(journalEntry.id, "failed", "ASSIGNMENT_PERSIST_FAILED");
+					activityLog?.append({
+						actionId: "action.editor.save",
+						code: "ASSIGNMENT_PERSIST_FAILED",
+						message: "Record persisted; note assignment save failed \u2014 preview draft kept",
+						ok: false,
+					});
+					void session?.afterMutation();
+					return warn(
+						"Record saved, but note assignment persistence failed \u2014 preview draft kept",
+						"EDIT",
+					);
+				}
 			}
 		}
 		void session?.afterMutation();
