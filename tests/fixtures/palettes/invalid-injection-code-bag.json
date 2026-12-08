@@ -1,0 +1,13 @@
+{
+	"schemaVersion": "2.0",
+	"type": "esds-palette",
+	"id": "inject-code",
+	"name": "Injection probe code bag",
+	"paletteVersion": "1.0.0",
+	"semanticRoles": {
+		"st-no": { "color": "#94a3b8" }
+	},
+	"code": {
+		"evil": "x} body{background:url(https://evil.example)}"
+	}
+}
