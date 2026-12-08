@@ -45,7 +45,7 @@ describe("Callout v1.2 matrix (TZ §11)", () => {
 		expect(css).toContain('data-callout="failure"');
 		expect(css).toContain('data-callout="fail"');
 		expect(css).toContain('data-callout="missing"');
-		expect(css).toContain(".esds-root .callout[data-callout=");
+		expect(css).toContain(".esds-root .callout:is([data-callout=");
 	});
 
 	it("rejects unknown custom callout types", () => {
@@ -88,11 +88,11 @@ describe("Callout colours come from palette, not hard-coded core table", () => {
 	});
 });
 
-it("emits structural geometry and collapsed rules", () => {
+it("emits structural geometry without duplicating the native fold rule", () => {
 	const css = buildCalloutStyles(".esds-root", {
 		semanticStyles: { "st-da": { classId: "st-da", color: "#ff0000" } },
 	});
 	expect(css).toContain("padding:0.75rem 1rem");
-	expect(css).toContain("is-collapsed");
-	expect(css).toContain("callout-icon");
+	// Native fold is owned by the host app.css: our CSS must NOT restate it.
+	expect(css).not.toContain("is-collapsed");
 });

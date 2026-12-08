@@ -24,6 +24,8 @@ import type {
 import { DEFAULT_CAPABILITIES, DEFAULT_RUNTIME_POLICY } from "./types";
 import { auditSemanticContrast } from "../palette/contrast";
 import { applyEffectBudget, DEFAULT_EFFECT_BUDGET } from "../effects/runtime";
+import { parseCalloutContract } from "./callout-contract";
+import { computeCalloutContrastDiagnostics } from "./callout-contrast";
 
 function issue(
 	code: string,
@@ -135,6 +137,18 @@ export function buildRenderPlan(
 				),
 			);
 		}
+	}
+
+	// --- Callout v1.2 diagnostics (contract validation + WCAG contrast) ---
+	if (input.palette?.callouts !== undefined) {
+		const parsedCallouts = parseCalloutContract(input.palette.callouts);
+		diagnostics.push(...parsedCallouts.issues);
+		diagnostics.push(
+			...computeCalloutContrastDiagnostics({
+				contract: parsedCallouts.contract,
+				semanticStyles,
+			}),
+		);
 	}
 
 	// --- Background layers (independent of palette) ---

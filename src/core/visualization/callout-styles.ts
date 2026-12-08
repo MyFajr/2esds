@@ -11,12 +11,10 @@
 
 import { parseColorToRgba, serializeRgbTriplet } from "../palette/color";
 import type { SemanticClassId } from "../semantic-classes/ids";
-import {
-	resolveCalloutColorHostFormat,
-	serializeCalloutColorForHost,
-	type CalloutColorHostDecision,
-} from "./callout-color";
+import { resolveCalloutColorHostFormat, type CalloutColorHostDecision } from "./callout-color";
 import type { SemanticStyleEntry } from "./types";
+import { parseCalloutContract } from "./callout-contract";
+import { renderCalloutCss } from "./callout-render";
 
 export const CALLOUT_FAMILIES = [
 	"note",
@@ -179,63 +177,17 @@ export function buildCalloutStyles(
 	scopeSelector: string = ".esds-root",
 	input: CalloutStyleInput = {},
 ): string {
-	const rules: string[] = [];
-
-	const byFamily = new Map<CalloutFamily, string[]>();
-	for (const [alias, family] of Object.entries(CALLOUT_ALIAS_TO_FAMILY)) {
-		const list = byFamily.get(family) ?? [];
-		list.push(alias);
-		byFamily.set(family, list);
-	}
-
-	const host = resolveCalloutColorHostFormat(input.hostApiVersion);
-
-	for (const family of CALLOUT_FAMILIES) {
-		const aliases = byFamily.get(family) ?? [family];
-		const selectors = aliases
-			.map((a) => `${scopeSelector} .callout[data-callout="${a}"]`)
-			.join(",");
-		const resolved = resolveCalloutFamilyColor(family, input);
-		if (resolved) {
-			const base = serializeCalloutColorForHost(resolved.rgba, host);
-			const { r, g, b } = resolved.rgba;
-			// Host-adaptive --callout-color (ADR-012): full CSS color on >= 1.13.0,
-			// legacy RGB triplet on older hosts; explicit accent properties keep
-			// the family visible on hosts that ignore the variable entirely.
-			rules.push(
-				`${selectors}{` +
-					`--callout-color:${base};` +
-					`border:1px solid rgba(${r}, ${g}, ${b},0.45);` +
-					`border-radius:0.5rem;` +
-					`background:rgba(${r}, ${g}, ${b},0.08);` +
-					`}`,
-			);
-			rules.push(`${selectors} .callout-title{color:rgb(${r}, ${g}, ${b});font-weight:600;}`);
-			rules.push(`${selectors} .callout-title .callout-icon{color:rgb(${r}, ${g}, ${b});}`);
-		} else {
-			// Structural isolation only — no invented palette colours
-			rules.push(`${selectors}{border-radius:0.5rem;}`);
-			rules.push(`${selectors} .callout-title{font-weight:600;}`);
-		}
-		rules.push(`${selectors} .callout-content{color:inherit;}`);
-	}
-
-	// Shared geometry (Callout v1.2 structural defaults — no invented palette)
-	rules.push(`${scopeSelector} .callout{padding:0.75rem 1rem;margin:0.5rem 0;}`);
-	rules.push(
-		`${scopeSelector} .callout .callout-title{display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;}`,
-	);
-	rules.push(`${scopeSelector} .callout .callout-content{margin:0;}`);
-	rules.push(`${scopeSelector} .callout .callout-content > :first-child{margin-top:0;}`);
-	rules.push(`${scopeSelector} .callout .callout-content > :last-child{margin-bottom:0;}`);
-	rules.push(`${scopeSelector} .callout .callout{margin-top:0.5rem;}`);
-	rules.push(`${scopeSelector} .callout.is-collapsed .callout-content{display:none;}`);
-	return rules.join("");
+	const { contract } = parseCalloutContract(input.callouts);
+	return renderCalloutCss(scopeSelector, {
+		contract,
+		...(input.semanticStyles === undefined ? {} : { semanticStyles: input.semanticStyles }),
+		hostDecision: resolveCalloutColorHostFormat(input.hostApiVersion),
+	});
 }
 
-/** True when an unknown data-callout value must not be restyled by 2ESDS. */
+/** True when a data-callout value (case-insensitive) is styled by 2ESDS. */
 export function isSupportedCalloutType(type: string): boolean {
-	return Object.prototype.hasOwnProperty.call(CALLOUT_ALIAS_TO_FAMILY, type);
+	return Object.prototype.hasOwnProperty.call(CALLOUT_ALIAS_TO_FAMILY, type.toLowerCase());
 }
 
 /** Expose the resolved host decision for diagnostics and tests (ADR-012). */

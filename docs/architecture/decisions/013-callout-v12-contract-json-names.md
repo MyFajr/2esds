@@ -1,0 +1,115 @@
+# ADR-013: Callout v1.2 typed contract — JSON names, fold ownership, scope
+
+**Status:** Accepted
+**Date:** 2026-12-08
+
+## Context
+
+Task §4 P0-A requires the full typed Callout v1.2 contract: independent roles
+(accent, overall surface, body, title, icon, border, links/interactive),
+optional header/content surfaces with separator, border none/all/logical sides
+with width/style/color/opacity, radius with independent corners,
+transparent/solid/alpha/gradient surfaces with mandatory solid fallback,
+structured shadows/glow only, typography/spacing, icon hide/show + color/size/
+opacity + validated built-in Lucide ID replacement, nested multi-level,
+collapsed, focus-visible/hover, RTL logical sides, narrow width, wrapping,
+reduced motion, contrast diagnostics, and previews for all 12 families.
+
+The owner's spec file `2ESDSCallout_спец_согласов_v1.2(1).md` (SHA-256
+`1857936...`) was **not found** in `MyFajr/TZ` (main or any branch) at the time
+of implementation (see ADR-012 for the same conflict). The governing task §4
+P0-A list is the normative source.
+
+The task explicitly states the conceptual groups (`calloutTypes`,
+`calloutShape`, `calloutHeader`, `calloutContent`, `calloutIcon`,
+`calloutEffects`, `calloutSpacing`, `calloutStates`) are NOT approved JSON
+field names and that exact JSON names must be fixed by a separate ADR.
+
+## Decision
+
+### JSON field names (fixed by this ADR)
+
+The palette `callouts` branch is:
+
+```
+callouts:
+  defaults:  CalloutFamilyStyle      # applied to all 12 families
+  families:  { [familyOrAlias]: CalloutFamilyStyle }
+  <flat familyOrAlias>: CalloutFamilyStyle   # legacy flat form, still accepted
+```
+
+`CalloutFamilyStyle` (partial overrides; unset fields fall back to `defaults`
+and then to renderer defaults):
+
+| Field            | Shape                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `color`          | accent color string (palette grammar)                                                                                          |
+| `surface`        | `Surface`                                                                                                                      |
+| `headerSurface`  | `Surface`                                                                                                                      |
+| `contentSurface` | `Surface`                                                                                                                      |
+| `separatorColor` | color string (header/content separator)                                                                                        |
+| `titleColor`     | color string                                                                                                                   |
+| `bodyColor`      | color string                                                                                                                   |
+| `linkColor`      | color string                                                                                                                   |
+| `icon`           | `{ hidden?, color?, sizePx?, opacity?, lucideId? }`                                                                            |
+| `border`         | `{ mode?: "none"\|"all"\|"logical", widthPx?, style?: "solid"\|"dashed"\|"dotted"\|"double", color?, opacity?, start?, end? }` |
+| `radius`         | `{ px?, topLeftPx?, topRightPx?, bottomRightPx?, bottomLeftPx? }`                                                              |
+| `shadow`         | `{ offsetX?, offsetY?, blurPx?, spreadPx?, color?, inset? }`                                                                   |
+| `glow`           | `{ blurPx?, color?, opacity? }`                                                                                                |
+| `typography`     | `{ titleWeight?, titleSizePx?, bodySizePx? }`                                                                                  |
+| `spacing`        | `{ paddingXPx?, paddingYPx?, titleGapPx?, contentTopGapPx? }`                                                                  |
+
+`Surface` is a discriminated union:
+
+```
+{ type: "transparent" }
+{ type: "solid",    color }
+{ type: "alpha",    color, alpha }                                  // alpha ∈ [0,1]
+{ type: "gradient", angleDeg, stops: [{ color, positionPct? }], fallback }  // ≥2 stops; fallback is mandatory
+```
+
+Notes:
+
+- Family/alias keys are matched **case-insensitively** and normalized to the 12
+  canonical families; unknown keys produce `CALLOUT_UNKNOWN_FAMILY` warnings
+  and are ignored (never emitted, never forced to `note`).
+- The data attribute selector is emitted with the CSS Selectors L4
+  case-insensitive flag: `[data-callout="note" i]`.
+- Icon replacement accepts only built-in Lucide IDs from the fixed allowlist
+  (`callout-icons.ts`), emitted as `--callout-icon:<id>`. HTML/SVG from palette
+  data is never accepted (`CALLOUT_INVALID_LUCIDE_ID`).
+- All numeric fields have closed ranges enforced at parse time; invalid values
+  produce warnings and are ignored — raw CSS can never flow from palette data
+  into the stylesheet.
+
+### Fold / collapsed state ownership
+
+The previous duplicate rule `.callout.is-collapsed .callout-content{display:none}`
+is **removed**. Native fold visibility, animation and accessibility are owned
+by the host app.css; restating the rule duplicates host behavior and risks
+diverging from the host's fold contract. 2ESDS emits no `is-collapsed` rules at
+all. Behavioral tests assert the absence.
+
+### Reduced motion
+
+No `transition`/`animation`/`@keyframes` declarations are emitted by callout
+CSS, so the existing global `@media (prefers-reduced-motion: reduce)` rule in
+the structural stylesheet remains authoritative. Tests assert the absence.
+
+### Diagnostics
+
+`parseCalloutContract` produces `CALLOUT_*` warning diagnostics; WCAG contrast
+(`computeCalloutContrastDiagnostics`) produces `CALLOUT_CONTRAST_LOW` warnings
+using alpha compositing over white/black page bounds (worst case) and the
+4.5/3 thresholds. Transparent surfaces are not provable and never count as a
+PASS. All diagnostics are surfaced in `RenderPlan.diagnostics`.
+
+## Consequences
+
+- `buildCalloutStyles` delegates to `callout-render.ts`; `callout-styles.ts`
+  keeps the family/alias table, color resolution helpers and host-format
+  decision (ADR-012).
+- Previews for all 12 families are provided by `callout-preview.ts` (deterministic
+  markup; consumed by Gallery previews in P1-D).
+- If the owner's v1.2 spec reappears with different JSON names, this ADR must
+  be amended and the contract mapped before any behavioral change.
