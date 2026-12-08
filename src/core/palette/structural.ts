@@ -139,6 +139,8 @@ export function buildStructuralCssVariables(sections: StructuralPaletteSections)
 export function buildStructuralClassRules(scopeSelector: string): string {
 	const s = scopeSelector;
 	const rules: string[] = [
+		// Palette base surface (surfaces.default/background) — scoped root only
+		`${s}{background-color:var(${PREFIX}-surface-default,transparent);}`,
 		// Headings — size vars optional; weight from token when set
 		`${s} h1{font-size:var(${PREFIX}-heading-h1-size,var(${PREFIX}-type-title-size,2em));font-weight:var(${PREFIX}-type-heading-weight,700);}`,
 		`${s} h2{font-size:var(${PREFIX}-heading-h2-size,1.6em);font-weight:var(${PREFIX}-type-heading-weight,700);}`,
@@ -148,7 +150,7 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} h6{font-size:var(${PREFIX}-heading-h6-size,1em);font-weight:var(${PREFIX}-type-heading-weight,600);}`,
 		// Inline / fenced code — no table cell fills
 		`${s} code{background:var(${PREFIX}-code-bg,transparent);color:var(${PREFIX}-code-fg,inherit);font-family:var(${PREFIX}-code-font,inherit);}`,
-		`${s} pre{background:var(${PREFIX}-code-bg,transparent);}`,
+		`${s} pre{background:var(${PREFIX}-code-bg,transparent);border-radius:var(${PREFIX}-border-radius,0);}`,
 		`${s} pre code{background:transparent;}`,
 		// Mermaid host — surrounding chrome only; diagram internals stay native
 		`${s} .mermaid{background:var(${PREFIX}-mermaid-bg,transparent);color:var(${PREFIX}-mermaid-fg,inherit);}`,
@@ -158,13 +160,13 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		// Lists
 		`${s} ul,${s} ol{padding-left:var(${PREFIX}-space-block,1.5em);}`,
 		// Blockquote
-		`${s} blockquote{border-left:3px solid var(${PREFIX}-blockquote-border,var(${PREFIX}-border-color,currentColor));}`,
+		`${s} blockquote{border-left:3px solid var(${PREFIX}-blockquote-border,var(${PREFIX}-border-color,currentColor));border-radius:var(${PREFIX}-border-radius,0);}`,
 		// Links + focus (theme-invariant palette colour when set)
 		`${s} a{color:var(${PREFIX}-link-color,inherit);}`,
 		`${s} a:hover{text-decoration:underline;}`,
 		`${s} a:focus-visible{outline:2px solid var(${PREFIX}-link-color,currentColor);outline-offset:2px;}`,
 		// Body rhythm
-		`${s} p{font-size:var(${PREFIX}-type-body-size,inherit);line-height:var(${PREFIX}-type-body-line,1.55);}`,
+		`${s} p{font-size:var(${PREFIX}-type-body-size,inherit);line-height:var(${PREFIX}-type-body-line,1.55);font-weight:var(${PREFIX}-type-body-weight,inherit);}`,
 		// Task lists — no custom checkbox chrome that fights Obsidian
 		`${s} ul.contains-task-list{padding-left:var(${PREFIX}-space-block,1.5em);}`,
 		`${s} li.task-list-item{list-style:none;}`,
