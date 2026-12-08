@@ -1198,43 +1198,19 @@ export class MainViewRenderer {
 							}
 						).roleColors
 					: undefined;
-			const line = (parts: { role: string; text: string }[]): HTMLElement => {
-				const p = doc.createElement("p");
-				parts.forEach((part, index) => {
-					if (index > 0) {
-						const sep = doc.createElement("span");
-						sep.textContent = " · ";
-						p.appendChild(sep);
-					}
-					const span = doc.createElement("span");
-					span.className = `st-${part.role}`;
-					span.textContent = part.text;
-					const color = roleColors?.[part.role];
-					if (color) span.style.color = color;
-					p.appendChild(span);
-				});
-				return p;
-			};
-			sample.appendChild(
-				line([
-					{ role: "le", text: "lexical" },
-					{ role: "fo", text: "foreign" },
-					{ role: "te", text: "term" },
-				]),
-			);
-			sample.appendChild(
-				line([
-					{ role: "de", text: "definition" },
-					{ role: "ex", text: "example" },
-					{ role: "wa", text: "warning" },
-				]),
-			);
-			sample.appendChild(
-				line([
-					{ role: "qu", text: "question?" },
-					{ role: "su", text: "summary" },
-				]),
-			);
+			const grid = div(doc, "esds-role-preview-grid");
+			grid.setAttribute("data-esds-role-count", String(semanticClassIds.length));
+			for (const classId of semanticClassIds) {
+				const short = classId.startsWith("st-") ? classId.slice(3) : classId;
+				const cell = doc.createElement("span");
+				cell.className = classId;
+				cell.setAttribute("data-esds-role", classId);
+				cell.textContent = short;
+				const color = roleColors?.[short] ?? roleColors?.[classId];
+				if (color) cell.style.color = color;
+				grid.appendChild(cell);
+			}
+			sample.appendChild(grid);
 		} else {
 			sample.classList.add("esds-large-preview-background");
 			const bg = this.services.library?.get("background", id);
