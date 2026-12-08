@@ -1,15 +1,15 @@
 /**
- * Typed Callout v1.2 style contract (P0-A, ADR-013).
+ * Typed Callout v1.2 style contract (P0-A, ADR-013, Cycle 04).
  *
- * The owner's spec file `2ESDSCallout_спец_согласов_v1.2(1).md` (SHA-256
- * 1857936...) was not found in the TZ repository; the governing task §4 P0-A
- * normative list is the source of truth. The conceptual groups named there
- * (calloutTypes, calloutShape, calloutHeader, calloutContent, calloutIcon,
- * calloutEffects, calloutSpacing, calloutStates) are NOT approved JSON field
- * names; the JSON names below are fixed by ADR-013 and validated strictly.
+ * Primary source: owner Callout v1.2 specification (SHA-256
+ * 185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc).
+ * Conceptual groups in the source (calloutTypes, calloutShape, …) are NOT
+ * approved JSON field names; JSON keys below are fixed by ADR-013 and
+ * extended in Cycle 04 (titleAlign, bodyLineHeight, density, border sides).
  *
- * All values are structured, property-specific and validated: raw CSS never
- * flows from palette data into the stylesheet (P0-D alignment).
+ * ADR-011 covers syntax-token highlighting only and does not defer Callout geometry.
+ * All values are structured and validated: raw CSS never flows from palette data
+ * into the stylesheet (P0-D alignment).
  */
 
 import type { ValidationIssue } from "../palette/types";

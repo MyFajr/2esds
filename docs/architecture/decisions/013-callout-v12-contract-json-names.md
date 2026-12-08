@@ -125,3 +125,9 @@ Extended geometry fields added to close residual F01 gaps from the owner Callout
 Parser validates strictly; invalid values produce warnings and are ignored. CSS emission updated in `callout-render.ts`. Unit tests added in `callout-v12-contract.test.ts`.
 
 Further per-side border, density presets and nested-depth visual tokens remain open for subsequent READY units.
+
+## Cycle 04 F13 documentation correction
+
+The earlier claim that the owner Callout source file was unavailable is **superseded**.
+The primary Callout v1.2 source (SHA-256 `185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc`) is the normative reference.
+ADR-011 remains limited to syntax-token highlighting and must not be cited as a Callout geometry deferral.
