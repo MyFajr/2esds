@@ -103,6 +103,8 @@ it("category strip is not hard-capped at 12 chips", () => {
 		updatedAt: Date.now() + i,
 		favorite: false,
 		lastOpenedAt: null as number | null,
+		createdAt: 1,
+		lastUsedAt: null,
 	}));
 	ui.catalogs.replaceAll([
 		...ui.catalogs.query({
@@ -375,7 +377,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 
 		const sortSelect = ui.root.querySelector("#esds-sort-palette");
 		if (!sortSelect) throw new Error("sort select is not rendered");
-		sortSelect.value = "lastOpenedAt";
+		sortSelect.value = "lastUsedAt";
 		sortSelect.dispatch("change");
 		expect(ui.library.getPreferences("palette").itemSort).toBe("last-used-desc");
 

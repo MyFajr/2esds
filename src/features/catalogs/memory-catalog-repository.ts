@@ -7,17 +7,63 @@ import type {
 	CatalogQuery,
 } from "./types";
 
+type SortMode =
+	| "name"
+	| "nameDesc"
+	| "updatedAt"
+	| "updatedAtOld"
+	| "createdAt"
+	| "createdAtOld"
+	| "lastUsedAt"
+	| "lastUsedAtOld"
+	| "default";
+
 interface CursorKey {
-	readonly mode: "name" | "updatedAt" | "lastOpenedAt";
+	readonly mode: SortMode;
 	readonly numeric: number;
 	readonly text: string;
 	readonly id: string;
 }
 
-function sortModeFor(input: CatalogQuery | CatalogCursorQuery): CursorKey["mode"] {
-	if (input.recentsOnly || input.sortKey === "lastOpenedAt") return "lastOpenedAt";
-	if (input.sortKey === "updatedAt") return "updatedAt";
-	return "name";
+function sortModeFor(input: CatalogQuery | CatalogCursorQuery): SortMode {
+	if (input.recentsOnly) return "lastUsedAt";
+	const key = input.sortKey;
+	if (
+		key === "name" ||
+		key === "nameDesc" ||
+		key === "updatedAt" ||
+		key === "updatedAtOld" ||
+		key === "createdAt" ||
+		key === "createdAtOld" ||
+		key === "lastUsedAt" ||
+		key === "lastUsedAtOld" ||
+		key === "default"
+	) {
+		return key;
+	}
+	return "default";
+}
+
+function numericFor(item: CatalogItem, mode: SortMode): number {
+	switch (mode) {
+		case "updatedAt":
+		case "updatedAtOld":
+			return item.updatedAt;
+		case "createdAt":
+		case "createdAtOld":
+			return item.createdAt;
+		case "lastUsedAt":
+		case "lastUsedAtOld":
+			return item.lastUsedAt ?? 0;
+		default:
+			return 0;
+	}
+}
+
+function isDescMode(mode: SortMode): boolean {
+	return (
+		mode === "updatedAt" || mode === "createdAt" || mode === "lastUsedAt" || mode === "nameDesc"
+	);
 }
 
 function encodeCursor(key: CursorKey): string {
@@ -38,8 +84,20 @@ function decodeCursor(cursor: string): CursorKey | null {
 			t?: unknown;
 			i?: unknown;
 		};
+		const modes: SortMode[] = [
+			"name",
+			"nameDesc",
+			"updatedAt",
+			"updatedAtOld",
+			"createdAt",
+			"createdAtOld",
+			"lastUsedAt",
+			"lastUsedAtOld",
+			"default",
+		];
 		if (
-			(raw.m !== "name" && raw.m !== "updatedAt" && raw.m !== "lastOpenedAt") ||
+			typeof raw.m !== "string" ||
+			!modes.includes(raw.m as SortMode) ||
 			typeof raw.n !== "number" ||
 			!Number.isFinite(raw.n) ||
 			typeof raw.t !== "string" ||
@@ -47,7 +105,7 @@ function decodeCursor(cursor: string): CursorKey | null {
 		) {
 			return null;
 		}
-		return { mode: raw.m, numeric: raw.n, text: raw.t, id: raw.i };
+		return { mode: raw.m as SortMode, numeric: raw.n, text: raw.t, id: raw.i };
 	} catch {
 		return null;
 	}
@@ -141,19 +199,25 @@ export class MemoryCatalogRepository {
 		};
 	}
 
-	private isAfterCursor(item: CatalogItem, key: CursorKey, mode: CursorKey["mode"]): boolean {
-		if (mode === "name") {
-			const byName = item.name.localeCompare(key.text);
+	private isAfterCursor(item: CatalogItem, key: CursorKey, mode: SortMode): boolean {
+		if (mode === "name" || mode === "nameDesc" || mode === "default") {
+			const byName =
+				mode === "nameDesc"
+					? key.text.localeCompare(item.name)
+					: item.name.localeCompare(key.text);
 			return byName > 0 || (byName === 0 && item.ref.id > key.id);
 		}
-		const numeric = mode === "updatedAt" ? item.updatedAt : (item.lastOpenedAt ?? 0);
-		return numeric < key.numeric || (numeric === key.numeric && item.ref.id > key.id);
+		const numeric = numericFor(item, mode);
+		if (isDescMode(mode)) {
+			return numeric < key.numeric || (numeric === key.numeric && item.ref.id > key.id);
+		}
+		return numeric > key.numeric || (numeric === key.numeric && item.ref.id > key.id);
 	}
 
-	private cursorKeyOf(item: CatalogItem, mode: CursorKey["mode"]): CursorKey {
+	private cursorKeyOf(item: CatalogItem, mode: SortMode): CursorKey {
 		return {
 			mode,
-			numeric: mode === "updatedAt" ? item.updatedAt : (item.lastOpenedAt ?? 0),
+			numeric: numericFor(item, mode),
 			text: item.name,
 			id: item.ref.id,
 		};
@@ -176,17 +240,18 @@ export class MemoryCatalogRepository {
 		}
 		const mode = sortModeFor(input);
 		return [...list].sort((a, b) => {
-			if (mode === "lastOpenedAt") {
-				const byRecent = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0);
-				if (byRecent !== 0) return byRecent;
-			} else if (mode === "updatedAt") {
-				const byUpdated = b.updatedAt - a.updatedAt;
-				if (byUpdated !== 0) return byUpdated;
-			} else {
+			if (mode === "name" || mode === "default") {
 				const byName = a.name.localeCompare(b.name);
 				if (byName !== 0) return byName;
+			} else if (mode === "nameDesc") {
+				const byName = b.name.localeCompare(a.name);
+				if (byName !== 0) return byName;
+			} else {
+				const na = numericFor(a, mode);
+				const nb = numericFor(b, mode);
+				const byNum = isDescMode(mode) ? nb - na : na - nb;
+				if (byNum !== 0) return byNum;
 			}
-			// Stable tie-break: id within library kind.
 			return a.ref.id.localeCompare(b.ref.id);
 		});
 	}
@@ -289,16 +354,20 @@ export function createDemoCatalogSeed(): CatalogItem[] {
 			name: `Palette ${i}`,
 			categoryId: i % 2 === 0 ? "grammar" : "vocab",
 			updatedAt: now + i,
+			createdAt: now + i * 2,
 			favorite: i % 5 === 0,
 			lastOpenedAt: i % 3 === 0 ? now + i * 10 : null,
+			lastUsedAt: i % 3 === 0 ? now + i * 10 : null,
 		});
 		seed.push({
 			ref: { libraryKind: "background", id: `bg-${i}` },
 			name: `Background ${i}`,
 			categoryId: i % 2 === 0 ? "soft" : "strong",
 			updatedAt: now + i,
+			createdAt: now + i * 2,
 			favorite: i % 7 === 0,
 			lastOpenedAt: i % 4 === 0 ? now + i * 10 : null,
+			lastUsedAt: i % 4 === 0 ? now + i * 10 : null,
 		});
 	}
 	return seed;

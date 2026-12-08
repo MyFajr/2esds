@@ -34,8 +34,15 @@ export const RU = {
 	// Catalog
 	itemsPage: (total: number, page: number, pages: number) =>
 		`${total} эл. · стр. ${page}/${pages}`,
-	sortName: "По имени",
-	sortUpdated: "По дате изменения",
+	sortDefault: "По умолчанию",
+	sortName: "По имени (А→Я)",
+	sortNameDesc: "По имени (Я→А)",
+	sortUpdated: "Изменённые недавно",
+	sortUpdatedOld: "Изменённые давно",
+	sortCreated: "Созданные недавно",
+	sortCreatedOld: "Созданные давно",
+	sortUsed: "Использованные недавно",
+	sortUsedOld: "Использованные давно",
 	sortOpened: "По дате открытия",
 	layoutGrid: "Сетка",
 	layoutList: "Список",

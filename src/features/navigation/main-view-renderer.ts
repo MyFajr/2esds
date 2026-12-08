@@ -358,7 +358,7 @@ export class MainViewRenderer {
 		if (prefs.itemSort === "name-asc" || prefs.itemSort === "name-desc") {
 			nav.setSortKey("name");
 		} else if (prefs.itemSort === "last-used-desc") {
-			nav.setSortKey("lastOpenedAt");
+			nav.setSortKey("lastUsedAt");
 		} else {
 			nav.setSortKey("updatedAt");
 		}
@@ -378,9 +378,9 @@ export class MainViewRenderer {
 						? "large"
 						: "compact";
 		const itemSort =
-			state.sortKey === "name"
+			state.sortKey === "name" || state.sortKey === "nameDesc" || state.sortKey === "default"
 				? "name-asc"
-				: state.sortKey === "lastOpenedAt"
+				: state.sortKey === "lastUsedAt" || state.sortKey === "lastUsedAtOld"
 					? "last-used-desc"
 					: "updated-desc";
 		library.setPreferences(kind, { density, itemSort });
@@ -641,14 +641,18 @@ export class MainViewRenderer {
 			label: "Сортировка",
 			value: state.sortKey,
 			options: [
+				{ value: "default", label: RU.sortDefault },
 				{ value: "name", label: RU.sortName },
+				{ value: "nameDesc", label: RU.sortNameDesc },
 				{ value: "updatedAt", label: RU.sortUpdated },
-				{ value: "lastOpenedAt", label: RU.sortOpened },
+				{ value: "updatedAtOld", label: RU.sortUpdatedOld },
+				{ value: "createdAt", label: RU.sortCreated },
+				{ value: "createdAtOld", label: RU.sortCreatedOld },
+				{ value: "lastUsedAt", label: RU.sortUsed },
+				{ value: "lastUsedAtOld", label: RU.sortUsedOld },
 			],
 			onValueChange: (value) => {
-				this.services.navigation.setSortKey(
-					value as "name" | "updatedAt" | "lastOpenedAt",
-				);
+				this.services.navigation.setSortKey(value as import("./types").CatalogSortKey);
 				this.syncViewPreferences(kind);
 				this.redraw();
 			},

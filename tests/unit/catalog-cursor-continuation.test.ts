@@ -10,6 +10,8 @@ function item(id: string, name: string, overrides: Partial<CatalogItem> = {}): C
 		updatedAt: 1000,
 		favorite: false,
 		lastOpenedAt: null,
+		createdAt: 1,
+		lastUsedAt: null,
 		...overrides,
 	};
 }
@@ -19,6 +21,8 @@ function seed(count: number): CatalogItem[] {
 		item(`id-${String(i).padStart(3, "0")}`, `Item ${String(i).padStart(3, "0")}`, {
 			updatedAt: 1000 + i,
 			lastOpenedAt: i % 2 === 0 ? 5000 + i : null,
+			createdAt: 1,
+			lastUsedAt: null,
 		}),
 	);
 }
@@ -89,7 +93,7 @@ describe("catalog cursor continuation (G02)", () => {
 
 	it("keeps keyset semantics for updatedAt and lastOpenedAt sort modes", () => {
 		const catalog = new MemoryCatalogRepository(seed(24));
-		for (const sortKey of ["updatedAt", "lastOpenedAt"] as const) {
+		for (const sortKey of ["updatedAt", "lastUsedAt"] as const) {
 			const seen: string[] = [];
 			let cursor: string | null = null;
 			let pages = 0;

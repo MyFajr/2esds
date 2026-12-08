@@ -224,6 +224,8 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 					updatedAt: created.value.updatedAt,
 					favorite: false,
 					lastOpenedAt: null,
+					createdAt: 1,
+					lastUsedAt: null,
 				},
 			],
 		});
@@ -267,6 +269,8 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 					updatedAt: created.value.updatedAt,
 					favorite: false,
 					lastOpenedAt: null,
+					createdAt: 1,
+					lastUsedAt: null,
 				},
 			],
 		});

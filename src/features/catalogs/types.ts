@@ -1,4 +1,4 @@
-import type { LibraryKind } from "../navigation/types";
+import type { CatalogSortKey, LibraryKind } from "../navigation/types";
 
 export interface CatalogItemRef {
 	readonly libraryKind: LibraryKind;
@@ -10,15 +10,18 @@ export interface CatalogItem {
 	readonly name: string;
 	readonly categoryId: string;
 	readonly updatedAt: number;
+	readonly createdAt: number;
 	favorite: boolean;
 	lastOpenedAt: number | null;
+	/** Real apply/use timestamp; null when never used. */
+	lastUsedAt: number | null;
 }
 
 export interface CatalogQuery {
 	readonly libraryKind: LibraryKind;
 	readonly queryText: string;
 	readonly categoryId: string | null;
-	readonly sortKey: "name" | "updatedAt" | "lastOpenedAt";
+	readonly sortKey: CatalogSortKey;
 	readonly pageIndex: number;
 	readonly pageSize: number;
 	readonly favoritesOnly?: boolean;
@@ -32,7 +35,7 @@ export interface CatalogCursorQuery {
 	readonly libraryKind: LibraryKind;
 	readonly queryText: string;
 	readonly categoryId: string | null;
-	readonly sortKey: "name" | "updatedAt" | "lastOpenedAt";
+	readonly sortKey: CatalogSortKey;
 	readonly pageSize: number;
 	readonly favoritesOnly?: boolean;
 	readonly recentsOnly?: boolean;

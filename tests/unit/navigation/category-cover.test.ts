@@ -14,6 +14,8 @@ const items: CatalogItem[] = [
 		updatedAt: 1,
 		favorite: false,
 		lastOpenedAt: null,
+		createdAt: 1,
+		lastUsedAt: null,
 	},
 	{
 		ref: { libraryKind: "palette", id: "b" },
@@ -22,6 +24,8 @@ const items: CatalogItem[] = [
 		updatedAt: 2,
 		favorite: false,
 		lastOpenedAt: null,
+		createdAt: 1,
+		lastUsedAt: null,
 	},
 ];
 

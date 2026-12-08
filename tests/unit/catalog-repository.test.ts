@@ -51,6 +51,8 @@ describe("MemoryCatalogRepository", () => {
 			updatedAt: index,
 			favorite: false,
 			lastOpenedAt: null,
+			createdAt: 1,
+			lastUsedAt: null,
 		}));
 		const repo = new MemoryCatalogRepository(seed);
 		const snapshot = repo.queryAll({
@@ -120,6 +122,8 @@ describe("MemoryCatalogRepository", () => {
 				updatedAt: 1,
 				favorite: false,
 				lastOpenedAt: null,
+				createdAt: 1,
+				lastUsedAt: null,
 			},
 			{
 				ref: { libraryKind: "palette", id: "a" },
@@ -128,6 +132,8 @@ describe("MemoryCatalogRepository", () => {
 				updatedAt: 1,
 				favorite: false,
 				lastOpenedAt: null,
+				createdAt: 1,
+				lastUsedAt: null,
 			},
 		]);
 		const page = repo.query({

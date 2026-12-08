@@ -237,8 +237,21 @@ export function registerNavigationActions(
 		warn("Search history is not persisted; clear is unavailable", "SETTINGS"),
 	);
 	reg("action.sort.set", () => {
+		const order = [
+			"default",
+			"name",
+			"nameDesc",
+			"updatedAt",
+			"updatedAtOld",
+			"createdAt",
+			"createdAtOld",
+			"lastUsedAt",
+			"lastUsedAtOld",
+		] as const;
 		const current = navigation.getState().sortKey;
-		navigation.setSortKey(current === "name" ? "updatedAt" : "name");
+		const idx = order.indexOf(current as (typeof order)[number]);
+		const next = order[(idx >= 0 ? idx + 1 : 0) % order.length]!;
+		navigation.setSortKey(next);
 		return ok(`Sort: ${navigation.getState().sortKey}`, "VIEW");
 	});
 	reg("action.filter.open", () => {

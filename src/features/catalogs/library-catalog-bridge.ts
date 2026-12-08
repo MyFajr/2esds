@@ -12,8 +12,10 @@ export function catalogItemsFromLibrary(library: LibraryRepository): CatalogItem
 				name: record.name,
 				categoryId: record.categoryId ?? "uncategorized",
 				updatedAt: record.updatedAt,
+				createdAt: record.createdAt,
 				favorite: record.favorite,
 				lastOpenedAt: null,
+				lastUsedAt: record.lastUsedAt ?? null,
 			});
 		}
 	}

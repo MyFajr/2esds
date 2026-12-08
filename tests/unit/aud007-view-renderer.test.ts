@@ -99,6 +99,8 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 				updatedAt: 1,
 				favorite: false,
 				lastOpenedAt: null,
+				createdAt: 1,
+				lastUsedAt: null,
 			},
 		];
 		const ui = createUiRuntime({ seed });

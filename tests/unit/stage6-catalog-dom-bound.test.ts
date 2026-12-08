@@ -21,6 +21,8 @@ function largeSeed(): CatalogItem[] {
 			updatedAt: i,
 			favorite: i % 10 === 0,
 			lastOpenedAt: i % 3 === 0 ? i : null,
+			createdAt: 1,
+			lastUsedAt: null,
 		});
 	}
 	return seed;
