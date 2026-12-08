@@ -31,6 +31,7 @@ export type CatalogSortKey =
 
 /** Filter dimensions the catalog repository actually supports (CatalogQuery). */
 export type CatalogFilterField = "favoritesOnly" | "recentsOnly";
+export type ModifiedWithinDays = 1 | 7 | 30 | null;
 
 /**
  * Activity History filter dimensions. Literals mirror persistence ActivityEvent
@@ -84,6 +85,7 @@ export interface NavigationState {
 	readonly filterPanelOpen: boolean;
 	readonly filterFavoritesOnly: boolean;
 	readonly filterRecentsOnly: boolean;
+	readonly filterModifiedWithinDays: ModifiedWithinDays;
 	readonly validationDetailsOpen: boolean;
 	readonly previewScale: PreviewScale;
 	readonly previewExampleId: PreviewExampleId;
@@ -121,6 +123,7 @@ export function createInitialNavigationState(): NavigationState {
 		filterPanelOpen: false,
 		filterFavoritesOnly: false,
 		filterRecentsOnly: false,
+		filterModifiedWithinDays: null,
 		validationDetailsOpen: false,
 		previewScale: 1,
 		previewExampleId: "esds-full",

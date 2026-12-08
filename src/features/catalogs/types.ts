@@ -26,6 +26,8 @@ export interface CatalogQuery {
 	readonly pageSize: number;
 	readonly favoritesOnly?: boolean;
 	readonly recentsOnly?: boolean;
+	/** 1 | 7 | 30 — filter by updatedAt within N days; omit = no date filter. */
+	readonly modifiedWithinDays?: 1 | 7 | 30;
 }
 
 export type CatalogPageStatus = "ok" | "empty" | "out-of-range";
@@ -39,6 +41,7 @@ export interface CatalogCursorQuery {
 	readonly pageSize: number;
 	readonly favoritesOnly?: boolean;
 	readonly recentsOnly?: boolean;
+	readonly modifiedWithinDays?: 1 | 7 | 30;
 	/** Opaque continuation token from a previous page; null/undefined starts from the beginning. */
 	readonly cursor?: string | null;
 }

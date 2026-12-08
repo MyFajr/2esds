@@ -234,12 +234,29 @@ export class NavigationController {
 		this.emit();
 	}
 
+	setModifiedWithinDays(days: 1 | 7 | 30 | null): void {
+		if (this.state.filterModifiedWithinDays === days) return;
+		this.state = {
+			...this.state,
+			filterModifiedWithinDays: days,
+			pageIndex: 0,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
 	resetFilters(): void {
-		if (!this.state.filterFavoritesOnly && !this.state.filterRecentsOnly) return;
+		if (
+			!this.state.filterFavoritesOnly &&
+			!this.state.filterRecentsOnly &&
+			this.state.filterModifiedWithinDays === null
+		)
+			return;
 		this.state = {
 			...this.state,
 			filterFavoritesOnly: false,
 			filterRecentsOnly: false,
+			filterModifiedWithinDays: null,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();

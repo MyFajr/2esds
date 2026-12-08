@@ -517,6 +517,9 @@ export class MainViewRenderer {
 			pageSize: 50,
 			favoritesOnly,
 			recentsOnly,
+			...(state.filterModifiedWithinDays
+				? { modifiedWithinDays: state.filterModifiedWithinDays }
+				: {}),
 		});
 		parent.appendChild(
 			createButton(doc, this.owner, {
@@ -554,6 +557,29 @@ export class MainViewRenderer {
 					},
 				}),
 			);
+			const modSelect = createSelect(doc, this.owner, {
+				id: "esds-filter-modified",
+				label: RU.filterModified,
+				value:
+					state.filterModifiedWithinDays === null
+						? "all"
+						: String(state.filterModifiedWithinDays),
+				options: [
+					{ value: "all", label: RU.filterModifiedAll },
+					{ value: "1", label: RU.filterModified1d },
+					{ value: "7", label: RU.filterModified7d },
+					{ value: "30", label: RU.filterModified30d },
+				],
+				onValueChange: (value) => {
+					const days =
+						value === "1" || value === "7" || value === "30"
+							? (Number(value) as 1 | 7 | 30)
+							: null;
+					this.services.navigation.setModifiedWithinDays(days);
+					this.redraw();
+				},
+			});
+			panel.appendChild(modSelect.root);
 			panel.appendChild(
 				createButton(doc, this.owner, {
 					label: RU.resetFilters,
