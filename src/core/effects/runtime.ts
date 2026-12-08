@@ -5,7 +5,6 @@
  */
 
 import type { LayerDescriptor } from "../background/types";
-import type { PlannedBackgroundLayer } from "../visualization/types";
 
 /** Minimal layer shape for budget selection (works before/after plan status). */
 export type BudgetableLayer = {
