@@ -527,7 +527,11 @@ function parseCalloutStyle(
 						}
 					}
 					if (sideVal["color"] !== undefined) {
-						const sc = parseColorOr(sideVal["color"], issues, `${path}.border.${side}.color`);
+						const sc = parseColorOr(
+							sideVal["color"],
+							issues,
+							`${path}.border.${side}.color`,
+						);
 						if (sc !== null) {
 							sideStyle.color = sc;
 							sideAny = true;
@@ -558,7 +562,8 @@ function parseCalloutStyle(
 					code: "CALLOUT_INVALID_BOOLEAN",
 					severity: "warning",
 					path: `${path}.border.${side}`,
-					message: "Side must be a boolean flag or an object with widthPx/style/color/opacity.",
+					message:
+						"Side must be a boolean flag or an object with widthPx/style/color/opacity.",
 					safeAction: "ignore-property",
 				});
 			}

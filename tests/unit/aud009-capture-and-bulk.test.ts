@@ -372,8 +372,11 @@ describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
 			input: { tags: ["edu", " exam ", "edu"] },
 		});
 		expect(result.tone).toBe("success");
-		expect(ui.library.get("palette", created.value.id)?.kind === "palette" &&
-			ui.library.get("palette", created.value.id)?.tags).toEqual(["edu", "exam"]);
+		const updated = ui.library.get("palette", created.value.id);
+		expect(updated && updated.kind === "palette" ? updated.tags : null).toEqual([
+			"edu",
+			"exam",
+		]);
 		expect(ui.library.listUndoEntries()).toHaveLength(1);
 	});
 
@@ -389,8 +392,8 @@ describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
 			input: { tags: [1, 2] },
 		});
 		expect(result.tone).toBe("warning");
-		expect(ui.library.get("palette", created.value.id)?.kind === "palette" &&
-			ui.library.get("palette", created.value.id)?.tags).toEqual([]);
+		const unchanged = ui.library.get("palette", created.value.id);
+		expect(unchanged && unchanged.kind === "palette" ? unchanged.tags : null).toEqual([]);
 	});
 
 	it("without input stays honestly unavailable", async () => {
@@ -400,7 +403,10 @@ describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.nav.setFocusedItem(created.value.id);
 
-		const result = await ui.dispatcher.dispatch("action.object.update-metadata", STAGE7_CONTEXT);
+		const result = await ui.dispatcher.dispatch(
+			"action.object.update-metadata",
+			STAGE7_CONTEXT,
+		);
 		expect(result.tone).toBe("warning");
 		expect(result.message).toContain("no values were changed");
 	});

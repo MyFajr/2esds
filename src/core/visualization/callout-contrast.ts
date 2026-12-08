@@ -90,7 +90,11 @@ function lerpChannel(a: number, b: number, f: number): number {
 	return Math.round(a + (b - a) * f);
 }
 
-function lerpColor(from: RgbColor & { a: number }, to: RgbColor & { a: number }, f: number): RgbColor & { a: number } {
+function lerpColor(
+	from: RgbColor & { a: number },
+	to: RgbColor & { a: number },
+	f: number,
+): RgbColor & { a: number } {
 	return {
 		r: lerpChannel(from.r, to.r, f),
 		g: lerpChannel(from.g, to.g, f),
@@ -297,7 +301,11 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 
 		// Border color against the content/adjacent surface (non-text UI ≥ 3:1).
 		// Render semantics: border.opacity replaces the color alpha (css-emit parity).
-		if (style.border !== undefined && style.border.mode !== "none" && style.border.color !== undefined) {
+		if (
+			style.border !== undefined &&
+			style.border.mode !== "none" &&
+			style.border.color !== undefined
+		) {
 			const borderColor = parseColorToRgba(style.border.color);
 			if (borderColor !== null && bodyBounds.length > 0) {
 				const effective =
