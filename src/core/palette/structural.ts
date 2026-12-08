@@ -140,7 +140,7 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} .internal-embed{max-width:100%;}`,
 	];
 	rules.push(
-		`@media (prefers-reduced-motion:reduce){${s} *{animation:none!important;transition:none!important;}}`,
+		`@media (prefers-reduced-motion:reduce){${s} *{animation:none;transition:none;}}`,
 	);
 	return rules.join("");
 }
