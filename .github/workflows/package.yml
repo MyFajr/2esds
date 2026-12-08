@@ -84,8 +84,8 @@ jobs:
 
             - name: Verify SHA-256 checksums
               run: |
-                  cd dist/2esds
-                  sha256sum -c ../SHA256SUMS.txt
+                  cd dist
+                  sha256sum -c SHA256SUMS.txt
 
             - name: Verify ZIP structure and entry integrity
               run: |
