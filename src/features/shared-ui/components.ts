@@ -94,7 +94,6 @@ function trySetHostIcon(element: HTMLElement, iconKey: string | undefined): void
 	if (!iconKey || typeof iconKey !== "string" || iconKey.length === 0) return;
 	try {
 		// Dynamic require keeps pure unit tests free of the obsidian module.
-		// eslint-disable-next-line @typescript-eslint/no-require-imports
 		const obsidian = require("obsidian") as { setIcon?: (el: HTMLElement, id: string) => void };
 		if (typeof obsidian?.setIcon === "function") {
 			obsidian.setIcon(element, iconKey);

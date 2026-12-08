@@ -4,7 +4,6 @@ import { createButton } from "../../../src/features/shared-ui/components";
 import type { UiLifecycleOwner } from "../../../src/features/shared-ui/contracts";
 
 const owner: UiLifecycleOwner = {
-	registerDomEvent: () => {},
 	register: () => {},
 };
 
