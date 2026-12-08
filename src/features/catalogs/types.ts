@@ -27,6 +27,29 @@ export interface CatalogQuery {
 
 export type CatalogPageStatus = "ok" | "empty" | "out-of-range";
 
+/** Cursor continuation query: same filters as CatalogQuery, keyset cursor instead of pageIndex. */
+export interface CatalogCursorQuery {
+	readonly libraryKind: LibraryKind;
+	readonly queryText: string;
+	readonly categoryId: string | null;
+	readonly sortKey: "name" | "updatedAt" | "lastOpenedAt";
+	readonly pageSize: number;
+	readonly favoritesOnly?: boolean;
+	readonly recentsOnly?: boolean;
+	/** Opaque continuation token from a previous page; null/undefined starts from the beginning. */
+	readonly cursor?: string | null;
+}
+
+export interface CatalogCursorPage {
+	readonly query: CatalogCursorQuery;
+	readonly items: readonly CatalogItem[];
+	readonly totalCount: number;
+	readonly queryRevision: number;
+	readonly status: CatalogPageStatus;
+	/** Continuation token for the next page, or null when the result set is exhausted. */
+	readonly nextCursor: string | null;
+}
+
 /** Minimal category metadata for lazy category listing — no item materialization. */
 export interface CatalogCategorySummary {
 	readonly categoryId: string;

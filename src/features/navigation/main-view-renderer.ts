@@ -372,7 +372,12 @@ export class MainViewRenderer {
 					: state.density === "large"
 						? "large"
 						: "compact";
-		const itemSort = state.sortKey === "name" ? "name-asc" : "updated-desc";
+		const itemSort =
+			state.sortKey === "name"
+				? "name-asc"
+				: state.sortKey === "lastOpenedAt"
+					? "last-used-desc"
+					: "updated-desc";
 		library.setPreferences(kind, { density, itemSort });
 	}
 
@@ -594,14 +599,25 @@ export class MainViewRenderer {
 			this.redraw();
 		});
 		chipRow.appendChild(allChip);
-		const categories = this.services.catalogs.listCategorySummaries(kind);
+		const orderedCategories = this.services.library?.listCategoriesOrdered?.(kind) ?? [];
+		const categoryNameById = new Map(
+			orderedCategories.map((record) => [record.id, record.name] as const),
+		);
+		const hiddenCategoryIds = new Set(
+			orderedCategories.filter((record) => record.isHidden).map((record) => record.id),
+		);
+		const categories = this.services.catalogs
+			.listCategorySummaries(kind)
+			.filter(
+				(cat) => this.showHiddenCategories || !hiddenCategoryIds.has(cat.categoryId),
+			);
 		for (const cat of categories) {
 			const chip = doc.createElement("button");
 			chip.type = "button";
 			chip.className =
 				"esds-category-chip" +
 				(state.categoryId === cat.categoryId ? " is-active" : "");
-			chip.textContent = `${cat.categoryId} (${cat.itemCount})`;
+			chip.textContent = `${categoryNameById.get(cat.categoryId) ?? cat.categoryId} (${cat.itemCount})`;
 			chip.addEventListener("click", () => {
 				this.services.navigation.navigate(state.destination, {
 					libraryKind: kind,
@@ -1586,7 +1602,10 @@ export class MainViewRenderer {
 				info.className = "esds-album-meta";
 				info.textContent = `Удалить «${category.name || category.categoryId}» (${category.itemCount} объектов)?`;
 				panel.appendChild(info);
-				const runTrash = (disposition: "uncategorized" | "block") => {
+				const runTrash = (
+					disposition: "uncategorized" | "block" | "move",
+					destinationCategoryId?: string,
+				) => {
 					// P0: no direct repository mutation from renderer — go through action dispatcher
 					this.services.navigation.navigate("category", {
 						libraryKind: kind,
@@ -1597,6 +1616,7 @@ export class MainViewRenderer {
 					void this.run("action.category.trash", {
 						confirmed: true,
 						disposition,
+						...(destinationCategoryId ? { destinationCategoryId } : {}),
 					});
 				};
 				panel.appendChild(
@@ -1605,6 +1625,38 @@ export class MainViewRenderer {
 						onActivate: () => runTrash("uncategorized"),
 					}),
 				);
+				const destinationOptions = ordered
+					.filter((record) => record.id !== category.categoryId)
+					.map((record) => ({ value: record.id, label: record.name }));
+				if (destinationOptions.length === 0) {
+					for (const summary of summaries) {
+						if (summary.categoryId !== category.categoryId) {
+							destinationOptions.push({
+								value: summary.categoryId,
+								label: summary.categoryId,
+							});
+						}
+					}
+				}
+				if (destinationOptions.length > 0) {
+					let moveDestinationId = destinationOptions[0]!.value;
+					const destinationSelect = createSelect(doc, this.owner, {
+						id: `esds-delete-destination-${category.categoryId}`,
+						label: RU.deleteDestinationLabel,
+						options: destinationOptions,
+						value: moveDestinationId,
+						onValueChange: (value) => {
+							moveDestinationId = value;
+						},
+					});
+					panel.appendChild(destinationSelect.root);
+					panel.appendChild(
+						createButton(doc, this.owner, {
+							label: RU.deleteMoveToCategory,
+							onActivate: () => runTrash("move", moveDestinationId),
+						}),
+					);
+				}
 				panel.appendChild(
 					createButton(doc, this.owner, {
 						label: "Только если пуста",

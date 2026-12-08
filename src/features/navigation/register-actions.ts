@@ -1178,19 +1178,48 @@ export function registerNavigationActions(
 		if (ctx.input?.confirmed !== true) {
 			return warn("Explicit category deletion confirmation is required", "DESTRUCTIVE");
 		}
-		const disposition = ctx.input?.disposition;
-		if (disposition !== "uncategorized" && disposition !== "block") {
-			return warn("Choose how contained items should be handled", "DESTRUCTIVE");
-		}
 		const categoryId = navigation.getState().categoryId;
 		if (!categoryId) return warn("Select a category", "DESTRUCTIVE");
 		const current = library.get("category", categoryId);
 		if (!current || current.kind !== "category")
 			return warn("Category not found", "DESTRUCTIVE");
-		const result = library.trashCategory(categoryId, disposition, current.revision);
+		const disposition = ctx.input?.disposition;
+		if (disposition !== "uncategorized" && disposition !== "block" && disposition !== "move") {
+			return warn("Choose how contained items should be handled", "DESTRUCTIVE");
+		}
+		let destinationCategoryId: string | undefined;
+		if (disposition === "move") {
+			const inputDestination = ctx.input?.destinationCategoryId;
+			if (typeof inputDestination !== "string" || inputDestination.length === 0) {
+				return warn("Choose a destination category of the same kind", "DESTRUCTIVE");
+			}
+			if (inputDestination === categoryId) {
+				return warn("Destination must differ from the deleted category", "DESTRUCTIVE");
+			}
+			const destination = library.get("category", inputDestination);
+			if (!destination || destination.kind !== "category") {
+				return warn("Destination category not found", "DESTRUCTIVE");
+			}
+			if (destination.trashedAt !== null) {
+				return warn("Destination category is in trash", "DESTRUCTIVE");
+			}
+			if (destination.ownerKind !== current.ownerKind) {
+				return warn(
+					"Destination category must hold the same kind of items",
+					"DESTRUCTIVE",
+				);
+			}
+			destinationCategoryId = inputDestination;
+		}
+		const result = library.trashCategory(categoryId, disposition, current.revision, destinationCategoryId);
 		if (result.ok) void session?.afterMutation();
 		return result.ok
-			? ok("Category moved to trash", "DESTRUCTIVE")
+			? ok(
+					disposition === "move"
+						? "Category moved to trash; items moved to the destination category"
+						: "Category moved to trash",
+					"DESTRUCTIVE",
+				)
 			: warn(result.message, "DESTRUCTIVE");
 	});
 	reg("action.category.pin", (_id, ctx) => {

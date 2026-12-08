@@ -129,8 +129,9 @@ export interface LibraryRepository {
 	): OperationOutcome;
 	trashCategory(
 		categoryId: string,
-		disposition: "uncategorized" | "block",
+		disposition: "uncategorized" | "block" | "move",
 		expectedRevision: number,
+		destinationCategoryId?: string,
 	): OperationOutcome;
 	restoreCategoryFromTrash(categoryId: string, expectedRevision: number): OperationOutcome;
 	permanentDeleteCategory(categoryId: string, expectedRevision: number): OperationOutcome;
@@ -1115,8 +1116,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
 	trashCategory(
 		categoryId: string,
-		disposition: "uncategorized" | "block",
+		disposition: "uncategorized" | "block" | "move",
 		expectedRevision: number,
+		destinationCategoryId?: string,
 	): OperationOutcome {
 		const current = this.get("category", categoryId);
 		if (!current || current.kind !== "category") {
@@ -1142,6 +1144,44 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Category has items; move them first or choose uncategorized disposition",
 			};
 		}
+		if (disposition === "move") {
+			if (!destinationCategoryId) {
+				return {
+					ok: false,
+					code: "DESTINATION_REQUIRED",
+					message: "Choose a destination category of the same kind",
+				};
+			}
+			if (destinationCategoryId === categoryId) {
+				return {
+					ok: false,
+					code: "DESTINATION_INVALID",
+					message: "Destination category must differ from the deleted category",
+				};
+			}
+			const candidate = this.get("category", destinationCategoryId);
+			if (!candidate || candidate.kind !== "category") {
+				return {
+					ok: false,
+					code: "DESTINATION_NOT_FOUND",
+					message: "Destination category not found",
+				};
+			}
+			if (candidate.trashedAt !== null) {
+				return {
+					ok: false,
+					code: "DESTINATION_TRASHED",
+					message: "Destination category is in trash",
+				};
+			}
+			if (candidate.ownerKind !== current.ownerKind) {
+				return {
+					ok: false,
+					code: "DESTINATION_KIND_MISMATCH",
+					message: "Destination category must hold the same kind of items",
+				};
+			}
+		}
 		const deletedAt = now();
 		const trashedCategory: CategoryRecord = {
 			...current,
@@ -1149,11 +1189,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: deletedAt,
 		};
-		const relatedRecords = disposition === "uncategorized" ? members : [];
+		const relatedRecords =
+			disposition === "uncategorized" || disposition === "move" ? members : [];
 		for (const member of relatedRecords) {
 			this.records.set(this.key(member.kind, member.id), {
 				...member,
-				categoryId: null,
+				categoryId: disposition === "move" ? destinationCategoryId! : null,
 				revision: member.revision + 1,
 				updatedAt: deletedAt,
 			});
@@ -1178,7 +1219,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				operationId: `trash-category-${categoryId}-${deletedAt}`,
 				relatedRecordIds: relatedRecords.map((record) => record.id),
 				relatedRecords,
-				dependencyPolicy: disposition === "uncategorized" ? "uncategorize" : "block",
+				dependencyPolicy:
+					disposition === "uncategorized"
+						? "uncategorize"
+						: disposition === "move"
+							? "keep"
+							: "block",
 			},
 			...this.trashRecords.filter(
 				(entry) => !(entry.recordKind === "category" && entry.recordId === categoryId),

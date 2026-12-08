@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { RU } from "../../../src/features/shared-ui/i18n-ru";
-import { createUiRuntime, findByAttr } from "../../helpers/ui-harness";
+import {
+	buttonByLabel,
+	createUiRuntime,
+	findAll,
+	findByAttr,
+	flush,
+} from "../../helpers/ui-harness";
+import type { UiRuntime } from "../../helpers/ui-harness";
+import { MainViewRenderer } from "../../../src/features/navigation/main-view-renderer";
+import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
+import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
+import type { PluginDataHost } from "../../../src/features/persistence/plugin-data-adapter";
 
 describe("Gallery Albums and selection bulk bar", () => {
 	it("renders albums grid for category destination", () => {
@@ -137,4 +148,275 @@ it("renderer source does not call library.trashCategory directly", async () => {
 	const src = fs.readFileSync("src/features/navigation/main-view-renderer.ts", "utf8");
 	expect(src).not.toMatch(/library\.trashCategory\s*\(/);
 	expect(src).toMatch(/action\.category\.trash/);
+});
+
+interface SeededLibrary {
+	sourceId: string;
+	targetId: string;
+	foreignId: string;
+	emptyId: string;
+	itemId: string;
+}
+
+function seedLibrary(ui: UiRuntime): SeededLibrary {
+	const source = ui.library.createCategory({ name: "Source", ownerKind: "palette" });
+	const target = ui.library.createCategory({ name: "Target", ownerKind: "palette" });
+	const foreign = ui.library.createCategory({ name: "Foreign", ownerKind: "background" });
+	const empty = ui.library.createCategory({ name: "Empty", ownerKind: "palette" });
+	const item = ui.library.createPalette({ name: "P1", categoryId: source.value!.id });
+	expect(source.ok && target.ok && foreign.ok && empty.ok && item.ok).toBe(true);
+	ui.session.syncCatalogFromLibrary();
+	return {
+		sourceId: source.value!.id,
+		targetId: target.value!.id,
+		foreignId: foreign.value!.id,
+		emptyId: empty.value!.id,
+		itemId: item.value!.id,
+	};
+}
+
+async function deleteCategoryViaUi(
+	ui: UiRuntime,
+	categoryId: string,
+	buttonLabel: string,
+	destinationId?: string,
+): Promise<void> {
+	ui.nav.navigate("category", { libraryKind: "palette" });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	const card = findByAttr(ui.root, "data-esds-category-id", categoryId);
+	if (!card) throw new Error("album card is not rendered");
+	const del = findAll(
+		card,
+		(el) => el.tagName === "BUTTON" && el.textContent === RU.deleteCategory,
+	)[0];
+	if (!del) throw new Error("category delete button is not rendered");
+	del.dispatch("click");
+	const panel = findByAttr(ui.root, "data-esds-delete-panel", categoryId);
+	if (!panel) throw new Error("delete disposition panel did not open");
+	if (destinationId !== undefined) {
+		const select = ui.root.querySelector(`#esds-delete-destination-${categoryId}`);
+		if (!select) throw new Error("destination select is not rendered");
+		select.value = destinationId;
+		select.dispatch("change");
+	}
+	const button = findAll(
+		panel,
+		(el) => el.tagName === "BUTTON" && el.textContent === buttonLabel,
+	)[0];
+	if (!button) throw new Error(`disposition button "${buttonLabel}" is not rendered`);
+	button.dispatch("click");
+	await flush();
+	await flush();
+}
+
+const stage7Context = {
+	hasPaletteSelection: false,
+	hasBackgroundSelection: false,
+	canApplyPreview: false,
+	stageCeiling: 7 as const,
+};
+
+describe("Gallery category deletion through the durable boundary (G13/G14/G15)", () => {
+	it("uncategorized disposition trashes the category, unassigns items, persists and restores", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		await deleteCategoryViaUi(ui, seeded.sourceId, "В корзину + без категории");
+
+		const trashed = ui.library.get("category", seeded.sourceId);
+		expect(trashed?.kind === "category" && trashed.trashedAt !== null).toBe(true);
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBeNull();
+
+		const fresh = new MemoryLibraryRepository();
+		const host: PluginDataHost = {
+			loadData: async () => ui.stored.data,
+			saveData: async () => {},
+		};
+		const readback = await loadLibraryFromPluginData(host, fresh);
+		expect(readback.ok).toBe(true);
+		const restoredRecord = fresh.get("category", seeded.sourceId);
+		expect(restoredRecord?.kind === "category" && restoredRecord.trashedAt !== null).toBe(true);
+		expect(fresh.get("palette", seeded.itemId)?.categoryId).toBeNull();
+
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const restored = await ui.dispatcher.dispatch("action.trash.restore", stage7Context);
+		expect(restored.tone).toBe("success");
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+	});
+
+	it("move disposition transfers items to a same-kind destination and survives reload", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		await deleteCategoryViaUi(ui, seeded.sourceId, RU.deleteMoveToCategory, seeded.targetId);
+
+		const trashed = ui.library.get("category", seeded.sourceId);
+		expect(trashed?.kind === "category" && trashed.trashedAt !== null).toBe(true);
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+		expect(ui.library.get("category", seeded.targetId)?.trashedAt).toBeNull();
+
+		const fresh = new MemoryLibraryRepository();
+		const host: PluginDataHost = {
+			loadData: async () => ui.stored.data,
+			saveData: async () => {},
+		};
+		const readback = await loadLibraryFromPluginData(host, fresh);
+		expect(readback.ok).toBe(true);
+		expect(fresh.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+		expect(fresh.get("category", seeded.sourceId)?.trashedAt).not.toBeNull();
+
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.trash.restore", stage7Context);
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+	});
+
+	it("block disposition refuses non-empty categories and allows empty ones", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		await deleteCategoryViaUi(ui, seeded.sourceId, "Только если пуста");
+
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+
+		await deleteCategoryViaUi(ui, seeded.emptyId, "Только если пуста");
+		expect(ui.library.get("category", seeded.emptyId)?.trashedAt).not.toBeNull();
+	});
+
+	it("move disposition rejects cross-kind and missing destinations at the action boundary", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const crossKind = await ui.dispatcher.dispatch("action.category.trash", {
+			...stage7Context,
+			input: {
+				confirmed: true,
+				disposition: "move",
+				destinationCategoryId: seeded.foreignId,
+			},
+		});
+		expect(crossKind.tone).toBe("warning");
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+
+		const missing = await ui.dispatcher.dispatch("action.category.trash", {
+			...stage7Context,
+			input: {
+				confirmed: true,
+				disposition: "move",
+				destinationCategoryId: "no-such-category",
+			},
+		});
+		expect(missing.tone).toBe("warning");
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+
+		const absent = await ui.dispatcher.dispatch("action.category.trash", {
+			...stage7Context,
+			input: { confirmed: true, disposition: "move" },
+		});
+		expect(absent.tone).toBe("warning");
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+	});
+
+	it("quick strip shows category display names and excludes hidden categories", () => {
+		const ui = createUiRuntime();
+		const visible = ui.library.createCategory({ name: "Visible Album", ownerKind: "palette" });
+		const hidden = ui.library.createCategory({ name: "Secret Album", ownerKind: "palette" });
+		expect(visible.ok && hidden.ok).toBe(true);
+		const inVisible = ui.library.createPalette({
+			name: "P1",
+			categoryId: visible.value!.id,
+		});
+		const inHidden = ui.library.createPalette({
+			name: "P2",
+			categoryId: hidden.value!.id,
+		});
+		expect(inVisible.ok && inHidden.ok).toBe(true);
+		const hiddenResult = ui.library.setCategoryHidden(
+			hidden.value!.id,
+			true,
+			hidden.value!.revision,
+		);
+		expect(hiddenResult.ok).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const text = ui.root.textContent ?? "";
+		expect(text).toContain("Visible Album (1)");
+		expect(text).toContain(RU.allCategories);
+		expect(text).not.toContain("Secret Album");
+
+		ui.nav.navigate("category", { libraryKind: "palette", categoryId: hidden.value!.id });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const toggle = buttonByLabel(ui.root, "Показать скрытые");
+		expect(toggle).not.toBeNull();
+		toggle!.dispatch("click");
+		expect(ui.root.textContent ?? "").toContain("Secret Album");
+	});
+
+	it("sort selection round-trips through persisted view preferences (G07/G08)", () => {
+		const ui = createUiRuntime();
+		ui.library.createPalette({ name: "P1" });
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const sortSelect = ui.root.querySelector("#esds-sort-palette");
+		if (!sortSelect) throw new Error("sort select is not rendered");
+		sortSelect.value = "lastOpenedAt";
+		sortSelect.dispatch("change");
+		expect(ui.library.getPreferences("palette").itemSort).toBe("last-used-desc");
+
+		sortSelect.value = "name";
+		sortSelect.dispatch("change");
+		expect(ui.library.getPreferences("palette").itemSort).toBe("name-asc");
+
+		const rehydrated = new MainViewRenderer(ui.doc as unknown as Document, ui.owner, {
+			navigation: ui.nav,
+			catalogs: ui.catalogs,
+			actions: ui.dispatcher,
+			editors: ui.editors,
+			selection: ui.selection,
+			getActionContext: () => ({
+				hasPaletteSelection: false,
+				hasBackgroundSelection: false,
+				canApplyPreview: false,
+				stageCeiling: 7,
+			}),
+			library: ui.library,
+		});
+		ui.nav.setSortKey("updatedAt");
+		rehydrated.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().sortKey).toBe("name");
+	});
+
+	it("unconfirmed category trash is rejected at the action boundary", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const result = await ui.dispatcher.dispatch("action.category.trash", {
+			...stage7Context,
+			input: { disposition: "uncategorized" },
+		});
+		expect(result.tone).toBe("warning");
+		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
+		expect(buttonByLabel(ui.root, RU.deleteCategory)).not.toBeNull();
+	});
 });

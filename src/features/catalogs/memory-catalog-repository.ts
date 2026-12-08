@@ -1,4 +1,57 @@
-import type { CatalogCategorySummary, CatalogItem, CatalogPage, CatalogQuery } from "./types";
+import type {
+	CatalogCategorySummary,
+	CatalogCursorPage,
+	CatalogCursorQuery,
+	CatalogItem,
+	CatalogPage,
+	CatalogQuery,
+} from "./types";
+
+interface CursorKey {
+	readonly mode: "name" | "updatedAt" | "lastOpenedAt";
+	readonly numeric: number;
+	readonly text: string;
+	readonly id: string;
+}
+
+function sortModeFor(input: CatalogQuery | CatalogCursorQuery): CursorKey["mode"] {
+	if (input.recentsOnly || input.sortKey === "lastOpenedAt") return "lastOpenedAt";
+	if (input.sortKey === "updatedAt") return "updatedAt";
+	return "name";
+}
+
+function encodeCursor(key: CursorKey): string {
+	const payload = JSON.stringify({
+		m: key.mode,
+		n: key.numeric,
+		t: key.text,
+		i: key.id,
+	});
+	return Buffer.from(payload, "utf8").toString("base64url");
+}
+
+function decodeCursor(cursor: string): CursorKey | null {
+	try {
+		const raw = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
+			m?: unknown;
+			n?: unknown;
+			t?: unknown;
+			i?: unknown;
+		};
+		if (
+			(raw.m !== "name" && raw.m !== "updatedAt" && raw.m !== "lastOpenedAt") ||
+			typeof raw.n !== "number" ||
+			!Number.isFinite(raw.n) ||
+			typeof raw.t !== "string" ||
+			typeof raw.i !== "string"
+		) {
+			return null;
+		}
+		return { mode: raw.m, numeric: raw.n, text: raw.t, id: raw.i };
+	} catch {
+		return null;
+	}
+}
 
 /** Fixture-backed in-memory catalog — not Stage 7 persistence. */
 export class MemoryCatalogRepository {
@@ -10,34 +63,7 @@ export class MemoryCatalogRepository {
 	}
 
 	query(input: CatalogQuery): CatalogPage {
-		const normalized = input.queryText.trim().toLowerCase();
-		let list = this.items.filter((item) => item.ref.libraryKind === input.libraryKind);
-		if (input.categoryId) {
-			list = list.filter((item) => item.categoryId === input.categoryId);
-		}
-		if (input.favoritesOnly) {
-			list = list.filter((item) => item.favorite);
-		}
-		if (input.recentsOnly) {
-			list = list.filter((item) => item.lastOpenedAt !== null);
-		}
-		if (normalized) {
-			list = list.filter((item) => item.name.toLowerCase().includes(normalized));
-		}
-		list = [...list].sort((a, b) => {
-			if (input.recentsOnly || input.sortKey === "lastOpenedAt") {
-				const byRecent = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0);
-				if (byRecent !== 0) return byRecent;
-			} else if (input.sortKey === "updatedAt") {
-				const byUpdated = b.updatedAt - a.updatedAt;
-				if (byUpdated !== 0) return byUpdated;
-			} else {
-				const byName = a.name.localeCompare(b.name);
-				if (byName !== 0) return byName;
-			}
-			// Stable tie-break: id within library kind.
-			return a.ref.id.localeCompare(b.ref.id);
-		});
+		const list = this.filteredAndSorted(input);
 		const totalCount = list.length;
 		const pageSize = Math.max(1, input.pageSize);
 		const pageCount = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
@@ -57,6 +83,112 @@ export class MemoryCatalogRepository {
 			pageIndex,
 			pageCount,
 		};
+	}
+
+	/**
+	 * Keyset cursor continuation over the same deterministic filter/sort as query().
+	 * Pages remain gap-free and duplicate-free even when items are inserted or
+	 * removed between continuation requests; an invalid cursor is reported as
+	 * "out-of-range" instead of silently restarting the scan.
+	 */
+	queryWithCursor(input: CatalogCursorQuery): CatalogCursorPage {
+		const list = this.filteredAndSorted(input);
+		const mode = sortModeFor(input);
+		const cursor = input.cursor ?? null;
+		let start = 0;
+		let status: CatalogPage["status"] = cursor === null ? "ok" : "out-of-range";
+		if (cursor !== null) {
+			const key = decodeCursor(cursor);
+			if (key !== null) {
+				if (key.mode !== mode) {
+					return {
+						query: input,
+						items: [],
+						totalCount: list.length,
+						queryRevision: this.revision,
+						status: "out-of-range",
+						nextCursor: null,
+					};
+				}
+				start = list.findIndex((item) => this.isAfterCursor(item, key, mode));
+				if (start === -1) {
+					return {
+						query: input,
+						items: [],
+						totalCount: list.length,
+						queryRevision: this.revision,
+						status: "ok",
+						nextCursor: null,
+					};
+				}
+				status = "ok";
+			}
+		}
+		if (list.length === 0) status = "empty";
+		const pageSize = Math.max(1, input.pageSize);
+		const pageItems = list.slice(start, start + pageSize);
+		const nextCursor =
+			start + pageSize < list.length && pageItems.length > 0
+				? encodeCursor(this.cursorKeyOf(pageItems[pageItems.length - 1]!, mode))
+				: null;
+		return {
+			query: input,
+			items: pageItems,
+			totalCount: list.length,
+			queryRevision: this.revision,
+			status,
+			nextCursor,
+		};
+	}
+
+	private isAfterCursor(item: CatalogItem, key: CursorKey, mode: CursorKey["mode"]): boolean {
+		if (mode === "name") {
+			const byName = item.name.localeCompare(key.text);
+			return byName > 0 || (byName === 0 && item.ref.id > key.id);
+		}
+		const numeric = mode === "updatedAt" ? item.updatedAt : (item.lastOpenedAt ?? 0);
+		return numeric < key.numeric || (numeric === key.numeric && item.ref.id > key.id);
+	}
+
+	private cursorKeyOf(item: CatalogItem, mode: CursorKey["mode"]): CursorKey {
+		return {
+			mode,
+			numeric: mode === "updatedAt" ? item.updatedAt : (item.lastOpenedAt ?? 0),
+			text: item.name,
+			id: item.ref.id,
+		};
+	}
+
+	private filteredAndSorted(input: CatalogQuery | CatalogCursorQuery): CatalogItem[] {
+		const normalized = input.queryText.trim().toLowerCase();
+		let list = this.items.filter((item) => item.ref.libraryKind === input.libraryKind);
+		if (input.categoryId) {
+			list = list.filter((item) => item.categoryId === input.categoryId);
+		}
+		if (input.favoritesOnly) {
+			list = list.filter((item) => item.favorite);
+		}
+		if (input.recentsOnly) {
+			list = list.filter((item) => item.lastOpenedAt !== null);
+		}
+		if (normalized) {
+			list = list.filter((item) => item.name.toLowerCase().includes(normalized));
+		}
+		const mode = sortModeFor(input);
+		return [...list].sort((a, b) => {
+			if (mode === "lastOpenedAt") {
+				const byRecent = (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0);
+				if (byRecent !== 0) return byRecent;
+			} else if (mode === "updatedAt") {
+				const byUpdated = b.updatedAt - a.updatedAt;
+				if (byUpdated !== 0) return byUpdated;
+			} else {
+				const byName = a.name.localeCompare(b.name);
+				if (byName !== 0) return byName;
+			}
+			// Stable tie-break: id within library kind.
+			return a.ref.id.localeCompare(b.ref.id);
+		});
 	}
 
 	/**

@@ -122,7 +122,15 @@ export class FakeEl {
 	dispatch(type: string) {
 		const set = this.listenerStore.get(this)?.get(type);
 		if (!set) return;
-		for (const l of [...set]) l({ type, target: this } as unknown as Event);
+		for (const l of [...set]) {
+			l({
+				type,
+				target: this,
+				preventDefault: () => {},
+				stopPropagation: () => {},
+				stopImmediatePropagation: () => {},
+			} as unknown as Event);
+		}
 	}
 	focus() {
 		this.focused = true;

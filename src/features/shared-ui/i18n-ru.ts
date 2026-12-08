@@ -75,6 +75,8 @@ export const RU = {
 	hideCategory: "Скрыть",
 	showCategory: "Показать",
 	deleteCategory: "Удалить",
+	deleteDestinationLabel: "Куда перенести объекты",
+	deleteMoveToCategory: "В корзину + перенести объекты",
 	// Feedback
 	backOk: "Назад",
 	leftEditor: "Редактор закрыт",
