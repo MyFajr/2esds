@@ -1219,7 +1219,12 @@ export class MainViewRenderer {
 			if (bg && bg.kind === "background") {
 				applyBackgroundPreviewStyles(sample, bg);
 				const layerNote = doc.createElement("div");
-				layerNote.textContent = `${bg.layers.length} layers · ${item.name}`;
+				const source = sample.getAttribute("data-esds-bg-source");
+				const degraded =
+					source === "legacy-solid"
+						? " · preview: solid base only (no layer payload)"
+						: "";
+				layerNote.textContent = `${bg.layers.length} layers · ${item.name}${degraded}`;
 				sample.appendChild(layerNote);
 			} else {
 				sample.textContent = item.name;

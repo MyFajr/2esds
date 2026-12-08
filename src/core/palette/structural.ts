@@ -139,5 +139,8 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} img,${s} video{max-width:100%;height:auto;}`,
 		`${s} .internal-embed{max-width:100%;}`,
 	];
+	rules.push(
+		`@media (prefers-reduced-motion:reduce){${s} *{animation:none!important;transition:none!important;}}`,
+	);
 	return rules.join("");
 }
