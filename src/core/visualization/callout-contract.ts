@@ -29,13 +29,15 @@ export type CalloutSurface =
 	  };
 
 export interface CalloutBorder {
-	readonly mode?: "none" | "all" | "logical";
+	readonly mode?: "none" | "all" | "logical" | "sides";
 	readonly widthPx?: number;
 	readonly style?: "solid" | "dashed" | "dotted" | "double";
 	readonly color?: string;
 	readonly opacity?: number;
 	readonly start?: boolean;
 	readonly end?: boolean;
+	readonly top?: boolean;
+	readonly bottom?: boolean;
 }
 
 export interface CalloutRadius {
@@ -245,7 +247,7 @@ function parseSurface(v: unknown, issues: ValidationIssue[], path: string): Call
 	return null;
 }
 
-const BORDER_MODES = ["none", "all", "logical"] as const;
+const BORDER_MODES = ["none", "all", "logical", "sides"] as const;
 const BORDER_STYLES = ["solid", "dashed", "dotted", "double"] as const;
 
 function parseOneOf<T extends readonly string[]>(
@@ -474,7 +476,7 @@ function parseCalloutStyle(
 					borderAny = true;
 				}
 			}
-			for (const side of ["start", "end"] as const) {
+			for (const side of ["start", "end", "top", "bottom"] as const) {
 				const sideVal = raw["border"][side];
 				if (sideVal === undefined) continue;
 				if (typeof sideVal === "boolean") {

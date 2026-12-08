@@ -558,3 +558,29 @@ describe("Cycle04 F01: extended geometry fields", () => {
 		expect(css).toContain("padding-block:6px");
 	});
 });
+
+describe("Cycle04 F01: border sides mode", () => {
+	it("parses mode sides with top/bottom", () => {
+		const { contract, issues } = parseCalloutContract({
+			defaults: {
+				border: { mode: "sides", top: true, bottom: true, start: false, end: false, widthPx: 2 },
+			},
+		});
+		expect(issues.filter((i) => i.severity === "error")).toHaveLength(0);
+		expect(contract.defaults.border?.mode).toBe("sides");
+		expect(contract.defaults.border?.top).toBe(true);
+		expect(contract.defaults.border?.bottom).toBe(true);
+	});
+	it("emits block borders for sides mode", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				defaults: {
+					border: { mode: "sides", top: true, bottom: false, color: "#112233", widthPx: 3 },
+				},
+			},
+		});
+		expect(css).toContain("border-block-start:3px solid");
+		expect(css).not.toContain("border-block-end:3px");
+	});
+});

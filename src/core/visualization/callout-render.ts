@@ -133,6 +133,15 @@ function borderDeclaration(style: CalloutFamilyStyle, accentRgba: RgbaColor | nu
 		if (parts.length === 0) return "border:none;";
 		return parts.join("");
 	}
+	if (mode === "sides") {
+		const parts: string[] = [];
+		if (border.top) parts.push(`border-block-start:${line};`);
+		if (border.bottom) parts.push(`border-block-end:${line};`);
+		if (border.start) parts.push(`border-inline-start:${line};`);
+		if (border.end) parts.push(`border-inline-end:${line};`);
+		if (parts.length === 0) return "border:none;";
+		return parts.join("");
+	}
 	return `border:${line};`;
 }
 
