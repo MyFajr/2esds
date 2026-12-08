@@ -199,6 +199,14 @@ export function buildCalloutStyles(
 		rules.push(`${selectors} .callout-content{color:inherit;}`);
 	}
 
+	// Shared geometry (Callout v1.2 structural defaults — no invented palette)
+	rules.push(`${scopeSelector} .callout{padding:0.75rem 1rem;margin:0.5rem 0;}`);
+	rules.push(
+		`${scopeSelector} .callout .callout-title{display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;}`,
+	);
+	rules.push(`${scopeSelector} .callout .callout-content{margin:0;}`);
+	rules.push(`${scopeSelector} .callout .callout-content > :first-child{margin-top:0;}`);
+	rules.push(`${scopeSelector} .callout .callout-content > :last-child{margin-bottom:0;}`);
 	return rules.join("");
 }
 

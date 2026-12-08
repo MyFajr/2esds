@@ -23,6 +23,7 @@ import type {
 } from "./types";
 import { DEFAULT_CAPABILITIES, DEFAULT_RUNTIME_POLICY } from "./types";
 import { auditSemanticContrast } from "../palette/contrast";
+import { applyEffectBudget, DEFAULT_EFFECT_BUDGET } from "../effects/runtime";
 
 function issue(
 	code: string,
@@ -185,28 +186,26 @@ export function buildRenderPlan(
 			return b.priority - a.priority;
 		});
 
-		// Budget: keep highest-priority layers within maxBackgroundLayers
+		// Budget: maxLayers + progressive cost (ADR-009)
 		const maxLayers = Math.max(0, capabilities.maxBackgroundLayers);
-		let appliedSource = candidateLayers;
-		if (candidateLayers.length > maxLayers) {
-			const byPriority = [...candidateLayers].sort((a, b) => b.priority - a.priority);
-			const kept = new Set(byPriority.slice(0, maxLayers).map((l) => l.id));
-			appliedSource = candidateLayers.filter((l) => kept.has(l.id));
-			for (const l of candidateLayers) {
-				if (!kept.has(l.id)) {
-					diagnostics.push(
-						issue(
-							"PLAN_LAYER_BUDGET",
-							"warning",
-							`layer:${l.id}`,
-							`Dropped by maxBackgroundLayers=${maxLayers}`,
-							"skip-layer",
-						),
-					);
-					skipped.push(`layer:${l.id}`);
-					degraded.push(`layer:${l.id}`);
-				}
-			}
+		const budgetResult = applyEffectBudget(candidateLayers, {
+			...DEFAULT_EFFECT_BUDGET,
+			maxLayers,
+			minPriority: typeof policy.minLayerPriority === "number" ? policy.minLayerPriority : 0,
+		});
+		let appliedSource = [...budgetResult.kept];
+		for (const id of budgetResult.dropped) {
+			diagnostics.push(
+				issue(
+					"PLAN_LAYER_BUDGET",
+					"warning",
+					`layer:${id}`,
+					`Dropped by effect budget (maxLayers=${maxLayers} / cost)`,
+					"skip-layer",
+				),
+			);
+			skipped.push(`layer:${id}`);
+			degraded.push(`layer:${id}`);
 		}
 
 		// Optional priority floor
