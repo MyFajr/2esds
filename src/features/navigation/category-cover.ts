@@ -12,15 +12,46 @@ export type CoverLibrary = {
 	get(
 		kind: "palette" | "background" | "category",
 		id: string,
-	): { kind: string } | null | undefined;
+	): { kind: string; categoryId?: string | null; trashedAt?: number | null } | null | undefined;
 };
 
-/** Pick cover item: explicit coverItemId, else first by stable id among candidates. */
+export interface ResolveCoverOptions {
+	readonly kind: "palette" | "background";
+	readonly categoryId: string;
+	readonly library?: CoverLibrary | null;
+}
+
+/**
+ * Explicit cover is accepted only when the record exists, matches kind,
+ * is not trashed, and either matches categoryId or is present in candidates.
+ * Otherwise fall back to the first candidate by stable id.
+ */
 export function resolveCoverItemId(
 	coverItemId: string | null | undefined,
 	candidates: readonly CatalogItem[],
+	options?: ResolveCoverOptions,
 ): string | null {
-	if (coverItemId) return coverItemId;
+	if (coverItemId) {
+		if (options?.library) {
+			const record = options.library.get(options.kind, coverItemId);
+			const notTrashed =
+				record != null && (record.trashedAt == null || record.trashedAt === 0);
+			const kindOk = record != null && record.kind === options.kind;
+			const inCandidates = candidates.some((c) => c.ref.id === coverItemId);
+			const categoryOk =
+				record != null &&
+				(record.categoryId == null ||
+					record.categoryId === options.categoryId ||
+					inCandidates);
+			if (kindOk && notTrashed && categoryOk && (inCandidates || candidates.length === 0)) {
+				return coverItemId;
+			}
+		} else if (candidates.some((c) => c.ref.id === coverItemId)) {
+			return coverItemId;
+		} else if (candidates.length === 0) {
+			return coverItemId;
+		}
+	}
 	if (candidates.length === 0) return null;
 	const sorted = [...candidates].sort((a, b) => a.ref.id.localeCompare(b.ref.id));
 	return sorted[0]?.ref.id ?? null;
@@ -82,7 +113,6 @@ function collectPaletteCoverColors(record: PaletteRecord): string[] {
 			if (out.length >= 12) return out;
 		}
 	}
-	// Stable short-key order from roleColors map
 	const keys = Object.keys(record.roleColors).sort((a, b) => a.localeCompare(b));
 	for (const key of keys) {
 		const color = record.roleColors[key];

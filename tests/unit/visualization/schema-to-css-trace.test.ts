@@ -29,3 +29,66 @@ describe("Palette schema → RenderPlan → CSS trace", () => {
 		expect(css).not.toMatch(/td\s*\{[^}]*background\s*:/);
 	});
 });
+
+import { validatePaletteV2 } from "../../../src/core/palette/validate";
+
+describe("palette role field preservation", () => {
+	it("keeps weight size surface accent on normalized roles", () => {
+		const roles: Record<string, unknown> = {};
+		for (const id of [
+			"st-le",
+			"st-fo",
+			"st-lt",
+			"st-so",
+			"st-pr",
+			"st-tr",
+			"st-te",
+			"st-mi",
+			"st-de",
+			"st-fa",
+			"st-im",
+			"st-no",
+			"st-ac",
+			"st-qt",
+			"st-ar",
+			"st-ct",
+			"st-pe",
+			"st-ri",
+			"st-co",
+			"st-sc",
+			"st-ca",
+			"st-nu",
+			"st-da",
+			"st-ex",
+			"st-wa",
+			"st-qu",
+			"st-su",
+			"st-rs",
+			"st-ev",
+			"st-td",
+		]) {
+			roles[id] = {
+				color: "#abcdef",
+				weight: 600,
+				size: 14,
+				surface: "#111111",
+				accent: "#222222",
+			};
+		}
+		const result = validatePaletteV2({
+			schemaVersion: "2.0",
+			type: "esds-palette",
+			id: "p",
+			name: "P",
+			paletteVersion: "1",
+			semanticRoles: roles,
+		});
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const role = result.value!.semanticRoles["st-le"];
+		expect(role.weight).toBe(600);
+		expect(role.size).toBe(14);
+		expect(role.surface).toBe("#111111");
+		expect(role.accent).toBe("#222222");
+	});
+});

@@ -6,28 +6,47 @@ import {
 import type { CatalogItem } from "../../../src/features/catalogs/types";
 import type { PaletteRecord } from "../../../src/features/persistence/types";
 
+const items: CatalogItem[] = [
+	{
+		ref: { libraryKind: "palette", id: "a" },
+		name: "A",
+		categoryId: "c",
+		updatedAt: 1,
+		favorite: false,
+		lastOpenedAt: null,
+	},
+	{
+		ref: { libraryKind: "palette", id: "b" },
+		name: "B",
+		categoryId: "c",
+		updatedAt: 2,
+		favorite: false,
+		lastOpenedAt: null,
+	},
+];
+
 describe("category cover", () => {
-	it("prefers explicit coverItemId over first catalog item", () => {
-		const items: CatalogItem[] = [
-			{
-				ref: { libraryKind: "palette", id: "a" },
-				name: "A",
-				categoryId: "c",
-				updatedAt: 1,
-				favorite: false,
-				lastOpenedAt: null,
-			},
-			{
-				ref: { libraryKind: "palette", id: "b" },
-				name: "B",
-				categoryId: "c",
-				updatedAt: 2,
-				favorite: false,
-				lastOpenedAt: null,
-			},
-		];
+	it("prefers explicit coverItemId when listed in candidates", () => {
 		expect(resolveCoverItemId("b", items)).toBe("b");
 		expect(resolveCoverItemId(null, items)).toBe("a");
+	});
+
+	it("rejects trashed explicit cover and falls back", () => {
+		const library = {
+			get: () => ({ kind: "palette", categoryId: "c", trashedAt: 99 }),
+		};
+		expect(resolveCoverItemId("b", items, { kind: "palette", categoryId: "c", library })).toBe(
+			"a",
+		);
+	});
+
+	it("rejects cross-kind cover reference", () => {
+		const library = {
+			get: () => ({ kind: "background", categoryId: "c", trashedAt: null }),
+		};
+		expect(resolveCoverItemId("b", items, { kind: "palette", categoryId: "c", library })).toBe(
+			"a",
+		);
 	});
 
 	it("renders palette cover canvas from roleColors", () => {
@@ -48,7 +67,6 @@ describe("category cover", () => {
 		} as unknown as Document;
 		const host = {
 			classList: { remove() {}, add() {} },
-			replaceChildren() {},
 			textContent: "",
 			appendChild() {},
 			setAttribute() {},
@@ -68,17 +86,9 @@ describe("category cover", () => {
 			roleColors: { le: "#0ff", fo: "#f0f", te: "#ff0" },
 			tags: [],
 		};
-		const kind = renderCategoryCover(
-			doc,
-			host,
+		expect(renderCategoryCover(doc, host, "palette", "p1", { get: () => palette }, "P")).toBe(
 			"palette",
-			"p1",
-			{
-				get: () => palette,
-			},
-			"P",
 		);
-		expect(kind).toBe("palette");
 	});
 
 	it("empty category yields empty cover", () => {
@@ -89,7 +99,6 @@ describe("category cover", () => {
 		} as unknown as Document;
 		const host = {
 			classList: { remove() {}, add() {} },
-			replaceChildren() {},
 			textContent: "",
 			appendChild() {},
 			setAttribute() {},

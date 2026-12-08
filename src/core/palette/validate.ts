@@ -246,10 +246,87 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 				);
 				continue;
 			}
-			normalizedRoles[classId] = { color };
+			const roleOut: {
+				color: string;
+				weight?: number;
+				size?: number;
+				surface?: string;
+				accent?: string;
+			} = { color };
+			const weight = role["weight"];
+			if (
+				typeof weight === "number" &&
+				Number.isFinite(weight) &&
+				weight > 0 &&
+				weight <= 1000
+			) {
+				roleOut.weight = weight;
+			} else if (weight !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_WEIGHT",
+						"warning",
+						`semanticRoles.${classId}.weight`,
+						"weight must be a finite number in (0, 1000]; ignored",
+						"skip",
+					),
+				);
+			}
+			const size = role["size"];
+			if (typeof size === "number" && Number.isFinite(size) && size > 0 && size <= 200) {
+				roleOut.size = size;
+			} else if (size !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_SIZE",
+						"warning",
+						`semanticRoles.${classId}.size`,
+						"size must be a finite number in (0, 200]; ignored",
+						"skip",
+					),
+				);
+			}
+			const surface = role["surface"];
+			if (
+				typeof surface === "string" &&
+				surface.length > 0 &&
+				!looksLikeRawCssOrThemeVar(surface) &&
+				isAllowedColor(surface)
+			) {
+				roleOut.surface = surface;
+			} else if (surface !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_SURFACE",
+						"warning",
+						`semanticRoles.${classId}.surface`,
+						"surface must be an allowed color string; ignored",
+						"skip",
+					),
+				);
+			}
+			const accent = role["accent"];
+			if (
+				typeof accent === "string" &&
+				accent.length > 0 &&
+				!looksLikeRawCssOrThemeVar(accent) &&
+				isAllowedColor(accent)
+			) {
+				roleOut.accent = accent;
+			} else if (accent !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_ACCENT",
+						"warning",
+						`semanticRoles.${classId}.accent`,
+						"accent must be an allowed color string; ignored",
+						"skip",
+					),
+				);
+			}
+			normalizedRoles[classId] = roleOut as PaletteColorRole;
 		}
 	}
-
 	// Optional description / author — type check only
 	if (
 		"description" in input &&

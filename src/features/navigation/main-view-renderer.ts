@@ -1451,20 +1451,25 @@ export class MainViewRenderer {
 			const cover = div(doc, "esds-album-cover");
 			cover.setAttribute("aria-hidden", "true");
 			// Cover from real category content (stable, not text-only)
-			let coverItemId = category.coverItemId;
-			if (!coverItemId && category.itemCount > 0) {
-				const page = this.services.catalogs.query({
-					libraryKind: kind,
-					queryText: "",
-					categoryId: category.categoryId,
-					sortKey: "updatedAt",
-					pageIndex: 0,
-					pageSize: 24,
-					favoritesOnly: false,
-					recentsOnly: false,
-				});
-				coverItemId = resolveCoverItemId(null, page.items);
-			}
+			const page =
+				category.itemCount > 0
+					? this.services.catalogs.query({
+							libraryKind: kind,
+							queryText: "",
+							categoryId: category.categoryId,
+							sortKey: "updatedAt",
+							pageIndex: 0,
+							pageSize: 24,
+							favoritesOnly: false,
+							recentsOnly: false,
+						})
+					: null;
+			const candidates = page?.items ?? [];
+			const coverItemId = resolveCoverItemId(category.coverItemId, candidates, {
+				kind,
+				categoryId: category.categoryId,
+				...(library ? { library } : {}),
+			});
 			const coverLabel =
 				coverItemId != null
 					? (this.services.catalogs.getById(kind, coverItemId)?.name ?? coverItemId)
