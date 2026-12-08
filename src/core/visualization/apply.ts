@@ -76,6 +76,9 @@ export function createStyleSession(input: SessionInput): SessionResult {
 						...(palette.borders ? { borders: palette.borders } : {}),
 						...(palette.spacing ? { spacing: palette.spacing } : {}),
 						...(palette.callouts ? { callouts: { ...palette.callouts } } : {}),
+						...(palette.structural ? { structural: { ...palette.structural } } : {}),
+						...(palette.code ? { code: { ...palette.code } } : {}),
+						...(palette.mermaid ? { mermaid: { ...palette.mermaid } } : {}),
 					},
 				}
 			: {}),

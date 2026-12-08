@@ -83,6 +83,9 @@ export function listOwnedCssVariableNames(plan: RenderPlan): readonly string[] {
 					surfaces: plan.surfaces,
 					borders: plan.borders,
 					spacing: plan.spacing,
+					...(plan.structural ? { structural: plan.structural } : {}),
+					...(plan.code ? { code: plan.code } : {}),
+					...(plan.mermaid ? { mermaid: plan.mermaid } : {}),
 				})),
 		...(plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan)),
 	});
