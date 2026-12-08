@@ -1521,16 +1521,7 @@ export function registerNavigationActions(
 		),
 	);
 
-	// G-09 library.open.trash: no dedicated trash destination in Stage6 IA; report trash counts.
-	reg("action.library.open.trash", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
-		const state = navigation.getState();
-		const kind = state.libraryKind === "background" ? "background" : "palette";
-		const trashed = library
-			.listTrash()
-			.filter((entry) => entry.recordKind === kind || entry.recordKind === "category");
-		return ok(`Trash items (${kind}): ${trashed.length}`, "NAV");
-	});
+	// G-09: action.library.open.trash is deprecatedAliasOf action.trash.open — single handler below.
 	reg("action.trash.open", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
 		const state = navigation.getState();
