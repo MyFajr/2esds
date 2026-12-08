@@ -115,18 +115,27 @@ export function createButton(
 	button.setAttribute("aria-label", resolveAccessibleName(props));
 	button.disabled = props.disabled ?? false;
 
+	const append = (parent: HTMLElement, child: HTMLElement): void => {
+		const anyParent = parent as HTMLElement & { append?: (...nodes: Node[]) => void };
+		if (typeof anyParent.append === "function") {
+			anyParent.append(child);
+		} else if (typeof parent.appendChild === "function") {
+			parent.appendChild(child);
+		}
+	};
+
 	if (props.iconKey) {
 		const iconSpan = document.createElement("span");
 		iconSpan.className = "esds-ui-button-icon";
 		iconSpan.setAttribute("aria-hidden", "true");
 		trySetHostIcon(iconSpan, props.iconKey);
-		button.appendChild(iconSpan);
+		append(button, iconSpan);
 	}
 
 	const labelSpan = document.createElement("span");
 	labelSpan.className = "esds-ui-button-label";
 	labelSpan.textContent = props.label;
-	button.appendChild(labelSpan);
+	append(button, labelSpan);
 
 	if (props.onActivate) {
 		registerUiListener(owner, button, "click", props.onActivate);
