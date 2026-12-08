@@ -21,6 +21,8 @@ import {
 import type { UiLifecycleOwner } from "../shared-ui/contracts";
 import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
+import { createStyleSession } from "../../core/visualization/apply";
+import type { PaletteV2 } from "../../core/palette/types";
 import { applyBackgroundPreviewStyles } from "./background-preview";
 import { renderCategoryCover, resolveCoverItemId } from "./category-cover";
 import type { NavigationController } from "./navigation-controller";
@@ -31,6 +33,9 @@ import {
 	type DebounceScheduler,
 } from "./search-debounce";
 import { PREVIEW_SCALES, type NavigationState } from "./types";
+
+/** Representative semantic roles shown in the compact design-system preview. */
+const PREVIEW_ROLE_IDS = ["st-le", "st-de", "st-im", "st-wa", "st-da", "st-su"] as const;
 
 export interface MainViewRendererServices {
 	readonly navigation: NavigationController;
@@ -1172,6 +1177,119 @@ export class MainViewRenderer {
 		}
 	}
 
+	/**
+	 * Compact but representative design-system preview built through the
+	 * production pipeline (validate → RenderPlan → scoped stylesheet). Bounded
+	 * DOM by construction; returns false when the payload cannot be styled.
+	 */
+	private renderDesignSystemPreview(sample: HTMLElement, payload: PaletteV2): boolean {
+		const doc = this.doc;
+		const result = createStyleSession({
+			palette: payload,
+			scopeSelector: ".esds-design-preview",
+		});
+		if (!result.ok) return false;
+		const style = doc.createElement("style");
+		style.textContent = result.session.stylesheet;
+		sample.appendChild(style);
+		sample.classList.add("esds-design-preview");
+
+		const headings = div(doc, "esds-design-preview-headings");
+		for (const level of [1, 2, 3] as const) {
+			const heading = doc.createElement(`h${level}`);
+			heading.textContent = `Заголовок H${level}`;
+			headings.appendChild(heading);
+		}
+
+		const body = doc.createElement("p");
+		body.setAttribute("data-esds-preview-part", "body");
+		const stDe = doc.createElement("span");
+		stDe.className = "st-de";
+		stDe.textContent = "определение";
+		const stIm = doc.createElement("span");
+		stIm.className = "st-im";
+		stIm.textContent = "важное";
+		const stWa = doc.createElement("span");
+		stWa.className = "st-wa";
+		stWa.textContent = "предупреждение";
+		const bodyPlain = doc.createElement("span");
+		bodyPlain.textContent = "Обычный текст, ";
+		const bodyMid = doc.createElement("span");
+		bodyMid.textContent = ", ";
+		const bodyAnd = doc.createElement("span");
+		bodyAnd.textContent = " и ";
+		const bodyEnd = doc.createElement("span");
+		bodyEnd.textContent = ".";
+		body.append(bodyPlain, stDe, bodyMid, stIm, bodyAnd, stWa, bodyEnd);
+
+		const inlineParagraph = doc.createElement("p");
+		inlineParagraph.setAttribute("data-esds-preview-part", "inline-code");
+		const inlineCode = doc.createElement("code");
+		inlineCode.textContent = "inline_code";
+		const inlinePrefix = doc.createElement("span");
+		inlinePrefix.textContent = "Строка с ";
+		const inlineSuffix = doc.createElement("span");
+		inlineSuffix.textContent = " внутри.";
+		inlineParagraph.append(inlinePrefix, inlineCode, inlineSuffix);
+
+		const pre = doc.createElement("pre");
+		pre.setAttribute("data-esds-preview-part", "block-code");
+		const preCode = doc.createElement("code");
+		preCode.textContent = "const answer = 42;";
+		pre.appendChild(preCode);
+
+		const table = doc.createElement("table");
+		table.setAttribute("data-esds-preview-part", "table");
+		const thead = doc.createElement("thead");
+		const headRow = doc.createElement("tr");
+		for (const label of ["Колонка A", "Колонка B"]) {
+			const th = doc.createElement("th");
+			th.textContent = label;
+			headRow.appendChild(th);
+		}
+		thead.appendChild(headRow);
+		const tbody = doc.createElement("tbody");
+		for (const cells of [
+			["значение 1", "значение 2"],
+			["значение 3", "значение 4"],
+		]) {
+			const row = doc.createElement("tr");
+			for (const cellText of cells) {
+				const td = doc.createElement("td");
+				td.textContent = cellText;
+				row.appendChild(td);
+			}
+			tbody.appendChild(row);
+		}
+		table.append(thead, tbody);
+
+		const callout = doc.createElement("div");
+		callout.className = "callout";
+		callout.setAttribute("data-callout", "note");
+		callout.setAttribute("data-esds-preview-part", "callout");
+		const calloutTitle = doc.createElement("div");
+		calloutTitle.className = "callout-title";
+		calloutTitle.textContent = "Note";
+		const calloutContent = doc.createElement("div");
+		calloutContent.className = "callout-content";
+		calloutContent.textContent = "Стандартный Callout на цветах палитры.";
+		callout.append(calloutTitle, calloutContent);
+
+		const roleStrip = div(doc, "esds-design-preview-roles");
+		roleStrip.setAttribute("data-esds-role-count", String(PREVIEW_ROLE_IDS.length));
+		for (const classId of PREVIEW_ROLE_IDS) {
+			const short = classId.startsWith("st-") ? classId.slice(3) : classId;
+			const cell = doc.createElement("span");
+			cell.className = classId;
+			cell.setAttribute("data-esds-role", classId);
+			cell.textContent = short;
+			roleStrip.appendChild(cell);
+		}
+
+		sample.append(headings, body, inlineParagraph, pre, table, callout, roleStrip);
+		return true;
+	}
+
 	private renderDetails(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
@@ -1208,27 +1326,34 @@ export class MainViewRenderer {
 		const sample = doc.createElement("div");
 		sample.className = "esds-large-preview-sample";
 		if (kind === "palette") {
-			const roleColors =
-				this.services.library?.get("palette", id)?.kind === "palette"
-					? (
-							this.services.library.get("palette", id) as {
-								roleColors?: Readonly<Record<string, string>>;
-							}
-						).roleColors
-					: undefined;
-			const grid = div(doc, "esds-role-preview-grid");
-			grid.setAttribute("data-esds-role-count", String(semanticClassIds.length));
-			for (const classId of semanticClassIds) {
-				const short = classId.startsWith("st-") ? classId.slice(3) : classId;
-				const cell = doc.createElement("span");
-				cell.className = classId;
-				cell.setAttribute("data-esds-role", classId);
-				cell.textContent = short;
-				const color = roleColors?.[short] ?? roleColors?.[classId];
-				if (color) cell.style.color = color;
-				grid.appendChild(cell);
+			const record = this.services.library?.get("palette", id);
+			const payload =
+				record && record.kind === "palette" && record.payload ? record.payload : null;
+			if (payload && this.renderDesignSystemPreview(sample, payload)) {
+				sample.setAttribute("data-esds-preview-mode", "design-system");
+			} else {
+				sample.setAttribute("data-esds-preview-mode", "role-swatches");
+				const roleColors =
+					record && record.kind === "palette" ? record.roleColors : undefined;
+				const grid = div(doc, "esds-role-preview-grid");
+				grid.setAttribute("data-esds-role-count", String(semanticClassIds.length));
+				for (const classId of semanticClassIds) {
+					const short = classId.startsWith("st-") ? classId.slice(3) : classId;
+					const cell = doc.createElement("span");
+					cell.className = classId;
+					cell.setAttribute("data-esds-role", classId);
+					cell.textContent = short;
+					const color = roleColors?.[short] ?? roleColors?.[classId];
+					if (color) cell.style.color = color;
+					grid.appendChild(cell);
+				}
+				sample.appendChild(grid);
+				const note = doc.createElement("div");
+				note.className = "esds-large-preview-note";
+				note.setAttribute("data-esds-preview-note", "swatch-fallback");
+				note.textContent = RU.previewSwatchFallback;
+				sample.appendChild(note);
 			}
-			sample.appendChild(grid);
 		} else {
 			sample.classList.add("esds-large-preview-background");
 			const bg = this.services.library?.get("background", id);

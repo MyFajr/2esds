@@ -77,6 +77,7 @@ export const RU = {
 	deleteCategory: "Удалить",
 	deleteDestinationLabel: "Куда перенести объекты",
 	deleteMoveToCategory: "В корзину + перенести объекты",
+	previewSwatchFallback: "Компактный просмотр ролей — полные данные палитры отсутствуют",
 	// Feedback
 	backOk: "Назад",
 	leftEditor: "Редактор закрыт",

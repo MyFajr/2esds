@@ -619,6 +619,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (!name) {
 			return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
 		}
+		if (
+			input.payload !== undefined &&
+			input.payload !== null &&
+			!validatePaletteV2(input.payload).ok
+		) {
+			return {
+				ok: false,
+				code: "PALETTE_PAYLOAD_INVALID",
+				message: "Palette payload failed the Palette V2 validator",
+			};
+		}
 		const id = newId("pal");
 		const ts = now();
 		const record: PaletteRecord = {
@@ -658,6 +669,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		layers?: BackgroundRecord["layers"];
 		payload?: BackgroundRecord["payload"];
 	}): OperationOutcome<BackgroundRecord> {
+		if (
+			input.payload !== undefined &&
+			input.payload !== null &&
+			!validateBackgroundV1(input.payload).ok
+		) {
+			return {
+				ok: false,
+				code: "BACKGROUND_PAYLOAD_INVALID",
+				message: "Background payload failed the Background V1 validator",
+			};
+		}
 		const name = input.name.trim();
 		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
 		const id = newId("bg");
