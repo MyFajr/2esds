@@ -112,10 +112,10 @@ export function buildRenderPlan(
 	if (input.palette && Object.keys(semanticStyles).length > 0) {
 		const bg =
 			(typeof input.palette.surfaces?.["default"] === "string"
-				? (input.palette.surfaces["default"])
+				? input.palette.surfaces["default"]
 				: null) ??
 			(typeof input.palette.surfaces?.["background"] === "string"
-				? (input.palette.surfaces["background"])
+				? input.palette.surfaces["background"]
 				: null) ??
 			"#1a1a1a";
 		const roles: Record<string, { color: string }> = {};
