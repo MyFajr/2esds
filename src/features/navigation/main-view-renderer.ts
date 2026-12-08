@@ -21,6 +21,7 @@ import {
 import type { UiLifecycleOwner } from "../shared-ui/contracts";
 import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
+import { applyBackgroundPreviewStyles } from "./background-preview";
 import type { NavigationController } from "./navigation-controller";
 import {
 	createTimeoutScheduler,
@@ -1215,7 +1216,7 @@ export class MainViewRenderer {
 			sample.classList.add("esds-large-preview-background");
 			const bg = this.services.library?.get("background", id);
 			if (bg && bg.kind === "background") {
-				sample.style.background = `linear-gradient(145deg, ${bg.baseColor}, rgba(178,75,255,0.35), rgba(5,5,16,0.9))`;
+				applyBackgroundPreviewStyles(sample, bg);
 				const layerNote = doc.createElement("div");
 				layerNote.textContent = `${bg.layers.length} layers · ${item.name}`;
 				sample.appendChild(layerNote);
@@ -1353,7 +1354,6 @@ export class MainViewRenderer {
 		const library = this.services.library;
 		const summaries = this.services.catalogs.listCategorySummaries(kind);
 		const ordered = library?.listCategoriesOrdered?.(kind) ?? [];
-		const byId = new Map(ordered.map((record) => [record.id, record]));
 		// Prefer durable ordered list when available; fall back to catalog summaries
 		const rows =
 			ordered.length > 0
@@ -1477,8 +1477,8 @@ export class MainViewRenderer {
 					}
 					cover.appendChild(strip);
 				} else if (record && record.kind === "background") {
-					cover.style.background = `linear-gradient(145deg, ${record.baseColor}, rgba(178,75,255,0.35))`;
-					cover.textContent = `${record.layers.length} layers`;
+					applyBackgroundPreviewStyles(cover, record);
+					cover.setAttribute("data-esds-cover-kind", "background");
 				} else {
 					const item = this.services.catalogs.getById(kind, coverItemId);
 					cover.textContent = item?.name ?? coverItemId;

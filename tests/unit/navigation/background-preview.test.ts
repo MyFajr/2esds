@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import {
+	backgroundRecordToPlan,
+	applyBackgroundPreviewStyles,
+} from "../../../src/features/navigation/background-preview";
+import type { BackgroundRecord } from "../../../src/features/persistence/types";
+
+function sampleBg(overrides: Partial<BackgroundRecord> = {}): BackgroundRecord {
+	return {
+		id: "bg-1",
+		kind: "background",
+		name: "Test BG",
+		categoryId: null,
+		schemaVersion: 1,
+		revision: 1,
+		createdAt: 1,
+		updatedAt: 1,
+		favorite: false,
+		trashedAt: null,
+		notes: "",
+		baseColor: "#112233",
+		layers: [
+			{ id: "l1", effectType: "linear", opacity: 0.8, order: 0 },
+			{ id: "l2", effectType: "solid", opacity: 1, order: 1 },
+		],
+		tags: [],
+		...overrides,
+	};
+}
+
+describe("background preview engine path", () => {
+	it("builds a render plan with layers from simplified record", () => {
+		const plan = backgroundRecordToPlan(sampleBg());
+		expect(plan.backgroundId).toBe("bg-1");
+		expect(plan.baseColor).toBe("#112233");
+		expect(plan.backgroundLayers.length).toBeGreaterThan(0);
+	});
+
+	it("applies CSS variables from production engine onto host", () => {
+		const props: Record<string, string> = {};
+		const host = {
+			style: {
+				setProperty(k: string, v: string) {
+					props[k] = v;
+				},
+			},
+			setAttribute() {},
+		} as unknown as HTMLElement;
+		applyBackgroundPreviewStyles(host, sampleBg());
+		expect(props["--esds-bg-base"] || props["--esds-bg-fallback"]).toBeTruthy();
+	});
+});
