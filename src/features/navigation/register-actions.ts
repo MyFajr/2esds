@@ -214,7 +214,9 @@ export function registerNavigationActions(
 		navigation.navigate("settings-help", { retainReturn: true });
 		return ok("Help", "NAV");
 	});
-	reg("action.library.refresh", () => ok("Library refreshed (in-memory)", "READ"));
+	reg("action.library.refresh", () =>
+		warn("Authoritative library re-read is not yet wired; catalogs remain as last loaded", "READ"),
+	);
 
 	// —— Search / sort / filter / view ——
 	reg("action.search.open", () => {
@@ -232,7 +234,7 @@ export function registerNavigationActions(
 		return ok("Search cleared", "READ");
 	});
 	reg("action.search.history.clear", () =>
-		warn("Search history is not stored; no history was changed", "SETTINGS"),
+		warn("Search history is not persisted; clear is unavailable", "SETTINGS"),
 	);
 	reg("action.sort.set", () => {
 		const current = navigation.getState().sortKey;
