@@ -81,6 +81,8 @@ export interface CalloutTypography {
 	readonly bodyLineHeight?: number;
 }
 
+export type CalloutDensity = "compact" | "standard" | "spacious";
+
 export interface CalloutSpacing {
 	readonly paddingXPx?: number;
 	readonly paddingYPx?: number;
@@ -111,6 +113,7 @@ export interface CalloutFamilyStyle {
 	readonly glow?: CalloutGlow;
 	readonly typography?: CalloutTypography;
 	readonly spacing?: CalloutSpacing;
+	readonly density?: CalloutDensity;
 }
 
 /** Validated callouts tree: defaults + per-family partial overrides. */
@@ -797,6 +800,22 @@ function parseCalloutStyle(
 				style.spacing = spacing;
 				any = true;
 			}
+		}
+	}
+
+	if (raw["density"] !== undefined) {
+		const d = raw["density"];
+		if (d === "compact" || d === "standard" || d === "spacious") {
+			style.density = d;
+			any = true;
+		} else {
+			issues.push({
+				code: "CALLOUT_INVALID_ENUM",
+				severity: "warning",
+				path: `${path}.density`,
+				message: 'density must be "compact", "standard" or "spacious".',
+				safeAction: "ignore-property",
+			});
 		}
 	}
 

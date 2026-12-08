@@ -597,3 +597,20 @@ describe("Cycle04 F01: border sides mode", () => {
 		expect(css).not.toContain("border-block-end:3px");
 	});
 });
+
+describe("Cycle04 F01: density presets", () => {
+	it("parses compact/standard/spacious", () => {
+		const { contract, issues } = parseCalloutContract({
+			defaults: { density: "compact" },
+		});
+		expect(issues.filter((i) => i.severity === "error")).toHaveLength(0);
+		expect(contract.defaults.density).toBe("compact");
+	});
+	it("emits compact padding rules", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: { defaults: { density: "compact" } },
+		});
+		expect(css).toContain("padding-block:0.4rem");
+	});
+});

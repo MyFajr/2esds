@@ -247,6 +247,11 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		if (elevation !== null) head.push(elevation);
 		const padding = paddingDeclaration(style);
 		if (padding !== null) head.push(padding);
+		if (style.density === "compact") {
+			head.push("padding-block:0.4rem;padding-inline:0.65rem;font-size:0.92em;");
+		} else if (style.density === "spacious") {
+			head.push("padding-block:1rem;padding-inline:1.25rem;");
+		}
 		if (style.icon?.lucideId !== undefined) {
 			head.push(`--callout-icon:${style.icon.lucideId};`);
 		}
