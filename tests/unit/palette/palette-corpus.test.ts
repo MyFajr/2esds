@@ -26,17 +26,13 @@ describe("F10 palette fixture corpus", () => {
 	});
 
 	it("rejects invalid-schema-major", () => {
-		const result = validatePaletteV2(
-			loadJson("invalid-schema-major.json"),
-		);
+		const result = validatePaletteV2(loadJson("invalid-schema-major.json"));
 		expect(result.ok).toBe(false);
 		expect(result.issues.some((i) => i.code === "PALETTE_SCHEMA_VERSION")).toBe(true);
 	});
 
 	it("does not accept CSS injection via code bag unknown keys as errors that pass through", () => {
-		const result = validatePaletteV2(
-			loadJson("invalid-injection-code-bag.json"),
-		);
+		const result = validatePaletteV2(loadJson("invalid-injection-code-bag.json"));
 		// Either rejected or accepted with unknown-key warnings; must not be silent pass-through of evil.
 		if (result.ok && result.value) {
 			const code = (result.value as { code?: Record<string, unknown> }).code;
@@ -45,9 +41,7 @@ describe("F10 palette fixture corpus", () => {
 	});
 
 	it("does not accept CSS-breaking fontFamily as validated value", () => {
-		const result = validatePaletteV2(
-			loadJson("invalid-css-fontfamily.json"),
-		);
+		const result = validatePaletteV2(loadJson("invalid-css-fontfamily.json"));
 		if (result.ok && result.value) {
 			const typography = (result.value as { typography?: { fontFamily?: string } })
 				.typography;
