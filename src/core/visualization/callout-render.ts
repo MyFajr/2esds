@@ -338,7 +338,10 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 	rules.push(`${scopeSelector} .callout .callout-content > :first-child{margin-block-start:0;}`);
 	rules.push(`${scopeSelector} .callout .callout-content > :last-child{margin-block-end:0;}`);
 	rules.push(
-		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}`,
+		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;border-inline-start-width:2px;opacity:0.97;}`,
+	);
+	rules.push(
+		`${scopeSelector} .callout .callout .callout{border-inline-start-width:3px;opacity:0.94;}`,
 	);
 	rules.push(`@media (max-width:480px){${scopeSelector} .callout{padding:0.5rem 0.75rem;}}`);
 	return rules.join("");
