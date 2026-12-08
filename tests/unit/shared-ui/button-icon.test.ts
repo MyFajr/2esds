@@ -1,0 +1,31 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import { createButton } from "../../../src/features/shared-ui/components";
+import type { UiLifecycleOwner } from "../../../src/features/shared-ui/contracts";
+
+const owner: UiLifecycleOwner = {
+	registerDomEvent: () => {},
+	register: () => {},
+};
+
+describe("F05 createButton icon rendering", () => {
+	it("renders icon span + label when iconKey is provided", () => {
+		const btn = createButton(document, owner, {
+			label: "Apply",
+			iconKey: "check",
+			accessibleName: "Apply palette",
+		});
+		expect(btn.getAttribute("aria-label")).toBe("Apply palette");
+		const icon = btn.querySelector(".esds-ui-button-icon");
+		const label = btn.querySelector(".esds-ui-button-label");
+		expect(icon).not.toBeNull();
+		expect(icon?.getAttribute("aria-hidden")).toBe("true");
+		expect(label?.textContent).toBe("Apply");
+	});
+
+	it("renders label only when iconKey is absent", () => {
+		const btn = createButton(document, owner, { label: "Close" });
+		expect(btn.querySelector(".esds-ui-button-icon")).toBeNull();
+		expect(btn.querySelector(".esds-ui-button-label")?.textContent).toBe("Close");
+	});
+});

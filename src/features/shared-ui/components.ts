@@ -85,6 +85,25 @@ function createLabel(document: Document, id: string, text: string): HTMLLabelEle
 	return label;
 }
 
+/**
+ * Attempt to render a Lucide/Obsidian icon via the host `setIcon` API when available.
+ * Falls back silently when the host API is absent (tests / non-Obsidian environments).
+ * Icon is never the sole accessible name; label / aria-label always remain.
+ */
+function trySetHostIcon(element: HTMLElement, iconKey: string | undefined): void {
+	if (!iconKey || typeof iconKey !== "string" || iconKey.length === 0) return;
+	try {
+		// Dynamic require keeps pure unit tests free of the obsidian module.
+		// eslint-disable-next-line @typescript-eslint/no-require-imports
+		const obsidian = require("obsidian") as { setIcon?: (el: HTMLElement, id: string) => void };
+		if (typeof obsidian?.setIcon === "function") {
+			obsidian.setIcon(element, iconKey);
+		}
+	} catch {
+		// Host module unavailable — leave text-only button.
+	}
+}
+
 export function createButton(
 	document: Document,
 	owner: UiLifecycleOwner,
@@ -93,9 +112,22 @@ export function createButton(
 	const button = document.createElement("button");
 	button.type = "button";
 	button.className = ["esds-ui-button", props.className].filter(Boolean).join(" ");
-	button.textContent = props.label;
 	button.setAttribute("aria-label", resolveAccessibleName(props));
 	button.disabled = props.disabled ?? false;
+
+	if (props.iconKey) {
+		const iconSpan = document.createElement("span");
+		iconSpan.className = "esds-ui-button-icon";
+		iconSpan.setAttribute("aria-hidden", "true");
+		trySetHostIcon(iconSpan, props.iconKey);
+		button.appendChild(iconSpan);
+	}
+
+	const labelSpan = document.createElement("span");
+	labelSpan.className = "esds-ui-button-label";
+	labelSpan.textContent = props.label;
+	button.appendChild(labelSpan);
+
 	if (props.onActivate) {
 		registerUiListener(owner, button, "click", props.onActivate);
 	}
