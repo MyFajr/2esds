@@ -228,6 +228,7 @@ export function buildRenderPlan(
 		surfaces,
 		borders,
 		spacing,
+		...(input.palette?.callouts ? { callouts: input.palette.callouts } : {}),
 		backgroundLayers,
 		...(input.background
 			? {

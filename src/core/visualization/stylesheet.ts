@@ -55,7 +55,12 @@ export function buildScopedStylesheet(
 	}
 	if (plan.paletteId !== undefined) {
 		parts.push(buildSemanticClassRules(scopeSelector), buildStructuralClassRules(scopeSelector));
-		parts.push(buildCalloutStyles(scopeSelector));
+		parts.push(
+			buildCalloutStyles(scopeSelector, {
+				...(plan.callouts ? { callouts: plan.callouts } : {}),
+				semanticStyles: plan.semanticStyles,
+			}),
+		);
 	}
 	return parts.join("");
 };

@@ -4,6 +4,7 @@ import {
 	CALLOUT_FAMILIES,
 	buildCalloutStyles,
 	isSupportedCalloutType,
+	resolveCalloutFamilyRgb,
 } from "../../../src/core/visualization/callout-styles";
 import { semanticClassIds } from "../../../src/core/semantic-classes/ids";
 
@@ -32,7 +33,12 @@ describe("Callout v1.2 matrix (TZ §11)", () => {
 	});
 
 	it("emits scoped rules for every family and known alias", () => {
-		const css = buildCalloutStyles(".esds-root");
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: {
+				"st-da": { classId: "st-da", color: "#ff465a" },
+				"st-wa": { classId: "st-wa", color: "#ffb428" },
+			},
+		});
 		for (const family of CALLOUT_FAMILIES) {
 			expect(css).toContain(`data-callout="${family}"`);
 		}
@@ -56,11 +62,28 @@ describe("Semantic class catalog contract", () => {
 	});
 });
 
-describe("Callout CSS is pure and theme-independent", () => {
-	it("uses fixed rgb triplets, not theme variables", () => {
+describe("Callout colours come from palette, not hard-coded core table", () => {
+	it("without palette input emits no fixed RGB accent table", () => {
 		const css = buildCalloutStyles(".esds-root");
-		expect(css).toMatch(/--callout-color:\d+,\s*\d+,\s*\d+/);
-		expect(css).not.toContain("var(--");
-		expect(css).not.toContain("var( --");
+		expect(css).not.toMatch(/--callout-color:\d+,\s*\d+,\s*\d+/);
+	});
+
+	it("uses semantic role colours when callouts tokens are absent", () => {
+		const rgb = resolveCalloutFamilyRgb("danger", {
+			semanticStyles: { "st-da": { classId: "st-da", color: "#ff465a" } },
+		});
+		expect(rgb).toBe("255, 70, 90");
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: { "st-da": { classId: "st-da", color: "#ff465a" } },
+		});
+		expect(css).toContain("--callout-color:255, 70, 90");
+	});
+
+	it("prefers explicit palette.callouts tokens over roles", () => {
+		const rgb = resolveCalloutFamilyRgb("danger", {
+			callouts: { danger: { color: "#112233" } },
+			semanticStyles: { "st-da": { classId: "st-da", color: "#ff465a" } },
+		});
+		expect(rgb).toBe("17, 34, 51");
 	});
 });

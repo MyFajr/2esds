@@ -1,6 +1,7 @@
 /**
  * Shared pure path: BackgroundRecord → production engine CSS variables for preview.
  * No note mutation; preview-only DOM style application.
+ * Legacy layers without payload must not invent gradient geometry or colours.
  */
 import { buildBackgroundCssVariables, layerToBackgroundImage } from "../../core/background/engine";
 import type { BackgroundV1, LayerDescriptor } from "../../core/background/types";
@@ -8,6 +9,11 @@ import { buildRenderPlan } from "../../core/visualization/build-render-plan";
 import type { PlannedBackgroundLayer, RenderPlan } from "../../core/visualization/types";
 import type { BackgroundRecord } from "../persistence/types";
 
+/**
+ * When only the simplified library form exists (id/type/opacity/order),
+ * emit solid layers using the stored baseColor. Never invent stops, angles
+ * or blend modes that are not present on the record.
+ */
 function simplifiedLayersToDescriptors(
 	layers: BackgroundRecord["layers"],
 	baseColor: string,
@@ -29,20 +35,13 @@ function simplifiedLayersToDescriptors(
 	return layers.map((layer, index) => ({
 		id: layer.id,
 		providerId: "esds.core",
-		effectType: layer.effectType || "solid",
-		params:
-			layer.effectType === "solid" || !layer.effectType
-				? { color: baseColor }
-				: {
-						angleDeg: 145,
-						stops: [
-							{ color: baseColor, position: 0 },
-							{ color: "rgba(178,75,255,0.35)", position: 1 },
-						],
-					},
-		opacity: layer.opacity,
+		// Gradient effect types without stored params are not reconstructible —
+		// fall back to solid baseColor (honest degradation, not fabricated art).
+		effectType: "solid",
+		params: { color: baseColor },
+		opacity: Number.isFinite(layer.opacity) ? layer.opacity : 1,
 		blendMode: "normal",
-		order: layer.order ?? index,
+		order: typeof layer.order === "number" ? layer.order : index,
 		priority: index,
 	}));
 }
@@ -79,6 +78,10 @@ export function applyBackgroundPreviewStyles(host: HTMLElement, record: Backgrou
 	}
 	host.classList.add("esds-bg-preview-host");
 	host.setAttribute("data-esds-bg-layers", String(plan.backgroundLayers.length));
+	host.setAttribute(
+		"data-esds-bg-source",
+		record.payload?.type === "esds-background" ? "payload" : "legacy-solid",
+	);
 }
 
 export function layerImagePreview(layer: PlannedBackgroundLayer): string | null {

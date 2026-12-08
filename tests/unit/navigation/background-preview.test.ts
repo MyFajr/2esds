@@ -61,3 +61,12 @@ describe("background preview engine path", () => {
 		expect(attrs["data-esds-bg-layers"]).toBeTruthy();
 	});
 });
+
+it("does not invent gradient stops for legacy layers without payload", () => {
+	const plan = backgroundRecordToPlan(sampleBg());
+	for (const layer of plan.backgroundLayers) {
+		expect(layer.effectType).toBe("solid");
+		const color = layer.params["color"];
+		expect(color).toBe("#112233");
+	}
+});

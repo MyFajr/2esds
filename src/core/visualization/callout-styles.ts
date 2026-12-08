@@ -4,7 +4,13 @@
  * Exactly 12 visual families. failure/fail/missing map to danger tokens
  * without rewriting Markdown. All rules are scoped under the provided
  * selector (default .esds-root). No global Obsidian theme leakage.
+ *
+ * Colours come from the active palette (callout tokens or semantic roles),
+ * never from a hard-coded neon table in the universal core.
  */
+
+import type { SemanticClassId } from "../semantic-classes/ids";
+import type { SemanticStyleEntry } from "./types";
 
 export const CALLOUT_FAMILIES = [
 	"note",
@@ -54,35 +60,111 @@ export const CALLOUT_ALIAS_TO_FAMILY: Readonly<Record<string, CalloutFamily>> = 
 	todo: "todo",
 };
 
-/**
- * Fixed neon-friendly accent colors (RGB triplets for --callout-color).
- * Independent of Obsidian light/dark theme.
- */
-const FAMILY_RGB: Readonly<Record<CalloutFamily, string>> = {
-	note: "100, 149, 237", // cornflower
-	info: "0, 180, 255",
-	tip: "0, 220, 180",
-	warning: "255, 180, 40",
-	danger: "255, 70, 90",
-	success: "40, 210, 120",
-	question: "160, 120, 255",
-	example: "0, 200, 220",
-	quote: "150, 160, 180",
-	abstract: "90, 140, 220",
-	bug: "255, 100, 60",
-	todo: "80, 170, 255",
+/** Semantic roles used when palette.callouts does not supply a family colour. */
+const FAMILY_ROLE_FALLBACK: Readonly<Record<CalloutFamily, SemanticClassId>> = {
+	note: "st-no",
+	info: "st-im",
+	tip: "st-im",
+	warning: "st-wa",
+	danger: "st-da",
+	success: "st-su",
+	question: "st-qu",
+	example: "st-ex",
+	quote: "st-qt",
+	abstract: "st-su",
+	bug: "st-da",
+	todo: "st-td",
 };
 
+// tip has no dedicated ID in the 30; use st-im (important) then st-no
+const TIP_FALLBACKS: readonly SemanticClassId[] = ["st-im", "st-no", "st-ac"];
+
+export interface CalloutStyleInput {
+	/** Optional palette.callouts tree (family → { color?: string } | string). */
+	readonly callouts?: Readonly<Record<string, unknown>>;
+	/** Resolved semantic styles from the active palette plan. */
+	readonly semanticStyles?: Readonly<Partial<Record<SemanticClassId, SemanticStyleEntry>>>;
+}
+
+function parseToRgbTriplet(value: string): string | null {
+	const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value.trim());
+	if (hex?.[1]) {
+		const raw = hex[1];
+		if (raw.length === 3) {
+			const r = parseInt(raw[0]! + raw[0]!, 16);
+			const g = parseInt(raw[1]! + raw[1]!, 16);
+			const b = parseInt(raw[2]! + raw[2]!, 16);
+			return `${r}, ${g}, ${b}`;
+		}
+		return `${parseInt(raw.slice(0, 2), 16)}, ${parseInt(raw.slice(2, 4), 16)}, ${parseInt(raw.slice(4, 6), 16)}`;
+	}
+	const rgb = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(value);
+	if (rgb) return `${Number(rgb[1])}, ${Number(rgb[2])}, ${Number(rgb[3])}`;
+	// already a triplet
+	if (/^\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}$/.test(value.trim())) return value.trim();
+	return null;
+}
+
+function colorFromCalloutToken(
+	callouts: Readonly<Record<string, unknown>> | undefined,
+	family: CalloutFamily,
+): string | null {
+	if (!callouts) return null;
+	const entry = callouts[family];
+	if (typeof entry === "string") return parseToRgbTriplet(entry);
+	if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+		const color = (entry as Record<string, unknown>)["color"];
+		if (typeof color === "string") return parseToRgbTriplet(color);
+	}
+	return null;
+}
+
+function colorFromSemanticRoles(
+	styles: CalloutStyleInput["semanticStyles"],
+	family: CalloutFamily,
+): string | null {
+	if (!styles) return null;
+	if (family === "tip") {
+		for (const id of TIP_FALLBACKS) {
+			const entry = styles[id];
+			if (entry?.color) {
+				const rgb = parseToRgbTriplet(entry.color);
+				if (rgb) return rgb;
+			}
+		}
+		return null;
+	}
+	const roleId = FAMILY_ROLE_FALLBACK[family];
+	const entry = styles[roleId];
+	if (entry?.color) return parseToRgbTriplet(entry.color);
+	return null;
+}
+
 /**
- * Build scoped Callout CSS for the 12 families + all documented aliases.
- * Uses Obsidian --callout-color (comma-separated RGB) which is the
- * documented contract from Obsidian 1.13+. For older hosts the browser
- * may ignore the variable; visual degradation is acceptable per minAppVersion.
+ * Resolve RGB triplet for a callout family from palette tokens, else roles.
+ * Returns null when no palette colour is available (caller may skip accent).
  */
-export function buildCalloutStyles(scopeSelector: string = ".esds-root"): string {
+export function resolveCalloutFamilyRgb(
+	family: CalloutFamily,
+	input: CalloutStyleInput = {},
+): string | null {
+	return (
+		colorFromCalloutToken(input.callouts, family) ??
+		colorFromSemanticRoles(input.semanticStyles, family)
+	);
+}
+
+/**
+ * Build scoped Callout CSS for the 12 families + documented aliases.
+ * Uses palette-derived RGB when available; otherwise emits structural rules
+ * without injecting a hard-coded accent table from the core.
+ */
+export function buildCalloutStyles(
+	scopeSelector: string = ".esds-root",
+	input: CalloutStyleInput = {},
+): string {
 	const rules: string[] = [];
 
-	// Group aliases by target family for compact selectors.
 	const byFamily = new Map<CalloutFamily, string[]>();
 	for (const [alias, family] of Object.entries(CALLOUT_ALIAS_TO_FAMILY)) {
 		const list = byFamily.get(family) ?? [];
@@ -95,11 +177,17 @@ export function buildCalloutStyles(scopeSelector: string = ".esds-root"): string
 		const selectors = aliases
 			.map((a) => `${scopeSelector} .callout[data-callout="${a}"]`)
 			.join(",");
-		const rgb = FAMILY_RGB[family];
-		rules.push(
-			`${selectors}{--callout-color:${rgb};border:1px solid rgba(${rgb},0.45);border-radius:0.5rem;background:rgba(${rgb},0.08);}`,
-		);
-		rules.push(`${selectors} .callout-title{color:rgb(${rgb});font-weight:600;}`);
+		const rgb = resolveCalloutFamilyRgb(family, input);
+		if (rgb) {
+			rules.push(
+				`${selectors}{--callout-color:${rgb};border:1px solid rgba(${rgb},0.45);border-radius:0.5rem;background:rgba(${rgb},0.08);}`,
+			);
+			rules.push(`${selectors} .callout-title{color:rgb(${rgb});font-weight:600;}`);
+		} else {
+			// Structural isolation only — no invented palette colours
+			rules.push(`${selectors}{border-radius:0.5rem;}`);
+			rules.push(`${selectors} .callout-title{font-weight:600;}`);
+		}
 		rules.push(`${selectors} .callout-content{color:inherit;}`);
 	}
 

@@ -82,6 +82,8 @@ export interface RenderPlan {
 	/** Solid fallback colour for constrained environments. */
 	readonly backgroundFallback?: { readonly type: "solid"; readonly color: string };
 	readonly baseColor?: string;
+	/** Palette callout tokens when present on the validated palette. */
+	readonly callouts?: Readonly<Record<string, unknown>>;
 	/** Diagnostics accumulated during plan construction. */
 	readonly diagnostics: readonly ValidationIssue[];
 	/** Layer / role IDs that were skipped. */
