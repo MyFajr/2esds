@@ -5,6 +5,7 @@
 > **Current status:** Stage 1–7 integrated on default branch `foundation/phase-1-project-foundation`.  
 > Version **0.1.3** — post-integration release candidate.  
 > CI quality gate (typecheck, lint, formatting, tests, production build) passes on the current default-branch commit.  
+> Automated tests: **807 passing in 89 test files** (raw CI log on `676bf23d0178e618a48af8f77873bcc3bcb43411`, run 48075023788).  
 > **Runtime behaviour in a real Obsidian vault (Desktop and Android): PHYSICAL HOST RUNTIME NOT VERIFIED — OWNER WAIVED / NON-BLOCKING.** Manual host QA was waived by the owner for this cycle and does not block delivery; automated CI verification (typecheck, lint, formatting, tests, production build) is the enforced quality gate.
 
 ## What is included (Stage 1–7)

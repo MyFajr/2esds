@@ -216,3 +216,9 @@ CI run #95 on code commit `e872c10d37c9047cec5411b31cc86fdce9bf21cb` completed s
 - Structural/callout/budget residual closed in code; see Draft PR #28.
 - Token-level syntax theme deferred (ADR-011).
 - Package version 0.1.3; Android install ZIP on feature branch.
+
+## Addendum 2026-12-08 (post-0.1.3, package verification)
+
+- Package workflow first reached SUCCESS on `676bf23d0178e618a48af8f77873bcc3bcb43411` (run 48075037755): reproducible build, dist inventory, SHA-256 and ZIP entry integrity verified inside the runner; earlier package runs on the P0/P1 commits failed while the ZIP step was skipped and were superseded.
+- Quality gate on `676bf23` (run 48075023788): raw Vitest log shows 89 test files / 807 tests passing. Earlier counts (591, 594) are superseded history.
+- Evidence ledger rebound to `676bf23`; remaining Gallery findings ADR-018; syntax theme and Callout geometry matrix deferred by ADR-011.
