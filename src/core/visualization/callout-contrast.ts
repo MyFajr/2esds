@@ -75,9 +75,33 @@ function accentFromRoles(
  * - solid: the color itself.
  * - alpha/implicit accent wash: composited over white and black; both bounds
  *   are returned (caller evaluates the worst case).
- * - gradient: the worst-case stop color over both page bounds.
+ * - gradient: stop colors PLUS conservative interpolated samples between
+ *   consecutive stops (continuous minimum approximation over the rendered
+ *   region), each composited over both page bounds.
  * - transparent: null (host theme owns the surface; not provable here).
  */
+function lerpChannel(a: number, b: number, f: number): number {
+	return Math.round(a + (b - a) * f);
+}
+
+function lerpColor(from: RgbColor & { a: number }, to: RgbColor & { a: number }, f: number): RgbColor & { a: number } {
+	return {
+		r: lerpChannel(from.r, to.r, f),
+		g: lerpChannel(from.g, to.g, f),
+		b: lerpChannel(from.b, to.b, f),
+		a: from.a + (to.a - from.a) * f,
+	};
+}
+
+function pushColorBounds(bounds: RgbColor[], c: RgbColor & { a: number }): void {
+	if (c.a >= 1) {
+		bounds.push({ r: c.r, g: c.g, b: c.b });
+	} else {
+		bounds.push(compositeOver(c, WHITE) as RgbColor);
+		bounds.push(compositeOver(c, BLACK) as RgbColor);
+	}
+}
+
 function surfaceBounds(
 	surface: CalloutSurface | undefined,
 	accent: ReturnType<typeof parseColorToRgba>,
@@ -108,14 +132,16 @@ function surfaceBounds(
 		}
 		case "gradient": {
 			const bounds: RgbColor[] = [];
-			for (const stop of surface.stops) {
-				const c = parseColorToRgba(stop.color);
-				if (c === null) continue;
-				if (c.a >= 1) {
-					bounds.push({ r: c.r, g: c.g, b: c.b });
-				} else {
-					bounds.push(compositeOver(c, WHITE) as RgbColor);
-					bounds.push(compositeOver(c, BLACK) as RgbColor);
+			const parsed = surface.stops
+				.map((s) => ({ color: parseColorToRgba(s.color), positionPct: s.positionPct }))
+				.filter((s): s is { color: NonNullable<ReturnType<typeof parseColorToRgba>>; positionPct?: number } => s.color !== null);
+			for (const stop of parsed) pushColorBounds(bounds, stop.color);
+			if (parsed.length >= 2) {
+				for (let i = 0; i < parsed.length - 1; i++) {
+					for (const f of [0.25, 0.5, 0.75]) {
+						const mixed = lerpColor(parsed[i].color, parsed[i + 1].color, f);
+						pushColorBounds(bounds, mixed);
+					}
 				}
 			}
 			return bounds;
@@ -250,6 +276,28 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 						severity: "warning",
 						path: `callouts.${family}.icon.color`,
 						message: `Icon contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
+						safeAction: "keep-diagnostic",
+					});
+				}
+			}
+		}
+
+		// Border color against the content/adjacent surface (non-text UI ≥ 3:1).
+		// Render semantics: border.opacity replaces the color alpha (css-emit parity).
+		if (style.border !== undefined && style.border.mode !== "none" && style.border.color !== undefined) {
+			const borderColor = parseColorToRgba(style.border.color);
+			if (borderColor !== null && bodyBounds.length > 0) {
+				const effective =
+					style.border.opacity !== undefined
+						? { ...borderColor, a: style.border.opacity }
+						: borderColor;
+				const ratio = worstContrast(effective, bodyBounds);
+				if (ratio !== null && ratio < largeMin) {
+					issues.push({
+						code: "CALLOUT_CONTRAST_LOW",
+						severity: "warning",
+						path: `callouts.${family}.border.color`,
+						message: `Border contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
 						safeAction: "keep-diagnostic",
 					});
 				}

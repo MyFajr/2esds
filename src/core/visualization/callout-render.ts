@@ -19,7 +19,12 @@ import type { SemanticClassId } from "../semantic-classes/ids";
 import type { SemanticStyleEntry } from "./types";
 import { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
 import { serializeCalloutColorForHost, type CalloutColorHostDecision } from "./callout-color";
-import type { CalloutContract, CalloutFamilyStyle, CalloutSurface } from "./callout-contract";
+import type {
+	CalloutBorderSide,
+	CalloutContract,
+	CalloutFamilyStyle,
+	CalloutSurface,
+} from "./callout-contract";
 import { resolveFamilyStyle } from "./callout-contract";
 
 const ROLE_FALLBACK: Readonly<Record<CalloutFamily, SemanticClassId>> = {
@@ -106,6 +111,37 @@ function surfaceBackground(surface: CalloutSurface): string {
 	}
 }
 
+/** Compose one side line: per-side fields win, shared border fields fill gaps. */
+function sideLine(
+	border: NonNullable<CalloutFamilyStyle["border"]>,
+	sideValue: boolean | CalloutBorderSide | undefined,
+	accentRgba: RgbaColor | null,
+): string | null {
+	const width =
+		(typeof sideValue === "object" && sideValue !== null ? sideValue.widthPx : undefined) ??
+		border.widthPx ??
+		1;
+	const lineStyle =
+		(typeof sideValue === "object" && sideValue !== null ? sideValue.style : undefined) ??
+		border.style ??
+		"solid";
+	const opacity =
+		(typeof sideValue === "object" && sideValue !== null ? sideValue.opacity : undefined) ??
+		border.opacity;
+	const rawColor =
+		typeof sideValue === "object" && sideValue !== null ? sideValue.color : undefined;
+	const colorCss =
+		rawColor !== undefined
+			? cssColorOf(rawColor, opacity)
+			: border.color !== undefined
+				? cssColorOf(border.color, opacity)
+				: accentRgba === null
+					? null
+					: cssColorOf(`rgb(${accentRgba.r}, ${accentRgba.g}, ${accentRgba.b})`, opacity);
+	if (colorCss === null) return null;
+	return `${width}px ${lineStyle} ${colorCss}`;
+}
+
 function borderDeclaration(style: CalloutFamilyStyle, accentRgba: RgbaColor | null): string | null {
 	const border = style.border;
 	if (border === undefined) {
@@ -114,35 +150,44 @@ function borderDeclaration(style: CalloutFamilyStyle, accentRgba: RgbaColor | nu
 	}
 	const mode = border.mode ?? "all";
 	if (mode === "none") return "border:none;";
-	const width = border.widthPx ?? 1;
-	const lineStyle = border.style ?? "solid";
-	const accentCss =
-		accentRgba === null
-			? null
-			: cssColorOf(`rgb(${accentRgba.r}, ${accentRgba.g}, ${accentRgba.b})`, border.opacity);
-	const colorCss =
-		border.color !== undefined ? cssColorOf(border.color, border.opacity) : accentCss;
-	if (colorCss === null) return null;
-	const line = `${width}px ${lineStyle} ${colorCss}`;
+	const sharedLine = sideLine(border, undefined, accentRgba);
 	if (mode === "logical") {
 		const parts: string[] = [];
 		const start = border.start ?? true;
 		const end = border.end ?? false;
-		if (start) parts.push(`border-inline-start:${line};`);
-		if (end) parts.push(`border-inline-end:${line};`);
+		if (start) {
+			const line = sideLine(border, start, accentRgba) ?? sharedLine;
+			if (line !== null) parts.push(`border-inline-start:${line};`);
+		}
+		if (end) {
+			const line = sideLine(border, end, accentRgba) ?? sharedLine;
+			if (line !== null) parts.push(`border-inline-end:${line};`);
+		}
 		if (parts.length === 0) return "border:none;";
 		return parts.join("");
 	}
 	if (mode === "sides") {
 		const parts: string[] = [];
-		if (border.top) parts.push(`border-block-start:${line};`);
-		if (border.bottom) parts.push(`border-block-end:${line};`);
-		if (border.start) parts.push(`border-inline-start:${line};`);
-		if (border.end) parts.push(`border-inline-end:${line};`);
+		if (border.top) {
+			const line = sideLine(border, border.top, accentRgba) ?? sharedLine;
+			if (line !== null) parts.push(`border-block-start:${line};`);
+		}
+		if (border.bottom) {
+			const line = sideLine(border, border.bottom, accentRgba) ?? sharedLine;
+			if (line !== null) parts.push(`border-block-end:${line};`);
+		}
+		if (border.start) {
+			const line = sideLine(border, border.start, accentRgba) ?? sharedLine;
+			if (line !== null) parts.push(`border-inline-start:${line};`);
+		}
+		if (border.end) {
+			const line = sideLine(border, border.end, accentRgba) ?? sharedLine;
+			if (line !== null) parts.push(`border-inline-end:${line};`);
+		}
 		if (parts.length === 0) return "border:none;";
 		return parts.join("");
 	}
-	return `border:${line};`;
+	return `border:${sharedLine};`;
 }
 
 function radiusDeclaration(style: CalloutFamilyStyle): string {

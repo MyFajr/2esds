@@ -28,16 +28,24 @@ export type CalloutSurface =
 			readonly fallback: string;
 	  };
 
+/** Independent per-side border properties (logical top/bottom/inline-start/end). */
+export interface CalloutBorderSide {
+	readonly widthPx?: number;
+	readonly style?: "solid" | "dashed" | "dotted" | "double";
+	readonly color?: string;
+	readonly opacity?: number;
+}
+
 export interface CalloutBorder {
 	readonly mode?: "none" | "all" | "logical" | "sides";
 	readonly widthPx?: number;
 	readonly style?: "solid" | "dashed" | "dotted" | "double";
 	readonly color?: string;
 	readonly opacity?: number;
-	readonly start?: boolean;
-	readonly end?: boolean;
-	readonly top?: boolean;
-	readonly bottom?: boolean;
+	readonly start?: boolean | CalloutBorderSide;
+	readonly end?: boolean | CalloutBorderSide;
+	readonly top?: boolean | CalloutBorderSide;
+	readonly bottom?: boolean | CalloutBorderSide;
 }
 
 export interface CalloutRadius {
@@ -485,15 +493,74 @@ function parseCalloutStyle(
 				if (typeof sideVal === "boolean") {
 					border[side] = sideVal;
 					borderAny = true;
-				} else {
-					issues.push({
-						code: "CALLOUT_INVALID_BOOLEAN",
-						severity: "warning",
-						path: `${path}.border.${side}`,
-						message: "Logical side flags must be booleans.",
-						safeAction: "ignore-property",
-					});
+					continue;
 				}
+				if (isPlainObject(sideVal)) {
+					const sideStyle: Writable<CalloutBorderSide> = {};
+					let sideAny = false;
+					const sideWidth = clampInt(sideVal["widthPx"], 0, 16);
+					if (sideVal["widthPx"] !== undefined) {
+						if (sideWidth === null) {
+							issues.push({
+								code: "CALLOUT_INVALID_NUMBER",
+								severity: "warning",
+								path: `${path}.border.${side}.widthPx`,
+								message: "Side widthPx must be an integer in [0, 16].",
+								safeAction: "ignore-property",
+							});
+						} else {
+							sideStyle.widthPx = sideWidth;
+							sideAny = true;
+						}
+					}
+					if (sideVal["style"] !== undefined) {
+						const ss = parseOneOf(
+							sideVal["style"],
+							BORDER_STYLES,
+							issues,
+							`${path}.border.${side}.style`,
+							"CALLOUT_INVALID_BORDER",
+						);
+						if (ss !== null) {
+							sideStyle.style = ss;
+							sideAny = true;
+						}
+					}
+					if (sideVal["color"] !== undefined) {
+						const sc = parseColorOr(sideVal["color"], issues, `${path}.border.${side}.color`);
+						if (sc !== null) {
+							sideStyle.color = sc;
+							sideAny = true;
+						}
+					}
+					const sideOpacity = clampNum(sideVal["opacity"], 0, 1);
+					if (sideVal["opacity"] !== undefined) {
+						if (sideOpacity === null) {
+							issues.push({
+								code: "CALLOUT_INVALID_NUMBER",
+								severity: "warning",
+								path: `${path}.border.${side}.opacity`,
+								message: "Side opacity must be a number in [0, 1].",
+								safeAction: "ignore-property",
+							});
+						} else {
+							sideStyle.opacity = sideOpacity;
+							sideAny = true;
+						}
+					}
+					if (sideAny) {
+						border[side] = sideStyle;
+						borderAny = true;
+					}
+					continue;
+				}
+				issues.push({
+					code: "CALLOUT_INVALID_BOOLEAN",
+					severity: "warning",
+					path: `${path}.border.${side}`,
+					message: "Side must be a boolean flag or an object with widthPx/style/color/opacity.",
+					safeAction: "ignore-property",
+				});
 			}
 			if (borderAny) {
 				style.border = border;

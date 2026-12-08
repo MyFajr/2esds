@@ -596,6 +596,86 @@ describe("Cycle04 F01: border sides mode", () => {
 		expect(css).toContain("border-block-start:3px solid");
 		expect(css).not.toContain("border-block-end:3px");
 	});
+	it("parses per-side object properties (widthPx/style/color/opacity)", () => {
+		const { contract, issues } = parseCalloutContract({
+			defaults: {
+				border: {
+					mode: "sides",
+					top: { widthPx: 4, style: "dashed", color: "#112233", opacity: 0.8 },
+					bottom: true,
+				},
+			},
+		});
+		expect(issues.filter((i) => i.severity === "error")).toHaveLength(0);
+		const top = contract.defaults.border?.top;
+		expect(typeof top === "object" && top.widthPx === 4).toBe(true);
+		expect(contract.defaults.border?.bottom).toBe(true);
+	});
+	it("rejects invalid per-side values with warnings and drops the side", () => {
+		const { contract, issues } = parseCalloutContract({
+			defaults: {
+				border: {
+					mode: "sides",
+					top: { widthPx: 99, style: "wavy", color: "nope" },
+				},
+			},
+		});
+		expect(issues.filter((i) => i.severity === "warning").length).toBeGreaterThanOrEqual(3);
+		expect(contract.defaults.border?.top).toBeUndefined();
+	});
+	it("emits independent per-side width/style/color", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				defaults: {
+					border: {
+						mode: "sides",
+						top: { widthPx: 4, style: "dashed", color: "#ff0000" },
+						start: { widthPx: 2, color: "#00ff00", opacity: 0.5 },
+						bottom: true,
+						widthPx: 1,
+						color: "#112233",
+					},
+				},
+			},
+		});
+		expect(css).toContain("border-block-start:4px dashed rgb(255, 0, 0);");
+		expect(css).toContain("border-inline-start:2px solid");
+		expect(css).toContain("rgba(0, 255, 0, 0.5)");
+		expect(css).toContain("border-block-end:1px solid");
+	});
+	it("falls back to shared color when a side omits it", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				defaults: {
+					border: {
+						mode: "sides",
+						top: { widthPx: 5 },
+						color: "#112233",
+					},
+				},
+			},
+		});
+		expect(css).toContain("border-block-start:5px solid rgb(17, 34, 51);");
+	});
+	it("supports per-side styling in logical mode", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				defaults: {
+					border: {
+						mode: "logical",
+						start: { widthPx: 6, style: "double", color: "#112233" },
+						end: true,
+						widthPx: 1,
+					},
+				},
+			},
+		});
+		expect(css).toContain("border-inline-start:6px double rgb(17, 34, 51);");
+		expect(css).toContain("border-inline-end:1px solid");
+	});
 });
 
 describe("Cycle04 F01: density presets", () => {
