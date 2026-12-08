@@ -366,7 +366,7 @@ describe("P0-A: states, nested, RTL, narrow, wrapping, reduced motion", () => {
 
 	it("nested levels are distinguished without merging surfaces", () => {
 		expect(css).toContain(
-			".esds-root .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}",
+			".esds-root .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;border-inline-start-width:2px;opacity:0.97;}",
 		);
 	});
 
