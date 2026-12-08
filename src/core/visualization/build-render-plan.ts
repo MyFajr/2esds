@@ -27,6 +27,11 @@ import { applyEffectBudget, DEFAULT_EFFECT_BUDGET } from "../effects/runtime";
 import { parseCalloutContract } from "./callout-contract";
 import { computeCalloutContrastDiagnostics } from "./callout-contrast";
 
+function stopCountOf(layer: { readonly params: Readonly<Record<string, unknown>> }): number {
+	const stops = layer.params["stops"];
+	return Array.isArray(stops) ? stops.length : 0;
+}
+
 function issue(
 	code: string,
 	severity: ValidationIssue["severity"],
@@ -224,13 +229,21 @@ export function buildRenderPlan(
 			return b.priority - a.priority;
 		});
 
-		// Budget: maxLayers + progressive cost (ADR-009)
+		// Budget: maxLayers + progressive cost (ADR-009, incl. stop/blend units)
 		const maxLayers = Math.max(0, capabilities.maxBackgroundLayers);
-		const budgetResult = applyEffectBudget(candidateLayers, {
-			...DEFAULT_EFFECT_BUDGET,
-			maxLayers,
-			minPriority: typeof policy.minLayerPriority === "number" ? policy.minLayerPriority : 0,
-		});
+		const budgetResult = applyEffectBudget(
+			candidateLayers.map((layer) => ({
+				...layer,
+				stopCount: stopCountOf(layer),
+				...(layer.blendMode === undefined ? {} : { blendMode: layer.blendMode }),
+			})),
+			{
+				...DEFAULT_EFFECT_BUDGET,
+				maxLayers,
+				minPriority:
+					typeof policy.minLayerPriority === "number" ? policy.minLayerPriority : 0,
+			},
+		);
 		let appliedSource = [...budgetResult.kept];
 		for (const id of budgetResult.dropped) {
 			diagnostics.push(

@@ -12,6 +12,10 @@ export type BudgetableLayer = {
 	readonly effectType: string;
 	readonly order: number;
 	readonly priority: number;
+	/** Gradient stop count (ADR-009 measurable unit). */
+	readonly stopCount?: number;
+	/** Declared CSS blend mode (ADR-009 blend complexity unit). */
+	readonly blendMode?: string;
 };
 
 export interface EffectBudget {
@@ -33,15 +37,32 @@ export const DEFAULT_EFFECT_BUDGET: EffectBudget = Object.freeze({
 	maxCostUnits: 24,
 });
 
+/**
+ * Device-class default budgets (ADR-009 §4): same composition data, different
+ * rendered subsets. Android uses the stricter subset by default.
+ */
+export const DEVICE_EFFECT_BUDGETS: Readonly<{
+	desktop: EffectBudget;
+	android: EffectBudget;
+}> = Object.freeze({
+	desktop: DEFAULT_EFFECT_BUDGET,
+	android: Object.freeze({ maxLayers: 5, minPriority: 0, maxCostUnits: 16 }),
+});
+
 /** Deterministic relative cost by effect type (higher = heavier). */
 export function estimateLayerCost(layer: BudgetableLayer): number {
 	const t = (layer.effectType || "").toLowerCase();
-	if (t.includes("noise") || t.includes("grain")) return 6;
-	if (t.includes("blur") || t.includes("filter")) return 5;
-	if (t.includes("gradient") || t.includes("mesh")) return 4;
-	if (t.includes("pattern") || t.includes("image")) return 4;
-	if (t.includes("solid") || t.includes("color") || t.includes("fill")) return 1;
-	return 3;
+	let cost = 3;
+	if (t.includes("noise") || t.includes("grain")) cost = 6;
+	else if (t.includes("blur") || t.includes("filter")) cost = 5;
+	else if (t.includes("gradient") || t.includes("mesh")) cost = 4;
+	else if (t.includes("pattern") || t.includes("image")) cost = 4;
+	else if (t.includes("solid") || t.includes("color") || t.includes("fill")) cost = 1;
+	const stops = layer.stopCount ?? 0;
+	if (stops > 2) cost += Math.min(4, Math.floor((stops - 2) / 4));
+	const blend = (layer.blendMode ?? "normal").toLowerCase();
+	if (blend !== "" && blend !== "normal") cost += 1;
+	return cost;
 }
 
 /**
