@@ -503,3 +503,58 @@ describe("P0-A: preview for all 12 families", () => {
 		expect(html).toContain('data-callout="info"');
 	});
 });
+
+describe("Cycle04 F01: extended geometry fields", () => {
+	it("parses titleAlign and bodyLineHeight", () => {
+		const { contract, issues } = parseCalloutContract({
+			defaults: {
+				typography: {
+					titleAlign: "center",
+					bodyLineHeight: 1.5,
+					titleWeight: 600,
+				},
+			},
+		});
+		expect(issues.filter((i) => i.severity === "error")).toHaveLength(0);
+		expect(contract.defaults.typography?.titleAlign).toBe("center");
+		expect(contract.defaults.typography?.bodyLineHeight).toBe(1.5);
+	});
+
+	it("rejects invalid titleAlign", () => {
+		const { issues } = parseCalloutContract({
+			defaults: { typography: { titleAlign: "left" } },
+		});
+		expect(issues.some((i) => i.code === "CALLOUT_INVALID_ENUM")).toBe(true);
+	});
+
+	it("parses extended spacing fields", () => {
+		const { contract } = parseCalloutContract({
+			defaults: {
+				spacing: {
+					headerPaddingYPx: 8,
+					contentPaddingYPx: 12,
+					marginBlockPx: 16,
+				},
+			},
+		});
+		expect(contract.defaults.spacing?.headerPaddingYPx).toBe(8);
+		expect(contract.defaults.spacing?.contentPaddingYPx).toBe(12);
+		expect(contract.defaults.spacing?.marginBlockPx).toBe(16);
+	});
+
+	it("emits text-align, line-height and margin-block from new fields", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				defaults: {
+					typography: { titleAlign: "end", bodyLineHeight: 1.6 },
+					spacing: { marginBlockPx: 10, contentPaddingYPx: 6 },
+				},
+			},
+		});
+		expect(css).toContain("text-align:end");
+		expect(css).toContain("line-height:1.6");
+		expect(css).toContain("margin-block:10px");
+		expect(css).toContain("padding-block:6px");
+	});
+});

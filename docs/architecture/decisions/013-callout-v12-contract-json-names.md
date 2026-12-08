@@ -113,3 +113,15 @@ PASS. All diagnostics are surfaced in `RenderPlan.diagnostics`.
   markup; consumed by Gallery previews in P1-D).
 - If the owner's v1.2 spec reappears with different JSON names, this ADR must
   be amended and the contract mapped before any behavioral change.
+
+## Cycle 04 addendum (2026-12-08)
+
+Extended geometry fields added to close residual F01 gaps from the owner Callout v1.2 source:
+
+- `typography.titleAlign`: `"start" | "center" | "end"`
+- `typography.bodyLineHeight`: unitless number in [1.0, 2.5]
+- `spacing.headerPaddingYPx`, `spacing.contentPaddingYPx`, `spacing.marginBlockPx`
+
+Parser validates strictly; invalid values produce warnings and are ignored. CSS emission updated in `callout-render.ts`. Unit tests added in `callout-v12-contract.test.ts`.
+
+Further per-side border, density presets and nested-depth visual tokens remain open for subsequent READY units.

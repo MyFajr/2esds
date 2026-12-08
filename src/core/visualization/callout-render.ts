@@ -190,12 +190,19 @@ function elevationDeclaration(
 function paddingDeclaration(style: CalloutFamilyStyle): string | null {
 	const spacing = style.spacing;
 	if (spacing === undefined) return null;
+	const parts: string[] = [];
 	const x = spacing.paddingXPx;
 	const y = spacing.paddingYPx;
-	if (x === undefined && y === undefined) return null;
-	const yCss = `${y ?? 12}px`;
-	const xCss = `${x ?? 16}px`;
-	return `padding:${yCss} ${xCss};`;
+	if (x !== undefined || y !== undefined) {
+		const yCss = `${y ?? 12}px`;
+		const xCss = `${x ?? 16}px`;
+		parts.push(`padding:${yCss} ${xCss}`);
+	}
+	if (spacing.marginBlockPx !== undefined) {
+		parts.push(`margin-block:${spacing.marginBlockPx}px`);
+	}
+	if (parts.length === 0) return null;
+	return parts.join(";") + ";";
 }
 
 function titleColorOf(style: CalloutFamilyStyle, accentRgba: RgbaColor | null): string | null {
@@ -252,6 +259,13 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		if (style.spacing?.titleGapPx !== undefined) {
 			title.push(`gap:${style.spacing.titleGapPx}px;`);
 		}
+		if (style.typography?.titleAlign !== undefined) {
+			title.push(`justify-content:${style.typography.titleAlign === "start" ? "flex-start" : style.typography.titleAlign === "end" ? "flex-end" : "center"};`);
+			title.push(`text-align:${style.typography.titleAlign};`);
+		}
+		if (style.spacing?.headerPaddingYPx !== undefined) {
+			title.push(`padding-block:${style.spacing.headerPaddingYPx}px;`);
+		}
 		rules.push(`${group} .callout-title{${title.join("")}}`);
 
 		if (style.icon !== undefined) {
@@ -275,6 +289,12 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		}
 		if (style.spacing?.contentTopGapPx !== undefined) {
 			content.push(`margin-block-start:${style.spacing.contentTopGapPx}px;`);
+		}
+		if (style.typography?.bodyLineHeight !== undefined) {
+			content.push(`line-height:${style.typography.bodyLineHeight};`);
+		}
+		if (style.spacing?.contentPaddingYPx !== undefined) {
+			content.push(`padding-block:${style.spacing.contentPaddingYPx}px;`);
 		}
 		rules.push(`${group} .callout-content{${content.join("")}}`);
 

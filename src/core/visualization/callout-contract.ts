@@ -73,6 +73,10 @@ export interface CalloutTypography {
 	readonly titleWeight?: number;
 	readonly titleSizePx?: number;
 	readonly bodySizePx?: number;
+	/** Title text alignment (logical). */
+	readonly titleAlign?: "start" | "center" | "end";
+	/** Body line-height as unitless multiplier (e.g. 1.45). */
+	readonly bodyLineHeight?: number;
 }
 
 export interface CalloutSpacing {
@@ -80,6 +84,12 @@ export interface CalloutSpacing {
 	readonly paddingYPx?: number;
 	readonly titleGapPx?: number;
 	readonly contentTopGapPx?: number;
+	/** Separate header (title row) vertical padding. */
+	readonly headerPaddingYPx?: number;
+	/** Separate content body vertical padding. */
+	readonly contentPaddingYPx?: number;
+	/** External vertical margin of the callout. */
+	readonly marginBlockPx?: number;
 }
 
 /** Full independent role set: accent, surface, title, body, icon, border, links. */
@@ -708,6 +718,36 @@ function parseCalloutStyle(
 					typoAny = true;
 				}
 			}
+			if (raw["typography"]["titleAlign"] !== undefined) {
+				const align = raw["typography"]["titleAlign"];
+				if (align === "start" || align === "center" || align === "end") {
+					typography.titleAlign = align;
+					typoAny = true;
+				} else {
+					issues.push({
+						code: "CALLOUT_INVALID_ENUM",
+						severity: "warning",
+						path: `${path}.typography.titleAlign`,
+						message: 'titleAlign must be "start", "center" or "end".',
+						safeAction: "ignore-property",
+					});
+				}
+			}
+			if (raw["typography"]["bodyLineHeight"] !== undefined) {
+				const lh = clampNum(raw["typography"]["bodyLineHeight"], 1.0, 2.5);
+				if (lh === null) {
+					issues.push({
+						code: "CALLOUT_INVALID_NUMBER",
+						severity: "warning",
+						path: `${path}.typography.bodyLineHeight`,
+						message: "bodyLineHeight must be a number in [1.0, 2.5].",
+						safeAction: "ignore-property",
+					});
+				} else {
+					typography.bodyLineHeight = lh;
+					typoAny = true;
+				}
+			}
 			if (typoAny) {
 				style.typography = typography;
 				any = true;
@@ -732,6 +772,9 @@ function parseCalloutStyle(
 				["paddingYPx", 48],
 				["titleGapPx", 32],
 				["contentTopGapPx", 32],
+				["headerPaddingYPx", 32],
+				["contentPaddingYPx", 48],
+				["marginBlockPx", 48],
 			] as const) {
 				const val = clampInt(raw["spacing"][field], 0, max);
 				if (raw["spacing"][field] === undefined) continue;
