@@ -1521,7 +1521,11 @@ export function registerNavigationActions(
 		),
 	);
 
-	// G-09 canonical trash open (alias resolves here); still Stage 7 product
+	// G-09 library.open.trash is the navigation entry; trash.open is the Stage7 product action.
+	reg("action.library.open.trash", () => {
+		navigation.navigate("trash", { retainReturn: true });
+		return ok("Trash", "NAV");
+	});
 	reg("action.trash.open", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
 		const state = navigation.getState();
