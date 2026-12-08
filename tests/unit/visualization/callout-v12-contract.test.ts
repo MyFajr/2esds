@@ -694,3 +694,41 @@ describe("Cycle04 F01: density presets", () => {
 		expect(css).toContain("padding-block:0.4rem");
 	});
 });
+
+describe("C3-CAL-04: independent header/content surface emission across all families", () => {
+	it("emits distinct header and content surfaces for every one of the 12 families", () => {
+		const families = Object.fromEntries(
+			CALLOUT_FAMILIES.map((family, index) => {
+				const headerHex = `#${(index + 1).toString().padStart(2, "0")}${(index + 1).toString().padStart(2, "0")}11`;
+				const contentHex = `#${(index + 1).toString().padStart(2, "0")}${(index + 1).toString().padStart(2, "0")}22`;
+				return [
+					family,
+					{
+						headerSurface: { type: "solid", color: headerHex },
+						contentSurface: { type: "solid", color: contentHex },
+					},
+				];
+			}),
+		);
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: { families },
+		});
+		for (const [family, surfaces] of Object.entries(families) as [
+			string,
+			{ headerSurface: { color: string }; contentSurface: { color: string } },
+		][]) {
+			const familyRules = css
+				.split("}")
+				.filter((rule) => rule.includes(`data-callout="${family}"`));
+			const titleRule = familyRules.find((rule) => rule.includes(".callout-title{"));
+			const contentRule = familyRules.find((rule) => rule.includes(".callout-content{"));
+			expect(titleRule, `header surface for ${family}`).toContain(
+				`background:${surfaces.headerSurface.color}`,
+			);
+			expect(contentRule, `content surface for ${family}`).toContain(
+				`background:${surfaces.contentSurface.color}`,
+			);
+		}
+	});
+});
