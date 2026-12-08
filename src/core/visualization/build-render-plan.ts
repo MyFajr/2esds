@@ -151,6 +151,26 @@ export function buildRenderPlan(
 		);
 	}
 
+	// --- Metadata disposition diagnostics (accessibility / paletteEffects) ---
+	if (input.palette?.accessibility !== undefined) {
+		diagnostics.push({
+			code: "PALETTE_ACCESSIBILITY_METADATA",
+			severity: "warning",
+			path: "accessibility",
+			message: "accessibility retained as metadata; not mapped to CSS in this stage",
+			safeAction: "report-only",
+		});
+	}
+	if (input.palette?.paletteEffects !== undefined) {
+		diagnostics.push({
+			code: "PALETTE_EFFECTS_METADATA",
+			severity: "warning",
+			path: "paletteEffects",
+			message: "paletteEffects retained as metadata; not mapped to CSS in this stage",
+			safeAction: "report-only",
+		});
+	}
+
 	// --- Background layers (independent of palette) ---
 	let backgroundLayers: PlannedBackgroundLayer[] = [];
 	if (input.background) {
@@ -279,6 +299,8 @@ export function buildRenderPlan(
 		...(Object.keys(code).length ? { code } : {}),
 		...(Object.keys(mermaid).length ? { mermaid } : {}),
 		...(input.palette?.callouts ? { callouts: input.palette.callouts } : {}),
+		...(input.palette?.accessibility ? { accessibility: input.palette.accessibility } : {}),
+		...(input.palette?.paletteEffects ? { paletteEffects: input.palette.paletteEffects } : {}),
 		...(input.hostApiVersion === undefined ? {} : { hostApiVersion: input.hostApiVersion }),
 		backgroundLayers,
 		...(input.background

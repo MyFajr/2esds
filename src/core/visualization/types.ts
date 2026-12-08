@@ -95,6 +95,10 @@ export interface RenderPlan {
 	 * unparseable versions fall back to the legacy triplet, unproven.
 	 */
 	readonly hostApiVersion?: string | null;
+	/** Validated accessibility thresholds retained as metadata (P0-C chain). */
+	readonly accessibility?: Readonly<Record<string, unknown>>;
+	/** Palette effects retained as metadata-only (ADR-011 disposition). */
+	readonly paletteEffects?: Readonly<Record<string, unknown>>;
 	/** Diagnostics accumulated during plan construction. */
 	readonly diagnostics: readonly ValidationIssue[];
 	/** Layer / role IDs that were skipped. */
@@ -127,6 +131,8 @@ export interface RenderPlanInput {
 		readonly structural?: Readonly<Record<string, unknown>>;
 		readonly code?: Readonly<Record<string, unknown>>;
 		readonly mermaid?: Readonly<Record<string, unknown>>;
+		readonly accessibility?: Readonly<Record<string, unknown>>;
+		readonly paletteEffects?: Readonly<Record<string, unknown>>;
 	};
 	readonly background?: {
 		readonly id: string;
