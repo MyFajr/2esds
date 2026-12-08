@@ -238,6 +238,23 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 				}
 			}
 		}
+
+		// Icon color against header/title surface (non-text UI ≥ 3:1)
+		if (style.icon?.color !== undefined && style.icon.hidden !== true) {
+			const iconColor = parseColorToRgba(style.icon.color);
+			if (iconColor !== null && titleBounds.length > 0) {
+				const ratio = worstContrast(iconColor, titleBounds);
+				if (ratio !== null && ratio < largeMin) {
+					issues.push({
+						code: "CALLOUT_CONTRAST_LOW",
+						severity: "warning",
+						path: `callouts.${family}.icon.color`,
+						message: `Icon contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
+						safeAction: "keep-diagnostic",
+					});
+				}
+			}
+		}
 	}
 	return issues;
 }
