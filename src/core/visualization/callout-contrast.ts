@@ -166,36 +166,73 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 		const style = resolveFamilyStyle(input.contract, family);
 		const accent = accentOf(family, input);
 		if (accent === null) continue;
-		const bounds = surfaceBounds(style.surface, accent.rgba);
-		if (bounds.length === 0) continue;
 
+		// Title against headerSurface when present, else shared surface.
+		const titleSurface = style.headerSurface ?? style.surface;
+		const titleBounds = surfaceBounds(titleSurface, accent.rgba);
 		const titleColorRaw = style.titleColor ?? accent.raw;
 		const titleColor = parseColorToRgba(titleColorRaw);
-		if (titleColor !== null) {
+		if (titleColor !== null && titleBounds.length > 0) {
 			const threshold = titleThreshold(style, largeMin);
-			const ratio = worstContrast(titleColor, bounds);
+			const ratio = worstContrast(titleColor, titleBounds);
 			if (ratio !== null && ratio < threshold) {
 				issues.push({
 					code: "CALLOUT_CONTRAST_LOW",
 					severity: "warning",
 					path: `callouts.${family}.titleColor`,
-					message: `Title contrast ${ratio.toFixed(2)} is below ${threshold} for family "${family}" on its worst-case surface.`,
+					message: `Title contrast ${ratio.toFixed(2)} is below ${threshold} for family "${family}" on its header/worst-case surface.`,
 					safeAction: "keep-diagnostic",
 				});
 			}
+		} else if (titleColor !== null && titleBounds.length === 0) {
+			issues.push({
+				code: "CALLOUT_CONTRAST_UNKNOWN",
+				severity: "warning",
+				path: `callouts.${family}.titleColor`,
+				message: `Title contrast for family "${family}" cannot be proven (transparent/unresolved header surface).`,
+				safeAction: "keep-diagnostic",
+			});
 		}
 
+		// Body against contentSurface when present, else shared surface.
+		const bodySurface = style.contentSurface ?? style.surface;
+		const bodyBounds = surfaceBounds(bodySurface, accent.rgba);
 		const bodyColorRaw = style.bodyColor;
 		if (bodyColorRaw !== undefined) {
 			const bodyColor = parseColorToRgba(bodyColorRaw);
-			if (bodyColor !== null) {
-				const ratio = worstContrast(bodyColor, bounds);
+			if (bodyColor !== null && bodyBounds.length > 0) {
+				const ratio = worstContrast(bodyColor, bodyBounds);
 				if (ratio !== null && ratio < bodyMin) {
 					issues.push({
 						code: "CALLOUT_CONTRAST_LOW",
 						severity: "warning",
 						path: `callouts.${family}.bodyColor`,
-						message: `Body contrast ${ratio.toFixed(2)} is below ${bodyMin} for family "${family}" on its worst-case surface.`,
+						message: `Body contrast ${ratio.toFixed(2)} is below ${bodyMin} for family "${family}" on its content/worst-case surface.`,
+						safeAction: "keep-diagnostic",
+					});
+				}
+			} else if (bodyColor !== null && bodyBounds.length === 0) {
+				issues.push({
+					code: "CALLOUT_CONTRAST_UNKNOWN",
+					severity: "warning",
+					path: `callouts.${family}.bodyColor`,
+					message: `Body contrast for family "${family}" cannot be proven (transparent/unresolved content surface).`,
+					safeAction: "keep-diagnostic",
+				});
+			}
+		}
+
+		// Links against content surface
+		if (style.linkColor !== undefined) {
+			const linkColor = parseColorToRgba(style.linkColor);
+			if (linkColor !== null && bodyBounds.length > 0) {
+				const ratio = worstContrast(linkColor, bodyBounds);
+				if (ratio !== null && ratio < bodyMin) {
+					issues.push({
+						code: "CALLOUT_CONTRAST_LOW",
+						severity: "warning",
+						path: `callouts.${family}.linkColor`,
+						message: `Link contrast ${ratio.toFixed(2)} is below ${bodyMin} for family "${family}".`,
 						safeAction: "keep-diagnostic",
 					});
 				}
