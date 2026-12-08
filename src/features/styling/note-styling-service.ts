@@ -92,6 +92,43 @@ export class NoteStylingService {
 	}
 
 	/**
+	 * Apply a saved library record to the active note and persist the assignment.
+	 * Does not use the editor draft path.
+	 */
+	async applySaved(kind: StylingRecordKind, recordId: string): Promise<NoteStylingResult> {
+		const path = this.ports.getActiveNotePath();
+		if (!path) {
+			return { ok: false, message: "No active note; open a note to apply styling" };
+		}
+		const data = this.ports.getRecordData(kind, recordId);
+		if (data == null) {
+			return { ok: false, message: "Record not found; nothing was applied" };
+		}
+		const applied =
+			kind === "palette"
+				? this.ports.controller.setPalette(data)
+				: this.ports.controller.setBackground(data);
+		if (!applied) {
+			return { ok: false, message: "Styling validation failed; nothing was applied" };
+		}
+		this.saved =
+			kind === "palette"
+				? withNotePalette(this.saved, path, recordId)
+				: withNoteBackground(this.saved, path, recordId);
+		if (this.pending && this.pending.path === path) {
+			this.pending =
+				kind === "palette"
+					? { ...this.pending, paletteId: null }
+					: { ...this.pending, backgroundId: null };
+		}
+		const persisted = await this.ports.save(this.saved);
+		this.ports.onSessionChanged(this.ports.controller.getState().session);
+		return persisted
+			? { ok: true, message: "Saved object applied to the current note" }
+			: { ok: false, message: "Applied in session but assignment persistence failed" };
+	}
+
+	/**
 	 * Remove one branch from the current note immediately (session + saved
 	 * record). Pending preview assignment for that branch is dropped too.
 	 */

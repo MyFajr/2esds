@@ -40,7 +40,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(itemCards(ui.root).length).toBe(12);
+		expect(itemCards(ui.root).length).toBe(24);
 
 		const favoritesButton = buttonByLabel(ui.root, "Фильтры")!;
 		favoritesButton.dispatch("click");
@@ -83,7 +83,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 
 		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
 		expect(ui.nav.getState().filterRecentsOnly).toBe(false);
-		expect(itemCards(ui.root).length).toBe(12);
+		expect(itemCards(ui.root).length).toBe(24);
 		const panel = findByAttr(ui.root, "data-esds-filter-panel", "true")!;
 		expect(panel.getAttribute("data-esds-filter-state")).toBe(
 			"favoritesOnly=false;recentsOnly=false",

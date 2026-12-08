@@ -149,7 +149,7 @@ describe("Stage 6 catalog query seam", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(itemCards(ui.root)).toHaveLength(12);
+		expect(itemCards(ui.root)).toHaveLength(24);
 		const total = queryPage(ui).totalCount;
 		expect(total).toBe(24);
 		const button = buttonByLabel(ui.root, "Выделить все в выдаче");

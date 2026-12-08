@@ -502,7 +502,7 @@ export class MainViewRenderer {
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
 			pageIndex: state.pageIndex,
-			pageSize: 12,
+			pageSize: 50,
 			favoritesOnly,
 			recentsOnly,
 		});
@@ -709,7 +709,7 @@ export class MainViewRenderer {
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: RU.nextPage,
-				disabled: (state.pageIndex + 1) * 12 >= page.totalCount,
+				disabled: (state.pageIndex + 1) * 50 >= page.totalCount,
 				onActivate: () => {
 					this.services.navigation.setPageIndex(state.pageIndex + 1);
 				},
@@ -1251,6 +1251,36 @@ export class MainViewRenderer {
 		parent.appendChild(preview);
 		parent.appendChild(
 			createButton(doc, this.owner, {
+				label: "Применить",
+				onActivate: () => {
+					void this.run(
+						kind === "palette" ? "action.palette.apply" : "action.background.apply",
+					);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: item.favorite ? "Убрать из избранного" : "В избранное",
+				onActivate: () => {
+					void this.run(
+						item.favorite
+							? "action.object.favorite.remove"
+							: "action.object.favorite.add",
+					);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "В корзину",
+				onActivate: () => {
+					void this.run("action.object.trash", { confirmed: true });
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
 				label: "Edit",
 				onActivate: () => {
 					void this.run("action.object.edit");
@@ -1591,34 +1621,17 @@ export class MainViewRenderer {
 				info.textContent = `Удалить «${category.name || category.categoryId}» (${category.itemCount} объектов)?`;
 				panel.appendChild(info);
 				const runTrash = (disposition: "uncategorized" | "block") => {
-					if (!library) return;
-					const record =
-						byId.get(category.categoryId) ??
-						library.get("category", category.categoryId);
-					if (!record || record.kind !== "category") {
-						this.feedback = {
-							tone: "warning",
-							message: "Категория не найдена в хранилище",
-						};
-						this.pendingCategoryDeleteId = null;
-						this.redraw();
-						return;
-					}
-					const outcome = library.trashCategory(
-						category.categoryId,
-						disposition,
-						record.revision,
-					);
+					// P0: no direct repository mutation from renderer — go through action dispatcher
+					this.services.navigation.navigate("category", {
+						libraryKind: kind,
+						categoryId: category.categoryId,
+						retainReturn: true,
+					});
 					this.pendingCategoryDeleteId = null;
-					this.feedback = {
-						tone: outcome.ok ? "success" : "danger",
-						message: outcome.ok
-							? disposition === "uncategorized"
-								? `В корзине; ${category.itemCount} объектов → «Без категории»`
-								: "Категория в корзине"
-							: (outcome.message ?? "Не удалось удалить"),
-					};
-					this.redraw();
+					void this.run("action.category.trash", {
+						confirmed: true,
+						disposition,
+					});
 				};
 				panel.appendChild(
 					createButton(doc, this.owner, {

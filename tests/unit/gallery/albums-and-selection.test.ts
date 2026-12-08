@@ -131,3 +131,10 @@ it("delete opens disposition panel with three choices", () => {
 	// Without library records, panel may not open via real delete — still assert create form exists
 	expect(ui.root.textContent).toContain(RU.createCategory);
 });
+
+it("renderer source does not call library.trashCategory directly", async () => {
+	const fs = await import("node:fs");
+	const src = fs.readFileSync("src/features/navigation/main-view-renderer.ts", "utf8");
+	expect(src).not.toMatch(/library\.trashCategory\s*\(/);
+	expect(src).toMatch(/action\.category\.trash/);
+});

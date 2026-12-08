@@ -57,8 +57,8 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		const ui = createUiRuntime({ seed: largeSeed() });
 		const summary = renderItemLibrary(ui);
 		expect(summary).toContain(`${LARGE_CATALOG_SIZE} эл.`);
-		expect(summary).toContain("стр. 1/834");
-		expect(countItemCards(ui)).toBe(12);
+		expect(summary).toContain("стр. 1/200");
+		expect(countItemCards(ui)).toBe(50);
 	});
 
 	it("keeps the DOM bound stable across explicit paging, search, filters and empty results", async () => {
@@ -100,7 +100,7 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		record();
-		expect(countItemCards(ui)).toBe(12);
+		expect(countItemCards(ui)).toBe(50);
 
 		await ui.dispatcher.dispatch("action.filter.set", {
 			...VIEW_CONTEXT,
@@ -115,6 +115,6 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		expect(countItemCards(ui)).toBe(0);
 		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 
-		expect(Math.max(...observed)).toBeLessThanOrEqual(12);
+		expect(Math.max(...observed)).toBeLessThanOrEqual(50);
 	});
 });

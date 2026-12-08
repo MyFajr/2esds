@@ -734,14 +734,24 @@ export function registerNavigationActions(
 		};
 	};
 	const applyDraft = async (kind: StylingRecordKind) => {
-		const draft = editors.getDraft();
 		if (!styling) {
 			return warn("Styling is unavailable; nothing was applied", "READ");
+		}
+		const draft = editors.getDraft();
+		const recordId = navigation.getState().focusedItemId;
+		// Prefer saved library object when focused and draft is not the active applicable draft
+		if (
+			recordId &&
+			(!draft || draft.kind !== kind || draft.errors.length > 0 || draft.status === "pristine")
+		) {
+			if (typeof styling.applySaved === "function") {
+				const result = await styling.applySaved(kind, recordId);
+				return result.ok ? ok(result.message, "READ") : warn(result.message, "READ");
+			}
 		}
 		if (!draft || draft.kind !== kind || draft.errors.length > 0) {
 			return warn(`${kind === "palette" ? "Palette" : "Background"} draft not applicable`, "READ");
 		}
-		const recordId = navigation.getState().focusedItemId;
 		const result = styling.previewDraft(kind, draftRecordData(draft, recordId), recordId);
 		return result.ok ? ok(result.message, "READ") : warn(result.message, "READ");
 	};
