@@ -1,48 +1,34 @@
 # Stage 1–7 Evidence Ledger (HEAD-bound)
 
 **Branch:** `feature/android-gallery-ux`  
-**Purpose:** Traceability for residual closure after full-gap task. Host Android/Desktop runtime remains NOT VERIFIED in this environment.
+**Purpose:** Traceability after post-0.1.3 audit. Android/Desktop host runtime remains NOT VERIFIED here.
 
 ## Quality gate
 
-| Check            | Result              |
-| ---------------- | ------------------- |
-| typecheck        | PASS (local)        |
-| lint             | 0 errors (local)    |
-| tests            | 587 PASS (local)    |
-| build / validate | PASS (local)        |
-| GitHub Actions   | re-check after push |
+| Check           | Result                                  |
+| --------------- | --------------------------------------- |
+| package version | **0.1.3**                               |
+| tests           | 591 PASS (re-verify after this commit)  |
+| GitHub Actions  | re-check exact HEAD                     |
+| Draft PR        | https://github.com/MyFajr/2esds/pull/28 |
 
-## P0 defect closures
+## P0 closures (post-0.1.3 pass)
 
-| ID          | Defect                                         | Resolution                                       |
-| ----------- | ---------------------------------------------- | ------------------------------------------------ |
-| BG-LEGACY   | Invented gradient/purple stops without payload | solid `baseColor` only (`background-preview.ts`) |
-| CALLOUT-RGB | Hard-coded FAMILY_RGB in core                  | palette.callouts / semantic roles → RGB          |
-| ARCH-TRASH  | UI→repository trash                            | `action.category.trash`                          |
-| PAGE        | pageSize 12                                    | 50                                               |
-
-## Schema → render consumption
-
-| Field group                                 | Status                                   |
-| ------------------------------------------- | ---------------------------------------- |
-| semanticRoles (30)                          | Consumed → plan.semanticStyles → CSS     |
-| typography                                  | Consumed → structural vars               |
-| surfaces / borders / spacing                | Consumed → structural vars               |
-| structural (h1–h6 sizes, code, link, quote) | Consumed                                 |
-| code bag                                    | Consumed → `--esds-code-*`               |
-| mermaid bag                                 | Consumed → host chrome only              |
-| callouts                                    | Consumed → Callout CSS                   |
-| paletteEffects / accessibility              | Metadata / not CSS-bound (document only) |
+| ID                                       | Status           |
+| ---------------------------------------- | ---------------- |
+| Role field preservation                  | FIXED            |
+| Cover validation                         | FIXED            |
+| Callout palette colours + dual host cues | FIXED            |
+| Contrast diagnostics in RenderPlan       | FIXED (warnings) |
+| ADR-004 scope in registry                | FIXED (`inline`) |
 
 ## Explicitly not claimed
 
 - Android device acceptance
-- Obsidian Desktop host integration evidence
-- Token-level syntax highlighter theme (beyond code chrome)
-- 32 decorative user Callouts (permanently excluded)
+- Full Callout v1.2 geometry/icon matrix beyond colour/structure
+- Token-level syntax highlighter theme
 
 ## Artifacts
 
-- ZIP: `dist/2ESDS-Android-install-0.1.2.zip` on branch
-- Compare: `delivery/android-installable...feature/android-gallery-ux`
+- ZIP: `dist/2ESDS-Android-install-0.1.3.zip`
+- Compare/PR: https://github.com/MyFajr/2esds/pull/28

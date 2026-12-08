@@ -179,10 +179,18 @@ export function buildCalloutStyles(
 			.join(",");
 		const rgb = resolveCalloutFamilyRgb(family, input);
 		if (rgb) {
+			// Obsidian 1.x uses --callout-color as comma-separated RGB for rgb(var(--callout-color)).
+			// Also set explicit color/border so hosts that ignore the variable still show accents.
 			rules.push(
-				`${selectors}{--callout-color:${rgb};border:1px solid rgba(${rgb},0.45);border-radius:0.5rem;background:rgba(${rgb},0.08);}`,
+				`${selectors}{` +
+					`--callout-color:${rgb};` +
+					`border:1px solid rgba(${rgb},0.45);` +
+					`border-radius:0.5rem;` +
+					`background:rgba(${rgb},0.08);` +
+					`}`,
 			);
 			rules.push(`${selectors} .callout-title{color:rgb(${rgb});font-weight:600;}`);
+			rules.push(`${selectors} .callout-title .callout-icon{color:rgb(${rgb});}`);
 		} else {
 			// Structural isolation only — no invented palette colours
 			rules.push(`${selectors}{border-radius:0.5rem;}`);

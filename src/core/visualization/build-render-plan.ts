@@ -22,6 +22,7 @@ import type {
 	SemanticStyleEntry,
 } from "./types";
 import { DEFAULT_CAPABILITIES, DEFAULT_RUNTIME_POLICY } from "./types";
+import { auditSemanticContrast } from "../palette/contrast";
 
 function issue(
 	code: string,
@@ -105,6 +106,34 @@ export function buildRenderPlan(
 			...(typeof role.accent === "string" ? { accent: role.accent } : {}),
 		};
 		semanticStyles[key] = entry;
+	}
+
+	// Contrast diagnostics vs palette surface / default background token
+	if (input.palette && Object.keys(semanticStyles).length > 0) {
+		const bg =
+			(typeof input.palette.surfaces?.["default"] === "string"
+				? (input.palette.surfaces["default"] as string)
+				: null) ??
+			(typeof input.palette.surfaces?.["background"] === "string"
+				? (input.palette.surfaces["background"] as string)
+				: null) ??
+			"#1a1a1a";
+		const roles: Record<string, { color: string }> = {};
+		for (const [id, entry] of Object.entries(semanticStyles)) {
+			roles[id] = { color: entry.color };
+		}
+		const audit = auditSemanticContrast(roles, bg);
+		for (const item of audit.issues) {
+			diagnostics.push(
+				issue(
+					"PLAN_CONTRAST_AA",
+					"warning",
+					`semanticRoles.${item.classId}`,
+					`Contrast ${item.ratio?.toFixed(2) ?? "?"} vs surface (${item.level})`,
+					"report-only",
+				),
+			);
+		}
 	}
 
 	// --- Background layers (independent of palette) ---

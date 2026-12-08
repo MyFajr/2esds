@@ -69,6 +69,7 @@ export function buildSemanticClassRules(scopeSelector: string): string {
 				`font-weight:var(${PREFIX}-role-${id}-weight,inherit);` +
 				`font-size:var(${PREFIX}-role-${id}-size,inherit);` +
 				`background-color:var(${PREFIX}-role-${id}-surface,transparent);` +
+				`box-shadow:inset 3px 0 0 0 var(${PREFIX}-role-${id}-accent,transparent);` +
 				`}`,
 		);
 	}

@@ -107,9 +107,9 @@ describe("semantic class catalog contract", () => {
 		}
 	});
 
-	it("keeps the scope undecided until per-class applicability is approved", () => {
+	it("sets scope to inline per ADR-004 for all 30 IDs", () => {
 		for (const definition of semanticClassDefinitions) {
-			expect(definition.scope).toBe("undecided");
+			expect(definition.scope).toBe("inline");
 		}
 	});
 

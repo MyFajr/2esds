@@ -5,7 +5,7 @@ import type { SemanticClassDefinition, SemanticClassGroupId } from "./types";
  * of semantic truth (утверждённый каталог v1.1 + ТЗ Этапа 2, раздел 8–9).
  * Order: groups A–E, approved order inside each group (matches ids.ts).
  * No colors, palettes, CSS or UI data may appear here.
- * The scope stays "undecided" until ADR-002 is accepted and the
+ * Scope is "inline" per ADR-004 (2026-12-07). Block styling is only via standard Callouts;
  * owner approves the applicability of each class.
  *
  * Semantics (label, description, whenToUse, whenNotToUse, distinguishFrom)
@@ -24,7 +24,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Любой иностранный текст просто встречается в предложении, но не рассматривается как отдельная словарная единица",
 		distinguishFrom: ["st-fo"],
 		examples: ["apple", "good morning"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-fo",
@@ -38,7 +38,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Фрагмент — отдельная буква/буквосочетание как объект орфографии (st-lt), либо русское пояснение/перевод (st-tr)",
 		distinguishFrom: ["st-lt", "st-tr"],
 		examples: ["beautiful", "I am learning English."],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-lt",
@@ -52,7 +52,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Обсуждается звук, который они обозначают (st-so), или произношение/IPA (st-pr)",
 		distinguishFrom: ["st-so", "st-pr"],
 		examples: ["th", "ough", "A"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-so",
@@ -66,7 +66,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Приведена только запись произношения/транскрипция (st-pr) либо буквенная запись (st-lt)",
 		distinguishFrom: ["st-pr", "st-lt"],
 		examples: ["/θ/", "артикуляция звука th"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-pr",
@@ -79,7 +79,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Объясняется сам звук или артикуляционное явление без записи произношения (st-so)",
 		distinguishFrom: ["st-so"],
 		examples: ["[ˈθɪŋk]", "/ˈæp.əl/"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-tr",
@@ -91,7 +91,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Дано толкование, оттенок или объяснение значения без перевода (st-mi); дано формальное определение термина (st-de)",
 		distinguishFrom: ["st-mi", "st-de"],
 		examples: ["яблоко", "красивый"],
-		scope: "undecided",
+		scope: "inline",
 	},
 
 	// ——— Group B: термины, значения и смысловые акценты (8) ———
@@ -106,7 +106,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Обычное слово изучается как лексика (st-le) или приводится формальное объяснение уже названного понятия (st-de)",
 		distinguishFrom: ["st-le", "st-de"],
 		examples: ["Present Perfect", "фонема"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-mi",
@@ -120,7 +120,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Приведён прямой перевод (st-tr) или краткое формальное определение термина (st-de)",
 		distinguishFrom: ["st-tr", "st-de"],
 		examples: ["оттенок значения слова almost", "home подразумевает чувство уюта"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-de",
@@ -134,7 +134,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Даётся свободное пояснение/нюанс (st-mi) или отдельное фактическое утверждение (st-fa)",
 		distinguishFrom: ["st-mi", "st-fa"],
 		examples: ["Фонема — минимальная смыслоразличительная единица звуковой системы"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-fa",
@@ -148,7 +148,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Объясняется значение термина (st-de) или формулируется предписание/закономерность для применения (st-ri)",
 		distinguishFrom: ["st-de", "st-ri"],
 		examples: ["В Великобритании левостороннее движение"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-im",
@@ -162,7 +162,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Есть конкретная опасность, типичная ошибка или предостережение (st-wa); второстепенное пояснение (st-no)",
 		distinguishFrom: ["st-wa", "st-no"],
 		examples: ["Это правило работает во всех временах"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-no",
@@ -175,7 +175,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Информация обязательна для правильного понимания (st-im) или предостерегает от ошибки (st-wa)",
 		distinguishFrom: ["st-im", "st-wa"],
 		examples: ["В американском варианте произношение иное"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-ac",
@@ -188,7 +188,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Нужно просто сделать текст жирным/курсивным по эстетическим причинам; акцентируется целый большой блок без конкретной ключевой мысли",
 		distinguishFrom: [],
 		examples: ["ключевой вывод урока"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-qt",
@@ -201,7 +201,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Обычный текст оформлен структурой Markdown blockquote без функции цитирования; структурный стиль blockquote сам по себе не делает текст семантической цитатой",
 		distinguishFrom: [],
 		examples: ["To be, or not to be"],
-		scope: "undecided",
+		scope: "inline",
 	},
 
 	// ——— Group C: грамматика и языковые формы (4) ———
@@ -216,7 +216,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Любое слово рядом с артиклем; общий грамматический термин без фокуса на артиклях (st-ct)",
 		distinguishFrom: ["st-ct", "st-fo"],
 		examples: ["the", "a", "an"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-ct",
@@ -229,7 +229,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Группа объектов классифицируется по произвольному признаку (st-ca)",
 		distinguishFrom: ["st-ca"],
 		examples: ["множественное число", "Present Simple"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-pe",
@@ -242,7 +242,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Любое местоимение без учебного фокуса на личных местоимениях; общий иноязычный фрагмент (st-fo)",
 		distinguishFrom: ["st-fo"],
 		examples: ["he", "them", "I / me"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-ri",
@@ -256,7 +256,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Сообщается отдельный факт (st-fa), определяется термин (st-de) или даётся инструкция выполнить упражнение (st-td)",
 		distinguishFrom: ["st-fa", "st-de", "st-td"],
 		examples: ["После модального глагола инфинитив без to"],
-		scope: "undecided",
+		scope: "inline",
 	},
 
 	// ——— Group D: структура, связи и данные (5) ———
@@ -271,7 +271,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Просто перечисляются категории (st-ca) или показана схема/последовательность без сравнения (st-sc)",
 		distinguishFrom: ["st-ca", "st-sc"],
 		examples: ["must против have to"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-sc",
@@ -284,7 +284,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Обычный список без структурной/модельной функции; простое сравнение (st-co)",
 		distinguishFrom: ["st-co"],
 		examples: ["последовательность частей правила"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-ca",
@@ -297,7 +297,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Указывается грамматический признак конкретной языковой формы (st-ct)",
 		distinguishFrom: ["st-ct"],
 		examples: ["типы местоимений"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-nu",
@@ -309,7 +309,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Цифры являются частью даты/времени (st-da), кода, идентификатора или декоративной нумерации без самостоятельной числовой роли",
 		distinguishFrom: ["st-da"],
 		examples: ["100 новых слов", "3 формы"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-da",
@@ -321,7 +321,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Число используется как количество/величина (st-nu)",
 		distinguishFrom: ["st-nu"],
 		examples: ["5 декабря 2026", "в 15:00"],
-		scope: "undecided",
+		scope: "inline",
 	},
 
 	// ——— Group E: обучение, практика и обратная связь (7) ———
@@ -336,7 +336,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Фрагмент является заданием, которое должен выполнить читатель (st-td), или ответом на него (st-rs)",
 		distinguishFrom: ["st-td", "st-rs"],
 		examples: ["She goes to school."],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-wa",
@@ -350,7 +350,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Просто важное сведение без риска ошибки (st-im) или дополнительная справка (st-no)",
 		distinguishFrom: ["st-im", "st-no"],
 		examples: ["Не путай their и there", "Типичная ошибка: I am agree"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-qu",
@@ -361,7 +361,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Формулируется действие/инструкция без вопросительной задачи (st-td)",
 		distinguishFrom: ["st-td"],
 		examples: ["Какой вариант правильный?", "Почему здесь нужен the?"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-su",
@@ -373,7 +373,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Указан единичный ответ/результат упражнения (st-rs)",
 		distinguishFrom: ["st-rs"],
 		examples: ["Итак, три правила объясняют употребление артиклей"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-rs",
@@ -385,7 +385,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Формулируется общий вывод по теме (st-su) или оценка качества ответа (st-ev)",
 		distinguishFrom: ["st-su", "st-ev"],
 		examples: ["Ответ: B", "Ответ: вариант B"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-ev",
@@ -398,7 +398,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 		whenNotToUse: "Показан только правильный ответ (st-rs) или само задание (st-td)",
 		distinguishFrom: ["st-rs", "st-td"],
 		examples: ["Ответ оценивается по точности и грамматике", "Зачёт: условие выполнено"],
-		scope: "undecided",
+		scope: "inline",
 	},
 	{
 		id: "st-td",
@@ -412,7 +412,7 @@ const definitions: readonly SemanticClassDefinition[] = [
 			"Только задаётся вопрос для обсуждения (st-qu) или приводится уже готовый ответ (st-rs)",
 		distinguishFrom: ["st-qu", "st-rs"],
 		examples: ["Выбери правильный вариант и объясни ответ", "Составьте 5 предложений"],
-		scope: "undecided",
+		scope: "inline",
 	},
 ];
 
