@@ -111,7 +111,7 @@ export function buildRenderPlan(
 		semanticStyles[key] = entry;
 	}
 
-	// Contrast diagnostics vs palette surface / default background token
+	// Contrast diagnostics vs palette surface / role surface (P0-E pipeline)
 	if (input.palette && Object.keys(semanticStyles).length > 0) {
 		const bg =
 			(typeof input.palette.surfaces?.["default"] === "string"
@@ -119,11 +119,13 @@ export function buildRenderPlan(
 				: null) ??
 			(typeof input.palette.surfaces?.["background"] === "string"
 				? input.palette.surfaces["background"]
-				: null) ??
-			"#1a1a1a";
-		const roles: Record<string, { color: string }> = {};
+				: null);
+		const roles: Record<string, { color: string; surface?: string }> = {};
 		for (const [id, entry] of Object.entries(semanticStyles)) {
-			roles[id] = { color: entry.color };
+			roles[id] =
+				typeof entry.surface === "string"
+					? { color: entry.color, surface: entry.surface }
+					: { color: entry.color };
 		}
 		const audit = auditSemanticContrast(roles, bg);
 		for (const item of audit.issues) {
@@ -132,7 +134,9 @@ export function buildRenderPlan(
 					"PLAN_CONTRAST_AA",
 					"warning",
 					`semanticRoles.${item.classId}`,
-					`Contrast ${item.ratio?.toFixed(2) ?? "?"} vs surface (${item.level})`,
+					item.level === "unknown"
+						? "Contrast unknown: surface or colour not parseable; no PASS without a concrete surface"
+						: `Contrast ${item.ratio?.toFixed(2) ?? "?"} vs surface (${item.level})`,
 					"report-only",
 				),
 			);
