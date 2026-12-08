@@ -8,6 +8,7 @@ import { buildStructuralCssVariables, buildStructuralClassRules } from "../palet
 import { buildBackgroundCssVariables, buildBackgroundScopeRule } from "../background/engine";
 import type { RenderPlan } from "./types";
 import { buildCalloutStyles } from "./callout-styles";
+import { isSafeCssVariableName, isSafeDeclarationValue, sanitizeScopeSelector } from "./css-emit";
 
 /** Default scope class applied by adapters to owned note roots. */
 export const ESDS_ROOT_CLASS = "esds-root";
@@ -20,6 +21,7 @@ export function cssVariablesToRule(
 	vars: Readonly<Record<string, string>>,
 ): string {
 	const body = Object.entries(vars)
+		.filter(([k, v]) => isSafeCssVariableName(k) && isSafeDeclarationValue(v))
 		.map(([k, v]) => `${k}:${v};`)
 		.join("");
 	return `${scopeSelector}{${body}}`;
@@ -34,6 +36,7 @@ export function buildScopedStylesheet(
 	plan: RenderPlan,
 	scopeSelector: string = `.${ESDS_ROOT_CLASS}`,
 ): string {
+	const scope = sanitizeScopeSelector(scopeSelector);
 	const paletteVars =
 		plan.paletteId === undefined ? {} : buildPaletteCssVariables(plan);
 	const structuralVars =
@@ -52,14 +55,14 @@ export function buildScopedStylesheet(
 		plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan);
 	const merged = { ...paletteVars, ...structuralVars, ...backgroundVars };
 
-	const parts = [cssVariablesToRule(scopeSelector, merged)];
+	const parts = [cssVariablesToRule(scope, merged)];
 	if (plan.backgroundId !== undefined) {
-		parts.push(buildBackgroundScopeRule(scopeSelector));
+		parts.push(buildBackgroundScopeRule(scope));
 	}
 	if (plan.paletteId !== undefined) {
-		parts.push(buildSemanticClassRules(scopeSelector), buildStructuralClassRules(scopeSelector));
+		parts.push(buildSemanticClassRules(scope), buildStructuralClassRules(scope));
 		parts.push(
-			buildCalloutStyles(scopeSelector, {
+			buildCalloutStyles(scope, {
 				...(plan.callouts ? { callouts: plan.callouts } : {}),
 				semanticStyles: plan.semanticStyles,
 				...(plan.hostApiVersion === undefined ? {} : { hostApiVersion: plan.hostApiVersion }),

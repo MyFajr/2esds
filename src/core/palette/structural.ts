@@ -5,6 +5,14 @@
  * reference existing CSS variables only (no hard-coded brand colours beyond neutral fallbacks).
  */
 
+import {
+	emitColorValue,
+	emitFontFamily,
+	emitPxLength,
+	emitUnitlessNumber,
+} from "../visualization/css-emit";
+import { NUMERIC_BAG_KEYS } from "./bag-grammar";
+
 const PREFIX = "--esds";
 
 export type CssVariableMap = Readonly<Record<string, string>>;
@@ -21,16 +29,41 @@ export interface StructuralPaletteSections {
 	readonly mermaid?: Readonly<Record<string, unknown>>;
 }
 
-function numToken(bag: Readonly<Record<string, unknown>> | undefined, key: string): number | null {
-	if (!bag) return null;
-	const v = bag[key];
-	return typeof v === "number" && !Number.isNaN(v) ? v : null;
+function numericRange(section: string, key: string): readonly [number, number] {
+	return NUMERIC_BAG_KEYS[section]?.[key] ?? [0, 0];
 }
 
-function strToken(bag: Readonly<Record<string, unknown>> | undefined, key: string): string | null {
+/** Bounded px token from a bag; rejected when outside the shared validator range. */
+function pxToken(
+	bag: Readonly<Record<string, unknown>> | undefined,
+	section: string,
+	key: string,
+): string | null {
 	if (!bag) return null;
-	const v = bag[key];
-	return typeof v === "string" && v.length > 0 ? v : null;
+	return emitPxLength(bag[key], numericRange(section, key)[0], numericRange(section, key)[1]);
+}
+
+/** Bounded unitless token (weights, line heights). */
+function unitToken(
+	bag: Readonly<Record<string, unknown>> | undefined,
+	section: string,
+	key: string,
+): string | null {
+	if (!bag) return null;
+	return emitUnitlessNumber(
+		bag[key],
+		numericRange(section, key)[0],
+		numericRange(section, key)[1],
+	);
+}
+
+/** Strict palette-color token; anything else is dropped. */
+function colorToken(
+	bag: Readonly<Record<string, unknown>> | undefined,
+	key: string,
+): string | null {
+	if (!bag) return null;
+	return emitColorValue(bag[key]);
 }
 
 /**
@@ -44,54 +77,56 @@ export function buildStructuralCssVariables(sections: StructuralPaletteSections)
 	const spacing = sections.spacing;
 	const structural = sections.structural;
 
-	const bodySize = numToken(typo, "bodySize");
-	if (bodySize !== null) vars[`${PREFIX}-type-body-size`] = `${bodySize}px`;
-	const titleSize = numToken(typo, "titleSize");
-	if (titleSize !== null) vars[`${PREFIX}-type-title-size`] = `${titleSize}px`;
-	const headingWeight = numToken(typo, "headingWeight");
-	if (headingWeight !== null) vars[`${PREFIX}-type-heading-weight`] = String(headingWeight);
-	const bodyLine = numToken(typo, "bodyLineHeight") ?? numToken(typo, "lineHeight");
-	if (bodyLine !== null) vars[`${PREFIX}-type-body-line`] = String(bodyLine);
+	const bodySize = pxToken(typo, "typography", "bodySize");
+	if (bodySize !== null) vars[`${PREFIX}-type-body-size`] = bodySize;
+	const titleSize = pxToken(typo, "typography", "titleSize");
+	if (titleSize !== null) vars[`${PREFIX}-type-title-size`] = titleSize;
+	const headingWeight = unitToken(typo, "typography", "headingWeight");
+	if (headingWeight !== null) vars[`${PREFIX}-type-heading-weight`] = headingWeight;
+	const bodyLine =
+		unitToken(typo, "typography", "bodyLineHeight") ??
+		unitToken(typo, "typography", "lineHeight");
+	if (bodyLine !== null) vars[`${PREFIX}-type-body-line`] = bodyLine;
 
-	const surface = strToken(surfaces, "default") ?? strToken(surfaces, "background");
+	const surface = colorToken(surfaces, "default") ?? colorToken(surfaces, "background");
 	if (surface) vars[`${PREFIX}-surface-default`] = surface;
 
-	const borderColor = strToken(borders, "color") ?? strToken(borders, "default");
+	const borderColor = colorToken(borders, "color") ?? colorToken(borders, "default");
 	if (borderColor) vars[`${PREFIX}-border-color`] = borderColor;
-	const radius = numToken(borders, "radius");
-	if (radius !== null) vars[`${PREFIX}-border-radius`] = `${radius}px`;
+	const radius = pxToken(borders, "borders", "radius");
+	if (radius !== null) vars[`${PREFIX}-border-radius`] = radius;
 
-	const gap = numToken(spacing, "block");
-	if (gap !== null) vars[`${PREFIX}-space-block`] = `${gap}px`;
+	const gap = pxToken(spacing, "spacing", "block");
+	if (gap !== null) vars[`${PREFIX}-space-block`] = gap;
 
 	// Structural overrides if schema provides them
 	for (const level of [1, 2, 3, 4, 5, 6] as const) {
 		const key = `h${level}Size`;
-		const size = numToken(structural, key) ?? numToken(typo, key);
-		if (size !== null) vars[`${PREFIX}-heading-h${level}-size`] = `${size}px`;
+		const size = pxToken(structural, "structural", key) ?? pxToken(typo, "typography", key);
+		if (size !== null) vars[`${PREFIX}-heading-h${level}-size`] = size;
 	}
 
 	const codeBag = sections.code;
 	const codeBg =
-		strToken(codeBag, "background") ??
-		strToken(structural, "codeBackground") ??
-		strToken(surfaces, "code");
+		colorToken(codeBag, "background") ??
+		colorToken(structural, "codeBackground") ??
+		colorToken(surfaces, "code");
 	if (codeBg) vars[`${PREFIX}-code-bg`] = codeBg;
-	const codeFg = strToken(codeBag, "color") ?? strToken(structural, "codeColor");
+	const codeFg = colorToken(codeBag, "color") ?? colorToken(structural, "codeColor");
 	if (codeFg) vars[`${PREFIX}-code-fg`] = codeFg;
-	const codeFont = strToken(codeBag, "fontFamily");
+	const codeFont = emitFontFamily(codeBag?.["fontFamily"]);
 	if (codeFont) vars[`${PREFIX}-code-font`] = codeFont;
 
 	const mermaid = sections.mermaid;
-	const mermaidBg = strToken(mermaid, "background") ?? strToken(mermaid, "backgroundColor");
+	const mermaidBg = colorToken(mermaid, "background") ?? colorToken(mermaid, "backgroundColor");
 	if (mermaidBg) vars[`${PREFIX}-mermaid-bg`] = mermaidBg;
-	const mermaidFg = strToken(mermaid, "color") ?? strToken(mermaid, "foreground");
+	const mermaidFg = colorToken(mermaid, "color") ?? colorToken(mermaid, "foreground");
 	if (mermaidFg) vars[`${PREFIX}-mermaid-fg`] = mermaidFg;
 
-	const linkColor = strToken(structural, "linkColor");
+	const linkColor = colorToken(structural, "linkColor");
 	if (linkColor) vars[`${PREFIX}-link-color`] = linkColor;
 
-	const quoteBorder = strToken(structural, "blockquoteBorder") ?? borderColor;
+	const quoteBorder = colorToken(structural, "blockquoteBorder") ?? borderColor;
 	if (quoteBorder) vars[`${PREFIX}-blockquote-border`] = quoteBorder;
 
 	return vars;
