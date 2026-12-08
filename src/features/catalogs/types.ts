@@ -28,6 +28,9 @@ export interface CatalogQuery {
 	readonly recentsOnly?: boolean;
 	/** 1 | 7 | 30 — filter by updatedAt within N days; omit = no date filter. */
 	readonly modifiedWithinDays?: 1 | 7 | 30;
+	/** Custom absolute range (inclusive, ms epoch). Applied when modifiedWithinDays is absent. */
+	readonly modifiedFromMs?: number;
+	readonly modifiedToMs?: number;
 }
 
 export type CatalogPageStatus = "ok" | "empty" | "out-of-range";
@@ -42,6 +45,9 @@ export interface CatalogCursorQuery {
 	readonly favoritesOnly?: boolean;
 	readonly recentsOnly?: boolean;
 	readonly modifiedWithinDays?: 1 | 7 | 30;
+	/** Custom absolute range (inclusive, ms epoch). Applied when modifiedWithinDays is absent. */
+	readonly modifiedFromMs?: number;
+	readonly modifiedToMs?: number;
 	/** Opaque continuation token from a previous page; null/undefined starts from the beginning. */
 	readonly cursor?: string | null;
 }

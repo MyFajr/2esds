@@ -167,3 +167,81 @@ describe("MemoryCatalogRepository", () => {
 		expect(empty.items).toEqual([]);
 	});
 });
+
+describe("Cycle04 F03: custom modified date range", () => {
+	function makeRepo() {
+		const now = Date.now();
+		const seed = [
+			{
+				ref: { libraryKind: "palette" as const, id: "p-old" },
+				name: "Palette Old",
+				categoryId: "all",
+				createdAt: now - 90 * 24 * 60 * 60 * 1000,
+				updatedAt: now - 90 * 24 * 60 * 60 * 1000,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette" as const, id: "p-mid" },
+				name: "Palette Mid",
+				categoryId: "all",
+				createdAt: now - 20 * 24 * 60 * 60 * 1000,
+				updatedAt: now - 20 * 24 * 60 * 60 * 1000,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette" as const, id: "p-new" },
+				name: "Palette New",
+				categoryId: "all",
+				createdAt: now - 2 * 24 * 60 * 60 * 1000,
+				updatedAt: now - 2 * 24 * 60 * 60 * 1000,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+		];
+		return { repo: new MemoryCatalogRepository(seed), now };
+	}
+
+	function query(repo: MemoryCatalogRepository, extra: Record<string, unknown>) {
+		return repo.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			...extra,
+		});
+	}
+
+	it("filters by absolute from/to bounds inclusively", () => {
+		const { repo, now } = makeRepo();
+		const page = query(repo, {
+			modifiedFromMs: now - 25 * 24 * 60 * 60 * 1000,
+			modifiedToMs: now,
+		});
+		const names = page.items.map((i) => i.name).sort();
+		expect(names).toEqual(["Palette Mid", "Palette New"]);
+	});
+
+	it("open-ended ranges work with only one bound", () => {
+		const { repo, now } = makeRepo();
+		const olderThanMonth = query(repo, { modifiedToMs: now - 30 * 24 * 60 * 60 * 1000 });
+		expect(olderThanMonth.items.map((i) => i.name)).toEqual(["Palette Old"]);
+		const newerThanWeek = query(repo, { modifiedFromMs: now - 7 * 24 * 60 * 60 * 1000 });
+		expect(newerThanWeek.items.map((i) => i.name)).toEqual(["Palette New"]);
+	});
+
+	it("custom range yields to the relative preset when both are set", () => {
+		const { repo, now } = makeRepo();
+		const page = query(repo, {
+			modifiedWithinDays: 7,
+			modifiedFromMs: now - 90 * 24 * 60 * 60 * 1000,
+		});
+		expect(page.items.map((i) => i.name)).toEqual(["Palette New"]);
+	});
+});

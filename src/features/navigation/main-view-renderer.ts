@@ -520,6 +520,8 @@ export class MainViewRenderer {
 			...(state.filterModifiedWithinDays
 				? { modifiedWithinDays: state.filterModifiedWithinDays }
 				: {}),
+			...(state.filterModifiedFromMs !== null ? { modifiedFromMs: state.filterModifiedFromMs } : {}),
+			...(state.filterModifiedToMs !== null ? { modifiedToMs: state.filterModifiedToMs } : {}),
 		});
 		parent.appendChild(
 			createButton(doc, this.owner, {
@@ -561,14 +563,17 @@ export class MainViewRenderer {
 				id: "esds-filter-modified",
 				label: RU.filterModified,
 				value:
-					state.filterModifiedWithinDays === null
-						? "all"
-						: String(state.filterModifiedWithinDays),
+					state.filterModifiedFromMs !== null || state.filterModifiedToMs !== null
+						? "custom"
+						: state.filterModifiedWithinDays === null
+							? "all"
+							: String(state.filterModifiedWithinDays),
 				options: [
 					{ value: "all", label: RU.filterModifiedAll },
 					{ value: "1", label: RU.filterModified1d },
 					{ value: "7", label: RU.filterModified7d },
 					{ value: "30", label: RU.filterModified30d },
+					{ value: "custom", label: RU.filterModifiedCustom },
 				],
 				onValueChange: (value) => {
 					const days =
@@ -580,6 +585,51 @@ export class MainViewRenderer {
 				},
 			});
 			panel.appendChild(modSelect.root);
+			if (modSelect.root.querySelector('option[value="custom"]') !== null) {
+				panel.setAttribute("data-esds-filter-custom", "true");
+			}
+			const toDateMs = (raw: string, endOfDay: boolean): number | null => {
+				const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+				if (match === null) return null;
+				const ms = Date.parse(
+					endOfDay ? `${raw.trim()}T23:59:59.999Z` : `${raw.trim()}T00:00:00.000Z`,
+				);
+				return Number.isFinite(ms) ? ms : null;
+			};
+			let customFromRaw = "";
+			let customToRaw = "";
+			panel.appendChild(
+				createTextInput(doc, this.owner, {
+					id: "esds-filter-modified-from",
+					label: RU.filterFrom,
+					value: "",
+					onValueChange: (value) => {
+						customFromRaw = value;
+					},
+				}).root,
+			);
+			panel.appendChild(
+				createTextInput(doc, this.owner, {
+					id: "esds-filter-modified-to",
+					label: RU.filterTo,
+					value: "",
+					onValueChange: (value) => {
+						customToRaw = value;
+					},
+				}).root,
+			);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.applyFilters,
+					onActivate: () => {
+						const fromMs = customFromRaw.trim() === "" ? null : toDateMs(customFromRaw, false);
+						const toMs = customToRaw.trim() === "" ? null : toDateMs(customToRaw, true);
+						if (fromMs === null && toMs === null) return;
+						this.services.navigation.setCustomModifiedRange(fromMs, toMs);
+						this.redraw();
+					},
+				}),
+			);
 			panel.appendChild(
 				createButton(doc, this.owner, {
 					label: RU.resetFilters,

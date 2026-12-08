@@ -86,6 +86,8 @@ export interface NavigationState {
 	readonly filterFavoritesOnly: boolean;
 	readonly filterRecentsOnly: boolean;
 	readonly filterModifiedWithinDays: ModifiedWithinDays;
+	readonly filterModifiedFromMs: number | null;
+	readonly filterModifiedToMs: number | null;
 	readonly validationDetailsOpen: boolean;
 	readonly previewScale: PreviewScale;
 	readonly previewExampleId: PreviewExampleId;
@@ -124,6 +126,8 @@ export function createInitialNavigationState(): NavigationState {
 		filterFavoritesOnly: false,
 		filterRecentsOnly: false,
 		filterModifiedWithinDays: null,
+		filterModifiedFromMs: null,
+		filterModifiedToMs: null,
 		validationDetailsOpen: false,
 		previewScale: 1,
 		previewExampleId: "esds-full",

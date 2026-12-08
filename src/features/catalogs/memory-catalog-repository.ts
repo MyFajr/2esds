@@ -242,6 +242,15 @@ export class MemoryCatalogRepository {
 		) {
 			const cutoff = Date.now() - input.modifiedWithinDays * 24 * 60 * 60 * 1000;
 			list = list.filter((item) => item.updatedAt >= cutoff);
+		} else if (input.modifiedFromMs !== undefined || input.modifiedToMs !== undefined) {
+			const fromMs = input.modifiedFromMs;
+			if (fromMs !== undefined) {
+				list = list.filter((item) => item.updatedAt >= fromMs);
+			}
+			const toMs = input.modifiedToMs;
+			if (toMs !== undefined) {
+				list = list.filter((item) => item.updatedAt <= toMs);
+			}
 		}
 		if (normalized) {
 			list = list.filter((item) => item.name.toLowerCase().includes(normalized));

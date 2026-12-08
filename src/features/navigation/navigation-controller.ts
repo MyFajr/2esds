@@ -235,10 +235,25 @@ export class NavigationController {
 	}
 
 	setModifiedWithinDays(days: 1 | 7 | 30 | null): void {
-		if (this.state.filterModifiedWithinDays === days) return;
+		if (this.state.filterModifiedWithinDays === days && days !== null) return;
 		this.state = {
 			...this.state,
 			filterModifiedWithinDays: days,
+			filterModifiedFromMs: null,
+			filterModifiedToMs: null,
+			pageIndex: 0,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	/** Custom absolute date range; clears relative presets (mutually exclusive). */
+	setCustomModifiedRange(fromMs: number | null, toMs: number | null): void {
+		this.state = {
+			...this.state,
+			filterModifiedWithinDays: null,
+			filterModifiedFromMs: fromMs,
+			filterModifiedToMs: toMs,
 			pageIndex: 0,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
@@ -249,7 +264,9 @@ export class NavigationController {
 		if (
 			!this.state.filterFavoritesOnly &&
 			!this.state.filterRecentsOnly &&
-			this.state.filterModifiedWithinDays === null
+			this.state.filterModifiedWithinDays === null &&
+			this.state.filterModifiedFromMs === null &&
+			this.state.filterModifiedToMs === null
 		)
 			return;
 		this.state = {
@@ -257,6 +274,8 @@ export class NavigationController {
 			filterFavoritesOnly: false,
 			filterRecentsOnly: false,
 			filterModifiedWithinDays: null,
+			filterModifiedFromMs: null,
+			filterModifiedToMs: null,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();

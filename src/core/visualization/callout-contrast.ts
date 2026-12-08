@@ -8,7 +8,13 @@
  * advisory warnings; they never mutate CSS.
  */
 
-import { compositeOver, contrastRatioOf, parseColorToRgba, type RgbColor } from "../palette/color";
+import {
+	compositeOver,
+	contrastRatioOf,
+	parseColorToRgba,
+	type RgbaColor,
+	type RgbColor,
+} from "../palette/color";
 import type { ValidationIssue } from "../palette/types";
 import type { SemanticClassId } from "../semantic-classes/ids";
 import type { SemanticStyleEntry } from "./types";
@@ -132,16 +138,23 @@ function surfaceBounds(
 		}
 		case "gradient": {
 			const bounds: RgbColor[] = [];
-			const parsed = surface.stops
-				.map((s) => ({ color: parseColorToRgba(s.color), positionPct: s.positionPct }))
-				.filter((s): s is { color: NonNullable<ReturnType<typeof parseColorToRgba>>; positionPct?: number } => s.color !== null);
+			const parsed: { color: RgbaColor; positionPct?: number }[] = [];
+			for (const stop of surface.stops) {
+				const c = parseColorToRgba(stop.color);
+				if (c === null) continue;
+				parsed.push(
+					stop.positionPct === undefined
+						? { color: c }
+						: { color: c, positionPct: stop.positionPct },
+				);
+			}
 			for (const stop of parsed) pushColorBounds(bounds, stop.color);
-			if (parsed.length >= 2) {
-				for (let i = 0; i < parsed.length - 1; i++) {
-					for (const f of [0.25, 0.5, 0.75]) {
-						const mixed = lerpColor(parsed[i].color, parsed[i + 1].color, f);
-						pushColorBounds(bounds, mixed);
-					}
+			for (let i = 0; i + 1 < parsed.length; i++) {
+				const from = parsed[i];
+				const to = parsed[i + 1];
+				if (from === undefined || to === undefined) continue;
+				for (const f of [0.25, 0.5, 0.75]) {
+					pushColorBounds(bounds, lerpColor(from.color, to.color, f));
 				}
 			}
 			return bounds;
