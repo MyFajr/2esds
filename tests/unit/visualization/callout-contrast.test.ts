@@ -92,3 +92,52 @@ describe("Cycle04 F02: border contrast", () => {
 		expect(issues.find((i) => i.path.includes("border.color"))).toBeUndefined();
 	});
 });
+
+describe("Cycle04 F02: separator contrast", () => {
+	it("flags a separator color below 3:1 against the header surface", () => {
+		const callouts = {
+			defaults: {
+				surface: { type: "solid", color: "#888888" },
+				separatorColor: "#999999",
+			},
+		};
+		const issues = diagnostics(callouts);
+		const separatorIssue = issues.find((i) => i.path === "callouts.note.separatorColor");
+		expect(separatorIssue).toBeDefined();
+		expect(separatorIssue?.code).toBe("CALLOUT_CONTRAST_LOW");
+	});
+
+	it("passes when the separator color meets 3:1 against the header surface", () => {
+		const callouts = {
+			defaults: {
+				surface: { type: "solid", color: "#ffffff" },
+				separatorColor: "#000000",
+			},
+		};
+		const issues = diagnostics(callouts);
+		expect(issues.find((i) => i.path.includes("separatorColor"))).toBeUndefined();
+	});
+
+	it("evaluates against headerSurface when it differs from the content surface", () => {
+		const callouts = {
+			defaults: {
+				surface: { type: "solid", color: "#ffffff" },
+				headerSurface: { type: "solid", color: "#888888" },
+				separatorColor: "#999999",
+			},
+		};
+		const issues = diagnostics(callouts);
+		expect(issues.find((i) => i.path.includes("separatorColor"))).toBeDefined();
+	});
+
+	it("does not flag an unparsable separator color (unknown is never a pass, it is skipped)", () => {
+		const callouts = {
+			defaults: {
+				surface: { type: "solid", color: "#ffffff" },
+				separatorColor: "not-a-color",
+			},
+		};
+		const issues = diagnostics(callouts);
+		expect(issues.find((i) => i.path.includes("separatorColor"))).toBeUndefined();
+	});
+});

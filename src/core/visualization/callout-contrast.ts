@@ -282,6 +282,24 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 			}
 		}
 
+		// Separator color against the header surface it divides (non-text UI ≥ 3:1).
+		// Render semantics: a 1px solid border-block-end under the title.
+		if (style.separatorColor !== undefined) {
+			const separatorColor = parseColorToRgba(style.separatorColor);
+			if (separatorColor !== null && titleBounds.length > 0) {
+				const ratio = worstContrast(separatorColor, titleBounds);
+				if (ratio !== null && ratio < largeMin) {
+					issues.push({
+						code: "CALLOUT_CONTRAST_LOW",
+						severity: "warning",
+						path: `callouts.${family}.separatorColor`,
+						message: `Separator contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
+						safeAction: "keep-diagnostic",
+					});
+				}
+			}
+		}
+
 		// Icon color against header/title surface (non-text UI ≥ 3:1)
 		if (style.icon?.color !== undefined && style.icon.hidden !== true) {
 			const iconColor = parseColorToRgba(style.icon.color);

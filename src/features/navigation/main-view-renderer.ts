@@ -663,7 +663,8 @@ export class MainViewRenderer {
 			this.lastSearchFocusRevision = state.searchFocusRevision;
 			search.input.focus();
 		}
-		// Quick category strip (Gallery Albums-style chips)
+		// Quick category strip (Gallery Albums-style chips) with scroll affordance
+		const stripWrap = div(doc, "esds-category-strip-wrap");
 		const chipRow = div(doc, "esds-category-strip");
 		chipRow.setAttribute("role", "toolbar");
 		chipRow.setAttribute("aria-label", RU.categories);
@@ -708,7 +709,51 @@ export class MainViewRenderer {
 			});
 			chipRow.appendChild(chip);
 		}
-		parent.appendChild(chipRow);
+		const stripMetrics = () =>
+			chipRow as unknown as {
+				scrollLeft?: number;
+				scrollWidth?: number;
+				clientWidth?: number;
+				scrollBy?: (options: { left: number; behavior: ScrollBehavior }) => void;
+			};
+		const scrollBack = doc.createElement("button");
+		scrollBack.type = "button";
+		scrollBack.className = "esds-strip-scroll-btn";
+		scrollBack.setAttribute("data-esds-strip-scroll", "back");
+		scrollBack.setAttribute("aria-label", RU.scrollStripBack);
+		scrollBack.textContent = "‹";
+		const scrollForward = doc.createElement("button");
+		scrollForward.type = "button";
+		scrollForward.className = "esds-strip-scroll-btn";
+		scrollForward.setAttribute("data-esds-strip-scroll", "forward");
+		scrollForward.setAttribute("aria-label", RU.scrollStripForward);
+		scrollForward.textContent = "›";
+		const updateScrollButtons = () => {
+			const el = stripMetrics();
+			const left = el.scrollLeft ?? 0;
+			const width = el.scrollWidth ?? 0;
+			const visible = el.clientWidth ?? 0;
+			const overflowing = width > visible && visible > 0;
+			scrollBack.disabled = !overflowing || left <= 0;
+			scrollForward.disabled = !overflowing || left + visible >= width - 1;
+		};
+		const pageScroll = (direction: 1 | -1) => {
+			const el = stripMetrics();
+			const visible = el.clientWidth ?? 0;
+			if (visible <= 0) return;
+			el.scrollBy?.({
+				left: direction * Math.max(1, Math.round(visible * 0.8)),
+				behavior: "smooth",
+			});
+		};
+		scrollBack.addEventListener("click", () => pageScroll(-1));
+		scrollForward.addEventListener("click", () => pageScroll(1));
+		chipRow.addEventListener("scroll", updateScrollButtons);
+		stripWrap.appendChild(scrollBack);
+		stripWrap.appendChild(chipRow);
+		stripWrap.appendChild(scrollForward);
+		updateScrollButtons();
+		parent.appendChild(stripWrap);
 		// Sort / layout / density toolbar (Gallery-style view controls)
 		const viewBar = div(doc, "esds-view-toolbar");
 		viewBar.setAttribute("role", "toolbar");
@@ -777,12 +822,25 @@ export class MainViewRenderer {
 			}),
 		);
 		if (page.status === "empty") {
-			parent.appendChild(
-				createInlineMessage(doc, {
-					message: RU.noItemsMatch,
-					tone: "neutral",
-				}),
-			);
+			const emptyState = div(doc, "esds-empty-state");
+			emptyState.setAttribute("data-esds-empty", kind);
+			const illustration = div(doc, "esds-empty-illustration");
+			illustration.setAttribute("aria-hidden", "true");
+			for (const swatchClass of [
+				"esds-empty-swatch-a",
+				"esds-empty-swatch-b",
+				"esds-empty-swatch-c",
+			]) {
+				illustration.appendChild(div(doc, `esds-empty-swatch ${swatchClass}`));
+			}
+			emptyState.appendChild(illustration);
+			const emptyText = div(doc, "esds-empty-text");
+			emptyText.textContent = RU.noItemsMatch;
+			emptyState.appendChild(emptyText);
+			const emptyHint = div(doc, "esds-empty-hint");
+			emptyHint.textContent = RU.emptyStateHint;
+			emptyState.appendChild(emptyHint);
+			parent.appendChild(emptyState);
 		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
