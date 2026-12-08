@@ -38,15 +38,26 @@ describe("background preview engine path", () => {
 
 	it("applies CSS variables from production engine onto host", () => {
 		const props: Record<string, string> = {};
+		const classes: string[] = [];
+		const attrs: Record<string, string> = {};
 		const host = {
 			style: {
 				setProperty(k: string, v: string) {
 					props[k] = v;
 				},
 			},
-			setAttribute() {},
+			classList: {
+				add(c: string) {
+					classes.push(c);
+				},
+			},
+			setAttribute(k: string, v: string) {
+				attrs[k] = v;
+			},
 		} as unknown as HTMLElement;
 		applyBackgroundPreviewStyles(host, sampleBg());
 		expect(props["--esds-bg-base"] || props["--esds-bg-fallback"]).toBeTruthy();
+		expect(classes).toContain("esds-bg-preview-host");
+		expect(attrs["data-esds-bg-layers"]).toBeTruthy();
 	});
 });
