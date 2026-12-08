@@ -2,6 +2,7 @@ import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
+import { catalogItemsFromLibrary } from "../catalogs/library-catalog-bridge";
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
 import type {
@@ -214,9 +215,14 @@ export function registerNavigationActions(
 		navigation.navigate("settings-help", { retainReturn: true });
 		return ok("Help", "NAV");
 	});
-	reg("action.library.refresh", () =>
-		warn("Authoritative library re-read is not yet wired; catalogs remain as last loaded", "READ"),
-	);
+	reg("action.library.refresh", () => {
+		if (!library) {
+			return warn("Library repository is unavailable; catalogs were not refreshed", "READ");
+		}
+		const items = catalogItemsFromLibrary(library);
+		catalogs.replaceAll(items);
+		return ok(`Library refreshed (${items.length} items)`, "READ");
+	});
 
 	// —— Search / sort / filter / view ——
 	reg("action.search.open", () => {
