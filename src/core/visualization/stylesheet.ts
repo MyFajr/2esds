@@ -44,6 +44,9 @@ export function buildScopedStylesheet(
 					surfaces: plan.surfaces,
 					borders: plan.borders,
 					spacing: plan.spacing,
+					...(plan.structural ? { structural: plan.structural } : {}),
+					...(plan.code ? { code: plan.code } : {}),
+					...(plan.mermaid ? { mermaid: plan.mermaid } : {}),
 				});
 	const backgroundVars =
 		plan.backgroundId === undefined ? {} : buildBackgroundCssVariables(plan);

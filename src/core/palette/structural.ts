@@ -17,6 +17,8 @@ export interface StructuralPaletteSections {
 	readonly spacing?: Readonly<Record<string, unknown>>;
 	readonly callouts?: Readonly<Record<string, unknown>>;
 	readonly structural?: Readonly<Record<string, unknown>>;
+	readonly code?: Readonly<Record<string, unknown>>;
+	readonly mermaid?: Readonly<Record<string, unknown>>;
 }
 
 function numToken(bag: Readonly<Record<string, unknown>> | undefined, key: string): number | null {
@@ -67,10 +69,22 @@ export function buildStructuralCssVariables(sections: StructuralPaletteSections)
 		if (size !== null) vars[`${PREFIX}-heading-h${level}-size`] = `${size}px`;
 	}
 
-	const codeBg = strToken(structural, "codeBackground") ?? strToken(surfaces, "code");
+	const codeBag = sections.code;
+	const codeBg =
+		strToken(codeBag, "background") ??
+		strToken(structural, "codeBackground") ??
+		strToken(surfaces, "code");
 	if (codeBg) vars[`${PREFIX}-code-bg`] = codeBg;
-	const codeFg = strToken(structural, "codeColor");
+	const codeFg = strToken(codeBag, "color") ?? strToken(structural, "codeColor");
 	if (codeFg) vars[`${PREFIX}-code-fg`] = codeFg;
+	const codeFont = strToken(codeBag, "fontFamily");
+	if (codeFont) vars[`${PREFIX}-code-font`] = codeFont;
+
+	const mermaid = sections.mermaid;
+	const mermaidBg = strToken(mermaid, "background") ?? strToken(mermaid, "backgroundColor");
+	if (mermaidBg) vars[`${PREFIX}-mermaid-bg`] = mermaidBg;
+	const mermaidFg = strToken(mermaid, "color") ?? strToken(mermaid, "foreground");
+	if (mermaidFg) vars[`${PREFIX}-mermaid-fg`] = mermaidFg;
 
 	const linkColor = strToken(structural, "linkColor");
 	if (linkColor) vars[`${PREFIX}-link-color`] = linkColor;
@@ -96,8 +110,11 @@ export function buildStructuralClassRules(scopeSelector: string): string {
 		`${s} h5{font-size:var(${PREFIX}-heading-h5-size,1.1em);font-weight:var(${PREFIX}-type-heading-weight,600);}`,
 		`${s} h6{font-size:var(${PREFIX}-heading-h6-size,1em);font-weight:var(${PREFIX}-type-heading-weight,600);}`,
 		// Inline / fenced code — no table cell fills
-		`${s} code{background:var(${PREFIX}-code-bg,transparent);color:var(${PREFIX}-code-fg,inherit);}`,
+		`${s} code{background:var(${PREFIX}-code-bg,transparent);color:var(${PREFIX}-code-fg,inherit);font-family:var(${PREFIX}-code-font,inherit);}`,
 		`${s} pre{background:var(${PREFIX}-code-bg,transparent);}`,
+		`${s} pre code{background:transparent;}`,
+		// Mermaid host — surrounding chrome only; diagram internals stay native
+		`${s} .mermaid{background:var(${PREFIX}-mermaid-bg,transparent);color:var(${PREFIX}-mermaid-fg,inherit);}`,
 		// Tables: text only, no cell background fills
 		`${s} table{border-color:var(${PREFIX}-border-color,currentColor);}`,
 		`${s} th,${s} td{border-color:var(${PREFIX}-border-color,currentColor);}`,

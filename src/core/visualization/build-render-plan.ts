@@ -217,6 +217,9 @@ export function buildRenderPlan(
 	const surfaces = input.palette?.surfaces ?? {};
 	const borders = input.palette?.borders ?? {};
 	const spacing = input.palette?.spacing ?? {};
+	const structural = input.palette?.structural ?? {};
+	const code = input.palette?.code ?? {};
+	const mermaid = input.palette?.mermaid ?? {};
 
 	const plan: RenderPlan = {
 		version: "1.0",
@@ -228,6 +231,9 @@ export function buildRenderPlan(
 		surfaces,
 		borders,
 		spacing,
+		...(Object.keys(structural).length ? { structural } : {}),
+		...(Object.keys(code).length ? { code } : {}),
+		...(Object.keys(mermaid).length ? { mermaid } : {}),
 		...(input.palette?.callouts ? { callouts: input.palette.callouts } : {}),
 		backgroundLayers,
 		...(input.background

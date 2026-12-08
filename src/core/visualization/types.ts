@@ -77,6 +77,9 @@ export interface RenderPlan {
 	readonly surfaces: Readonly<Record<string, unknown>>;
 	readonly borders: Readonly<Record<string, unknown>>;
 	readonly spacing: Readonly<Record<string, unknown>>;
+	readonly structural?: Readonly<Record<string, unknown>>;
+	readonly code?: Readonly<Record<string, unknown>>;
+	readonly mermaid?: Readonly<Record<string, unknown>>;
 	/** Planned background layers after registry + budget filtering. */
 	readonly backgroundLayers: readonly PlannedBackgroundLayer[];
 	/** Solid fallback colour for constrained environments. */
@@ -107,6 +110,9 @@ export interface RenderPlanInput {
 		readonly borders?: Readonly<Record<string, unknown>>;
 		readonly spacing?: Readonly<Record<string, unknown>>;
 		readonly callouts?: Readonly<Record<string, unknown>>;
+		readonly structural?: Readonly<Record<string, unknown>>;
+		readonly code?: Readonly<Record<string, unknown>>;
+		readonly mermaid?: Readonly<Record<string, unknown>>;
 	};
 	readonly background?: {
 		readonly id: string;
