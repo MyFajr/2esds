@@ -2209,6 +2209,226 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().activityEventId).toBe(newest.id);
 	});
 
+	it("longer: full album lifecycle create → pin → hide → show → rename → cover → trash", async () => {
+		const ui = createUiRuntime();
+		const created = await ui.dispatcher.dispatch("action.category.create.palette", {
+			...stage7Context,
+			input: { name: "Lifecycle Album" },
+		});
+		expect(created.tone).toBe("success");
+		const album = ui.library
+			.list("category")
+			.find((r) => r.kind === "category" && r.name === "Lifecycle Album");
+		expect(album?.kind).toBe("category");
+		const albumId = album!.id;
+		const item = ui.library.createPalette({ name: "Lifecycle Item", categoryId: albumId });
+		expect(item.ok).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: albumId,
+			retainReturn: true,
+		});
+
+		expect((await ui.dispatcher.dispatch("action.category.pin", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(
+			ui.library.get("category", albumId)?.kind === "category" &&
+				ui.library.get("category", albumId)!.isPinned,
+		).toBe(true);
+
+		expect((await ui.dispatcher.dispatch("action.category.hide", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(
+			ui.library.get("category", albumId)?.kind === "category" &&
+				(ui.library.get("category", albumId) as { isHidden: boolean }).isHidden,
+		).toBe(true);
+		expect((await ui.dispatcher.dispatch("action.category.show", stage7Context)).tone).toBe(
+			"success",
+		);
+
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.category.rename", {
+					...stage7Context,
+					input: { name: "Lifecycle Renamed" },
+				})
+			).tone,
+		).toBe("success");
+		expect(ui.library.get("category", albumId)?.name).toBe("Lifecycle Renamed");
+
+		const cover = await ui.dispatcher.dispatch("action.category.cover.set", {
+			...stage7Context,
+			input: { coverItemId: item.value!.id },
+		});
+		expect(cover.tone).toBe("success");
+		const afterCover = ui.library.get("category", albumId);
+		if (afterCover?.kind === "category") expect(afterCover.coverItemId).toBe(item.value!.id);
+
+		const trashed = await ui.dispatcher.dispatch("action.category.trash", {
+			...stage7Context,
+			input: { confirmed: true, disposition: "uncategorized" },
+		});
+		expect(trashed.tone).toBe("success");
+		expect(ui.library.get("category", albumId)?.trashedAt).not.toBeNull();
+		expect(ui.library.get("palette", item.value!.id)?.categoryId).toBeNull();
+	});
+
+	it("longer: object.create → editor.save-copy → two durable palettes", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const created = await ui.dispatcher.dispatch("action.object.create", stage7Context);
+		expect(created.tone).toBe("success");
+		const originalId = ui.nav.getState().focusedItemId;
+		expect(originalId).toBeTruthy();
+		ui.editors.updateName("Original Palette");
+		expect((await ui.dispatcher.dispatch("action.editor.save", stage7Context)).tone).toBe(
+			"success",
+		);
+		const copy = await ui.dispatcher.dispatch("action.editor.save-copy", stage7Context);
+		expect(copy.tone).toBe("success");
+		const names = ui.library
+			.list("palette")
+			.filter((r) => r.trashedAt === null)
+			.map((r) => r.name);
+		expect(names.some((n) => n.includes("Original") || n.includes("copy"))).toBe(true);
+		expect(ui.nav.getState().focusedItemId).not.toBe(originalId);
+	});
+
+	it("longer: library.export with reviewExportEntries selects palette records", async () => {
+		let saved: Uint8Array | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				saved = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+			reviewExportEntries: async (records, ownerKind) => ({
+				ownerKind,
+				selectedKeys: records
+					.filter((r) => r.kind === ownerKind)
+					.map((r) => `${ownerKind}:${r.id}`),
+			}),
+		};
+		const ui = createUiRuntime({ fileIO });
+		seedLibrary(ui);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const result = await ui.dispatcher.dispatch("action.library.export", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(saved).not.toBeNull();
+		expect(saved!.byteLength).toBeGreaterThan(32);
+	});
+
+	it("longer: import inspect → choose-entries → commit merge path", async () => {
+		const exporter: { bytes: Uint8Array | null } = { bytes: null };
+		const exportIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				exporter.bytes = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const source = createUiRuntime({ fileIO: exportIO });
+		const seeded = seedLibrary(source);
+		source.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		expect((await source.dispatcher.dispatch("action.object.export", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(exporter.bytes).not.toBeNull();
+
+		const target = createUiRuntime({
+			fileIO: {
+				pickZipFile: async () => exporter.bytes,
+				saveZipFile: async () => {},
+				chooseImportMode: async () => "merge",
+				reviewConflicts: async () => ({}),
+				showImportReport: async () => {},
+			},
+		});
+		const inspect = await target.dispatcher.dispatch("action.import.inspect", {
+			...stage7Context,
+			input: { bytes: exporter.bytes },
+		});
+		expect(inspect.tone).toBe("success");
+		const choose = await target.dispatcher.dispatch("action.import.choose-entries", {
+			...stage7Context,
+			input: { selectedKeys: [`palette:${seeded.itemId}`] },
+		});
+		expect(["success", "warning"]).toContain(choose.tone);
+		const commit = await target.dispatcher.dispatch("action.import.commit", {
+			...stage7Context,
+			input: { mode: "merge" },
+		});
+		expect(["success", "warning"]).toContain(commit.tone);
+	});
+
+	it("longer: bulk tags add/remove + duplicate grows palette count", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const before = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.selection.tags.add", {
+					...stage7Context,
+					input: { tag: "long-tag" },
+				})
+			).tone,
+		).toBe("success");
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.selection.tags.remove", {
+					...stage7Context,
+					input: { tag: "long-tag" },
+				})
+			).tone,
+		).toBe("success");
+		expect(
+			(await ui.dispatcher.dispatch("action.selection.duplicate", stage7Context)).tone,
+		).toBe("success");
+		const after = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		expect(after).toBe(before + 1);
+	});
+
+	it("longer: trash.empty after multi trash leaves zero trash entries", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const extra = ui.library.createPalette({ name: "ExtraTrash" });
+		expect(extra.ok).toBe(true);
+		for (const id of [seeded.itemId, extra.value!.id]) {
+			ui.nav.navigate("details-preview", {
+				libraryKind: "palette",
+				focusedItemId: id,
+				retainReturn: true,
+			});
+			await ui.dispatcher.dispatch("action.object.trash", {
+				...stage7Context,
+				input: { confirmed: true },
+			});
+		}
+		expect(ui.library.listTrash().length).toBeGreaterThanOrEqual(2);
+		const emptied = await ui.dispatcher.dispatch("action.trash.empty", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(emptied.tone).toBe("success");
+		expect(ui.library.listTrash()).toHaveLength(0);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
