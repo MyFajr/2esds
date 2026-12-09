@@ -7,6 +7,7 @@ import type { ActionDispatcher } from "../actions/dispatcher";
 import { getActionVisualMetadata } from "../actions/action-visual-metadata";
 import type { ActionContext, ActionFeedback } from "../actions/types";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
+import { DEFAULT_CATALOG_PAGE_SIZE } from "../catalogs/types";
 import type { EditorSession } from "../editors/editor-session";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { SelectionModel } from "../selection/selection-model";
@@ -130,6 +131,8 @@ export class MainViewRenderer {
 	private prefsHydratedKind: "palette" | "background" | null = null;
 	private readonly searchDebounce: SearchDebounceController;
 	private lastCatalogContext: string | null = null;
+	private cursorContextKey: string | null = null;
+	private cursorByPage: Array<string | null> = [null];
 
 	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
 		this.doc = doc;
@@ -509,13 +512,37 @@ export class MainViewRenderer {
 			this.searchDebounce.cancel();
 		}
 		this.lastCatalogContext = catalogContext;
-		const page = this.services.catalogs.query({
+		const cursorContextKey = JSON.stringify({
+			destination: state.destination,
+			libraryKind: kind,
+				queryText: state.queryText,
+				categoryId: state.categoryId,
+				sortKey: state.sortKey,
+				favoritesOnly,
+				recentsOnly,
+				modifiedWithinDays: state.filterModifiedWithinDays,
+				modifiedFromMs: state.filterModifiedFromMs,
+				modifiedToMs: state.filterModifiedToMs,
+			});
+		if (this.cursorContextKey !== cursorContextKey) {
+			this.cursorContextKey = cursorContextKey;
+			this.cursorByPage = [null];
+			if (state.pageIndex !== 0) {
+				this.services.navigation.setPageIndex(0);
+				state = this.services.navigation.getState();
+			}
+		}
+		if (this.cursorByPage[state.pageIndex] === undefined) {
+			this.cursorByPage = [null];
+			this.services.navigation.setPageIndex(0);
+			state = this.services.navigation.getState();
+		}
+		const query = {
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
-			pageIndex: state.pageIndex,
-			pageSize: 50,
+			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
 			favoritesOnly,
 			recentsOnly,
 			...(state.filterModifiedWithinDays
@@ -523,7 +550,20 @@ export class MainViewRenderer {
 				: {}),
 			...(state.filterModifiedFromMs !== null ? { modifiedFromMs: state.filterModifiedFromMs } : {}),
 			...(state.filterModifiedToMs !== null ? { modifiedToMs: state.filterModifiedToMs } : {}),
+		};
+		let page = this.services.catalogs.queryWithCursor({
+			...query,
+			cursor: this.cursorByPage[state.pageIndex] ?? null,
 		});
+		if (
+			state.pageIndex > 0 &&
+			(page.status === "out-of-range" || (page.items.length === 0 && page.totalCount > 0))
+		) {
+			this.cursorByPage = [null];
+			this.services.navigation.setPageIndex(0);
+			state = this.services.navigation.getState();
+			page = this.services.catalogs.queryWithCursor({ ...query, cursor: null });
+		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: RU.filters,
@@ -817,8 +857,8 @@ export class MainViewRenderer {
 				title: kind === "palette" ? RU.paletteLibrary : RU.backgroundLibrary,
 				description: RU.itemsPage(
 					page.totalCount,
-					page.pageIndex + 1,
-					Math.max(page.pageCount, 1),
+					state.pageIndex + 1,
+					Math.max(Math.ceil(page.totalCount / DEFAULT_CATALOG_PAGE_SIZE), 1),
 				),
 			}),
 		);
@@ -865,15 +905,19 @@ export class MainViewRenderer {
 				disabled: state.pageIndex <= 0,
 				onActivate: () => {
 					this.services.navigation.setPageIndex(state.pageIndex - 1);
+					this.redraw();
 				},
 			}),
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: RU.nextPage,
-				disabled: (state.pageIndex + 1) * 50 >= page.totalCount,
+				disabled: page.nextCursor === null,
 				onActivate: () => {
+					if (page.nextCursor === null) return;
+					this.cursorByPage[state.pageIndex + 1] = page.nextCursor;
 					this.services.navigation.setPageIndex(state.pageIndex + 1);
+					this.redraw();
 				},
 			}),
 		);
