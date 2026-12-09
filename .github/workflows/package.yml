@@ -128,3 +128,16 @@ jobs:
                       exit 1
                   fi
                   echo "Package verified: inventory, SHA-256 and ZIP structure OK"
+
+            - name: Upload verified installable package
+              uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+              with:
+                  name: 2ESDS-Android-install-${{ github.sha }}
+                  path: |
+                      main.js
+                      dist/2esds/
+                      dist/2ESDS-Android-install-*.zip
+                      dist/SHA256SUMS.txt
+                      dist/INSTALL-ANDROID.txt
+                  if-no-files-found: error
+                  retention-days: 7
