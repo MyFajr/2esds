@@ -1,407 +1,426 @@
-/**
- * Callout v1.2 WCAG contrast diagnostics (P0-A/P0-E foundation).
- *
- * Pure computation over the parsed callout contract and semantic roles:
- * title/body text contrast is evaluated against the composited surface.
- * Alpha surfaces are composited over both white and black page bounds and the
- * worst case is reported. Unknown colors never produce a PASS. Diagnostics are
- * advisory warnings; they never mutate CSS.
- */
-
 import {
-	compositeOver,
-	contrastRatioOf,
 	parseColorToRgba,
+	relativeLuminanceOf,
 	type RgbaColor,
 	type RgbColor,
 } from "../palette/color";
-import type { ValidationIssue } from "../palette/types";
-import type { SemanticClassId } from "../semantic-classes/ids";
-import type { SemanticStyleEntry } from "./types";
-import { CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
-import { resolveFamilyStyle, type CalloutContract, type CalloutSurface } from "./callout-contract";
-
-const WHITE: RgbColor = { r: 255, g: 255, b: 255 };
-const BLACK: RgbColor = { r: 0, g: 0, b: 0 };
+import type { SemanticStyle } from "../semantic-classes/types";
+import {
+	CALLOUT_FAMILIES,
+	resolveFamilyStyle,
+	type CalloutContract,
+	type CalloutFamily,
+	type CalloutFamilyStyle,
+	type CalloutSurface,
+} from "./callout-contract";
 
 export const CALLOUT_CONTRAST_BODY_MIN = 4.5;
 export const CALLOUT_CONTRAST_LARGE_MIN = 3;
+export const CALLOUT_CONTRAST_UI_MIN = 3;
+const GRADIENT_INTERVALS = 256;
 
 export interface CalloutContrastInput {
 	readonly contract: CalloutContract;
-	readonly semanticStyles?: Readonly<Partial<Record<SemanticClassId, SemanticStyleEntry>>>;
-	/** Overrides from palette.accessibility when present. */
-	readonly minContrastBody?: number;
-	readonly minContrastLarge?: number;
+	readonly semanticStyles: Readonly<Record<string, SemanticStyle>>;
+	/** Actual opaque page surfaces. Empty means the underlying surface is unknown. */
+	readonly pageBackgrounds?: readonly string[];
+	readonly bodyMin?: number;
+	readonly largeMin?: number;
 }
 
-const ROLE_FALLBACK: Readonly<Record<CalloutFamily, SemanticClassId>> = {
-	note: "st-no",
-	info: "st-im",
-	tip: "st-im",
-	warning: "st-wa",
-	danger: "st-da",
-	success: "st-su",
-	question: "st-qu",
-	example: "st-ex",
-	quote: "st-qt",
-	abstract: "st-su",
-	bug: "st-da",
-	todo: "st-td",
-};
-
-const TIP_FALLBACKS: readonly SemanticClassId[] = ["st-im", "st-no", "st-ac"];
-
-function accentOf(
-	family: CalloutFamily,
-	input: CalloutContrastInput,
-): { rgba: ReturnType<typeof parseColorToRgba>; raw: string } | null {
-	const style = resolveFamilyStyle(input.contract, family);
-	const raw = style.color ?? accentFromRoles(family, input.semanticStyles);
-	if (raw === null) return null;
-	const rgba = parseColorToRgba(raw);
-	return rgba === null ? null : { rgba, raw };
+export interface CalloutContrastDiagnostic {
+	readonly code: "CALLOUT_CONTRAST_LOW" | "CALLOUT_CONTRAST_UNKNOWN";
+	readonly severity: "warning";
+	readonly path: string;
+	readonly message: string;
+	readonly safeAction: "adjust-color" | "provide-surface";
 }
 
-function accentFromRoles(
-	family: CalloutFamily,
-	styles: CalloutContrastInput["semanticStyles"],
-): string | null {
-	if (!styles) return null;
-	const candidates = family === "tip" ? TIP_FALLBACKS : [ROLE_FALLBACK[family]];
-	for (const id of candidates) {
-		const entry = styles[id];
-		if (entry?.color && parseColorToRgba(entry.color)) return entry.color;
-	}
-	return null;
+interface ChannelBounds {
+	readonly rMin: number;
+	readonly rMax: number;
+	readonly gMin: number;
+	readonly gMax: number;
+	readonly bMin: number;
+	readonly bMax: number;
 }
 
-/**
- * Resolve the effective opaque background for contrast math.
- * - solid: the color itself.
- * - alpha/implicit accent wash: composited over white and black; both bounds
- *   are returned (caller evaluates the worst case).
- * - gradient: stop colors PLUS 25/50/75 interpolated samples between
- *   consecutive stops, each composited over both page bounds. This is a
- *   sampling heuristic, not a mathematical proof of the continuous minimum;
- *   gradient contrast therefore remains PARTIAL until interval bounds are used.
- * - transparent: null (host theme owns the surface; not provable here).
- */
-function lerpChannel(a: number, b: number, f: number): number {
-	return Math.round(a + (b - a) * f);
+interface LuminanceBounds {
+	readonly min: number;
+	readonly max: number;
 }
 
-function lerpColor(
-	from: RgbColor & { a: number },
-	to: RgbColor & { a: number },
-	f: number,
-): RgbColor & { a: number } {
+function exactBounds(color: RgbColor): ChannelBounds {
 	return {
-		r: lerpChannel(from.r, to.r, f),
-		g: lerpChannel(from.g, to.g, f),
-		b: lerpChannel(from.b, to.b, f),
-		a: from.a + (to.a - from.a) * f,
+		rMin: color.r,
+		rMax: color.r,
+		gMin: color.g,
+		gMax: color.g,
+		bMin: color.b,
+		bMax: color.b,
 	};
 }
 
-function pushColorBounds(bounds: RgbColor[], c: RgbColor & { a: number }): void {
-	if (c.a >= 1) {
-		bounds.push({ r: c.r, g: c.g, b: c.b });
-	} else {
-		bounds.push(compositeOver(c, WHITE) as RgbColor);
-		bounds.push(compositeOver(c, BLACK) as RgbColor);
-	}
+function rgbOf(color: RgbaColor): RgbColor {
+	return { r: color.r, g: color.g, b: color.b };
 }
 
-function surfaceBounds(
-	surface: CalloutSurface | undefined,
-	accent: ReturnType<typeof parseColorToRgba>,
-): RgbColor[] {
-	if (surface === undefined) {
-		if (accent === null) return [];
-		return [
-			compositeOver({ ...accent, a: accent.a * 0.08 }, WHITE) as RgbColor,
-			compositeOver({ ...accent, a: accent.a * 0.08 }, BLACK) as RgbColor,
-		];
-	}
-	switch (surface.type) {
-		case "transparent":
-			return [];
-		case "solid": {
-			const c = parseColorToRgba(surface.color);
-			if (c === null) return [];
-			const bounds: RgbColor[] = [];
-			pushColorBounds(bounds, c);
-			return bounds;
-		}
-		case "alpha": {
-			const c = parseColorToRgba(surface.color);
-			if (c === null) return [];
-			const washed = { ...c, a: c.a * surface.alpha };
-			return [
-				compositeOver(washed, WHITE) as RgbColor,
-				compositeOver(washed, BLACK) as RgbColor,
-			];
-		}
-		case "gradient": {
-			const bounds: RgbColor[] = [];
-			const parsed: { color: RgbaColor; positionPct?: number }[] = [];
-			for (const stop of surface.stops) {
-				const c = parseColorToRgba(stop.color);
-				if (c === null) continue;
-				parsed.push(
-					stop.positionPct === undefined
-						? { color: c }
-						: { color: c, positionPct: stop.positionPct },
-				);
-			}
-			for (const stop of parsed) pushColorBounds(bounds, stop.color);
-			for (let i = 0; i + 1 < parsed.length; i++) {
-				const from = parsed[i];
-				const to = parsed[i + 1];
-				if (from === undefined || to === undefined) continue;
-				for (const f of [0.25, 0.5, 0.75]) {
-					pushColorBounds(bounds, lerpColor(from.color, to.color, f));
-				}
-			}
-			return bounds;
-		}
-	}
+function compositeColor(color: RgbaColor, background: RgbColor): RgbColor {
+	return {
+		r: color.r * color.a + background.r * (1 - color.a),
+		g: color.g * color.a + background.g * (1 - color.a),
+		b: color.b * color.a + background.b * (1 - color.a),
+	};
 }
 
-function titleThreshold(style: ReturnType<typeof resolveFamilyStyle>, largeMin: number): number {
-	const size = style.typography?.titleSizePx;
-	const weight = style.typography?.titleWeight ?? 600;
-	if (size !== undefined && (size >= 24 || (size >= 18.66 && weight >= 700))) return largeMin;
-	return CALLOUT_CONTRAST_BODY_MIN;
+function compositeColorBounds(color: RgbaColor, background: ChannelBounds): ChannelBounds {
+	const alpha = color.a;
+	const channel = (value: number, min: number, max: number): [number, number] => {
+		const first = value * alpha + min * (1 - alpha);
+		const second = value * alpha + max * (1 - alpha);
+		return [Math.min(first, second), Math.max(first, second)];
+	};
+	const [rMin, rMax] = channel(color.r, background.rMin, background.rMax);
+	const [gMin, gMax] = channel(color.g, background.gMin, background.gMax);
+	const [bMin, bMax] = channel(color.b, background.bMin, background.bMax);
+	return { rMin, rMax, gMin, gMax, bMin, bMax };
 }
 
-/** Worst-case WCAG contrast for one foreground color over the surface bounds. */
-function worstContrast(
-	foreground: NonNullable<ReturnType<typeof parseColorToRgba>>,
-	bounds: RgbColor[],
-): number | null {
-	if (bounds.length === 0) return null;
-	const fg: RgbColor =
-		foreground.a >= 1
-			? { r: foreground.r, g: foreground.g, b: foreground.b }
-			: // Text alpha over an unknown page: evaluate over both bounds via compositing.
-				foreground;
-	let worst: number | null = null;
-	for (const bg of bounds) {
-		const ratio = contrastRatioOf(
-			foreground.a >= 1 ? fg : (compositeOver(foreground, bg) as RgbColor),
-			bg,
-		);
-		if (worst === null || ratio < worst) worst = ratio;
+function boundsBetween(first: RgbColor, second: RgbColor): ChannelBounds {
+	return {
+		rMin: Math.min(first.r, second.r),
+		rMax: Math.max(first.r, second.r),
+		gMin: Math.min(first.g, second.g),
+		gMax: Math.max(first.g, second.g),
+		bMin: Math.min(first.b, second.b),
+		bMax: Math.max(first.b, second.b),
+	};
+}
+
+function lerpRgb(first: RgbColor, second: RgbColor, amount: number): RgbColor {
+	return {
+		r: first.r + (second.r - first.r) * amount,
+		g: first.g + (second.g - first.g) * amount,
+		b: first.b + (second.b - first.b) * amount,
+	};
+}
+
+function parsePageBackgrounds(values: readonly string[]): RgbColor[] {
+	const parsed: RgbColor[] = [];
+	for (const value of values) {
+		const color = parseColorToRgba(value);
+		if (color !== null && color.a >= 1) parsed.push(rgbOf(color));
 	}
-	return worst;
+	return parsed;
 }
 
 /**
- * Compute per-family contrast diagnostics for the parsed callout contract.
- * Resolved pairs are evaluated; unresolved surfaces produce UNKNOWN diagnostics.
- * Gradient results are sampled approximations, not continuous-minimum proofs.
+ * Produces conservative RGB-channel bounds for every possible rendered surface.
+ * Gradient segments are subdivided into intervals; channel interpolation is
+ * bounded at each interval, so this cannot produce a false contrast pass.
  */
-export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): ValidationIssue[] {
-	const issues: ValidationIssue[] = [];
-	const bodyMin = input.minContrastBody ?? CALLOUT_CONTRAST_BODY_MIN;
-	const largeMin = input.minContrastLarge ?? CALLOUT_CONTRAST_LARGE_MIN;
+function surfaceBounds(
+	surface: CalloutSurface | undefined,
+	accent: RgbaColor | null,
+	pageBackgrounds: readonly RgbColor[],
+): ChannelBounds[] {
+	if (surface === undefined) {
+		if (accent === null || pageBackgrounds.length === 0) return [];
+		const wash = { ...accent, a: accent.a * 0.08 };
+		return pageBackgrounds.map((background) =>
+			exactBounds(compositeColor(wash, background)),
+		);
+	}
 
+	if (surface.type === "transparent") {
+		return pageBackgrounds.map((background) => exactBounds(background));
+	}
+
+	if (surface.type === "solid") {
+		const color = parseColorToRgba(surface.color);
+		if (color === null) return [];
+		if (color.a >= 1) return [exactBounds(rgbOf(color))];
+		if (pageBackgrounds.length === 0) return [];
+		return pageBackgrounds.map((background) =>
+			exactBounds(compositeColor(color, background)),
+		);
+	}
+
+	if (surface.type === "alpha") {
+		const color = parseColorToRgba(surface.color);
+		if (color === null) return [];
+		const effective = { ...color, a: color.a * surface.alpha };
+		if (effective.a >= 1) return [exactBounds(rgbOf(effective))];
+		if (pageBackgrounds.length === 0) return [];
+		return pageBackgrounds.map((background) =>
+			exactBounds(compositeColor(effective, background)),
+		);
+	}
+
+	const fallback = parseColorToRgba(surface.fallback);
+	const stops = surface.stops.map((stop) => ({
+		color: parseColorToRgba(stop.color),
+	}));
+	if (fallback === null || stops.length < 2 || stops.some((stop) => stop.color === null)) {
+		return [];
+	}
+	const parsedStops = stops.map((stop) => stop.color!);
+	const needsPageBackground =
+		fallback.a < 1 || parsedStops.some((color) => color.a < 1);
+	if (needsPageBackground && pageBackgrounds.length === 0) return [];
+
+	const bounds: ChannelBounds[] = [];
+	if (fallback.a >= 1) {
+		bounds.push(exactBounds(rgbOf(fallback)));
+	} else {
+		for (const background of pageBackgrounds) {
+			bounds.push(exactBounds(compositeColor(fallback, background)));
+		}
+	}
+
+	const backgrounds: Array<RgbColor | null> =
+		parsedStops.some((color) => color.a < 1) ? [...pageBackgrounds] : [null];
+	for (let index = 0; index < parsedStops.length - 1; index += 1) {
+		const from = parsedStops[index]!;
+		const to = parsedStops[index + 1]!;
+		for (const background of backgrounds) {
+			const first = background === null ? rgbOf(from) : compositeColor(from, background);
+			const last = background === null ? rgbOf(to) : compositeColor(to, background);
+			for (let step = 0; step < GRADIENT_INTERVALS; step += 1) {
+				const start = step / GRADIENT_INTERVALS;
+				const end = (step + 1) / GRADIENT_INTERVALS;
+				bounds.push(boundsBetween(lerpRgb(first, last, start), lerpRgb(first, last, end)));
+			}
+		}
+	}
+	return bounds;
+}
+
+function luminanceBounds(channels: ChannelBounds): LuminanceBounds {
+	return {
+		min: relativeLuminanceOf({
+			r: channels.rMin,
+			g: channels.gMin,
+			b: channels.bMin,
+		}),
+		max: relativeLuminanceOf({
+			r: channels.rMax,
+			g: channels.gMax,
+			b: channels.bMax,
+		}),
+	};
+}
+
+/** Conservative lower bound between two luminance intervals. */
+function contrastBetweenBounds(
+	foreground: LuminanceBounds,
+	background: LuminanceBounds,
+): number {
+	if (foreground.min > background.max) {
+		return (foreground.min + 0.05) / (background.max + 0.05);
+	}
+	if (background.min > foreground.max) {
+		return (background.min + 0.05) / (foreground.max + 0.05);
+	}
+	return 1;
+}
+
+function worstContrast(
+	foreground: RgbaColor,
+	backgrounds: readonly ChannelBounds[],
+): number | null {
+	if (backgrounds.length === 0) return null;
+	let worst = Number.POSITIVE_INFINITY;
+	for (const background of backgrounds) {
+		const foregroundChannels =
+			foreground.a >= 1
+				? exactBounds(rgbOf(foreground))
+				: compositeColorBounds(foreground, background);
+		const ratio = contrastBetweenBounds(
+			luminanceBounds(foregroundChannels),
+			luminanceBounds(background),
+		);
+		worst = Math.min(worst, ratio);
+	}
+	return Number.isFinite(worst) ? worst : null;
+}
+
+function titleThreshold(style: CalloutFamilyStyle, bodyMin: number, largeMin: number): number {
+	const size = style.typography?.titleSizePx ?? 16;
+	const weight = style.typography?.titleWeight ?? 600;
+	return size >= 18 || (size >= 14 && weight >= 700) ? largeMin : bodyMin;
+}
+
+function low(
+	path: string,
+	ratio: number,
+	threshold: number,
+): CalloutContrastDiagnostic {
+	return {
+		code: "CALLOUT_CONTRAST_LOW",
+		severity: "warning",
+		path,
+		message:
+			"Conservative contrast lower bound " +
+			ratio.toFixed(2) +
+			":1 is below " +
+			threshold.toFixed(2) +
+			":1.",
+		safeAction: "adjust-color",
+	};
+}
+
+function unknown(path: string): CalloutContrastDiagnostic {
+	return {
+		code: "CALLOUT_CONTRAST_UNKNOWN",
+		severity: "warning",
+		path,
+		message:
+			"Contrast cannot be proven because the effective foreground or underlying surface is unknown.",
+		safeAction: "provide-surface",
+	};
+}
+
+function checkColor(
+	path: string,
+	raw: string | undefined,
+	backgrounds: readonly ChannelBounds[],
+	threshold: number,
+): CalloutContrastDiagnostic[] {
+	if (raw === undefined) return [unknown(path)];
+	const foreground = parseColorToRgba(raw);
+	if (foreground === null) return [unknown(path)];
+	const ratio = worstContrast(foreground, backgrounds);
+	if (ratio === null) return [unknown(path)];
+	return ratio < threshold ? [low(path, ratio, threshold)] : [];
+}
+
+function sideNames(mode: string): Array<"top" | "bottom" | "start" | "end"> {
+	if (mode === "logical") return ["start", "end"];
+	if (mode === "sides") return ["top", "bottom", "start", "end"];
+	if (mode === "none") return [];
+	return ["top", "bottom", "start", "end"];
+}
+
+function borderSideValue(
+	style: CalloutFamilyStyle,
+	side: "top" | "bottom" | "start" | "end",
+	mode: string,
+): boolean | { color?: string; opacity?: number } | undefined {
+	if (mode === "all") return true;
+	const value = style.border?.[side];
+	if (mode === "logical" && value === undefined) return side === "start";
+	return value;
+}
+
+/** Compute per-family contrast diagnostics using the same merged family contract as CSS emission. */
+export function computeCalloutContrastDiagnostics(
+	input: CalloutContrastInput,
+): CalloutContrastDiagnostic[] {
+	const issues: CalloutContrastDiagnostic[] = [];
+	const bodyMin = input.bodyMin ?? CALLOUT_CONTRAST_BODY_MIN;
+	const largeMin = input.largeMin ?? CALLOUT_CONTRAST_LARGE_MIN;
+	const pageBackgrounds = parsePageBackgrounds(input.pageBackgrounds ?? []);
+	const pageBounds = pageBackgrounds.map((background) => exactBounds(background));
 	for (const family of CALLOUT_FAMILIES) {
 		const style = resolveFamilyStyle(input.contract, family);
-		const accent = accentOf(family, input);
-
-		// Title against headerSurface when present, else shared surface.
-		// An explicit role/surface remains diagnosable even without an accent.
+		const accentRaw = style.color ?? input.semanticStyles["st-da"]?.color ?? null;
+		const accent = accentRaw === null ? null : parseColorToRgba(accentRaw);
 		const titleSurface = style.headerSurface ?? style.surface;
-		const titleBounds = surfaceBounds(titleSurface, accent?.rgba ?? null);
-		const titleColorRaw = style.titleColor ?? accent?.raw;
-		const titleColor = titleColorRaw === undefined ? null : parseColorToRgba(titleColorRaw);
-		if (titleColor !== null && titleBounds.length > 0) {
-			const threshold = titleThreshold(style, largeMin);
-			const ratio = worstContrast(titleColor, titleBounds);
-			if (ratio !== null && ratio < threshold) {
-				issues.push({
-					code: "CALLOUT_CONTRAST_LOW",
-					severity: "warning",
-					path: `callouts.${family}.titleColor`,
-					message: `Title contrast ${ratio.toFixed(2)} is below ${threshold} for family "${family}" on its header/worst-case surface.`,
-					safeAction: "keep-diagnostic",
-				});
-			}
-		} else if (titleColor !== null && titleBounds.length === 0) {
-			issues.push({
-				code: "CALLOUT_CONTRAST_UNKNOWN",
-				severity: "warning",
-				path: `callouts.${family}.titleColor`,
-				message: `Title contrast for family "${family}" cannot be proven (transparent/unresolved header surface).`,
-				safeAction: "keep-diagnostic",
-			});
-		}
-
-		// Body against contentSurface when present, else shared surface.
 		const bodySurface = style.contentSurface ?? style.surface;
-		const bodyBounds = surfaceBounds(bodySurface, accent?.rgba ?? null);
+		const titleBounds = surfaceBounds(titleSurface, accent, pageBackgrounds);
+		const bodyBounds = surfaceBounds(bodySurface, accent, pageBackgrounds);
+		const titleColorRaw = style.titleColor ?? accentRaw ?? undefined;
 		const bodyColorRaw = style.bodyColor;
-		if (bodyColorRaw !== undefined) {
-			const bodyColor = parseColorToRgba(bodyColorRaw);
-			if (bodyColor !== null && bodyBounds.length > 0) {
-				const ratio = worstContrast(bodyColor, bodyBounds);
-				if (ratio !== null && ratio < bodyMin) {
-					issues.push({
-						code: "CALLOUT_CONTRAST_LOW",
-						severity: "warning",
-						path: `callouts.${family}.bodyColor`,
-						message: `Body contrast ${ratio.toFixed(2)} is below ${bodyMin} for family "${family}" on its content/worst-case surface.`,
-						safeAction: "keep-diagnostic",
-					});
-				}
-			} else if (bodyColor !== null && bodyBounds.length === 0) {
-				issues.push({
-					code: "CALLOUT_CONTRAST_UNKNOWN",
-					severity: "warning",
-					path: `callouts.${family}.bodyColor`,
-					message: `Body contrast for family "${family}" cannot be proven (transparent/unresolved content surface).`,
-					safeAction: "keep-diagnostic",
-				});
-			}
+		const titlePath = "callouts." + family + ".titleColor";
+		const bodyPath = "callouts." + family + ".bodyColor";
+
+		issues.push(
+			...checkColor(titlePath, titleColorRaw, titleBounds, titleThreshold(style, bodyMin, largeMin)),
+		);
+		issues.push(...checkColor(bodyPath, bodyColorRaw, bodyBounds, bodyMin));
+
+		const linkColorRaw = style.linkColor ?? bodyColorRaw;
+		issues.push(
+			...checkColor(
+				"callouts." + family + ".linkColor",
+				linkColorRaw,
+				bodyBounds,
+				bodyMin,
+			),
+		);
+
+		if (style.icon?.hidden !== true) {
+			const iconColorRaw = style.icon?.color ?? titleColorRaw;
+			issues.push(
+				...checkColor(
+					"callouts." + family + ".icon.color",
+					iconColorRaw,
+					titleBounds,
+					CALLOUT_CONTRAST_UI_MIN,
+				),
+			);
 		}
 
-		// Links against content surface. An unresolved surface is UNKNOWN, never PASS.
-		if (style.linkColor !== undefined) {
-			const linkColor = parseColorToRgba(style.linkColor);
-			if (linkColor !== null && bodyBounds.length > 0) {
-				const ratio = worstContrast(linkColor, bodyBounds);
-				if (ratio !== null && ratio < bodyMin) {
-					issues.push({
-						code: "CALLOUT_CONTRAST_LOW",
-						severity: "warning",
-						path: `callouts.${family}.linkColor`,
-						message: `Link contrast ${ratio.toFixed(2)} is below ${bodyMin} for family "${family}".`,
-						safeAction: "keep-diagnostic",
-					});
-				}
-			} else if (linkColor !== null) {
-				issues.push({
-					code: "CALLOUT_CONTRAST_UNKNOWN",
-					severity: "warning",
-					path: `callouts.${family}.linkColor`,
-					message: `Link contrast for family "${family}" cannot be proven (transparent/unresolved content surface).`,
-					safeAction: "keep-diagnostic",
-				});
-			}
-		}
-
-		// Separator color against the header surface it divides (non-text UI ≥ 3:1).
-		// Render semantics: a 1px solid border-block-end under the title.
 		if (style.separatorColor !== undefined) {
-			const separatorColor = parseColorToRgba(style.separatorColor);
-			if (separatorColor !== null && titleBounds.length > 0) {
-				const ratio = worstContrast(separatorColor, titleBounds);
-				if (ratio !== null && ratio < largeMin) {
-					issues.push({
-						code: "CALLOUT_CONTRAST_LOW",
-						severity: "warning",
-						path: `callouts.${family}.separatorColor`,
-						message: `Separator contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
-						safeAction: "keep-diagnostic",
-					});
-				}
-			} else if (separatorColor !== null) {
-				issues.push({
-					code: "CALLOUT_CONTRAST_UNKNOWN",
-					severity: "warning",
-					path: `callouts.${family}.separatorColor`,
-					message: `Separator contrast for family "${family}" cannot be proven (unresolved header surface).`,
-					safeAction: "keep-diagnostic",
-				});
-			}
+			issues.push(
+				...checkColor(
+					"callouts." + family + ".separatorColor",
+					style.separatorColor,
+					[...titleBounds, ...bodyBounds],
+					CALLOUT_CONTRAST_UI_MIN,
+				),
+			);
 		}
 
-		// Icon color against header/title surface (non-text UI ≥ 3:1)
-		if (style.icon?.color !== undefined && style.icon.hidden !== true) {
-			const iconColor = parseColorToRgba(style.icon.color);
-			if (iconColor !== null && titleBounds.length > 0) {
-				const ratio = worstContrast(iconColor, titleBounds);
-				if (ratio !== null && ratio < largeMin) {
-					issues.push({
-						code: "CALLOUT_CONTRAST_LOW",
-						severity: "warning",
-						path: `callouts.${family}.icon.color`,
-						message: `Icon contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
-						safeAction: "keep-diagnostic",
-					});
-				}
-			} else if (iconColor !== null) {
-				issues.push({
-					code: "CALLOUT_CONTRAST_UNKNOWN",
-					severity: "warning",
-					path: `callouts.${family}.icon.color`,
-					message: `Icon contrast for family "${family}" cannot be proven (unresolved header surface).`,
-					safeAction: "keep-diagnostic",
-				});
-			}
-		}
-
-		// Border colors against adjacent surfaces (non-text UI ≥ 3:1).
-		// Inspect every configured side; side-level color/opacity overrides shared defaults.
-		const border = style.border;
-		if (border !== undefined && border.mode !== "none") {
-			const sides: Array<{
-				name: string;
-				value: boolean | { color?: string; opacity?: number } | undefined;
-			}> =
-				border.mode === "logical"
-					? [
-						{ name: "start", value: border.start ?? true },
-						{ name: "end", value: border.end ?? false },
-					]
-					: border.mode === "sides"
-						? [
-							{ name: "top", value: border.top },
-							{ name: "bottom", value: border.bottom },
-							{ name: "start", value: border.start },
-							{ name: "end", value: border.end },
-						]
-						: [{ name: "all", value: true }];
-			const adjacentBounds = [...titleBounds, ...bodyBounds];
-			for (const side of sides) {
-				if (!side.value) continue;
+		const borderMode = style.border?.mode ?? "all";
+		const borderAdjacentBounds = [...pageBounds, ...titleBounds, ...bodyBounds];
+		if (borderMode !== "none") {
+			for (const side of sideNames(borderMode)) {
+				const sideValue = borderSideValue(style, side, borderMode);
+				if (sideValue === false || sideValue === undefined) continue;
 				const sideStyle =
-					typeof side.value === "object" && side.value !== null ? side.value : undefined;
-				const rawColor = sideStyle?.color ?? border.color ?? accent?.raw;
-				if (rawColor === undefined) continue;
-				const borderColor = parseColorToRgba(rawColor);
-				if (borderColor === null) continue;
-				const opacity = sideStyle?.opacity ?? border.opacity;
-				const effective =
-					opacity !== undefined ? { ...borderColor, a: opacity } : borderColor;
-				const path = side.name === "all"
-					? `callouts.${family}.border.color`
-					: `callouts.${family}.border.${side.name}.color`;
-				if (adjacentBounds.length === 0) {
-					issues.push({
-						code: "CALLOUT_CONTRAST_UNKNOWN",
-						severity: "warning",
-						path,
-						message: `Border contrast for family "${family}" cannot be proven (unresolved adjacent surface).`,
-						safeAction: "keep-diagnostic",
-					});
+					typeof sideValue === "object" && sideValue !== null ? sideValue : undefined;
+				const rawColor = sideStyle?.color ?? style.border?.color ?? accentRaw ?? undefined;
+				const opacity = sideStyle?.opacity ?? style.border?.opacity ?? 1;
+				if (pageBounds.length === 0) {
+					issues.push(unknown("callouts." + family + ".border." + side));
 					continue;
 				}
-				const ratio = worstContrast(effective, adjacentBounds);
-				if (ratio !== null && ratio < largeMin) {
-					issues.push({
-						code: "CALLOUT_CONTRAST_LOW",
-						severity: "warning",
-						path,
-						message: `Border contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}" on an adjacent surface.`,
-						safeAction: "keep-diagnostic",
-					});
+				const parsed = rawColor === undefined ? null : parseColorToRgba(rawColor);
+				if (parsed === null) {
+					issues.push(unknown("callouts." + family + ".border." + side));
+					continue;
 				}
+				issues.push(
+					...checkColor(
+						"callouts." + family + ".border." + side,
+						"rgba(" +
+							parsed.r +
+							", " +
+							parsed.g +
+							", " +
+							parsed.b +
+							", " +
+							parsed.a * opacity +
+							")",
+						borderAdjacentBounds,
+						CALLOUT_CONTRAST_UI_MIN,
+					),
+				);
 			}
 		}
+
+		const focusColorRaw =
+			style.linkColor ?? style.bodyColor ?? style.titleColor ?? accentRaw ?? undefined;
+		issues.push(
+			...checkColor(
+				"callouts." + family + ".focus",
+				focusColorRaw,
+				bodyBounds,
+				CALLOUT_CONTRAST_UI_MIN,
+			),
+		);
 	}
 	return issues;
 }
