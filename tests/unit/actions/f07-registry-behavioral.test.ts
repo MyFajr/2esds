@@ -57,6 +57,33 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		expect(ui.stored.data).toBeNull();
 	});
 
+	it("keeps Stage 6 object metadata updates enabled and in-memory", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Stage 6 metadata" });
+		if (!created.ok || !created.value) throw new Error("palette fixture failed");
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+		});
+		const stage6Context: ActionContext = {
+			...CTX,
+			stageCeiling: 6,
+			input: {
+				kind: "palette",
+				id: created.value.id,
+				revision: created.value.revision,
+				tags: "stage6, metadata",
+			},
+		};
+		const handlerRegistered = ui.dispatcher.hasHandler("action.object.update-metadata");
+		expect(availabilityFor("action.object.update-metadata", stage6Context, handlerRegistered)).toBe("enabled");
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", stage6Context);
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", created.value.id)?.tags).toEqual(["stage6", "metadata"]);
+		expect(ui.stored.data).toBeNull();
+	});
+
 	it("the deprecated alias routes to the trash.open handler behaviorally", async () => {
 		const ui = createUiRuntime();
 		const direct = await ui.dispatcher.dispatch("action.trash.open", CTX);

@@ -500,7 +500,7 @@ export function registerNavigationActions(
 			return warn("Clipboard copy failed; the ID was not copied", "READ");
 		}
 	});
-	reg("action.object.move-category", (_id, ctx) => {
+	reg("action.object.move-category", (_id, _ctx) => {
 		if (!library) return warn("Library is unavailable; no category change was made", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
@@ -521,8 +521,7 @@ export function registerNavigationActions(
 		return result.ok ? ok("Moved to category", "EDIT") : warn(result.message, "EDIT");
 	});
 	reg("action.object.update-metadata", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library)
-			return warn("Metadata update requires Stage 7", "EDIT");
+		if (!library) return warn("Library is unavailable; no metadata change was made", "EDIT");
 		const input = ctx.input ?? {};
 		const kindRaw = input.kind;
 		const kind =
