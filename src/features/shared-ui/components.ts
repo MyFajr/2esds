@@ -12,7 +12,7 @@ import {
 export interface ButtonProps {
 	readonly label: string;
 	readonly accessibleName?: string;
-	/** Lucide/Obsidian icon id for host setIcon — metadata only in Stage 6.7. */
+	/** Lucide/Obsidian icon id rendered by the host lifecycle adapter; text remains accessible. */
 	readonly iconKey?: string;
 	readonly disabled?: boolean;
 	readonly className?: string;
