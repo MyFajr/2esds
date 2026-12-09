@@ -27,7 +27,9 @@ export function availabilityFor(
 	if (
 		id === "action.backup.cancel" ||
 		id === "action.category.update-metadata" ||
-		id === "action.search.history.clear"
+		id === "action.search.history.clear" ||
+		id === "action.editor.preview" ||
+		id === "action.settings.hotkey.configure"
 	) {
 		return "hidden";
 	}
