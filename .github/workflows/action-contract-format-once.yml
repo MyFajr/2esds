@@ -32,3 +32,5 @@ jobs:
           emit_payload FIXTURE tests/fixtures/actions/stage5-action-contracts.json
           emit_payload REGTEST tests/unit/action-registry.test.ts
           emit_payload VISTEST tests/unit/action-visual-metadata.test.ts
+
+# Trigger one-shot formatting inspection.
