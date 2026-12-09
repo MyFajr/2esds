@@ -216,7 +216,7 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 		const titleSurface = style.headerSurface ?? style.surface;
 		const titleBounds = surfaceBounds(titleSurface, accent?.rgba ?? null);
 		const titleColorRaw = style.titleColor ?? accent?.raw;
-		const titleColor = parseColorToRgba(titleColorRaw);
+		const titleColor = titleColorRaw === undefined ? null : parseColorToRgba(titleColorRaw);
 		if (titleColor !== null && titleBounds.length > 0) {
 			const threshold = titleThreshold(style, largeMin);
 			const ratio = worstContrast(titleColor, titleBounds);
