@@ -90,9 +90,13 @@ describe("canonical Draft 2020-12 schema documents", () => {
 		expect(object(borderFields["mode"])["enum"]).toContain("sides");
 		expect(fields["density"]).toBeDefined();
 		const typography = object(fields["typography"]);
-		expect(object(object(typography["properties"])["titleAlign"])["enum"]).toEqual(["start", "center", "end"]);
+		expect(
+			object(object(typography["properties"])["titleAlign"])["enum"],
+		).toEqual(["start", "center", "end"]);
 		expect(object(typography["properties"])["bodyLineHeight"]).toBeDefined();
-		expect(object(object(callout["properties"])["families"])["additionalProperties"]).toEqual({ "$ref": "#/$defs/familyStyle" });
+		expect(
+			object(object(callout["properties"])["families"])["additionalProperties"],
+		).toEqual({ "$ref": "#/$defs/familyStyle" });
 	});
 
 	it("keeps every local schema reference resolvable", () => {
