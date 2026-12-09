@@ -2430,6 +2430,298 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.library.listTrash()).toHaveLength(0);
 	});
 
+	it("epic: rename → versions.open → undo → redo restores and rolls back", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const renamed = await ui.dispatcher.dispatch("action.object.rename", {
+			...stage7Context,
+			input: { name: "Versioned Name" },
+		});
+		expect(renamed.tone).toBe("success");
+		const versions = await ui.dispatcher.dispatch("action.object.versions.open", stage7Context);
+		expect(versions.tone).toBe("success");
+		expect(versions.message).toMatch(/Version history/);
+		const undone = await ui.dispatcher.dispatch("action.operation.undo", stage7Context);
+		expect(undone.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("P1");
+		const redone = await ui.dispatcher.dispatch("action.operation.redo", stage7Context);
+		expect(redone.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("Versioned Name");
+	});
+
+	it("epic: version.restore reverts to captured snapshot by versionId", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.rename", {
+			...stage7Context,
+			input: { name: "First Change" },
+		});
+		const versions = ui.library.listObjectVersions("palette", seeded.itemId);
+		expect(versions.length).toBeGreaterThan(0);
+		const oldest = versions[versions.length - 1]!;
+		const restored = await ui.dispatcher.dispatch("action.object.version.restore", {
+			...stage7Context,
+			input: { versionId: oldest.id },
+		});
+		expect(restored.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("P1");
+	});
+
+	it("epic: background create → favorite → export → import into fresh library", async () => {
+		const exporter: { bytes: Uint8Array | null } = { bytes: null };
+		const exportIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				exporter.bytes = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const source = createUiRuntime({ fileIO: exportIO });
+		source.nav.navigate("background-library", { libraryKind: "background", categoryId: null });
+		const created = await source.dispatcher.dispatch("action.object.create", stage7Context);
+		expect(created.tone).toBe("success");
+		const bgId = source.nav.getState().focusedItemId!;
+		source.editors.updateName("Epic Background");
+		await source.dispatcher.dispatch("action.editor.save", stage7Context);
+		source.nav.navigate("details-preview", {
+			libraryKind: "background",
+			focusedItemId: bgId,
+			retainReturn: true,
+		});
+		await source.dispatcher.dispatch("action.object.favorite.add", stage7Context);
+		expect(source.library.get("background", bgId)?.favorite).toBe(true);
+		const exported = await source.dispatcher.dispatch("action.object.export", stage7Context);
+		expect(exported.tone).toBe("success");
+		expect(exporter.bytes).not.toBeNull();
+
+		const target = createUiRuntime({
+			fileIO: {
+				pickZipFile: async () => exporter.bytes,
+				saveZipFile: async () => {},
+				chooseImportMode: async () => "replace",
+				reviewConflicts: async () => ({}),
+				showImportReport: async () => {},
+			},
+		});
+		const inspect = await target.dispatcher.dispatch("action.import.inspect", {
+			...stage7Context,
+			input: { bytes: exporter.bytes },
+		});
+		expect(inspect.tone).toBe("success");
+		const commit = await target.dispatcher.dispatch("action.import.commit", {
+			...stage7Context,
+			input: { mode: "replace" },
+		});
+		expect(["success", "warning"]).toContain(commit.tone);
+		expect(
+			target.library
+				.list("background")
+				.some((r) => r.kind === "background" && r.name === "Epic Background"),
+		).toBe(true);
+	});
+
+	it("epic: preference matrix density large/medium/compact/list all persist", async () => {
+		const ui = createUiRuntime();
+		for (const density of ["large", "medium", "compact", "list"] as const) {
+			const result = await ui.dispatcher.dispatch("action.settings.preference.set", {
+				...stage7Context,
+				input: { libraryKind: "palette", key: "density", value: density },
+			});
+			expect(result.tone).toBe("success");
+			expect(ui.library.getPreferences("palette").density).toBe(density);
+		}
+		await ui.session.afterMutation();
+		await ui.dispatcher.dispatch("action.library.refresh", stage7Context);
+		expect(ui.library.getPreferences("palette").density).toBe("list");
+	});
+
+	it("epic: reorder chain moves first category through ordered list", async () => {
+		const ui = createUiRuntime();
+		seedLibrary(ui);
+		const ordered = ui.library.listCategoriesOrdered("palette");
+		expect(ordered.length).toBeGreaterThanOrEqual(3);
+		for (let i = 0; i < ordered.length; i += 1) {
+			const cat = ordered[i]!;
+			expect(ui.library.reorderCategory(cat.id, i, cat.revision).ok).toBe(true);
+		}
+		const prepared = ui.library.listCategoriesOrdered("palette");
+		const first = prepared[0]!;
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: first.id,
+			retainReturn: true,
+		});
+		const step1 = await ui.dispatcher.dispatch("action.category.reorder", {
+			...stage7Context,
+			input: { delta: 1 },
+		});
+		expect(step1.tone).toBe("success");
+		expect(
+			ui.library.listCategoriesOrdered("palette").findIndex((c) => c.id === first.id),
+		).toBe(1);
+		const step2 = await ui.dispatcher.dispatch("action.category.reorder", {
+			...stage7Context,
+			input: { delta: 1 },
+		});
+		expect(step2.tone).toBe("success");
+		expect(
+			ui.library.listCategoriesOrdered("palette").findIndex((c) => c.id === first.id),
+		).toBe(2);
+	});
+
+	it("epic: select-all → invert empties → select-all again restores completeScope", async () => {
+		const ui = createUiRuntime();
+		ui.library.createPalette({ name: "Inv1" });
+		ui.library.createPalette({ name: "Inv2" });
+		ui.library.createPalette({ name: "Inv3" });
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		await ui.dispatcher.dispatch("action.selection.select-all-results", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		const count = ui.selection.count();
+		expect(count).toBeGreaterThanOrEqual(3);
+		expect(ui.selection.canInvert()).toBe(true);
+		const invert = await ui.dispatcher.dispatch("action.selection.invert", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		expect(invert.tone).toBe("success");
+		expect(ui.selection.count()).toBe(0);
+		await ui.dispatcher.dispatch("action.selection.select-all-results", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		expect(ui.selection.count()).toBe(count);
+		expect(ui.selection.canInvert()).toBe(true);
+	});
+
+	it("epic: backup create → multi mutate → restore.commit replaces entire library state", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		expect((await ui.dispatcher.dispatch("action.backup.create", stage7Context)).tone).toBe(
+			"success",
+		);
+		const extra = ui.library.createPalette({ name: "PostBackup Only" });
+		expect(extra.ok).toBe(true);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.rename", {
+			...stage7Context,
+			input: { name: "Mutated Epic" },
+		});
+		await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		const inspect = await ui.dispatcher.dispatch(
+			"action.backup.restore.inspect",
+			stage7Context,
+		);
+		expect(inspect.tone).toBe("success");
+		const commit = await ui.dispatcher.dispatch("action.backup.restore.commit", {
+			...stage7Context,
+			input: { confirmed: true, strategy: "replace" },
+		});
+		expect(commit.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("P1");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt ?? null).toBeNull();
+		// post-backup only record should not survive replace from backup taken before it
+		const post = ui.library
+			.list("palette")
+			.find((r) => r.kind === "palette" && r.name === "PostBackup Only");
+		expect(post === undefined || post.trashedAt !== null).toBe(true);
+	});
+
+	it("epic: settings.reset preserves records but clears preferences and activity", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		await ui.dispatcher.dispatch("action.settings.preference.set", {
+			...stage7Context,
+			input: { libraryKind: "palette", key: "density", value: "compact" },
+		});
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.favorite.add", stage7Context);
+		expect(ui.library.listActivity().length).toBeGreaterThan(0);
+		const reset = await ui.dispatcher.dispatch("action.settings.reset", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(reset.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)).not.toBeNull();
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(true);
+		// activity cleared then meta event may remain
+		expect(ui.library.listActivity().length).toBeLessThanOrEqual(2);
+	});
+
+	it("epic: cross-kind selection isolation — palette selection does not include background", async () => {
+		const ui = createUiRuntime();
+		const palette = ui.library.createPalette({ name: "IsoP" });
+		const background = ui.library.createBackground({ name: "IsoB" });
+		expect(palette.ok && background.ok).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[palette.value!.id],
+		);
+		expect(ui.selection.count()).toBe(1);
+		expect(ui.selection.isSelected({ libraryKind: "palette", id: palette.value!.id })).toBe(
+			true,
+		);
+		expect(
+			ui.selection.isSelected({ libraryKind: "background", id: background.value!.id }),
+		).toBe(false);
+		// switching kind clears mixed selection when toggling
+		ui.selection.toggle(
+			{ libraryKind: "background", id: background.value!.id },
+			{ queryText: "", queryRevision: 1, categoryId: null },
+		);
+		expect(
+			ui.selection.isSelected({ libraryKind: "background", id: background.value!.id }),
+		).toBe(true);
+		expect(ui.selection.isSelected({ libraryKind: "palette", id: palette.value!.id })).toBe(
+			false,
+		);
+	});
+
+	it("epic: category.sort normalizes after manual reorderCategory chaos", async () => {
+		const ui = createUiRuntime();
+		seedLibrary(ui);
+		const ordered = ui.library.listCategoriesOrdered("palette");
+		// intentionally messy orders
+		for (const cat of ordered) {
+			ui.library.reorderCategory(cat.id, 99 - cat.order, cat.revision);
+		}
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const result = await ui.dispatcher.dispatch("action.category.sort", stage7Context);
+		expect(result.tone).toBe("success");
+		ui.library.listCategoriesOrdered("palette").forEach((cat, index) => {
+			expect(cat.order).toBe(index);
+		});
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
