@@ -2233,18 +2233,16 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect((await ui.dispatcher.dispatch("action.category.pin", stage7Context)).tone).toBe(
 			"success",
 		);
-		expect(
-			ui.library.get("category", albumId)?.kind === "category" &&
-				ui.library.get("category", albumId)!.isPinned,
-		).toBe(true);
+		const pinnedRec = ui.library.get("category", albumId);
+		expect(pinnedRec?.kind).toBe("category");
+		if (pinnedRec?.kind === "category") expect(pinnedRec.isPinned).toBe(true);
 
 		expect((await ui.dispatcher.dispatch("action.category.hide", stage7Context)).tone).toBe(
 			"success",
 		);
-		expect(
-			ui.library.get("category", albumId)?.kind === "category" &&
-				(ui.library.get("category", albumId) as { isHidden: boolean }).isHidden,
-		).toBe(true);
+		const hiddenRec = ui.library.get("category", albumId);
+		expect(hiddenRec?.kind).toBe("category");
+		if (hiddenRec?.kind === "category") expect(hiddenRec.isHidden).toBe(true);
 		expect((await ui.dispatcher.dispatch("action.category.show", stage7Context)).tone).toBe(
 			"success",
 		);
