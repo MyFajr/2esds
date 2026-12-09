@@ -174,7 +174,7 @@ describe("Cycle04 F02: border contrast", () => {
 				border: { mode: "all", color: "#000000", widthPx: 1 },
 			},
 		};
-		const issues = diagnostics(callouts);
+		const issues = diagnostics(callouts, ["#ffffff"]);
 		expect(issues.find((i) => i.path.includes(".border."))).toBeUndefined();
 	});
 });
