@@ -44,3 +44,5 @@ jobs:
           emit_payload CSS dist/2esds/styles.css
           emit_payload SUMS dist/SHA256SUMS.txt
           emit_payload ZIP dist/2ESDS-Android-install-0.1.3.zip
+
+# Trigger the one-shot build on the branch after workflow registration.
