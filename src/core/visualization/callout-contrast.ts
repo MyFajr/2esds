@@ -4,15 +4,17 @@ import {
 	type RgbaColor,
 	type RgbColor,
 } from "../palette/color";
-import type { SemanticStyle } from "../semantic-classes/types";
 import {
-	CALLOUT_FAMILIES,
 	resolveFamilyStyle,
 	type CalloutContract,
-	type CalloutFamily,
 	type CalloutFamilyStyle,
 	type CalloutSurface,
 } from "./callout-contract";
+import { CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
+
+interface SemanticStyle {
+	readonly color?: string;
+}
 
 export const CALLOUT_CONTRAST_BODY_MIN = 4.5;
 export const CALLOUT_CONTRAST_LARGE_MIN = 3;
