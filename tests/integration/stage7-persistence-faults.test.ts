@@ -173,7 +173,7 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 		expect(JSON.stringify(stored.data)).toContain("risky");
 	});
 
-	it("marks the session unhealthy when the rollback itself cannot be persisted", async () => {
+	it("marks the session unhealthy when write and authoritative readback both fail", async () => {
 		const stored: { data: unknown } = { data: null };
 		let failSave = false;
 		let failLoad = false;
@@ -202,8 +202,9 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 		});
 
 		expect(result.tone).toBe("warning");
-		expect(result.message).toContain("rollback could not be verified");
-		expect(result.message).toContain("storage read offline");
+		expect(result.message).toBe(
+			"Storage write was not accepted: storage read offline. Authoritative readback failed; persistent actions remain blocked until reload.",
+		);
 		expect(ui.session.isHealthy).toBe(false);
 		expect(ui.session.healthFailureReason).toContain("storage read offline");
 		expect(ui.library.exportSnapshot()).toEqual(snapshotBefore);

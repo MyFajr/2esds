@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogItem } from "../../src/features/catalogs/types";
-import { buttonByLabel, createUiRuntime, itemCards, type UiRuntime } from "../helpers/ui-harness";
+import { buttonByLabel, createUiRuntime, findByAttr, flush, itemCards, type UiRuntime } from "../helpers/ui-harness";
 
 function largePaletteSeed(total: number): CatalogItem[] {
 	const seed: CatalogItem[] = [];
@@ -90,13 +90,19 @@ describe("Stage 6 catalog query seam", () => {
 		expect(
 			ui.root.querySelector('[data-esds-filter-chip="modifiedWithinDays"]'),
 		).not.toBeNull();
-		buttonByLabel(ui.root, "Снять фильтр: Только избранное")!.dispatch("click");
+		const removeFavorite = findByAttr(
+			ui.root,
+			"aria-label",
+			"Снять фильтр: Только избранное",
+		);
+		expect(removeFavorite).not.toBeNull();
+		removeFavorite!.dispatch("click");
 		expect(ui.nav.getState().queryText).toBe("Palette 2");
 		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
 		expect(ui.nav.getState().filterModifiedWithinDays).toBe(7);
 	});
 
-	it("resets applied filters without clearing the current search query", () => {
+	it("resets applied filters without clearing the current search query", async () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.nav.setQuery("Palette 2");
@@ -105,6 +111,7 @@ describe("Stage 6 catalog query seam", () => {
 		ui.nav.toggleFilterPanel();
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		buttonByLabel(ui.root, "Сбросить фильтры")!.dispatch("click");
+		await flush();
 		expect(ui.nav.getState().queryText).toBe("Palette 2");
 		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
 		expect(ui.nav.getState().filterModifiedWithinDays).toBeNull();
