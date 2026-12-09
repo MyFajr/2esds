@@ -6,3 +6,18 @@
 .esds-hidden-file-input {
 	display: none !important;
 }
+
+
+/* Applied-filter chips stay within the ESDS-owned catalog surface. */
+.esds-active-filter-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+	margin-block: 0.5rem;
+}
+
+.esds-active-filter-chip {
+	max-width: 100%;
+	white-space: normal;
+}
