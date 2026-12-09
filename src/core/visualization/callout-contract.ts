@@ -5,7 +5,8 @@
  * 185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc).
  * Conceptual groups in the source (calloutTypes, calloutShape, …) are NOT
  * approved JSON field names; JSON keys below are fixed by ADR-013 and
- * extended in Cycle 04 (titleAlign, bodyLineHeight, density, border sides).
+ * extended in Cycle 04 (titleAlign, bodyLineHeight, density, border sides),
+ * and in Cycle 04 F01 with layout and independent horizontal section padding.
  *
  * ADR-011 covers syntax-token highlighting only and does not defer Callout geometry.
  * All values are structured and validated: raw CSS never flows from palette data
@@ -96,12 +97,20 @@ export interface CalloutSpacing {
 	readonly paddingYPx?: number;
 	readonly titleGapPx?: number;
 	readonly contentTopGapPx?: number;
-	/** Separate header (title row) vertical padding. */
+	/** Separate header (title row) horizontal and vertical padding. */
+	readonly headerPaddingXPx?: number;
 	readonly headerPaddingYPx?: number;
-	/** Separate content body vertical padding. */
+	/** Separate content body horizontal and vertical padding. */
+	readonly contentPaddingXPx?: number;
 	readonly contentPaddingYPx?: number;
 	/** External vertical margin of the callout. */
 	readonly marginBlockPx?: number;
+}
+
+/** Optional max-width and logical alignment; default width remains available. */
+export interface CalloutLayout {
+	readonly maxWidthPx?: number;
+	readonly align?: "start" | "center" | "end";
 }
 
 /** Full independent role set: accent, surface, title, body, icon, border, links. */
@@ -121,6 +130,7 @@ export interface CalloutFamilyStyle {
 	readonly glow?: CalloutGlow;
 	readonly typography?: CalloutTypography;
 	readonly spacing?: CalloutSpacing;
+	readonly layout?: CalloutLayout;
 	readonly density?: CalloutDensity;
 }
 
@@ -870,6 +880,55 @@ function parseCalloutStyle(
 			}
 			if (spacingAny) {
 				style.spacing = spacing;
+				any = true;
+			}
+		}
+	}
+
+	if (raw["layout"] !== undefined) {
+		if (!isPlainObject(raw["layout"])) {
+			issues.push({
+				code: "CALLOUT_INVALID_LAYOUT",
+				severity: "warning",
+				path: `${path}.layout`,
+				message: "Layout must be an object.",
+				safeAction: "ignore-property",
+			});
+		} else {
+			const layout: Writable<CalloutLayout> = {};
+			let layoutAny = false;
+			if (raw["layout"]["maxWidthPx"] !== undefined) {
+				const maxWidthPx = clampInt(raw["layout"]["maxWidthPx"], 120, 2000);
+				if (maxWidthPx === null) {
+					issues.push({
+						code: "CALLOUT_INVALID_NUMBER",
+						severity: "warning",
+						path: `${path}.layout.maxWidthPx`,
+						message: "maxWidthPx must be an integer in [120, 2000].",
+						safeAction: "ignore-property",
+					});
+				} else {
+					layout.maxWidthPx = maxWidthPx;
+					layoutAny = true;
+				}
+			}
+			if (raw["layout"]["align"] !== undefined) {
+				const align = raw["layout"]["align"];
+				if (align === "start" || align === "center" || align === "end") {
+					layout.align = align;
+					layoutAny = true;
+				} else {
+					issues.push({
+						code: "CALLOUT_INVALID_ENUM",
+						severity: "warning",
+						path: `${path}.layout.align`,
+						message: 'align must be "start", "center" or "end".',
+						safeAction: "ignore-property",
+					});
+				}
+			}
+			if (layoutAny) {
+				style.layout = layout;
 				any = true;
 			}
 		}
