@@ -24,6 +24,9 @@ export function availabilityFor(
 	const record = getActionRecord(id);
 	if (!record) return "hidden";
 	if (record.minStage > ctx.stageCeiling) return "hidden";
+	if (id === "action.backup.cancel") return "hidden";
+	if (id === "action.import.cancel" && ctx.activeImport !== true) return "hidden";
+	if (id === "action.export.cancel" && ctx.activeExport !== true) return "hidden";
 	if (!handlerRegistered) return "disabled";
 	if (id === "action.palette.apply" || id === "action.background.apply") {
 		return ctx.canApplyPreview ? "enabled" : "disabled";
@@ -38,3 +41,13 @@ export { resolveActionId };
 export type { ActionId, ActionRecord };
 export { getActionVisualMetadata, listActionIconKeys } from "./action-visual-metadata";
 export type { ActionVisualMetadata } from "./action-visual-metadata";
+
+export { getActionInteractionPolicy } from "./action-interaction-policy";
+export type {
+	ActionInteractionPolicy,
+	AvailabilityRule,
+	CancelRule,
+	ConfirmationRule,
+	RetryRule,
+	UndoRule,
+} from "./action-interaction-policy";
