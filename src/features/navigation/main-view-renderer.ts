@@ -629,21 +629,41 @@ export class MainViewRenderer {
 			if (modSelect.root.querySelector('option[value="custom"]') !== null) {
 				panel.setAttribute("data-esds-filter-custom", "true");
 			}
+			const formatDateInput = (ms: number | null): string => {
+				if (ms === null) return "";
+				const date = new Date(ms);
+				const pad = (value: number) => String(value).padStart(2, "0");
+				return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+			};
 			const toDateMs = (raw: string, endOfDay: boolean): number | null => {
 				const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
 				if (match === null) return null;
-				const ms = Date.parse(
-					endOfDay ? `${raw.trim()}T23:59:59.999Z` : `${raw.trim()}T00:00:00.000Z`,
+				const year = Number(match[1]);
+				const month = Number(match[2]);
+				const day = Number(match[3]);
+				const date = new Date(
+					year,
+					month - 1,
+					day,
+					endOfDay ? 23 : 0,
+					endOfDay ? 59 : 0,
+					endOfDay ? 59 : 0,
+					endOfDay ? 999 : 0,
 				);
-				return Number.isFinite(ms) ? ms : null;
+				if (
+					date.getFullYear() !== year ||
+					date.getMonth() !== month - 1 ||
+					date.getDate() !== day
+				) return null;
+				return date.getTime();
 			};
-			let customFromRaw = "";
-			let customToRaw = "";
+			let customFromRaw = formatDateInput(state.filterModifiedFromMs);
+			let customToRaw = formatDateInput(state.filterModifiedToMs);
 			panel.appendChild(
 				createTextInput(doc, this.owner, {
 					id: "esds-filter-modified-from",
 					label: RU.filterFrom,
-					value: "",
+					value: customFromRaw,
 					onValueChange: (value) => {
 						customFromRaw = value;
 					},
@@ -653,7 +673,7 @@ export class MainViewRenderer {
 				createTextInput(doc, this.owner, {
 					id: "esds-filter-modified-to",
 					label: RU.filterTo,
-					value: "",
+					value: customToRaw,
 					onValueChange: (value) => {
 						customToRaw = value;
 					},
@@ -689,6 +709,62 @@ export class MainViewRenderer {
 			);
 			parent.appendChild(panel);
 		}
+		const activeFilterChips = div(doc, "esds-active-filter-chips");
+		activeFilterChips.setAttribute("role", "group");
+		activeFilterChips.setAttribute("aria-label", RU.filters);
+		const addActiveFilterChip = (key: string, label: string, clear: () => void): void => {
+			const chip = doc.createElement("button");
+			chip.type = "button";
+			chip.className = "esds-category-chip esds-active-filter-chip";
+			chip.setAttribute("data-esds-filter-chip", key);
+			chip.setAttribute("aria-label", `Снять фильтр: ${label}`);
+			chip.textContent = `${label} ×`;
+			chip.addEventListener("click", () => {
+				clear();
+				this.redraw();
+			});
+			activeFilterChips.appendChild(chip);
+		};
+		if (state.filterFavoritesOnly) {
+			addActiveFilterChip("favoritesOnly", RU.favoritesOnly, () =>
+				this.services.navigation.setFilter("favoritesOnly", false),
+			);
+		}
+		if (state.filterRecentsOnly) {
+			addActiveFilterChip("recentsOnly", RU.recentsOnly, () =>
+				this.services.navigation.setFilter("recentsOnly", false),
+			);
+		}
+		if (state.filterModifiedWithinDays !== null) {
+			const label =
+				state.filterModifiedWithinDays === 1
+					? RU.filterModified1d
+					: state.filterModifiedWithinDays === 7
+						? RU.filterModified7d
+						: RU.filterModified30d;
+			addActiveFilterChip("modifiedWithinDays", label, () =>
+				this.services.navigation.setModifiedWithinDays(null),
+			);
+		}
+		if (state.filterModifiedFromMs !== null || state.filterModifiedToMs !== null) {
+			const formatter = new Intl.DateTimeFormat("ru-RU", {
+				day: "2-digit",
+				month: "2-digit",
+				year: "numeric",
+			});
+			const from = state.filterModifiedFromMs;
+			const to = state.filterModifiedToMs;
+			const rangeLabel =
+				from !== null && to !== null
+					? `${formatter.format(new Date(from))}–${formatter.format(new Date(to))}`
+					: from !== null
+						? `с ${formatter.format(new Date(from))}`
+						: `до ${formatter.format(new Date(to!))}`;
+			addActiveFilterChip(`modifiedRange`, `${RU.filterModified}: ${rangeLabel}`, () =>
+				this.services.navigation.setCustomModifiedRange(null, null),
+			);
+		}
+		if (activeFilterChips.childElementCount > 0) parent.appendChild(activeFilterChips);
 		const search = createTextInput(doc, this.owner, {
 			id: `esds-search-${kind}`,
 			label: RU.search,
