@@ -1,3 +1,4 @@
+import { MAX_CATALOG_PAGE_SIZE, DEFAULT_CATALOG_PAGE_SIZE } from "./types";
 import type {
 	CatalogCategorySummary,
 	CatalogCursorPage,
@@ -163,7 +164,7 @@ export class MemoryCatalogRepository {
 	query(input: CatalogQuery): CatalogPage {
 		const list = this.filteredAndSorted(input);
 		const totalCount = list.length;
-		const pageSize = Math.max(1, input.pageSize);
+		const pageSize = Math.min(Math.max(1, input.pageSize), MAX_CATALOG_PAGE_SIZE);
 		const pageCount = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize);
 		const maxIndex = Math.max(0, pageCount - 1);
 		const pageIndex = Math.min(Math.max(0, input.pageIndex), maxIndex);
@@ -319,7 +320,7 @@ export class MemoryCatalogRepository {
 		totalCount: number;
 		complete: boolean;
 	} {
-		const pageSize = 50;
+		const pageSize = DEFAULT_CATALOG_PAGE_SIZE;
 		const first = this.query({ ...input, pageIndex: 0, pageSize });
 		const items: CatalogItem[] = [...first.items];
 		for (let pageIndex = 1; pageIndex < first.pageCount; pageIndex += 1) {
