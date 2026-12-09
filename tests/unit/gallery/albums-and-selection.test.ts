@@ -524,14 +524,22 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		});
 		const setResult = await ui.dispatcher.dispatch("action.category.cover.set", stage7Context);
 		expect(setResult.tone).toBe("success");
-		expect(ui.library.get("category", seeded.sourceId)?.coverItemId).toBe(seeded.itemId);
+		const afterSet = ui.library.get("category", seeded.sourceId);
+		expect(afterSet?.kind).toBe("category");
+		if (afterSet?.kind === "category") {
+			expect(afterSet.coverItemId).toBe(seeded.itemId);
+		}
 
 		const removeResult = await ui.dispatcher.dispatch(
 			"action.category.cover.remove",
 			stage7Context,
 		);
 		expect(removeResult.tone).toBe("success");
-		expect(ui.library.get("category", seeded.sourceId)?.coverItemId).toBeNull();
+		const afterRemove = ui.library.get("category", seeded.sourceId);
+		expect(afterRemove?.kind).toBe("category");
+		if (afterRemove?.kind === "category") {
+			expect(afterRemove.coverItemId).toBeNull();
+		}
 	});
 
 	it("selection.move-category moves selected items to the target category", async () => {
