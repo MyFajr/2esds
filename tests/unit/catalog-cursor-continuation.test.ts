@@ -251,6 +251,18 @@ describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 });
 
 
+describe("open and use signals remain independent in catalog state", () => {
+	it("updates lastOpenedAt and lastUsedAt only through their separate methods", () => {
+		const catalog = new MemoryCatalogRepository([item("signals", "Signals")]);
+		expect(catalog.markOpened("palette", "signals", 100)).toBe(true);
+		expect(catalog.getById("palette", "signals")?.lastOpenedAt).toBe(100);
+		expect(catalog.getById("palette", "signals")?.lastUsedAt).toBeNull();
+		expect(catalog.markUsed("palette", "signals", 200)).toBe(true);
+		expect(catalog.getById("palette", "signals")?.lastOpenedAt).toBe(100);
+		expect(catalog.getById("palette", "signals")?.lastUsedAt).toBe(200);
+	});
+});
+
 describe("recents use the last-opened signal, not last-used", () => {
 	it("sorts recent views by lastOpenedAt while keeping lastUsedAt independent", () => {
 		const catalog = new MemoryCatalogRepository([
