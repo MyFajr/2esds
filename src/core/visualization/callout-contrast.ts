@@ -109,7 +109,8 @@ function parsePageBackgrounds(values: readonly string[]): RgbColor[] {
 	const parsed: RgbColor[] = [];
 	for (const value of values) {
 		const color = parseColorToRgba(value);
-		if (color !== null && color.a >= 1) parsed.push(rgbOf(color));
+		if (color === null || color.a < 1) return [];
+		parsed.push(rgbOf(color));
 	}
 	return parsed;
 }
