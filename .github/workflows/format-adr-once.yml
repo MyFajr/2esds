@@ -23,3 +23,5 @@ jobs:
         run: |
           npx prettier --write docs/architecture/decisions/014-palette-strict-validator-decision.md
           base64 -w0 docs/architecture/decisions/014-palette-strict-validator-decision.md | fold -w 2000 | awk 'BEGIN { n = 0 } { printf("@@DATA_ADR_%06d_%s@@\n", n, $0); n += 1 }'
+
+# Trigger one-shot formatting inspection.
