@@ -140,6 +140,7 @@ export function registerNavigationActions(
 			const beforeSnapshot = persistentWrite && library ? library.exportSnapshot() : null;
 			const previousBackup = session?.getLastBackup() ?? null;
 			const previousRecoveryPoint = session?.getRecoveryPoint() ?? null;
+			const previousMigrationBackup = session?.getMigrationBackup() ?? null;
 			const beforeJournal = persistentWrite && journal ? journal.list() : null;
 			const result = await fn(actionId, ctx);
 			let persistence = await session?.flushPending();
@@ -148,27 +149,41 @@ export function registerNavigationActions(
 				persistence = await session.persist();
 			}
 			if (persistence && !persistence.ok) {
+				const uncertainCodes = [
+					"GENERATION_CONFLICT",
+					"GENERATION_INVALID",
+					"OUTCOME_UNKNOWN",
+					"RECONCILE_CONFLICT",
+					"MIGRATION_REQUIRED",
+			];
+				if (uncertainCodes.includes(persistence.code) || session?.isHealthy === false) {
+					const refreshed = await session?.reloadFromHost();
+					if (!refreshed?.ok) {
+						session?.markUnhealthy(
+							refreshed?.message ?? persistence.message,
+						);
+					}
+					return warn(
+						`Storage write was not accepted: ${persistence.message}. ${refreshed?.ok ? "Authoritative storage was reloaded; review the current state before retrying." : "Authoritative readback failed; persistent actions remain blocked until reload."}`,
+						result?.profile ?? "EDIT",
+					);
+				}
 				if (beforeJournal && journal) journal.hydrate(beforeJournal);
 				let rollbackMessage = "No library snapshot was available for rollback.";
 				if (beforeSnapshot && library) {
 					const rollback = library.importSnapshot(beforeSnapshot, "replace");
 					session?.setLastBackup(previousBackup);
 					session?.setRecoveryPoint(previousRecoveryPoint);
+					session?.setMigrationBackup(previousMigrationBackup);
 					if (rollback.ok) {
 						session?.syncCatalogFromLibrary();
-						if (["GENERATION_CONFLICT", "GENERATION_INVALID", "OUTCOME_UNKNOWN"].includes(persistence.code)) {
-							session?.markUnhealthy(persistence.message);
-							rollbackMessage =
-								"The in-memory snapshot was restored, but durable state may have changed externally. Reload the plugin before editing.";
+						const rollbackSaved = await session?.persist();
+						if (rollbackSaved?.ok) {
+							rollbackMessage = "The pre-action snapshot was restored and persisted.";
 						} else {
-							const rollbackSaved = await session?.persist();
-							if (rollbackSaved?.ok) {
-								rollbackMessage = "The pre-action snapshot was restored and persisted.";
-							} else {
-								const reason = rollbackSaved?.message ?? "Rollback persistence was unavailable.";
-								session?.markUnhealthy(reason);
-								rollbackMessage = `The in-memory snapshot was restored, but the rollback could not be verified: ${reason}. Reload the plugin before editing.`;
-							}
+							const reason = rollbackSaved?.message ?? "Rollback persistence was unavailable.";
+							session?.markUnhealthy(reason);
+							rollbackMessage = `The in-memory snapshot was restored, but the rollback could not be verified: ${reason}. Reload the plugin before editing.`;
 						}
 					} else {
 						session?.markUnhealthy(rollback.message);
