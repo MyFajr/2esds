@@ -248,7 +248,6 @@ describe("Draft 2020-12 schema and runtime conformance", () => {
 	});
 });
 
-
 describe("package manifest and library preferences schemas (F06 expansion)", () => {
 	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 	const manifestSchema = readSchema("../../schemas/package-manifest.schema.json") as never;
@@ -257,7 +256,9 @@ describe("package manifest and library preferences schemas (F06 expansion)", () 
 	const validatePreferences = ajv.compile(preferencesSchema);
 
 	it("declares Draft 2020-12 dialect and stable identifiers", () => {
-		for (const schema of [manifestSchema, preferencesSchema] as Array<Record<string, unknown>>) {
+		for (const schema of [manifestSchema, preferencesSchema] as Array<
+			Record<string, unknown>
+		>) {
 			expect(schema["$schema"]).toBe("https://json-schema.org/draft/2020-12/schema");
 			expect(String(schema["$id"])).toMatch(/^https:\/\/2esds\.local\/schemas\//);
 		}
@@ -332,7 +333,9 @@ describe("package manifest and library preferences schemas (F06 expansion)", () 
 	});
 
 	it("keeps local $ref pointers resolvable in the new schemas", () => {
-		for (const schema of [manifestSchema, preferencesSchema] as Array<Record<string, unknown>>) {
+		for (const schema of [manifestSchema, preferencesSchema] as Array<
+			Record<string, unknown>
+		>) {
 			for (const ref of collectRefs(schema)) {
 				if (ref.startsWith("#/")) expect(resolvePointer(schema, ref), ref).toBeDefined();
 			}

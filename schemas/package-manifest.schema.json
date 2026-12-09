@@ -42,7 +42,14 @@
 	"$defs": {
 		"PackageManifestEntry": {
 			"type": "object",
-			"required": ["stableId", "type", "schemaVersion", "relativePath", "byteSize", "integrityToken"],
+			"required": [
+				"stableId",
+				"type",
+				"schemaVersion",
+				"relativePath",
+				"byteSize",
+				"integrityToken"
+			],
 			"additionalProperties": false,
 			"properties": {
 				"stableId": {
