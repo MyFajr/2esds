@@ -170,7 +170,7 @@ export function createIconButton(
 	const iconSpan = document.createElement("span");
 	iconSpan.className = "esds-ui-button-icon";
 	iconSpan.setAttribute("aria-hidden", "true");
-	trySetHostIcon(iconSpan, props.iconKey);
+	trySetHostIcon(iconSpan, props.iconKey, owner);
 	append(button, iconSpan);
 	if (props.onActivate) {
 		registerUiListener(owner, button, "click", props.onActivate);
