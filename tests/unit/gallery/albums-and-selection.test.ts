@@ -727,7 +727,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.selection.count()).toBe(0);
 	});
 
-	it("selection.invert flips membership after select-all complete scope", async () => {
+	it("selection.invert after select-all of full set clears selection (empty invert)", async () => {
 		const ui = createUiRuntime();
 		const a = ui.library.createPalette({ name: "InvA" });
 		const b = ui.library.createPalette({ name: "InvB" });
@@ -741,13 +741,14 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		});
 		const before = ui.selection.count();
 		expect(before).toBeGreaterThanOrEqual(2);
-		// Deselect one id if API allows, else invert should still succeed with complete scope
+		expect(ui.selection.canInvert()).toBe(true);
+		// Full-set invert → empty membership; model clears snapshot when inverted set is empty
 		const invert = await ui.dispatcher.dispatch("action.selection.invert", {
 			...stage7Context,
 			hasPaletteSelection: true,
 		});
 		expect(invert.tone).toBe("success");
-		expect(ui.selection.canInvert()).toBe(true);
+		expect(ui.selection.count()).toBe(0);
 	});
 
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
