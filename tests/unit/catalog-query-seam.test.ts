@@ -58,7 +58,9 @@ describe("Stage 6 catalog query seam", () => {
 		expect(secondPageIds.some((id) => firstPageIds.includes(id))).toBe(false);
 		const previous = buttonByLabel(ui.root, "Предыдущая страница");
 		previous!.dispatch("click");
-		expect(itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"))).toEqual(firstPageIds);
+		expect(
+			itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id")),
+		).toEqual(firstPageIds);
 	});
 
 	it("resets cursor history when the sort/query context changes", () => {
@@ -108,8 +110,12 @@ describe("Stage 6 catalog query seam", () => {
 		ui.nav.setCustomModifiedRange(from, to);
 		ui.nav.toggleFilterPanel();
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect((ui.root.querySelector("#esds-filter-modified-from") as HTMLInputElement | null)?.value).toBe("2026-01-02");
-		expect((ui.root.querySelector("#esds-filter-modified-to") as HTMLInputElement | null)?.value).toBe("2026-01-08");
+		expect(
+			(ui.root.querySelector("#esds-filter-modified-from") as HTMLInputElement | null)?.value,
+		).toBe("2026-01-02");
+		expect(
+			(ui.root.querySelector("#esds-filter-modified-to") as HTMLInputElement | null)?.value,
+		).toBe("2026-01-08");
 	});
 	it("keeps the category summary seam free of item DOM on the category screen", () => {
 		const ui = createUiRuntime();
