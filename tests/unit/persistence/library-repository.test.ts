@@ -112,6 +112,10 @@ describe("MemoryLibraryRepository", () => {
 			at: 200,
 		});
 		expect(repo.get("palette", record.id)?.lastUsedAt).toBe(200);
+		const restored = new MemoryLibraryRepository();
+		expect(restored.importSnapshot(repo.exportSnapshot(), "replace").ok).toBe(true);
+		expect(restored.get("palette", record.id)?.lastUsedAt).toBe(200);
+		expect(restored.listRecents()).toHaveLength(2);
 	});
 
 	it("round-trips every canonical catalog sort preference through snapshots", () => {
