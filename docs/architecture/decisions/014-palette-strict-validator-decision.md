@@ -87,3 +87,28 @@ It is a **conformance contract / documentation fixture**, not a runtime dependen
 Enforcement remains the handwritten validator in `src/core/palette/validate.ts` (this ADR).
 Background v1 and Callout v1.2 schema documents may be added under `schemas/` on the same terms.
 Ajv is not added to production or test dependencies in this cycle; optional offline Ajv checks can be run by the owner when desired.
+
+
+## Cycle 04 source-first supersession — 2026-12-09
+
+The earlier wording that the handwritten validator implements a Draft 2020-12
+subset is not sufficient evidence of JSON Schema conformance. The canonical
+schemas are now checked in as separate Palette v2, Background v1 and Callout
+v1.2 documents. They are intended to describe the serialized contracts; the
+typed runtime validators remain responsible for domain rules, token resolution,
+provider policy and safe CSS emission.
+
+The previous statement that a future owner schema may be supplied is
+superseded: the owner-provided Callout v1.2 source is available in the active
+execution context (SHA-256
+`185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc`), and
+the owner semantic/visual specification is available (SHA-256
+`a387f318d184c8550046adfd1a701664d71f83c9c3365ab4a371ee5bb4145513`).
+
+Ajv 2020-12 remains a preferred build/test-time conformance option, not a
+runtime dependency. No claim is made that the handwritten validators are
+generated from JSON Schema. Until a Draft 2020-12 meta-schema check and a
+shared valid/invalid corpus comparison between the schemas and runtime
+validators pass in CI, schema/validator conformance remains **PARTIAL**.
+No runtime compilation, `eval`, `new Function`, network schema fetch or
+dynamic import is authorized.
