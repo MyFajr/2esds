@@ -1,0 +1,16 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/recent-event.schema.json",
+	"title": "2ESDS Recent Event",
+	"description": "Structural contract for RecentEvent entries in library storage / packages.",
+	"type": "object",
+	"required": ["id", "recordId", "kind", "eventType", "at"],
+	"additionalProperties": false,
+	"properties": {
+		"id": { "type": "string", "minLength": 1 },
+		"recordId": { "type": "string", "minLength": 1 },
+		"kind": { "type": "string", "enum": ["palette", "background"] },
+		"eventType": { "type": "string", "enum": ["open", "apply", "use"] },
+		"at": { "type": "integer", "minimum": 0 }
+	}
+}

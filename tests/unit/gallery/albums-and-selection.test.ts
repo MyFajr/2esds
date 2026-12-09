@@ -479,6 +479,40 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(text).toContain("BG Layers");
 	});
 
+	it("selection.favorite.add marks selected items favorite through durable storage", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(false);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const result = await ui.dispatcher.dispatch("action.selection.favorite.add", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(true);
+	});
+
+	it("action.selection.select-all-results captures complete query scope for invert", async () => {
+		const ui = createUiRuntime();
+		const a = ui.library.createPalette({ name: "A1" });
+		const b = ui.library.createPalette({ name: "B1" });
+		if (!a.ok || !a.value || !b.ok || !b.value) throw new Error("palette seed failed");
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const result = await ui.dispatcher.dispatch("action.selection.select-all-results", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		expect(result.tone).toBe("success");
+		const snap = ui.selection.getSnapshot();
+		expect(snap?.completeScope).toBe(true);
+		expect(ui.selection.canInvert()).toBe(true);
+		expect(ui.selection.count()).toBeGreaterThanOrEqual(2);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);

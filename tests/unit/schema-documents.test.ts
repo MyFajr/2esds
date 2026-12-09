@@ -342,3 +342,52 @@ describe("package manifest and library preferences schemas (F06 expansion)", () 
 		}
 	});
 });
+
+
+describe("activity-event and recent-event schemas (F06 library-storage slice)", () => {
+	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
+	const activitySchema = readSchema("../../schemas/activity-event.schema.json") as never;
+	const recentSchema = readSchema("../../schemas/recent-event.schema.json") as never;
+	const validateActivity = ajv.compile(activitySchema);
+	const validateRecent = ajv.compile(recentSchema);
+
+	it("validates activity-event and recent-event against Draft 2020-12 meta-schema", () => {
+		expect(ajv.validateSchema(activitySchema)).toBe(true);
+		expect(ajv.validateSchema(recentSchema)).toBe(true);
+	});
+
+	it("accepts a valid ActivityEvent and rejects unknown result/source", () => {
+		const valid = {
+			id: "act-1",
+			operationId: "op-1",
+			at: 1,
+			operation: "move-category",
+			result: "success",
+			recordKind: "palette",
+			recordId: "p1",
+			displayName: "P1",
+			description: "moved",
+			beforeHash: null,
+			afterHash: null,
+			reversible: true,
+			undoRef: "palette:p1",
+			source: "ui",
+		};
+		expect(validateActivity(valid)).toBe(true);
+		expect(validateActivity({ ...valid, result: "ok" })).toBe(false);
+		expect(validateActivity({ ...valid, source: "cli" })).toBe(false);
+	});
+
+	it("accepts a valid RecentEvent and rejects unknown kind/eventType", () => {
+		const valid = {
+			id: "r1",
+			recordId: "p1",
+			kind: "palette",
+			eventType: "apply",
+			at: 10,
+		};
+		expect(validateRecent(valid)).toBe(true);
+		expect(validateRecent({ ...valid, kind: "category" })).toBe(false);
+		expect(validateRecent({ ...valid, eventType: "edit" })).toBe(false);
+	});
+});
