@@ -191,11 +191,12 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 			payload: metadataPalettePayload(),
 		});
 		expect(created.ok).toBe(true);
-		if (!created.ok) return;
+		if (!created.ok || !created.value) return;
+		const createdRecord = created.value;
 		expect((await ui.session.afterMutation()).ok).toBe(true);
-		ui.nav.navigate("details", {
+		ui.nav.navigate("details-preview", {
 			libraryKind: "palette",
-			focusedItemId: created.value.id,
+			focusedItemId: createdRecord.id,
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 
@@ -212,9 +213,11 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 
 		buttonByLabel(ui.root, "Сохранить")!.dispatch("click");
 		await flush();
-		const updated = ui.library.get("palette", created.value.id);
-		expect(updated?.payload?.description).toBe("Описание из редактора");
-		expect(updated?.tags).toEqual(["english", "grammar"]);
+		const updated = ui.library.get("palette", createdRecord.id);
+		expect(updated?.kind).toBe("palette");
+		if (updated?.kind !== "palette") return;
+		expect(updated.payload?.description).toBe("Описание из редактора");
+		expect(updated.tags).toEqual(["english", "grammar"]);
 		expect(findByAttr(ui.root, "data-esds-metadata-editor", "true")).toBeNull();
 		expect(ui.root.textContent).toContain("Метаданные сохранены.");
 	});
