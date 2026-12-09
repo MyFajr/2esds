@@ -84,7 +84,9 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 					? "active-import-only"
 					: actionId === "action.export.cancel"
 					? "active-export-only"
-					: actionId === "action.backup.cancel"
+					: actionId === "action.backup.cancel" ||
+						actionId === "action.category.update-metadata" ||
+						actionId === "action.search.history.clear"
 						? "hidden-not-applicable"
 						: "stage-and-handler";
 	return {
