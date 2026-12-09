@@ -158,3 +158,29 @@ discriminated union, family style, border-side shape, typography, spacing and
 effect fields. Schema-to-runtime conformance and Draft 2020-12 meta-validation
 remain separate acceptance checks; this ADR does not claim those checks have
 passed merely because the schema file exists.
+
+
+## Cycle 04 F01 geometry completion — 2026-12-09
+
+The owner requirements for section padding and bounded width are now mapped to
+explicit typed fields and schema keys:
+
+- `spacing.headerPaddingXPx` and `spacing.headerPaddingYPx` control the title
+  row independently.
+- `spacing.contentPaddingXPx` and `spacing.contentPaddingYPx` control the
+  body independently.
+- `layout.maxWidthPx` is optional (120–2000 px); width remains available by
+  default. `layout.align` accepts logical `start`, `center`, or `end`.
+  The renderer keeps `width:100%`, `max-width:100%` and logical margins so
+  narrow viewports do not overflow.
+
+The parser, JSON Schema and renderer share these exact keys. Partial nested
+family overrides now merge into defaults (including per-side border objects,
+spacing, typography, icon, radius, shadow, glow and layout) rather than
+replacing the entire nested object.
+
+Nested callouts no longer lower opacity on the whole subtree, which previously
+reduced text contrast. Depth is distinguished by scoped border/outline rules
+without changing text opacity. Interactive descendants receive scoped
+`:focus-visible` outlines; links receive a visible hover underline. No
+transition or animation is introduced, preserving the reduced-motion contract.
