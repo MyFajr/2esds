@@ -48,6 +48,8 @@ describe("canonical action registry", () => {
 		};
 		expect(availabilityFor("action.category.update-metadata", ctx, true)).toBe("hidden");
 		expect(availabilityFor("action.search.history.clear", ctx, true)).toBe("hidden");
+		expect(availabilityFor("action.editor.preview", ctx, true)).toBe("hidden");
+		expect(availabilityFor("action.settings.hotkey.configure", ctx, true)).toBe("hidden");
 		expect(getActionInteractionPolicy("action.category.update-metadata")?.availability).toBe(
 			"hidden-not-applicable",
 		);
