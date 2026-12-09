@@ -110,12 +110,12 @@ function encodeCursor(key: CursorKey): string {
 		i: key.id,
 		z: key.missing,
 	});
-	return Buffer.from(payload, "utf8").toString("base64url");
+	return encodeURIComponent(payload);
 }
 
 function decodeCursor(cursor: string): CursorKey | null {
 	try {
-		const raw = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as {
+		const raw = JSON.parse(decodeURIComponent(cursor)) as {
 			m?: unknown;
 			n?: unknown;
 			t?: unknown;
