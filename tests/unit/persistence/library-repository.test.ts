@@ -117,7 +117,13 @@ describe("MemoryLibraryRepository", () => {
 
 	it("continues accepting legacy sort values in older snapshots", () => {
 		const repo = new MemoryLibraryRepository();
-		for (const itemSort of ["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"] as const) {
+		for (const itemSort of [
+			"name-asc",
+			"name-desc",
+			"created-desc",
+			"updated-desc",
+			"last-used-desc",
+		] as const) {
 			expect(repo.setPreferences("palette", { itemSort }).ok).toBe(true);
 			expect(repo.getPreferences("palette").itemSort).toBe(itemSort);
 		}
