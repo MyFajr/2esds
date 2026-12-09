@@ -292,7 +292,6 @@ export const PERSISTENT_WRITE_ACTION_IDS: ReadonlySet<ActionId> = new Set<Action
 	"action.category.show",
 	"action.category.sort",
 	"action.category.trash",
-	"action.category.unpin",
 	"action.category.update-metadata",
 	"action.editor.save",
 	"action.editor.save-copy",
