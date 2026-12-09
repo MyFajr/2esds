@@ -2257,10 +2257,13 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		).toBe("success");
 		expect(ui.library.get("category", albumId)?.name).toBe("Lifecycle Renamed");
 
-		const cover = await ui.dispatcher.dispatch("action.category.cover.set", {
-			...stage7Context,
-			input: { coverItemId: item.value!.id },
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: albumId,
+			focusedItemId: item.value!.id,
+			retainReturn: true,
 		});
+		const cover = await ui.dispatcher.dispatch("action.category.cover.set", stage7Context);
 		expect(cover.tone).toBe("success");
 		const afterCover = ui.library.get("category", albumId);
 		if (afterCover?.kind === "category") expect(afterCover.coverItemId).toBe(item.value!.id);
