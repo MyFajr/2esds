@@ -280,11 +280,11 @@ export function getActionInteractionPolicy(
 						? "active-import-only"
 						: actionId === "action.export.cancel"
 							? "active-export-only"
-						: actionId === "action.backup.cancel" ||
-							  actionId === "action.category.update-metadata" ||
-							  actionId === "action.search.history.clear" ||
-							  actionId === "action.editor.preview" ||
-							  actionId === "action.settings.hotkey.configure"
+							: actionId === "action.backup.cancel" ||
+								  actionId === "action.category.update-metadata" ||
+								  actionId === "action.search.history.clear" ||
+								  actionId === "action.editor.preview" ||
+								  actionId === "action.settings.hotkey.configure"
 								? "hidden-not-applicable"
 								: "stage-and-handler";
 	const stageGated =
