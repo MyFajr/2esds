@@ -502,7 +502,6 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-
 	}
 
 	// prettier-ignore
@@ -1696,8 +1695,7 @@ export class MainViewRenderer {
 						this.metadataEditorOpen = true;
 						this.metadataEditorTargetId = id;
 						this.metadataBaseRevision = editableRecord.revision;
-						this.metadataDescriptionDraft =
-							editableRecord.payload?.description ?? "";
+						this.metadataDescriptionDraft = editableRecord.payload?.description ?? "";
 						this.metadataTagsDraft = editableRecord.tags.join(", ");
 						this.redraw();
 					},

@@ -136,7 +136,6 @@ normative reference.
 ADR-011 remains limited to syntax-token highlighting and must not be cited as a
 Callout geometry deferral.
 
-
 ## Cycle 04 independent source reconciliation — 2026-12-09
 
 The original Context statement that the owner Callout v1.2 file was unavailable
@@ -158,7 +157,6 @@ discriminated union, family style, border-side shape, typography, spacing and
 effect fields. Schema-to-runtime conformance and Draft 2020-12 meta-validation
 remain separate acceptance checks; this ADR does not claim those checks have
 passed merely because the schema file exists.
-
 
 ## Cycle 04 F01 geometry completion — 2026-12-09
 
@@ -184,7 +182,6 @@ reduced text contrast. Depth is distinguished by scoped border/outline rules
 without changing text opacity. Interactive descendants receive scoped
 `:focus-visible` outlines; links receive a visible hover underline. No
 transition or animation is introduced, preserving the reduced-motion contract.
-
 
 ## Cycle 04 F02 contrast reconciliation — 2026-12-09
 

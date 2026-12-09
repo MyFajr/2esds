@@ -6,10 +6,7 @@ import {
 	resolveActionId,
 } from "../../src/features/actions/canonical-registry";
 import { ActionDispatcher } from "../../src/features/actions/dispatcher";
-import {
-	availabilityFor,
-	getActionInteractionPolicy,
-} from "../../src/features/actions/registry";
+import { availabilityFor, getActionInteractionPolicy } from "../../src/features/actions/registry";
 
 describe("canonical action registry", () => {
 	it("contains exactly 121 unique stable IDs", () => {
@@ -80,13 +77,13 @@ describe("canonical action registry", () => {
 			stageCeiling: 7 as const,
 		};
 		expect(availabilityFor("action.import.cancel", base, true)).toBe("hidden");
-		expect(
-			availabilityFor("action.import.cancel", { ...base, activeImport: true }, true),
-		).toBe("enabled");
+		expect(availabilityFor("action.import.cancel", { ...base, activeImport: true }, true)).toBe(
+			"enabled",
+		);
 		expect(availabilityFor("action.export.cancel", base, true)).toBe("hidden");
-		expect(
-			availabilityFor("action.export.cancel", { ...base, activeExport: true }, true),
-		).toBe("enabled");
+		expect(availabilityFor("action.export.cancel", { ...base, activeExport: true }, true)).toBe(
+			"enabled",
+		);
 		expect(availabilityFor("action.backup.cancel", base, true)).toBe("hidden");
 	});
 
@@ -99,9 +96,7 @@ describe("canonical action registry", () => {
 		const promptOnly = getActionInteractionPolicy("action.search.history.clear");
 		expect(promptOnly?.confirmation).toBe("prompt-key-declared-no-handler-gate");
 
-		expect(getActionInteractionPolicy("action.editor.undo")?.undo).toBe(
-			"editor-undo-control",
-		);
+		expect(getActionInteractionPolicy("action.editor.undo")?.undo).toBe("editor-undo-control");
 		expect(getActionInteractionPolicy("action.operation.undo")?.undo).toBe(
 			"operation-undo-control",
 		);

@@ -15,10 +15,13 @@ function object(value: unknown): JsonObject {
 
 function resolvePointer(root: unknown, pointer: string): unknown {
 	if (!pointer.startsWith("#/")) throw new Error(`Unsupported local pointer: ${pointer}`);
-	return pointer.slice(2).split("/").reduce<unknown>((current, raw) => {
-		const key = raw.replace(/~1/g, "/").replace(/~0/g, "~");
-		return object(current)[key];
-	}, root);
+	return pointer
+		.slice(2)
+		.split("/")
+		.reduce<unknown>((current, raw) => {
+			const key = raw.replace(/~1/g, "/").replace(/~0/g, "~");
+			return object(current)[key];
+		}, root);
 }
 
 function collectRefs(value: unknown, output: string[] = []): string[] {
@@ -52,9 +55,36 @@ describe("canonical Draft 2020-12 schema documents", () => {
 		const semanticRoles = object(roles["semanticRoles"]);
 		const roleProperties = object(semanticRoles["properties"]);
 		const ids = [
-			"st-le", "st-fo", "st-lt", "st-so", "st-pr", "st-tr", "st-te", "st-mi", "st-de", "st-fa",
-			"st-im", "st-no", "st-ac", "st-qt", "st-ar", "st-ct", "st-pe", "st-ri", "st-co", "st-sc",
-			"st-ca", "st-nu", "st-da", "st-ex", "st-wa", "st-qu", "st-su", "st-rs", "st-ev", "st-td",
+			"st-le",
+			"st-fo",
+			"st-lt",
+			"st-so",
+			"st-pr",
+			"st-tr",
+			"st-te",
+			"st-mi",
+			"st-de",
+			"st-fa",
+			"st-im",
+			"st-no",
+			"st-ac",
+			"st-qt",
+			"st-ar",
+			"st-ct",
+			"st-pe",
+			"st-ri",
+			"st-co",
+			"st-sc",
+			"st-ca",
+			"st-nu",
+			"st-da",
+			"st-ex",
+			"st-wa",
+			"st-qu",
+			"st-su",
+			"st-rs",
+			"st-ev",
+			"st-td",
 		];
 		expect(required).toContain("paletteVersion");
 		expect(required).toContain("semanticRoles");
@@ -90,9 +120,11 @@ describe("canonical Draft 2020-12 schema documents", () => {
 		expect(object(borderFields["mode"])["enum"]).toContain("sides");
 		expect(fields["density"]).toBeDefined();
 		const typography = object(fields["typography"]);
-		expect(
-			object(object(typography["properties"])["titleAlign"])["enum"],
-		).toEqual(["start", "center", "end"]);
+		expect(object(object(typography["properties"])["titleAlign"])["enum"]).toEqual([
+			"start",
+			"center",
+			"end",
+		]);
 		expect(object(typography["properties"])["bodyLineHeight"]).toBeDefined();
 		const spacing = object(fields["spacing"]);
 		const spacingProperties = object(spacing["properties"]);
@@ -105,9 +137,9 @@ describe("canonical Draft 2020-12 schema documents", () => {
 		expect(layout["$ref"]).toBe("#/$defs/layout");
 		expect(layoutProperties["maxWidthPx"]).toBeDefined();
 		expect(object(layoutProperties["align"])["enum"]).toEqual(["start", "center", "end"]);
-		expect(
-			object(object(callout["properties"])["families"])["additionalProperties"],
-		).toEqual({ "$ref": "#/$defs/familyStyle" });
+		expect(object(object(callout["properties"])["families"])["additionalProperties"]).toEqual({
+			$ref: "#/$defs/familyStyle",
+		});
 	});
 
 	it("keeps every local schema reference resolvable", () => {

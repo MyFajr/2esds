@@ -131,7 +131,6 @@ diff; behavior, not source strings.
   the redraw-per-state renderer keeps deterministic index pagination.
 - Remaining Gallery work (richer previews, representative covers) is P1-D.
 
-
 ## Cycle 04 reconciliation — 2026-12-09
 
 The previous reference to deterministic index pagination is superseded for the

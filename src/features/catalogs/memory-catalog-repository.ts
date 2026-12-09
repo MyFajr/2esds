@@ -263,11 +263,7 @@ export class MemoryCatalogRepository {
 		let status: CatalogPage["status"] = cursor === null ? "ok" : "out-of-range";
 		if (cursor !== null) {
 			const key = decodeCursor(cursor);
-			if (
-				key === null ||
-				key.mode !== mode ||
-				key.fingerprint !== cursorFingerprint(input)
-			) {
+			if (key === null || key.mode !== mode || key.fingerprint !== cursorFingerprint(input)) {
 				return {
 					query: input,
 					items: [],
@@ -296,13 +292,13 @@ export class MemoryCatalogRepository {
 		const nextCursor =
 			start + pageSize < list.length && pageItems.length > 0
 				? encodeCursor(
-					this.cursorKeyOf(
-						pageItems[pageItems.length - 1]!,
-						mode,
-						input.queryText,
-						cursorFingerprint(input),
-					),
-				)
+						this.cursorKeyOf(
+							pageItems[pageItems.length - 1]!,
+							mode,
+							input.queryText,
+							cursorFingerprint(input),
+						),
+					)
 				: null;
 		return {
 			query: input,
@@ -421,10 +417,7 @@ export class MemoryCatalogRepository {
 				if (rank !== null) ranked.push({ item, rank });
 			}
 			return ranked
-				.sort(
-					(a, b) =>
-						a.rank - b.rank || compareCatalogItems(a.item, b.item, mode),
-				)
+				.sort((a, b) => a.rank - b.rank || compareCatalogItems(a.item, b.item, mode))
 				.map((entry) => entry.item);
 		}
 		const sorted = [...list].sort((a, b) => compareCatalogItems(a, b, mode));
@@ -539,11 +532,7 @@ export class MemoryCatalogRepository {
 		return true;
 	}
 
-	markUsed(
-		libraryKind: CatalogItem["ref"]["libraryKind"],
-		id: string,
-		at = Date.now(),
-	): boolean {
+	markUsed(libraryKind: CatalogItem["ref"]["libraryKind"], id: string, at = Date.now()): boolean {
 		const item = this.items.find(
 			(entry) => entry.ref.libraryKind === libraryKind && entry.ref.id === id,
 		);

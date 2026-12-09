@@ -297,9 +297,12 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 				`width:100%;max-width:min(100%, ${style.layout.maxWidthPx}px);box-sizing:border-box;`,
 			);
 		}
-		if (style.layout?.align === "center") head.push("margin-inline-start:auto;margin-inline-end:auto;");
-		if (style.layout?.align === "start") head.push("margin-inline-start:0;margin-inline-end:auto;");
-		if (style.layout?.align === "end") head.push("margin-inline-start:auto;margin-inline-end:0;");
+		if (style.layout?.align === "center")
+			head.push("margin-inline-start:auto;margin-inline-end:auto;");
+		if (style.layout?.align === "start")
+			head.push("margin-inline-start:0;margin-inline-end:auto;");
+		if (style.layout?.align === "end")
+			head.push("margin-inline-start:auto;margin-inline-end:0;");
 		if (style.density === "compact") {
 			head.push("padding-block:0.4rem;padding-inline:0.65rem;font-size:0.92em;");
 		} else if (style.density === "spacious") {
@@ -385,10 +388,7 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 			`${group} .callout-content a:hover{text-decoration:underline;text-underline-offset:0.15em;}`,
 		);
 
-		if (
-			style.border?.mode !== "none" &&
-			(style.border !== undefined || accentRgba !== null)
-		) {
+		if (style.border?.mode !== "none" && (style.border !== undefined || accentRgba !== null)) {
 			rules.push(
 				`${group} .callout .callout{border-inline-start-width:2px;outline:1px solid currentColor;outline-offset:-1px;}`,
 			);
@@ -421,8 +421,6 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 	rules.push(
 		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}`,
 	);
-	rules.push(
-		`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;}}`,
-	);
+	rules.push(`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;}}`);
 	return rules.join("");
 }

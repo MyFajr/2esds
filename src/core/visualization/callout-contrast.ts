@@ -130,9 +130,7 @@ function surfaceBounds(
 	if (surface === undefined) {
 		if (accent === null || pageBackgrounds.length === 0) return [];
 		const wash = { ...accent, a: accent.a * 0.08 };
-		return pageBackgrounds.map((background) =>
-			exactBounds(compositeColor(wash, background)),
-		);
+		return pageBackgrounds.map((background) => exactBounds(compositeColor(wash, background)));
 	}
 
 	if (surface.type === "transparent") {
@@ -144,9 +142,7 @@ function surfaceBounds(
 		if (color === null) return [];
 		if (color.a >= 1) return [exactBounds(rgbOf(color))];
 		if (pageBackgrounds.length === 0) return [];
-		return pageBackgrounds.map((background) =>
-			exactBounds(compositeColor(color, background)),
-		);
+		return pageBackgrounds.map((background) => exactBounds(compositeColor(color, background)));
 	}
 
 	if (surface.type === "alpha") {
@@ -168,8 +164,7 @@ function surfaceBounds(
 		return [];
 	}
 	const parsedStops = stops.map((stop) => stop.color!);
-	const needsPageBackground =
-		fallback.a < 1 || parsedStops.some((color) => color.a < 1);
+	const needsPageBackground = fallback.a < 1 || parsedStops.some((color) => color.a < 1);
 	if (needsPageBackground && pageBackgrounds.length === 0) return [];
 
 	const bounds: ChannelBounds[] = [];
@@ -181,8 +176,9 @@ function surfaceBounds(
 		}
 	}
 
-	const backgrounds: Array<RgbColor | null> =
-		parsedStops.some((color) => color.a < 1) ? [...pageBackgrounds] : [null];
+	const backgrounds: Array<RgbColor | null> = parsedStops.some((color) => color.a < 1)
+		? [...pageBackgrounds]
+		: [null];
 	for (let index = 0; index < parsedStops.length - 1; index += 1) {
 		const from = parsedStops[index]!;
 		const to = parsedStops[index + 1]!;
@@ -215,10 +211,7 @@ function luminanceBounds(channels: ChannelBounds): LuminanceBounds {
 }
 
 /** Conservative lower bound between two luminance intervals. */
-function contrastBetweenBounds(
-	foreground: LuminanceBounds,
-	background: LuminanceBounds,
-): number {
+function contrastBetweenBounds(foreground: LuminanceBounds, background: LuminanceBounds): number {
 	if (foreground.min > background.max) {
 		return (foreground.min + 0.05) / (background.max + 0.05);
 	}
@@ -254,11 +247,7 @@ function titleThreshold(style: CalloutFamilyStyle, bodyMin: number, largeMin: nu
 	return size >= 18 || (size >= 14 && weight >= 700) ? largeMin : bodyMin;
 }
 
-function low(
-	path: string,
-	ratio: number,
-	threshold: number,
-): CalloutContrastDiagnostic {
+function low(path: string, ratio: number, threshold: number): CalloutContrastDiagnostic {
 	return {
 		code: "CALLOUT_CONTRAST_LOW",
 		severity: "warning",
@@ -339,18 +328,18 @@ export function computeCalloutContrastDiagnostics(
 		const bodyPath = "callouts." + family + ".bodyColor";
 
 		issues.push(
-			...checkColor(titlePath, titleColorRaw, titleBounds, titleThreshold(style, bodyMin, largeMin)),
+			...checkColor(
+				titlePath,
+				titleColorRaw,
+				titleBounds,
+				titleThreshold(style, bodyMin, largeMin),
+			),
 		);
 		issues.push(...checkColor(bodyPath, bodyColorRaw, bodyBounds, bodyMin));
 
 		const linkColorRaw = style.linkColor ?? bodyColorRaw;
 		issues.push(
-			...checkColor(
-				"callouts." + family + ".linkColor",
-				linkColorRaw,
-				bodyBounds,
-				bodyMin,
-			),
+			...checkColor("callouts." + family + ".linkColor", linkColorRaw, bodyBounds, bodyMin),
 		);
 
 		if (style.icon?.hidden !== true) {
@@ -414,7 +403,9 @@ export function computeCalloutContrastDiagnostics(
 					bodyBounds.length === 0
 				) {
 					issues.push(unknown(borderPath));
-					issues.push(...colorDiagnostics.filter((item) => item.code === "CALLOUT_CONTRAST_LOW"));
+					issues.push(
+						...colorDiagnostics.filter((item) => item.code === "CALLOUT_CONTRAST_LOW"),
+					);
 				} else {
 					issues.push(...colorDiagnostics);
 				}

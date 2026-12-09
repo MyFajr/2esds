@@ -39,7 +39,6 @@
 
 **Overall Stage 4 status: PARTIAL — core automated implementation is green; parser/CM6 and runtime acceptance are intentionally gated.**
 
-
 ## Cycle 04 source reconciliation — 2026-12-09
 
 This dated addendum supersedes earlier statements that the owner markup decision
@@ -60,7 +59,6 @@ it is not a mathematical continuous-minimum proof and remains PARTIAL.
 
 Host Obsidian Desktop/Android runtime is NOT VERIFIED and was owner-waived for
 this cycle. This report does not convert automated CI into host evidence.
-
 
 ## Cycle 04 F02 supersession — 2026-12-09
 

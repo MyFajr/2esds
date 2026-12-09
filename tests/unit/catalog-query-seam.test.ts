@@ -48,19 +48,23 @@ describe("Stage 6 catalog query seam", () => {
 		const ui = createUiRuntime({ seed: largePaletteSeed(125) });
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		const firstPageIds = itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"));
+		const firstPageIds = itemCards(ui.root).map((card) =>
+			card.getAttribute("data-esds-item-id"),
+		);
 		expect(firstPageIds).toHaveLength(50);
 		const next = buttonByLabel(ui.root, "Следующая страница");
 		expect(next).not.toBeNull();
 		next!.dispatch("click");
-		const secondPageIds = itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"));
+		const secondPageIds = itemCards(ui.root).map((card) =>
+			card.getAttribute("data-esds-item-id"),
+		);
 		expect(secondPageIds).toHaveLength(50);
 		expect(secondPageIds.some((id) => firstPageIds.includes(id))).toBe(false);
 		const previous = buttonByLabel(ui.root, "Предыдущая страница");
 		previous!.dispatch("click");
-		expect(
-			itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id")),
-		).toEqual(firstPageIds);
+		expect(itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"))).toEqual(
+			firstPageIds,
+		);
 	});
 
 	it("resets cursor history when the sort/query context changes", () => {
@@ -82,7 +86,9 @@ describe("Stage 6 catalog query seam", () => {
 		ui.nav.setModifiedWithinDays(7);
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(ui.root.querySelector('[data-esds-filter-chip="favoritesOnly"]')).not.toBeNull();
-		expect(ui.root.querySelector('[data-esds-filter-chip="modifiedWithinDays"]')).not.toBeNull();
+		expect(
+			ui.root.querySelector('[data-esds-filter-chip="modifiedWithinDays"]'),
+		).not.toBeNull();
 		buttonByLabel(ui.root, "Снять фильтр: Только избранное")!.dispatch("click");
 		expect(ui.nav.getState().queryText).toBe("Palette 2");
 		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);

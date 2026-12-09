@@ -2,14 +2,9 @@ import { ACTION_RECORDS, type ActionId } from "./canonical-registry";
 import { getActionVisualMetadata, listMessageKeys } from "./action-visual-metadata";
 
 export type ConfirmationRule =
-	| "required-handler-gate"
-	| "prompt-key-declared-no-handler-gate"
-	| "not-declared";
+	"required-handler-gate" | "prompt-key-declared-no-handler-gate" | "not-declared";
 export type UndoRule =
-	| "editor-undo-control"
-	| "operation-undo-control"
-	| "operation-redo-control"
-	| "not-declared";
+	"editor-undo-control" | "operation-undo-control" | "operation-redo-control" | "not-declared";
 export type RetryRule = "not-declared";
 export type CancelRule =
 	| "active-import-only"
@@ -77,20 +72,20 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 		actionRecord?.deprecatedAliasOf !== undefined
 			? "deprecated-alias-to-canonical"
 			: actionId === "action.palette.apply" || actionId === "action.background.apply"
-			? "preview-capability"
-			: actionId === "action.selection.clear"
-				? "selection-required"
-				: actionId === "action.import.cancel"
-					? "active-import-only"
-					: actionId === "action.export.cancel"
-					? "active-export-only"
-					: actionId === "action.backup.cancel" ||
-						actionId === "action.category.update-metadata" ||
-						actionId === "action.search.history.clear" ||
-							actionId === "action.editor.preview" ||
-							actionId === "action.settings.hotkey.configure"
-						? "hidden-not-applicable"
-						: "stage-and-handler";
+				? "preview-capability"
+				: actionId === "action.selection.clear"
+					? "selection-required"
+					: actionId === "action.import.cancel"
+						? "active-import-only"
+						: actionId === "action.export.cancel"
+							? "active-export-only"
+							: actionId === "action.backup.cancel" ||
+								  actionId === "action.category.update-metadata" ||
+								  actionId === "action.search.history.clear" ||
+								  actionId === "action.editor.preview" ||
+								  actionId === "action.settings.hotkey.configure"
+								? "hidden-not-applicable"
+								: "stage-and-handler";
 	return {
 		availability,
 		confirmation,

@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	computeCalloutContrastDiagnostics,
-} from "../../../src/core/visualization/callout-contrast";
+import { computeCalloutContrastDiagnostics } from "../../../src/core/visualization/callout-contrast";
 import { parseCalloutContract } from "../../../src/core/visualization/callout-contract";
 
 const STYLES = {
@@ -228,7 +226,6 @@ describe("Cycle04 F02: separator contrast", () => {
 	});
 });
 
-
 describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 	it("composites translucent solid surfaces over both possible page bounds", () => {
 		const issues = diagnostics(
@@ -254,7 +251,9 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 		});
 		const issues = computeCalloutContrastDiagnostics({ contract, semanticStyles: {} });
 		expect(
-			issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_LOW"),
+			issues.some(
+				(i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_LOW",
+			),
 		).toBe(true);
 	});
 
@@ -267,10 +266,16 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 			},
 		});
 		expect(
-			issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN"),
+			issues.some(
+				(i) =>
+					i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN",
+			),
 		).toBe(true);
 		expect(
-			issues.some((i) => i.path === "callouts.note.linkColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN"),
+			issues.some(
+				(i) =>
+					i.path === "callouts.note.linkColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN",
+			),
 		).toBe(true);
 	});
 
@@ -288,7 +293,11 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 			["#ffffff"],
 		);
 		expect(
-			issues.some((i) => i.path === "callouts.note.border.start.color" && i.code === "CALLOUT_CONTRAST_LOW"),
+			issues.some(
+				(i) =>
+					i.path === "callouts.note.border.start.color" &&
+					i.code === "CALLOUT_CONTRAST_LOW",
+			),
 		).toBe(true);
 	});
 });

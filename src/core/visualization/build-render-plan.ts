@@ -162,9 +162,9 @@ export function buildRenderPlan(
 							? [input.background.baseColor, input.background.fallback.color]
 							: []
 						: [
-							input.palette.surfaces?.["default"],
-							input.palette.surfaces?.["background"],
-						].filter((value): value is string => typeof value === "string"),
+								input.palette.surfaces?.["default"],
+								input.palette.surfaces?.["background"],
+							].filter((value): value is string => typeof value === "string"),
 			}),
 		);
 	}

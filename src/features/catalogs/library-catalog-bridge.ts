@@ -14,7 +14,9 @@ export function catalogItemsFromLibrary(library: LibraryRepository): CatalogItem
 
 	for (const kind of ["palette", "background"] as const) {
 		const categoryNames = new Map(
-			library.listCategoriesOrdered(kind).map((category) => [category.id, category.name] as const),
+			library
+				.listCategoriesOrdered(kind)
+				.map((category) => [category.id, category.name] as const),
 		);
 		for (const record of library.list(kind)) {
 			if (record.kind !== kind) continue;

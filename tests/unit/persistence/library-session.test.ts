@@ -135,11 +135,7 @@ it("reloads a newer authoritative generation and synchronizes the catalog", asyn
 	};
 	const externalLibrary = new MemoryLibraryRepository();
 	externalLibrary.createPalette({ name: "External source" });
-	const seedSession = new LibrarySession(
-		externalLibrary,
-		new MemoryCatalogRepository([]),
-		host,
-	);
+	const seedSession = new LibrarySession(externalLibrary, new MemoryCatalogRepository([]), host);
 	expect((await seedSession.afterMutation()).ok).toBe(true);
 
 	const localLibrary = new MemoryLibraryRepository();
@@ -147,9 +143,7 @@ it("reloads a newer authoritative generation and synchronizes the catalog", asyn
 	const localSession = new LibrarySession(localLibrary, localCatalogs, host, null, 0);
 	const refreshed = await localSession.reloadFromHost();
 	expect(refreshed).toMatchObject({ ok: true, code: "RELOADED", generation: 1 });
-	expect(localLibrary.list("palette").map((record) => record.name)).toEqual([
-		"External source",
-	]);
+	expect(localLibrary.list("palette").map((record) => record.name)).toEqual(["External source"]);
 	expect(
 		localCatalogs.query({
 			libraryKind: "palette",

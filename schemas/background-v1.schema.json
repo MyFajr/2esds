@@ -109,7 +109,15 @@
 	"$defs": {
 		"layer": {
 			"type": "object",
-			"required": ["id", "providerId", "effectType", "params", "opacity", "order", "priority"],
+			"required": [
+				"id",
+				"providerId",
+				"effectType",
+				"params",
+				"opacity",
+				"order",
+				"priority"
+			],
 			"properties": {
 				"id": {
 					"type": "string",

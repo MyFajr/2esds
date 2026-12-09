@@ -133,7 +133,9 @@ export class LibrarySession {
 		const staged = new MemoryLibraryRepository();
 		const imported = staged.importSnapshot(snapshot, "replace");
 		if (!imported.ok) {
-			this.markUnhealthy("Committed snapshot could not be projected into catalog: " + imported.message);
+			this.markUnhealthy(
+				"Committed snapshot could not be projected into catalog: " + imported.message,
+			);
 			return false;
 		}
 		this.catalogs.replaceAll(catalogItemsFromLibrary(staged));
@@ -212,7 +214,8 @@ export class LibrarySession {
 		return {
 			ok: true,
 			code: "RELOADED",
-			message: "Library reloaded from authoritative plugin storage and catalog readback verified",
+			message:
+				"Library reloaded from authoritative plugin storage and catalog readback verified",
 			generation: this.generation,
 		};
 	}
@@ -230,10 +233,7 @@ export class LibrarySession {
 		}
 		const stagedText = JSON.stringify(staged.value.snapshot);
 		const committedText = JSON.stringify(this.committedState.snapshot);
-		if (
-			staged.value.loaded.generation === this.generation &&
-			stagedText !== committedText
-		) {
+		if (staged.value.loaded.generation === this.generation && stagedText !== committedText) {
 			const message =
 				"Stored content differs without a newer generation; no in-memory data was replaced";
 			this.markUnhealthy(message);
@@ -253,7 +253,8 @@ export class LibrarySession {
 		if (
 			stagedText === expectedText &&
 			(staged.value.loaded.generation > this.generation ||
-				(expectedText === committedText && staged.value.loaded.generation === this.generation))
+				(expectedText === committedText &&
+					staged.value.loaded.generation === this.generation))
 		) {
 			const applied = this.applyStagedLoad(staged.value);
 			return applied.ok
@@ -264,15 +265,13 @@ export class LibrarySession {
 					}
 				: applied;
 		}
-		if (
-			stagedText === committedText &&
-			staged.value.loaded.generation === this.generation
-		) {
+		if (stagedText === committedText && staged.value.loaded.generation === this.generation) {
 			this.applyStagedLoad(staged.value);
 			return {
 				ok: false,
 				code: "NOT_COMMITTED",
-				message: "Readback confirms the previous committed snapshot; attempted mutation was not saved",
+				message:
+					"Readback confirms the previous committed snapshot; attempted mutation was not saved",
 			};
 		}
 		if (staged.value.loaded.generation > this.generation) {

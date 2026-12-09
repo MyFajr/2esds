@@ -478,7 +478,8 @@ describe("P0-A: contrast diagnostics", () => {
 		});
 		expect(
 			plan.diagnostics.some(
-				(d) => d.code === "CALLOUT_CONTRAST_UNKNOWN" && d.path === "callouts.note.titleColor",
+				(d) =>
+					d.code === "CALLOUT_CONTRAST_UNKNOWN" && d.path === "callouts.note.titleColor",
 			),
 		).toBe(true);
 	});

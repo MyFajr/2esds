@@ -999,7 +999,8 @@ export function parseCalloutContract(callouts: Readonly<Record<string, unknown>>
 						continue;
 					}
 					const parsed = parseCalloutStyle(value, issues, `callouts.families.${key}`);
-					if (parsed !== null) families[family] = mergeFamilyStyle(families[family], parsed);
+					if (parsed !== null)
+						families[family] = mergeFamilyStyle(families[family], parsed);
 				}
 			} else {
 				issues.push({
@@ -1071,22 +1072,14 @@ function mergeFamilyStyle(
 ): CalloutFamilyStyle {
 	const defaults = base ?? {};
 	const icon =
-		defaults.icon || override.icon
-			? { ...defaults.icon, ...override.icon }
-			: undefined;
+		defaults.icon || override.icon ? { ...defaults.icon, ...override.icon } : undefined;
 	const border = mergeBorder(defaults.border, override.border);
 	const radius =
-		defaults.radius || override.radius
-			? { ...defaults.radius, ...override.radius }
-			: undefined;
+		defaults.radius || override.radius ? { ...defaults.radius, ...override.radius } : undefined;
 	const shadow =
-		defaults.shadow || override.shadow
-			? { ...defaults.shadow, ...override.shadow }
-			: undefined;
+		defaults.shadow || override.shadow ? { ...defaults.shadow, ...override.shadow } : undefined;
 	const glow =
-		defaults.glow || override.glow
-			? { ...defaults.glow, ...override.glow }
-			: undefined;
+		defaults.glow || override.glow ? { ...defaults.glow, ...override.glow } : undefined;
 	const typography =
 		defaults.typography || override.typography
 			? { ...defaults.typography, ...override.typography }
@@ -1096,9 +1089,7 @@ function mergeFamilyStyle(
 			? { ...defaults.spacing, ...override.spacing }
 			: undefined;
 	const layout =
-		defaults.layout || override.layout
-			? { ...defaults.layout, ...override.layout }
-			: undefined;
+		defaults.layout || override.layout ? { ...defaults.layout, ...override.layout } : undefined;
 	return {
 		...defaults,
 		...override,
@@ -1119,7 +1110,9 @@ export function resolveFamilyStyle(
 	family: CalloutFamily,
 ): CalloutFamilyStyle {
 	const override = contract.families[family];
-	return override === undefined ? contract.defaults : mergeFamilyStyle(contract.defaults, override);
+	return override === undefined
+		? contract.defaults
+		: mergeFamilyStyle(contract.defaults, override);
 }
 
 /** All families covered by the contract (exactly the 12 canonical families). */

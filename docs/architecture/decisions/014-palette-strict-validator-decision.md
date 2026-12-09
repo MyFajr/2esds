@@ -91,7 +91,6 @@ Ajv was not added to production or test dependencies in the initial Cycle 04
 change. Build/test-time Ajv 2020-12 validation remains a preferred follow-up; it
 must not be confused with a runtime dependency.
 
-
 ## Cycle 04 source-first supersession — 2026-12-09
 
 The earlier wording that the handwritten validator implements a Draft 2020-12

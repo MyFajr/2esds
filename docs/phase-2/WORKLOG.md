@@ -59,7 +59,6 @@
 - Residual visual contract work continues on `feature/android-gallery-ux` (Draft PR #28).
 - Host Obsidian/Android QA remains owner-gated; CI is not host evidence.
 
-
 ## Cycle 04 status reconciliation — 2026-12-09
 
 Historical entries above remain unchanged. Their statements that ADR-002 is

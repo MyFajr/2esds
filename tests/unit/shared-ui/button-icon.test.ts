@@ -33,10 +33,7 @@ describe("F05 createButton icon rendering", () => {
 			iconKey: "check",
 		});
 		expect(renderIcon).toHaveBeenCalledOnce();
-		expect(renderIcon).toHaveBeenCalledWith(
-			btn.querySelector(".esds-ui-button-icon"),
-			"check",
-		);
+		expect(renderIcon).toHaveBeenCalledWith(btn.querySelector(".esds-ui-button-icon"), "check");
 	});
 
 	it("renders label only when iconKey is absent", () => {

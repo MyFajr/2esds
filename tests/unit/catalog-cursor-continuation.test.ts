@@ -157,7 +157,6 @@ describe("catalog cursor continuation (G02)", () => {
 	});
 });
 
-
 describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 	it("uses updatedAt descending as default, then normalized name and stable id", () => {
 		const catalog = new MemoryCatalogRepository([
@@ -165,7 +164,12 @@ describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 			item("id-b", "Beta", { updatedAt: 10 }),
 			item("id-a", "Alpha", { updatedAt: 10 }),
 		]);
-		const page = catalog.query({ ...baseQuery, sortKey: "default", pageIndex: 0, pageSize: 10 });
+		const page = catalog.query({
+			...baseQuery,
+			sortKey: "default",
+			pageIndex: 0,
+			pageSize: 10,
+		});
 		expect(page.items.map((entry) => entry.ref.id)).toEqual(["id-a", "id-b", "id-z"]);
 	});
 
@@ -223,12 +227,14 @@ describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 			"lastUsedAtOld",
 		] as const;
 		for (const sortKey of sortKeys) {
-			const expected = catalog.query({
-				...baseQuery,
-				sortKey,
-				pageIndex: 0,
-				pageSize: 100,
-			}).items.map((entry) => entry.ref.id);
+			const expected = catalog
+				.query({
+					...baseQuery,
+					sortKey,
+					pageIndex: 0,
+					pageSize: 100,
+				})
+				.items.map((entry) => entry.ref.id);
 			const actual: string[] = [];
 			let cursor: string | null = null;
 			let guard = 0;
@@ -249,7 +255,6 @@ describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 		}
 	});
 });
-
 
 describe("open and use signals remain independent in catalog state", () => {
 	it("updates lastOpenedAt and lastUsedAt only through their separate methods", () => {
@@ -293,12 +298,14 @@ describe("recents use the last-opened signal, not last-used", () => {
 				}),
 			),
 		);
-		const expected = catalog.query({
-			...baseQuery,
-			recentsOnly: true,
-			pageIndex: 0,
-			pageSize: 50,
-		}).items.map((entry) => entry.ref.id);
+		const expected = catalog
+			.query({
+				...baseQuery,
+				recentsOnly: true,
+				pageIndex: 0,
+				pageSize: 50,
+			})
+			.items.map((entry) => entry.ref.id);
 		const actual: string[] = [];
 		let cursor: string | null = null;
 		do {
@@ -314,7 +321,6 @@ describe("recents use the last-opened signal, not last-used", () => {
 		expect(actual).toEqual(expected);
 	});
 });
-
 
 describe("catalog search relevance and cursor binding", () => {
 	it("ranks exact name, category, tag, word prefix, partial name and description in order", () => {

@@ -223,7 +223,6 @@ CI run #95 on code commit `e872c10d37c9047cec5411b31cc86fdce9bf21cb` completed s
 - Quality gate on `676bf23` (run 48075023788): raw Vitest log shows 89 test files / 807 tests passing. Earlier counts (591, 594) are superseded history.
 - Evidence ledger rebound to `676bf23`; remaining Gallery findings ADR-018; syntax theme and Callout geometry matrix deferred by ADR-011.
 
-
 ## Cycle 04 status reconciliation — 2026-12-09
 
 Historical entries above describe the state at their original dates. ADR-002
