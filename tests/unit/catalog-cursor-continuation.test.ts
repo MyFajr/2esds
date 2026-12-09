@@ -249,3 +249,56 @@ describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 		}
 	});
 });
+
+
+describe("recents use the last-opened signal, not last-used", () => {
+	it("sorts recent views by lastOpenedAt while keeping lastUsedAt independent", () => {
+		const catalog = new MemoryCatalogRepository([
+			item("opened-old", "Old open", { lastOpenedAt: 100, lastUsedAt: null }),
+			item("opened-new", "New open", { lastOpenedAt: 300, lastUsedAt: null }),
+			item("opened-mid", "Mid open", { lastOpenedAt: 200, lastUsedAt: 999 }),
+			item("never-opened", "Never", { lastOpenedAt: null, lastUsedAt: 500 }),
+		]);
+		const page = catalog.query({
+			...baseQuery,
+			recentsOnly: true,
+			pageIndex: 0,
+			pageSize: 10,
+		});
+		expect(page.items.map((entry) => entry.ref.id)).toEqual([
+			"opened-new",
+			"opened-mid",
+			"opened-old",
+		]);
+	});
+
+	it("keeps cursor traversal aligned with last-opened ordering for recents", () => {
+		const catalog = new MemoryCatalogRepository(
+			Array.from({ length: 17 }, (_, index) =>
+				item(`recent-${index}`, `Recent ${index}`, {
+					lastOpenedAt: index % 4 === 0 ? null : 100 + (index % 5),
+					lastUsedAt: index % 3 === 0 ? 500 - index : null,
+				}),
+			),
+		);
+		const expected = catalog.query({
+			...baseQuery,
+			recentsOnly: true,
+			pageIndex: 0,
+			pageSize: 50,
+		}).items.map((entry) => entry.ref.id);
+		const actual: string[] = [];
+		let cursor: string | null = null;
+		do {
+			const page = catalog.queryWithCursor({
+				...baseQuery,
+				recentsOnly: true,
+				pageSize: 5,
+				cursor,
+			});
+			actual.push(...page.items.map((entry) => entry.ref.id));
+			cursor = page.nextCursor;
+		} while (cursor !== null);
+		expect(actual).toEqual(expected);
+	});
+});
