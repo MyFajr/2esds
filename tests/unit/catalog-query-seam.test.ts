@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogItem } from "../../src/features/catalogs/types";
-import { buttonByLabel, createUiRuntime, findByAttr, flush, itemCards, type UiRuntime } from "../helpers/ui-harness";
+import {
+	buttonByLabel,
+	createUiRuntime,
+	findByAttr,
+	flush,
+	itemCards,
+	type UiRuntime,
+} from "../helpers/ui-harness";
 
 function largePaletteSeed(total: number): CatalogItem[] {
 	const seed: CatalogItem[] = [];
@@ -90,11 +97,7 @@ describe("Stage 6 catalog query seam", () => {
 		expect(
 			ui.root.querySelector('[data-esds-filter-chip="modifiedWithinDays"]'),
 		).not.toBeNull();
-		const removeFavorite = findByAttr(
-			ui.root,
-			"aria-label",
-			"Снять фильтр: Только избранное",
-		);
+		const removeFavorite = findByAttr(ui.root, "aria-label", "Снять фильтр: Только избранное");
 		expect(removeFavorite).not.toBeNull();
 		removeFavorite!.dispatch("click");
 		expect(ui.nav.getState().queryText).toBe("Palette 2");
