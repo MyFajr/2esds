@@ -53,3 +53,5 @@ jobs:
           }
           emit_payload PKG package.json
           emit_payload LOCK package-lock.json
+
+# Trigger the one-shot schema validator setup.
