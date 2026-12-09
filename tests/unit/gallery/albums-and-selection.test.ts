@@ -1608,10 +1608,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const ui = createUiRuntime();
 		const palette = await ui.dispatcher.dispatch("action.palette.apply", stage7Context);
 		expect(palette.tone).toBe("warning");
-		const background = await ui.dispatcher.dispatch(
-			"action.background.apply",
-			stage7Context,
-		);
+		const background = await ui.dispatcher.dispatch("action.background.apply", stage7Context);
 		expect(background.tone).toBe("warning");
 	});
 
@@ -1619,10 +1616,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const ui = createUiRuntime();
 		const palette = await ui.dispatcher.dispatch("action.palette.unapply", stage7Context);
 		expect(palette.tone).toBe("warning");
-		const background = await ui.dispatcher.dispatch(
-			"action.background.unapply",
-			stage7Context,
-		);
+		const background = await ui.dispatcher.dispatch("action.background.unapply", stage7Context);
 		expect(background.tone).toBe("warning");
 	});
 
@@ -1682,19 +1676,13 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			retainReturn: true,
 		});
 		// not trashed yet
-		const live = await ui.dispatcher.dispatch(
-			"action.trash.delete-permanently",
-			stage7Context,
-		);
+		const live = await ui.dispatcher.dispatch("action.trash.delete-permanently", stage7Context);
 		expect(live.tone).toBe("warning");
 		await ui.dispatcher.dispatch("action.object.trash", {
 			...stage7Context,
 			input: { confirmed: true },
 		});
-		const gone = await ui.dispatcher.dispatch(
-			"action.trash.delete-permanently",
-			stage7Context,
-		);
+		const gone = await ui.dispatcher.dispatch("action.trash.delete-permanently", stage7Context);
 		expect(gone.tone).toBe("success");
 		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
 	});
@@ -1719,10 +1707,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			focusedItemId: seeded.itemId,
 			retainReturn: true,
 		});
-		const result = await ui.dispatcher.dispatch(
-			"action.object.version.restore",
-			stage7Context,
-		);
+		const result = await ui.dispatcher.dispatch("action.object.version.restore", stage7Context);
 		expect(result.tone).toBe("warning");
 	});
 
