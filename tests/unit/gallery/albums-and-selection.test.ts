@@ -1474,6 +1474,115 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(okRotate.tone).toBe("success");
 	});
 
+	it("selection.tags.remove requires tag and removes when present", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		await ui.dispatcher.dispatch("action.selection.tags.add", {
+			...stage7Context,
+			input: { tag: "shield" },
+		});
+		const missing = await ui.dispatcher.dispatch("action.selection.tags.remove", stage7Context);
+		expect(missing.tone).toBe("warning");
+		const removed = await ui.dispatcher.dispatch("action.selection.tags.remove", {
+			...stage7Context,
+			input: { tag: "shield" },
+		});
+		expect(removed.tone).toBe("success");
+		const record = ui.library.get("palette", seeded.itemId);
+		if (record?.kind === "palette") expect(record.tags).not.toContain("shield");
+	});
+
+	it("selection.toggle-item acknowledges catalog UI path", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.selection.toggle-item", stage7Context);
+		expect(result.tone).toBe("success");
+	});
+
+	it("editor.reset clears draft name when draft is open", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		ui.editors.updateName("Temporary");
+		const result = await ui.dispatcher.dispatch("action.editor.reset", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.editors.getDraft()?.name).toBe("");
+	});
+
+	it("editor.validation.toggle-details flips validationDetailsOpen", async () => {
+		const ui = createUiRuntime();
+		const before = ui.nav.getState().validationDetailsOpen;
+		const result = await ui.dispatcher.dispatch(
+			"action.editor.validation.toggle-details",
+			stage7Context,
+		);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().validationDetailsOpen).toBe(!before);
+	});
+
+	it("editor.save warns without an active draft", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.editor.save", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("preview.scale.set accepts 1 and rejects invalid scale", async () => {
+		const ui = createUiRuntime();
+		const bad = await ui.dispatcher.dispatch("action.preview.scale.set", {
+			...stage7Context,
+			input: { scale: 3 },
+		});
+		expect(bad.tone).toBe("warning");
+		const okScale = await ui.dispatcher.dispatch("action.preview.scale.set", {
+			...stage7Context,
+			input: { scale: 1 },
+		});
+		expect(okScale.tone).toBe("success");
+		expect(ui.nav.getState().previewScale).toBe(1);
+	});
+
+	it("preview.next and previous cycle example id", async () => {
+		const ui = createUiRuntime();
+		const before = ui.nav.getState().previewExampleId;
+		const next = await ui.dispatcher.dispatch("action.preview.next", stage7Context);
+		expect(next.tone).toBe("success");
+		expect(ui.nav.getState().previewExampleId).not.toBe(before);
+		const prev = await ui.dispatcher.dispatch("action.preview.previous", stage7Context);
+		expect(prev.tone).toBe("success");
+		expect(ui.nav.getState().previewExampleId).toBe(before);
+	});
+
+	it("backup.cancel reports no active backup run", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.backup.cancel", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("operation.undo warns when undo stack is empty", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.operation.undo", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("activity-log.event.open requires eventId", async () => {
+		const ui = createUiRuntime();
+		const missing = await ui.dispatcher.dispatch(
+			"action.activity-log.event.open",
+			stage7Context,
+		);
+		expect(missing.tone).toBe("warning");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
