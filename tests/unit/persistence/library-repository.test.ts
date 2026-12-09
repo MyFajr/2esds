@@ -93,6 +93,36 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.get("palette", id)?.favorite).toBe(true);
 	});
 
+	it("round-trips every canonical catalog sort preference through snapshots", () => {
+		const sortKeys = [
+			"default",
+			"name",
+			"nameDesc",
+			"updatedAt",
+			"updatedAtOld",
+			"createdAt",
+			"createdAtOld",
+			"lastUsedAt",
+			"lastUsedAtOld",
+		] as const;
+		for (const itemSort of sortKeys) {
+			const repo = new MemoryLibraryRepository();
+			expect(repo.setPreferences("palette", { itemSort }).ok).toBe(true);
+			const snapshot = repo.exportSnapshot();
+			const restored = new MemoryLibraryRepository();
+			expect(restored.importSnapshot(snapshot, "replace").ok).toBe(true);
+			expect(restored.getPreferences("palette").itemSort).toBe(itemSort);
+		}
+	});
+
+	it("continues accepting legacy sort values in older snapshots", () => {
+		const repo = new MemoryLibraryRepository();
+		for (const itemSort of ["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"] as const) {
+			expect(repo.setPreferences("palette", { itemSort }).ok).toBe(true);
+			expect(repo.getPreferences("palette").itemSort).toBe(itemSort);
+		}
+	});
+
 	it("persists separate Palette and Background preferences and activity events in snapshots", () => {
 		const repo = new MemoryLibraryRepository();
 		expect(repo.setPreferences("palette", { density: "compact" }).ok).toBe(true);
