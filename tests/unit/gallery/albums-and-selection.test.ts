@@ -8,6 +8,7 @@ import {
 	flush,
 } from "../../helpers/ui-harness";
 import type { UiRuntime } from "../../helpers/ui-harness";
+import type { PackageFileIO } from "../../../src/features/persistence/package-file-io";
 import { MainViewRenderer } from "../../../src/features/navigation/main-view-renderer";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
@@ -1839,6 +1840,203 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(open.tone).toBe("warning");
 		const copy = await ui.dispatcher.dispatch("action.operation.report.copy", stage7Context);
 		expect(copy.tone).toBe("warning");
+	});
+
+	it("deep: export with mock fileIO captures zip bytes for focused palette", async () => {
+		let saved: { bytes: Uint8Array; filename: string } | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes, filename) => {
+				saved = { bytes, filename };
+			},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const ui = createUiRuntime({ fileIO });
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.export", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(saved).not.toBeNull();
+		expect(saved!.bytes.byteLength).toBeGreaterThan(32);
+		expect(saved!.filename).toMatch(/2ESDS-palette-.*\.zip/);
+	});
+
+	it("deep: import.inspect + commit replace restores package from mock zip", async () => {
+		const exporter: { bytes: Uint8Array | null } = { bytes: null };
+		const exportIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				exporter.bytes = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const sourceUi = createUiRuntime({ fileIO: exportIO });
+		const seeded = seedLibrary(sourceUi);
+		sourceUi.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const exported = await sourceUi.dispatcher.dispatch("action.object.export", stage7Context);
+		expect(exported.tone).toBe("success");
+		expect(exporter.bytes).not.toBeNull();
+
+		const importIO: PackageFileIO = {
+			pickZipFile: async () => exporter.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "replace",
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const targetUi = createUiRuntime({ fileIO: importIO });
+		const inspect = await targetUi.dispatcher.dispatch("action.import.inspect", {
+			...stage7Context,
+			input: { bytes: exporter.bytes },
+		});
+		expect(inspect.tone).toBe("success");
+		const commit = await targetUi.dispatcher.dispatch("action.import.commit", {
+			...stage7Context,
+			input: { mode: "replace" },
+		});
+		expect(["success", "warning"]).toContain(commit.tone);
+		// package contained the exported palette
+		expect(
+			targetUi.library.list("palette").some((r) => r.kind === "palette" && r.name === "P1"),
+		).toBe(true);
+	});
+
+	it("deep: durable workflow favorite → trash → restore → permanent delete", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		expect(
+			(await ui.dispatcher.dispatch("action.object.favorite.add", stage7Context)).tone,
+		).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(true);
+
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.object.trash", {
+					...stage7Context,
+					input: { confirmed: true },
+				})
+			).tone,
+		).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt).not.toBeNull();
+
+		expect((await ui.dispatcher.dispatch("action.trash.restore", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt ?? null).toBeNull();
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(true);
+
+		await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(
+			(await ui.dispatcher.dispatch("action.trash.delete-permanently", stage7Context)).tone,
+		).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
+	});
+
+	it("deep: selection bulk favorite then move-category then tags round-trip", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		expect(
+			(await ui.dispatcher.dispatch("action.selection.favorite.add", stage7Context)).tone,
+		).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(true);
+
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.targetId,
+			retainReturn: true,
+		});
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		expect(
+			(await ui.dispatcher.dispatch("action.selection.move-category", stage7Context)).tone,
+		).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.selection.tags.add", {
+					...stage7Context,
+					input: { tag: "deep-bulk" },
+				})
+			).tone,
+		).toBe("success");
+		const rec = ui.library.get("palette", seeded.itemId);
+		if (rec?.kind === "palette") expect(rec.tags).toContain("deep-bulk");
+	});
+
+	it("deep: settings.preference.set density then library.refresh rehydrates prefs", async () => {
+		const ui = createUiRuntime();
+		const set = await ui.dispatcher.dispatch("action.settings.preference.set", {
+			...stage7Context,
+			input: { libraryKind: "palette", key: "density", value: "list" },
+		});
+		expect(set.tone).toBe("success");
+		expect(ui.library.getPreferences("palette").density).toBe("list");
+		await ui.session.afterMutation();
+		const refreshed = await ui.dispatcher.dispatch("action.library.refresh", stage7Context);
+		expect(refreshed.tone).toBe("success");
+		expect(ui.library.getPreferences("palette").density).toBe("list");
+	});
+
+	it("deep: backup.create → restore.inspect → restore.commit replace is idempotent", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const beforeId = seeded.itemId;
+		expect((await ui.dispatcher.dispatch("action.backup.create", stage7Context)).tone).toBe(
+			"success",
+		);
+		// mutate after backup
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: beforeId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.rename", {
+			...stage7Context,
+			input: { name: "Mutated After Backup" },
+		});
+		expect(ui.library.get("palette", beforeId)?.name).toBe("Mutated After Backup");
+
+		const inspect = await ui.dispatcher.dispatch(
+			"action.backup.restore.inspect",
+			stage7Context,
+		);
+		expect(inspect.tone).toBe("success");
+		const commit = await ui.dispatcher.dispatch("action.backup.restore.commit", {
+			...stage7Context,
+			input: { confirmed: true, strategy: "replace" },
+		});
+		expect(commit.tone).toBe("success");
+		expect(ui.library.get("palette", beforeId)?.name).toBe("P1");
 	});
 
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
