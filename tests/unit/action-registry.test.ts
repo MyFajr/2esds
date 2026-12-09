@@ -6,7 +6,10 @@ import {
 	resolveActionId,
 } from "../../src/features/actions/canonical-registry";
 import { ActionDispatcher } from "../../src/features/actions/dispatcher";
-import { availabilityFor } from "../../src/features/actions/registry";
+import {
+	availabilityFor,
+	getActionInteractionPolicy,
+} from "../../src/features/actions/registry";
 
 describe("canonical action registry", () => {
 	it("contains exactly 121 unique stable IDs", () => {
@@ -34,6 +37,48 @@ describe("canonical action registry", () => {
 		};
 		expect(availabilityFor("action.import.palette", ctx, true)).toBe("hidden");
 		expect(availabilityFor("action.library.open.palette", ctx, true)).toBe("enabled");
+	});
+
+	it("gates cancel actions to active operations and hides the unsupported backup cancel", () => {
+		const base = {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7 as const,
+		};
+		expect(availabilityFor("action.import.cancel", base, true)).toBe("hidden");
+		expect(
+			availabilityFor("action.import.cancel", { ...base, activeImport: true }, true),
+		).toBe("enabled");
+		expect(availabilityFor("action.export.cancel", base, true)).toBe("hidden");
+		expect(
+			availabilityFor("action.export.cancel", { ...base, activeExport: true }, true),
+		).toBe("enabled");
+		expect(availabilityFor("action.backup.cancel", base, true)).toBe("hidden");
+	});
+
+	it("exposes explicit per-action confirmation, undo, retry, cancel and message-key policy", () => {
+		const trash = getActionInteractionPolicy("action.object.trash");
+		expect(trash?.confirmation).toBe("required-handler-gate");
+		expect(trash?.retry).toBe("not-declared");
+		expect(trash?.messageKeys).toContain("ui.message.object.trash.confirm-title");
+
+		const promptOnly = getActionInteractionPolicy("action.search.history.clear");
+		expect(promptOnly?.confirmation).toBe("prompt-key-only");
+
+		expect(getActionInteractionPolicy("action.editor.undo")?.undo).toBe(
+			"editor-undo-control",
+		);
+		expect(getActionInteractionPolicy("action.operation.undo")?.undo).toBe(
+			"operation-undo-control",
+		);
+		expect(getActionInteractionPolicy("action.import.cancel")?.cancel).toBe(
+			"active-import-only",
+		);
+		expect(getActionInteractionPolicy("action.backup.cancel")?.cancel).toBe(
+			"not-applicable-no-active-backup",
+		);
+		expect(getActionInteractionPolicy("action.not.real")).toBeNull();
 	});
 
 	it("dispatcher rejects unknown ids and duplicate handler registration", async () => {
