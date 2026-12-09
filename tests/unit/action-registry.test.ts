@@ -36,11 +36,15 @@ describe("canonical action registry", () => {
 		}
 	});
 	it("provides a complete source-backed interaction contract for all 121 actions", () => {
-		expect(Object.keys(FEEDBACK_PROFILE_CONTRACTS).sort()).toEqual([...FEEDBACK_PROFILES].sort());
+		expect(Object.keys(FEEDBACK_PROFILE_CONTRACTS).sort()).toEqual(
+			[...FEEDBACK_PROFILES].sort(),
+		);
 		for (const record of ACTION_RECORDS) {
 			const policy = getActionInteractionPolicy(record.id);
 			expect(policy?.feedbackProfile).toBe(record.feedbackProfile);
-			expect(policy?.profileContract).toEqual(FEEDBACK_PROFILE_CONTRACTS[record.feedbackProfile]);
+			expect(policy?.profileContract).toEqual(
+				FEEDBACK_PROFILE_CONTRACTS[record.feedbackProfile],
+			);
 			expect(policy?.profileContract.retry).not.toBe("");
 			expect(policy?.profileContract.resultOutcomes.length).toBeGreaterThan(0);
 		}
