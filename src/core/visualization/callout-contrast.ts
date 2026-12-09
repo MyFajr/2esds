@@ -81,9 +81,10 @@ function accentFromRoles(
  * - solid: the color itself.
  * - alpha/implicit accent wash: composited over white and black; both bounds
  *   are returned (caller evaluates the worst case).
- * - gradient: stop colors PLUS conservative interpolated samples between
- *   consecutive stops (continuous minimum approximation over the rendered
- *   region), each composited over both page bounds.
+ * - gradient: stop colors PLUS 25/50/75 interpolated samples between
+ *   consecutive stops, each composited over both page bounds. This is a
+ *   sampling heuristic, not a mathematical proof of the continuous minimum;
+ *   gradient contrast therefore remains PARTIAL until interval bounds are used.
  * - transparent: null (host theme owns the surface; not provable here).
  */
 function lerpChannel(a: number, b: number, f: number): number {
@@ -199,8 +200,8 @@ function worstContrast(
 
 /**
  * Compute per-family contrast diagnostics for the parsed callout contract.
- * Only provable pairs are evaluated; unknown colors and transparent surfaces
- * are skipped (never treated as passing).
+ * Resolved pairs are evaluated; unresolved surfaces produce UNKNOWN diagnostics.
+ * Gradient results are sampled approximations, not continuous-minimum proofs.
  */
 export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): ValidationIssue[] {
 	const issues: ValidationIssue[] = [];
