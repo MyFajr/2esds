@@ -7,7 +7,10 @@ import {
 import { getActionInteractionPolicy } from "../../src/features/actions/registry";
 
 const STAGE5_ACTION_CONTRACTS = JSON.parse(
-	readFileSync(new URL("../fixtures/actions/stage5-action-contracts.json", import.meta.url), "utf8"),
+	readFileSync(
+		new URL("../fixtures/actions/stage5-action-contracts.json", import.meta.url),
+		"utf8",
+	),
 ) as { actions: Record<string, { profile: string; messageOutcomes: string[] }> };
 import {
 	ACTION_ICON_CATALOG_VERSION,
@@ -47,7 +50,6 @@ describe("G-07 action visual metadata completeness", () => {
 		expect(listActionIconKeys().length).toBeGreaterThan(20);
 		expect(ACTION_ICON_CATALOG_VERSION).toBe("lucide@0.446.0");
 	});
-
 
 	it("matches all 121 Stage 5 feedback profiles and message outcomes", () => {
 		for (const row of ACTION_VISUAL_METADATA) {

@@ -11,7 +11,10 @@ import { availabilityFor, getActionInteractionPolicy } from "../../src/features/
 import { getActionVisualMetadata } from "../../src/features/actions/action-visual-metadata";
 
 const STAGE5_ACTION_CONTRACTS = JSON.parse(
-	readFileSync(new URL("../fixtures/actions/stage5-action-contracts.json", import.meta.url), "utf8"),
+	readFileSync(
+		new URL("../fixtures/actions/stage5-action-contracts.json", import.meta.url),
+		"utf8",
+	),
 ) as { actions: Record<string, { profile: string; messageOutcomes: string[] }> };
 
 describe("canonical action registry", () => {
@@ -21,11 +24,14 @@ describe("canonical action registry", () => {
 		expect(ACTION_RECORDS.length).toBe(121);
 	});
 
-
 	it("keeps all canonical feedback profiles aligned with the Stage 5 action contract", () => {
 		for (const record of ACTION_RECORDS) {
-			expect(record.feedbackProfile).toBe(STAGE5_ACTION_CONTRACTS.actions[record.id]?.profile);
-			expect(getActionVisualMetadata(record.id)?.feedbackProfile).toBe(record.feedbackProfile);
+			expect(record.feedbackProfile).toBe(
+				STAGE5_ACTION_CONTRACTS.actions[record.id]?.profile,
+			);
+			expect(getActionVisualMetadata(record.id)?.feedbackProfile).toBe(
+				record.feedbackProfile,
+			);
 		}
 	});
 	it("exposes exactly 13 feedback profiles", () => {

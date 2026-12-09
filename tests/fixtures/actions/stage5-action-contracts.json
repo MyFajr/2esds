@@ -5,75 +5,51 @@
 	"actions": {
 		"action.library.open.palette": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.background": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.favorites": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.recents": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.categories": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.settings": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.help": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.activity-log": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.refresh": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.search.open": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.search.query": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.search.clear": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.search.history.clear": {
 			"profile": "DESTRUCTIVE",
@@ -88,200 +64,119 @@
 		},
 		"action.sort.set": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.filter.open": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.filter.set": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.filter.reset": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.view.set-grid": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.view.set-list": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.view.set-density": {
 			"profile": "SETTINGS",
-			"messageOutcomes": [
-				"updated",
-				"failed"
-			]
+			"messageOutcomes": ["updated", "failed"]
 		},
 		"action.view.toggle-metadata": {
 			"profile": "SETTINGS",
-			"messageOutcomes": [
-				"updated",
-				"failed"
-			]
+			"messageOutcomes": ["updated", "failed"]
 		},
 		"action.selection.enter": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.selection.toggle-item": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.selection.select-all-results": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.selection.clear": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.selection.invert": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.selection.exit": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.object.open": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.object.open-details": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.object.preview": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.palette.apply": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.background.apply": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.palette.unapply": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.background.unapply": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.object.favorite.add": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.object.favorite.remove": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.object.create": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.object.create-from": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.object.edit": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.object.duplicate": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.object.rename": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.object.update-metadata": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.object.move-category": {
 			"profile": "DESTRUCTIVE",
@@ -307,15 +202,11 @@
 		},
 		"action.object.copy-id": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.object.inspect-json": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.selection.move-category": {
 			"profile": "BULK",
@@ -403,58 +294,31 @@
 		},
 		"action.category.create.palette": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.category.create.background": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.category.open": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.category.rename": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.category.update-metadata": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.category.reorder": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.category.sort": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.category.move-items": {
 			"profile": "BULK",
@@ -492,42 +356,23 @@
 		},
 		"action.category.pin": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.category.hide": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.category.show": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.editor.save": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.editor.save-copy": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.editor.discard": {
 			"profile": "DESTRUCTIVE",
@@ -542,26 +387,15 @@
 		},
 		"action.editor.undo": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.editor.redo": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.editor.reset-field": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.editor.reset": {
 			"profile": "DESTRUCTIVE",
@@ -576,45 +410,27 @@
 		},
 		"action.editor.validate": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.editor.validation.toggle-details": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.editor.preview": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.editor.exit": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.trash.open": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.trash.restore": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.trash.delete-permanently": {
 			"profile": "DESTRUCTIVE",
@@ -640,39 +456,19 @@
 		},
 		"action.selection.export": {
 			"profile": "EXPORT",
-			"messageOutcomes": [
-				"progress",
-				"success",
-				"failed",
-				"cancelled"
-			]
+			"messageOutcomes": ["progress", "success", "failed", "cancelled"]
 		},
 		"action.object.export": {
 			"profile": "EXPORT",
-			"messageOutcomes": [
-				"progress",
-				"success",
-				"failed",
-				"cancelled"
-			]
+			"messageOutcomes": ["progress", "success", "failed", "cancelled"]
 		},
 		"action.category.export": {
 			"profile": "EXPORT",
-			"messageOutcomes": [
-				"progress",
-				"success",
-				"failed",
-				"cancelled"
-			]
+			"messageOutcomes": ["progress", "success", "failed", "cancelled"]
 		},
 		"action.library.export": {
 			"profile": "EXPORT",
-			"messageOutcomes": [
-				"progress",
-				"success",
-				"failed",
-				"cancelled"
-			]
+			"messageOutcomes": ["progress", "success", "failed", "cancelled"]
 		},
 		"action.import.inspect": {
 			"profile": "IMPORT",
@@ -688,9 +484,7 @@
 		},
 		"action.import.choose-entries": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.import.palette": {
 			"profile": "IMPORT",
@@ -730,13 +524,7 @@
 		},
 		"action.import.resolve-conflict": {
 			"profile": "CONFLICT",
-			"messageOutcomes": [
-				"compare",
-				"resolved",
-				"skipped",
-				"failed",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["compare", "resolved", "skipped", "failed", "outcome-unknown"]
 		},
 		"action.import.commit": {
 			"profile": "IMPORT",
@@ -774,9 +562,7 @@
 		},
 		"action.backup.restore.inspect": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.backup.restore.commit": {
 			"profile": "RESTORE",
@@ -804,27 +590,19 @@
 		},
 		"action.operation.report.open": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.operation.report.copy": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.activity-log.filter": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.activity-log.event.open": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.activity-log.clear": {
 			"profile": "DESTRUCTIVE",
@@ -839,10 +617,7 @@
 		},
 		"action.settings.preference.set": {
 			"profile": "SETTINGS",
-			"messageOutcomes": [
-				"updated",
-				"failed"
-			]
+			"messageOutcomes": ["updated", "failed"]
 		},
 		"action.settings.reset": {
 			"profile": "DESTRUCTIVE",
@@ -857,68 +632,43 @@
 		},
 		"action.settings.hotkey.configure": {
 			"profile": "SETTINGS",
-			"messageOutcomes": [
-				"updated",
-				"failed"
-			]
+			"messageOutcomes": ["updated", "failed"]
 		},
 		"action.diagnostics.copy-report": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.command.availability.explain": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.library.open.trash": {
 			"profile": "NAV",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.preview.previous": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.preview.next": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.preview.example.set": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.preview.scale.set": {
 			"profile": "VIEW",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.category.cover.set": {
 			"profile": "EDIT",
-			"messageOutcomes": [
-				"success",
-				"failed",
-				"conflict",
-				"outcome-unknown"
-			]
+			"messageOutcomes": ["success", "failed", "conflict", "outcome-unknown"]
 		},
 		"action.category.cover.remove": {
 			"profile": "TOGGLE",
-			"messageOutcomes": [
-				"success",
-				"failed"
-			]
+			"messageOutcomes": ["success", "failed"]
 		},
 		"action.operation.undo": {
 			"profile": "DESTRUCTIVE",
@@ -977,9 +727,7 @@
 		},
 		"action.object.versions.open": {
 			"profile": "READ",
-			"messageOutcomes": [
-				"failed"
-			]
+			"messageOutcomes": ["failed"]
 		},
 		"action.object.version.restore": {
 			"profile": "RESTORE",
