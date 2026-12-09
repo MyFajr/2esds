@@ -157,12 +157,14 @@ export function buildRenderPlan(
 				contract: parsedCallouts.contract,
 				semanticStyles,
 				pageBackgrounds:
-					input.background === undefined
-						? [
+					input.background !== undefined
+						? input.background.composition.layers.length === 0
+							? [input.background.baseColor, input.background.fallback.color]
+							: []
+						: [
 							input.palette.surfaces?.["default"],
 							input.palette.surfaces?.["background"],
-						].filter((value): value is string => typeof value === "string")
-						: [],
+						].filter((value): value is string => typeof value === "string"),
 			}),
 		);
 	}
