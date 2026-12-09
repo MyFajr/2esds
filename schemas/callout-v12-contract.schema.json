@@ -19,7 +19,7 @@
     }
   },
   "patternProperties": {
-    "^[A-Za-z][A-Za-z0-9_-]*$": {
+    "^(?:note|info|tip|hint|important|warning|caution|attention|danger|error|failure|fail|missing|success|check|done|question|help|faq|example|quote|cite|abstract|summary|tldr|bug|todo)$": {
       "$ref": "#/$defs/familyStyle"
     }
   },
