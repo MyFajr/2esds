@@ -3,6 +3,7 @@ import {
 	ACTION_ID_SET,
 	CANONICAL_ACTION_IDS,
 } from "../../../src/features/actions/canonical-registry";
+import { availabilityFor } from "../../../src/features/actions/registry";
 import type { ActionContext } from "../../../src/features/actions/types";
 import { semanticClassIds, type SemanticClassId } from "../../../src/core/semantic-classes/ids";
 import type { PaletteColorRole, PaletteV2 } from "../../../src/core/palette/types";
@@ -27,6 +28,33 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		for (const id of CANONICAL_ACTION_IDS) {
 			expect(ui.dispatcher.hasHandler(id), `missing handler: ${id}`).toBe(true);
 		}
+	});
+
+	it("keeps Stage 6 object category moves enabled and in-memory", async () => {
+		const ui = createUiRuntime();
+		const source = ui.library.createCategory({ name: "Source", ownerKind: "palette" });
+		const target = ui.library.createCategory({ name: "Target", ownerKind: "palette" });
+		if (!source.ok || !source.value || !target.ok || !target.value) {
+			throw new Error("category fixtures failed");
+		}
+		const created = ui.library.createPalette({
+			name: "Stage 6 move",
+			categoryId: source.value.id,
+		});
+		if (!created.ok || !created.value) throw new Error("palette fixture failed");
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+			categoryId: target.value.id,
+		});
+		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6 };
+		const handlerRegistered = ui.dispatcher.hasHandler("action.object.move-category");
+		expect(availabilityFor("action.object.move-category", stage6Context, handlerRegistered)).toBe("enabled");
+
+		const result = await ui.dispatcher.dispatch("action.object.move-category", stage6Context);
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", created.value.id)?.categoryId).toBe(target.value.id);
+		expect(ui.stored.data).toBeNull();
 	});
 
 	it("the deprecated alias routes to the trash.open handler behaviorally", async () => {

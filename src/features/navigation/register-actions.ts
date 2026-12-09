@@ -471,7 +471,7 @@ export function registerNavigationActions(
 		const result = library.update(kind, id, current.revision, {
 			name: newName.trim(),
 		});
-		if (result.ok) void session?.afterMutation();
+
 		return result.ok
 			? ok(`Renamed to ${result.value?.name}`, "EDIT")
 			: warn(result.message, "EDIT");
@@ -501,7 +501,7 @@ export function registerNavigationActions(
 		}
 	});
 	reg("action.object.move-category", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library) return warn("Move category requires Stage 7", "EDIT");
+		if (!library) return warn("Library is unavailable; no category change was made", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
