@@ -1275,6 +1275,103 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(result.tone).toBe("success");
 	});
 
+	it("category.open navigates to category destination", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.category.open", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("category");
+	});
+
+	it("category.update-metadata honestly reports schema gap", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch(
+			"action.category.update-metadata",
+			stage7Context,
+		);
+		expect(result.tone).toBe("warning");
+		expect(result.message).toMatch(/not in the current schema|cover\.set/i);
+	});
+
+	it("object.copy-id warns when clipboard is unavailable in test harness", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.copy-id", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("object.inspect-json returns focused record snippet", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.inspect-json", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(result.message).toContain(seeded.itemId);
+	});
+
+	it("editor.validate warns without draft and succeeds after edit open", async () => {
+		const ui = createUiRuntime();
+		const empty = await ui.dispatcher.dispatch("action.editor.validate", stage7Context);
+		expect(empty.tone).toBe("warning");
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		const valid = await ui.dispatcher.dispatch("action.editor.validate", stage7Context);
+		expect(valid.tone).toBe("success");
+	});
+
+	it("editor.discard closes the active draft", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		expect(ui.editors.getDraft()).not.toBeNull();
+		const result = await ui.dispatcher.dispatch("action.editor.discard", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.editors.getDraft()).toBeNull();
+	});
+
+	it("diagnostics.copy-report warns without clipboard in harness", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch(
+			"action.diagnostics.copy-report",
+			stage7Context,
+		);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("activity-log.filter accepts result success filter", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.activity-log.filter", {
+			...stage7Context,
+			input: { result: "success" },
+		});
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().activityResultFilter).toBe("success");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
