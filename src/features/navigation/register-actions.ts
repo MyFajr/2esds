@@ -365,8 +365,8 @@ export function registerNavigationActions(
 		});
 		return ok("Editor opened", "EDIT");
 	});
-	reg("action.object.create-from", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library) return warn("Create-from requires Stage 7", "EDIT");
+	reg("action.object.create-from", (_id, _ctx) => {
+		if (!library || !session?.hasPersistenceHost) return warn("Durable storage is unavailable; no copy was created", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
@@ -455,7 +455,7 @@ export function registerNavigationActions(
 		return ok("Object details opened", "VIEW");
 	});
 	reg("action.object.rename", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library) return warn("Rename requires Stage 7", "EDIT");
+		if (!library || !session?.hasPersistenceHost) return warn("Durable storage is unavailable; no name was changed", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
@@ -471,13 +471,14 @@ export function registerNavigationActions(
 		const result = library.update(kind, id, current.revision, {
 			name: newName.trim(),
 		});
+		if (result.ok) void session?.afterMutation();
 
 		return result.ok
 			? ok(`Renamed to ${result.value?.name}`, "EDIT")
 			: warn(result.message, "EDIT");
 	});
-	reg("action.object.duplicate", (_id, ctx) => {
-		if (ctx.stageCeiling < 7 || !library) return warn("Duplicate requires Stage 7", "EDIT");
+	reg("action.object.duplicate", (_id, _ctx) => {
+		if (!library || !session?.hasPersistenceHost) return warn("Durable storage is unavailable; no copy was created", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
@@ -501,7 +502,7 @@ export function registerNavigationActions(
 		}
 	});
 	reg("action.object.move-category", (_id, _ctx) => {
-		if (!library) return warn("Library is unavailable; no category change was made", "EDIT");
+		if (!library || !session?.hasPersistenceHost) return warn("Durable storage is unavailable; no category change was made", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
 		const id = state.focusedItemId;
@@ -512,6 +513,7 @@ export function registerNavigationActions(
 		const current = library.get(kind, id);
 		if (!current) return warn("Record not found", "EDIT");
 		const result = library.moveToCategory(kind, id, categoryId, current.revision);
+		if (result.ok) void session?.afterMutation();
 		activityLog?.append({
 			actionId: "action.object.move-category",
 			code: result.code,
@@ -521,7 +523,7 @@ export function registerNavigationActions(
 		return result.ok ? ok("Moved to category", "EDIT") : warn(result.message, "EDIT");
 	});
 	reg("action.object.update-metadata", (_id, ctx) => {
-		if (!library) return warn("Library is unavailable; no metadata change was made", "EDIT");
+		if (!library || !session?.hasPersistenceHost) return warn("Durable storage is unavailable; no metadata change was made", "EDIT");
 		const input = ctx.input ?? {};
 		const kindRaw = input.kind;
 		const kind =
@@ -597,6 +599,7 @@ export function registerNavigationActions(
 		if (normalizedTags !== undefined) patch.tags = normalizedTags;
 		const outcome = library.update(kind, id, revision, patch);
 		if (!outcome.ok) return warn("Не удалось обновить метаданные: " + outcome.message, "EDIT");
+		void session?.afterMutation();
 		return ok("Метаданные сохранены.", "EDIT");
 	});
 	reg("action.object.favorite.add", () => {

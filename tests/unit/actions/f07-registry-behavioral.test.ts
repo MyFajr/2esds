@@ -56,7 +56,7 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		const result = await ui.dispatcher.dispatch("action.object.move-category", stage6Context);
 		expect(result.tone).toBe("success");
 		expect(ui.library.get("palette", created.value.id)?.categoryId).toBe(target.value.id);
-		expect(ui.stored.data).toBeNull();
+		expect(ui.stored.data).not.toBeNull();
 	});
 
 	it("keeps Stage 6 object metadata updates enabled and in-memory", async () => {
@@ -89,6 +89,33 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		if (updated?.kind !== "palette") return;
 		expect(updated.tags).toEqual(["stage6", "metadata"]);
 		expect(ui.stored.data).toBeNull();
+	});
+
+	it("allows Stage 6 object copy and rename actions when durable storage exists", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Stage 6 source" });
+		if (!created.ok || !created.value) throw new Error("palette fixture failed");
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+		});
+		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6 };
+
+		const createdFrom = await ui.dispatcher.dispatch("action.object.create-from", stage6Context);
+		expect(createdFrom.tone).toBe("success");
+		const focusedAfterCopy = ui.nav.getState().focusedItemId;
+		expect(focusedAfterCopy).not.toBe(created.value.id);
+
+		const duplicate = await ui.dispatcher.dispatch("action.object.duplicate", stage6Context);
+		expect(duplicate.tone).toBe("success");
+
+		const renamed = await ui.dispatcher.dispatch("action.object.rename", {
+			...stage6Context,
+			input: { name: "Stage 6 renamed copy" },
+		});
+		expect(renamed.tone).toBe("success");
+		expect(ui.library.get("palette", focusedAfterCopy!)?.name).toBe("Stage 6 renamed copy");
+		expect(ui.stored.data).not.toBeNull();
 	});
 
 	it("the deprecated alias routes to the trash.open handler behaviorally", async () => {
