@@ -838,7 +838,8 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			patch.tags === undefined
 				? undefined
 				: [...new Set(patch.tags.map((tag) => tag.trim()).filter(Boolean))];
-		const { tags: _tags, ...recordPatch } = patch;
+		const recordPatch = { ...patch };
+		delete recordPatch.tags;
 		const cleanPatch = Object.fromEntries(
 			Object.entries(recordPatch).filter(([, value]) => value !== undefined),
 		) as typeof recordPatch;
