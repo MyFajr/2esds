@@ -10,7 +10,7 @@ import {
 	type CalloutFamilyStyle,
 	type CalloutSurface,
 } from "./callout-contract";
-import { CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
+import { CALLOUT_FAMILIES } from "./callout-styles";
 
 interface SemanticStyle {
 	readonly color?: string;
