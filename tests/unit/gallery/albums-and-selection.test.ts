@@ -751,6 +751,67 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.selection.count()).toBe(0);
 	});
 
+	it("category.create.palette requires name and creates durable category", async () => {
+		const ui = createUiRuntime();
+		const missing = await ui.dispatcher.dispatch(
+			"action.category.create.palette",
+			stage7Context,
+		);
+		expect(missing.tone).toBe("warning");
+		const created = await ui.dispatcher.dispatch("action.category.create.palette", {
+			...stage7Context,
+			input: { name: "Fresh Album" },
+		});
+		expect(created.tone).toBe("success");
+		const found = ui.library
+			.list("category")
+			.some((r) => r.kind === "category" && r.name === "Fresh Album");
+		expect(found).toBe(true);
+	});
+
+	it("category.merge requires confirmation and merges items into target", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const unconfirmed = await ui.dispatcher.dispatch("action.category.merge", {
+			...stage7Context,
+			input: { targetCategoryId: seeded.targetId },
+		});
+		expect(unconfirmed.tone).toBe("warning");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+
+		const merged = await ui.dispatcher.dispatch("action.category.merge", {
+			...stage7Context,
+			input: { confirmed: true, targetCategoryId: seeded.targetId },
+		});
+		expect(merged.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+	});
+
+	it("selection.enter and selection.exit navigate selection mode", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const enter = await ui.dispatcher.dispatch("action.selection.enter", stage7Context);
+		expect(enter.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("selection-mode");
+		const exit = await ui.dispatcher.dispatch("action.selection.exit", stage7Context);
+		expect(exit.tone).toBe("success");
+	});
+
+	it("library.open.categories navigates to albums destination", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch(
+			"action.library.open.categories",
+			stage7Context,
+		);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("category");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
