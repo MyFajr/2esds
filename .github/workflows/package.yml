@@ -58,6 +58,7 @@ jobs:
                   cp -a dist/2esds /tmp/2esds-package-build/2ESDS-Android-install/
                   cp dist/SHA256SUMS.txt dist/INSTALL-ANDROID.txt /tmp/2esds-package-build/2ESDS-Android-install/
                   rm -f "dist/2ESDS-Android-install-${package_version}.zip"
+                  # Fixed timestamps and sorted paths keep the committed ZIP byte-stable across CI runs.
                   find /tmp/2esds-package-build/2ESDS-Android-install -exec touch -t 198001010000 {} +
                   (
                       cd /tmp/2esds-package-build
