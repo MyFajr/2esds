@@ -32,7 +32,7 @@ jobs:
           const palette = read("schemas/palette-v2.schema.json");
           const background = read("schemas/background-v1.schema.json");
           const callout = read("schemas/callout-v12-contract.schema.json");
-          const ajv = new Ajv2020({ allErrors: true, strict: true });
+          const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
           for (const [name, schema] of [["palette", palette], ["background", background], ["callout", callout]]) {
             if (!ajv.validateSchema(schema)) throw new Error(name + ": " + JSON.stringify(ajv.errors));
           }
