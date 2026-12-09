@@ -130,3 +130,23 @@ diff; behavior, not source strings.
 - Continuation-based consumers can page the catalog without offset drift;
   the redraw-per-state renderer keeps deterministic index pagination.
 - Remaining Gallery work (richer previews, representative covers) is P1-D.
+
+
+## Cycle 04 reconciliation — 2026-12-09
+
+The previous reference to deterministic index pagination is superseded for the
+catalog UI: rendered gallery pages now use keyset cursor continuation with a
+50-item cap, a bounded query cache, cached category summaries and binary-search
+cursor positioning. The index query remains available for explicit snapshot
+operations such as Select All.
+
+Search now carries category names, tags and payload descriptions into the
+catalog projection and applies the Stage 5 relevance tiers before the selected
+sort tie-break. Cursor tokens are bound to the query fingerprint. The bridge
+indexes recent-open events in one pass rather than scanning the recents list
+once per item.
+
+These changes are source-level only until exact-head CI passes. Large-library
+device performance and memory usage have not been measured; virtualization
+remains deferred until evidence demonstrates that bounded 50-item pages and
+the query cache are insufficient.
