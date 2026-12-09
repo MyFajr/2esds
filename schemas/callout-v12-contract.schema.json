@@ -388,12 +388,39 @@
 							"type": "integer",
 							"minimum": 0,
 							"maximum": 48
+						},
+						"headerPaddingXPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						},
+						"contentPaddingXPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
 						}
 					},
 					"additionalProperties": false
 				},
 				"density": {
 					"enum": ["compact", "standard", "spacious"]
+				},
+				"layout": {
+					"$ref": "#/$defs/layout"
+				}
+			},
+			"additionalProperties": false
+		},
+		"layout": {
+			"type": "object",
+			"properties": {
+				"maxWidthPx": {
+					"type": "integer",
+					"minimum": 120,
+					"maximum": 2000
+				},
+				"align": {
+					"enum": ["start", "center", "end"]
 				}
 			},
 			"additionalProperties": false
