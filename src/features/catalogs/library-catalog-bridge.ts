@@ -6,6 +6,7 @@ export function catalogItemsFromLibrary(library: LibraryRepository): CatalogItem
 	const items: CatalogItem[] = [];
 	const latestOpenedAt = new Map<string, number>();
 	for (const event of library.listRecents()) {
+		if (event.eventType !== "open") continue;
 		const key = `${event.kind}\u0000${event.recordId}`;
 		const current = latestOpenedAt.get(key);
 		if (current === undefined || event.at > current) latestOpenedAt.set(key, event.at);
