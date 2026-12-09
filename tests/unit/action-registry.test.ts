@@ -39,6 +39,20 @@ describe("canonical action registry", () => {
 		expect(availabilityFor("action.library.open.palette", ctx, true)).toBe("enabled");
 	});
 
+	it("hides deprecated aliases while retaining the canonical handler", () => {
+		const ctx = {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7 as const,
+		};
+		expect(availabilityFor("action.library.open.trash", ctx, false)).toBe("hidden");
+		expect(availabilityFor("action.trash.open", ctx, true)).toBe("enabled");
+		expect(getActionInteractionPolicy("action.library.open.trash")?.availability).toBe(
+			"deprecated-alias-to-canonical",
+		);
+	});
+
 	it("gates cancel actions to active operations and hides the unsupported backup cancel", () => {
 		const base = {
 			hasPaletteSelection: false,
