@@ -911,6 +911,91 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().density).toBe("comfortable");
 	});
 
+	it("object.favorite.add and remove toggle focused item through catalog and library", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const add = await ui.dispatcher.dispatch("action.object.favorite.add", stage7Context);
+		expect(add.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(true);
+
+		const remove = await ui.dispatcher.dispatch("action.object.favorite.remove", stage7Context);
+		expect(remove.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(false);
+	});
+
+	it("filter.set enables favoritesOnly and filter.reset clears it", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const bad = await ui.dispatcher.dispatch("action.filter.set", {
+			...stage7Context,
+			input: { field: "unknown", value: true },
+		});
+		expect(bad.tone).toBe("warning");
+
+		const set = await ui.dispatcher.dispatch("action.filter.set", {
+			...stage7Context,
+			input: { field: "favoritesOnly", value: true },
+		});
+		expect(set.tone).toBe("success");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(true);
+
+		const reset = await ui.dispatcher.dispatch("action.filter.reset", stage7Context);
+		expect(reset.tone).toBe("success");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
+	});
+
+	it("category.reorder moves category by delta when neighbor exists", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		// Ensure ordered list has source and target as neighbors for palette
+		const ordered = ui.library.listCategoriesOrdered("palette");
+		expect(ordered.length).toBeGreaterThanOrEqual(2);
+		const source = ordered[0]!;
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: source.id,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.category.reorder", {
+			...stage7Context,
+			input: { delta: 1 },
+		});
+		expect(result.tone).toBe("success");
+		const after = ui.library.listCategoriesOrdered("palette");
+		expect(after.findIndex((c) => c.id === source.id)).toBeGreaterThan(0);
+	});
+
+	it("trash.open reports trash inventory for the active library kind", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		const result = await ui.dispatcher.dispatch("action.trash.open", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(result.message).toMatch(/Trash items \(palette\): [1-9]/);
+	});
+
+	it("library.refresh reloads from persistence host successfully", async () => {
+		const ui = createUiRuntime();
+		ui.library.createPalette({ name: "RefreshMe" });
+		await ui.session.afterMutation();
+		const result = await ui.dispatcher.dispatch("action.library.refresh", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(result.message).toMatch(/Библиотека перечитана/);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
