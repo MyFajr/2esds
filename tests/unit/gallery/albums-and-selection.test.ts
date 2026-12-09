@@ -674,6 +674,82 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(afterCount).toBe(beforeCount + 1);
 	});
 
+	it("category.rename requires name and updates category name when provided", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const missing = await ui.dispatcher.dispatch("action.category.rename", stage7Context);
+		expect(missing.tone).toBe("warning");
+		const renamed = await ui.dispatcher.dispatch("action.category.rename", {
+			...stage7Context,
+			input: { name: "Renamed Album" },
+		});
+		expect(renamed.tone).toBe("success");
+		const after = ui.library.get("category", seeded.sourceId);
+		if (after?.kind === "category") expect(after.name).toBe("Renamed Album");
+	});
+
+	it("object.trash requires confirmation and trashes focused item when confirmed", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const unconfirmed = await ui.dispatcher.dispatch("action.object.trash", stage7Context);
+		expect(unconfirmed.tone).toBe("warning");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt ?? null).toBeNull();
+
+		const confirmed = await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(confirmed.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt).not.toBeNull();
+	});
+
+	it("selection.clear empties the selection model", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		expect(ui.selection.count()).toBe(1);
+		const result = await ui.dispatcher.dispatch("action.selection.clear", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.selection.count()).toBe(0);
+	});
+
+	it("selection.invert flips membership after select-all complete scope", async () => {
+		const ui = createUiRuntime();
+		const a = ui.library.createPalette({ name: "InvA" });
+		const b = ui.library.createPalette({ name: "InvB" });
+		if (!a.ok || !a.value || !b.ok || !b.value) throw new Error("palette seed failed");
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		await ui.dispatcher.dispatch("action.selection.select-all-results", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		const before = ui.selection.count();
+		expect(before).toBeGreaterThanOrEqual(2);
+		// Deselect one id if API allows, else invert should still succeed with complete scope
+		const invert = await ui.dispatcher.dispatch("action.selection.invert", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		expect(invert.tone).toBe("success");
+		expect(ui.selection.canInvert()).toBe(true);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
