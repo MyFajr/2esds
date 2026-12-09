@@ -64,7 +64,7 @@ describe("canonical action registry", () => {
 		expect(trash?.messageKeys).toContain("ui.message.object.trash.confirm-title");
 
 		const promptOnly = getActionInteractionPolicy("action.search.history.clear");
-		expect(promptOnly?.confirmation).toBe("prompt-key-only");
+		expect(promptOnly?.confirmation).toBe("prompt-key-declared-no-handler-gate");
 
 		expect(getActionInteractionPolicy("action.editor.undo")?.undo).toBe(
 			"editor-undo-control",
