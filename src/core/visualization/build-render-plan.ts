@@ -156,6 +156,8 @@ export function buildRenderPlan(
 			...computeCalloutContrastDiagnostics({
 				contract: parsedCallouts.contract,
 				semanticStyles,
+				pageBackgrounds:
+					input.background === undefined && typeof bg === "string" ? [bg] : [],
 			}),
 		);
 	}
