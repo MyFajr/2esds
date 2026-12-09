@@ -34,3 +34,19 @@ The three previously missing normative schemas **exist** on TZ branch `docs/phas
   borders and UNKNOWN diagnostics are covered in source; gradient continuous
   minimum remains PARTIAL.
 - Host runtime: Desktop/Android NOT VERIFIED; owner-waived for this cycle.
+
+
+## Cycle 04 F02 source mapping — 2026-12-09
+
+- Underlay: the render plan passes only known Palette page surfaces or a
+  layer-free Background base/fallback. Unknown layered backgrounds remain
+  UNKNOWN.
+- Alpha: solid/alpha/transparent surfaces are composited over known underlays;
+  no white/black defaults are substituted.
+- Gradient: fallback plus all stop segments receive conservative channel
+  bounds over 256 sub-intervals; diagnostics report a guaranteed lower bound
+  under sRGB interpolation.
+- Foregrounds and UI: title, body, link, icon, separator, per-side border and
+  focus-visible colors are checked. Normal text uses 4.5:1, large text 3:1,
+  non-text indicators 3:1.
+- Unresolved colors or surfaces produce UNKNOWN; no PASS is emitted.
