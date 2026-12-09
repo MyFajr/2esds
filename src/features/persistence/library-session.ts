@@ -129,6 +129,17 @@ export class LibrarySession {
 		this.committedState = state;
 	}
 
+	private syncCatalogFromSnapshot(snapshot: LibrarySnapshot): boolean {
+		const staged = new MemoryLibraryRepository();
+		const imported = staged.importSnapshot(snapshot, "replace");
+		if (!imported.ok) {
+			this.markUnhealthy("Committed snapshot could not be projected into catalog: " + imported.message);
+			return false;
+		}
+		this.catalogs.replaceAll(catalogItemsFromLibrary(staged));
+		return true;
+	}
+
 	private rollbackToCommitted(): boolean {
 		const restored = this.library.importSnapshot(this.committedState.snapshot, "replace");
 		if (!restored.ok) {
@@ -245,7 +256,8 @@ export class LibrarySession {
 		const committedText = JSON.stringify(this.committedState.snapshot);
 		if (
 			stagedText === expectedText &&
-			staged.value.loaded.generation >= this.generation
+			(staged.value.loaded.generation > this.generation ||
+				(expectedText === committedText && staged.value.loaded.generation === this.generation))
 		) {
 			const applied = this.applyStagedLoad(staged.value);
 			return applied.ok
@@ -347,6 +359,7 @@ export class LibrarySession {
 			);
 			if (result.ok && result.generation !== undefined && this.persistenceHealthy) {
 				this.commitPersistenceState(state, result.generation);
+				this.syncCatalogFromSnapshot(state.snapshot);
 				return result;
 			}
 			if (
@@ -395,10 +408,7 @@ export class LibrarySession {
 				message: this.failureReason ?? "Persistent storage is unsafe; reload the plugin",
 			});
 		}
-		return this.persist().then((result) => {
-			if (result.ok) this.syncCatalogFromLibrary();
-			return result;
-		});
+		return this.persist();
 	}
 
 	async flushPending(): Promise<PersistenceResult | null> {
