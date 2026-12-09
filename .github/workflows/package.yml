@@ -129,7 +129,8 @@ jobs:
                   fi
                   echo "Package verified: inventory, SHA-256 and ZIP structure OK"
 
-            - name: Upload verified installable package
+            - name: Upload package build output (verified when prior checks pass)
+              if: always()
               uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
               with:
                   name: 2ESDS-Android-install-${{ github.sha }}
