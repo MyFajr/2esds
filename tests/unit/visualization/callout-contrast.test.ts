@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { computeCalloutContrastDiagnostics } from "../../../src/core/visualization/callout-contrast";
+import {
+	computeCalloutContrastDiagnostics,
+} from "../../../src/core/visualization/callout-contrast";
 import { parseCalloutContract } from "../../../src/core/visualization/callout-contract";
 
 const STYLES = {
@@ -151,7 +153,9 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 				bodyColor: "#000000",
 			},
 		});
-		expect(issues.some((i) => i.path.includes("bodyColor") && i.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
+		expect(
+			issues.some((i) => i.path.includes("bodyColor") && i.code === "CALLOUT_CONTRAST_LOW"),
+		).toBe(true);
 	});
 
 	it("evaluates explicit text and surfaces without requiring an accent color", () => {
@@ -162,7 +166,9 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 			},
 		});
 		const issues = computeCalloutContrastDiagnostics({ contract, semanticStyles: {} });
-		expect(issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
+		expect(
+			issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_LOW"),
+		).toBe(true);
 	});
 
 	it("reports unknown body and link contrast for transparent surfaces", () => {
@@ -173,8 +179,12 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 				linkColor: "#ffffff",
 			},
 		});
-		expect(issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN")).toBe(true);
-		expect(issues.some((i) => i.path === "callouts.note.linkColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN")).toBe(true);
+		expect(
+			issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN"),
+		).toBe(true);
+		expect(
+			issues.some((i) => i.path === "callouts.note.linkColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN"),
+		).toBe(true);
 	});
 
 	it("checks independent per-side border colors against adjacent surfaces", () => {
@@ -187,6 +197,8 @@ describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
 				},
 			},
 		});
-		expect(issues.some((i) => i.path === "callouts.note.border.start.color" && i.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
+		expect(
+			issues.some((i) => i.path === "callouts.note.border.start.color" && i.code === "CALLOUT_CONTRAST_LOW"),
+		).toBe(true);
 	});
 });
