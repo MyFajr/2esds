@@ -90,16 +90,16 @@ function createLabel(document: Document, id: string, text: string): HTMLLabelEle
  * Falls back silently when the host API is absent (tests / non-Obsidian environments).
  * Icon is never the sole accessible name; label / aria-label always remain.
  */
-function trySetHostIcon(element: HTMLElement, iconKey: string | undefined): void {
+function trySetHostIcon(
+	element: HTMLElement,
+	iconKey: string | undefined,
+	owner: UiLifecycleOwner,
+): void {
 	if (!iconKey || typeof iconKey !== "string" || iconKey.length === 0) return;
 	try {
-		// Dynamic require keeps pure unit tests free of the obsidian module.
-		const obsidian = require("obsidian") as { setIcon?: (el: HTMLElement, id: string) => void };
-		if (typeof obsidian?.setIcon === "function") {
-			obsidian.setIcon(element, iconKey);
-		}
+		owner.renderIcon?.(element, iconKey);
 	} catch {
-		// Host module unavailable — leave text-only button.
+		// Host adapter unavailable or failed — keep the accessible text label.
 	}
 }
 
@@ -127,7 +127,7 @@ export function createButton(
 		const iconSpan = document.createElement("span");
 		iconSpan.className = "esds-ui-button-icon";
 		iconSpan.setAttribute("aria-hidden", "true");
-		trySetHostIcon(iconSpan, props.iconKey);
+		trySetHostIcon(iconSpan, props.iconKey, owner);
 		append(button, iconSpan);
 	}
 
