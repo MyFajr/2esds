@@ -1,10 +1,18 @@
+import Ajv2020 from "ajv/dist/2020.js";
 import { readFileSync } from "node:fs";
+import { validateBackgroundV1 } from "../../src/core/background";
+import { validatePaletteV2 } from "../../src/core/palette";
+import { parseCalloutContract } from "../../src/core/visualization/callout-contract";
 import { describe, expect, it } from "vitest";
 
 type JsonObject = Record<string, unknown>;
 
 function readSchema(path: string): JsonObject {
 	return JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as JsonObject;
+}
+
+function readFixture(path: string): unknown {
+	return JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as unknown;
 }
 
 function object(value: unknown): JsonObject {
@@ -149,5 +157,94 @@ describe("canonical Draft 2020-12 schema documents", () => {
 			}
 		}
 		expect(object(object(palette["properties"])["callouts"])["$ref"]).toBe(callout["$id"]);
+	});
+});
+
+
+describe("Draft 2020-12 schema and runtime conformance", () => {
+	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
+	const paletteSchema = palette as never;
+	const backgroundSchema = background as never;
+	const calloutSchema = callout as never;
+	ajv.addSchema(calloutSchema);
+	const validatePaletteSchema = ajv.compile(paletteSchema);
+	const validateBackgroundSchema = ajv.compile(backgroundSchema);
+	const validateCalloutSchema = ajv.compile(calloutSchema);
+
+	it("validates every canonical schema against the actual Draft 2020-12 meta-schema", () => {
+		expect(ajv.validateSchema(paletteSchema)).toBe(true);
+		expect(ajv.validateSchema(backgroundSchema)).toBe(true);
+		expect(ajv.validateSchema(calloutSchema)).toBe(true);
+	});
+
+	it("keeps Palette v2 schema and runtime decisions aligned on shared fixtures", () => {
+		const valid = readFixture("../fixtures/palettes/valid-palette-v2-stage2-ids.json");
+		const invalidVersion = readFixture("../fixtures/palettes/invalid-schema-major.json");
+		for (const fixture of [valid, invalidVersion]) {
+			expect(validatePaletteSchema(fixture)).toBe(validatePaletteV2(fixture).ok);
+		}
+		expect(validatePaletteSchema(valid)).toBe(true);
+		expect(validatePaletteSchema(invalidVersion)).toBe(false);
+	});
+
+	it("keeps Background v1 schema and runtime decisions aligned on shared fixtures", () => {
+		const valid = readFixture("../fixtures/backgrounds/valid-background-multi-layer.json");
+		const invalid = { ...object(valid) };
+		delete invalid["fallback"];
+		for (const fixture of [valid, invalid]) {
+			expect(validateBackgroundSchema(fixture)).toBe(validateBackgroundV1(fixture).ok);
+		}
+		expect(validateBackgroundSchema(valid)).toBe(true);
+		expect(validateBackgroundSchema(invalid)).toBe(false);
+	});
+
+	it("keeps Callout v1.2 schema and typed parser decisions aligned", () => {
+		const valid = {
+			defaults: {
+				typography: { titleAlign: "center", bodyLineHeight: 1.45 },
+				border: {
+					mode: "sides",
+					start: { widthPx: 1, style: "solid", color: "#334455", opacity: 1 },
+				},
+			},
+			families: {
+				note: {
+					headerSurface: { type: "solid", color: "#112233" },
+					contentSurface: { type: "alpha", color: "#223344", alpha: 0.8 },
+					spacing: {
+						headerPaddingXPx: 12,
+						headerPaddingYPx: 8,
+						contentPaddingXPx: 12,
+						contentPaddingYPx: 8,
+					},
+				},
+			},
+		};
+		const invalid = {
+			families: {
+				note: {
+					typography: { titleAlign: "middle" },
+					surface: { type: "solid", color: "expression(alert(1))" },
+				},
+			},
+		};
+		const runtimeAccepts = (value: Record<string, unknown>) =>
+			parseCalloutContract(value).issues.length === 0;
+		expect(validateCalloutSchema(valid)).toBe(runtimeAccepts(valid));
+		expect(validateCalloutSchema(invalid)).toBe(runtimeAccepts(invalid));
+		expect(validateCalloutSchema(valid)).toBe(true);
+		expect(validateCalloutSchema(invalid)).toBe(false);
+	});
+
+	it("resolves the external Palette-to-Callout schema reference", () => {
+		const paletteFixture = object(
+			readFixture("../fixtures/palettes/valid-palette-v2-stage2-ids.json"),
+		);
+		const nested = {
+			...paletteFixture,
+			callouts: { families: { note: { typography: { titleAlign: "center" } } } },
+		};
+		expect(validatePaletteSchema(nested)).toBe(true);
+		expect(validatePaletteV2(nested).ok).toBe(true);
 	});
 });
