@@ -60,3 +60,21 @@ it is not a mathematical continuous-minimum proof and remains PARTIAL.
 
 Host Obsidian Desktop/Android runtime is NOT VERIFIED and was owner-waived for
 this cycle. This report does not convert automated CI into host evidence.
+
+
+## Cycle 04 F02 supersession — 2026-12-09
+
+The earlier statement that gradient contrast still relied on discrete stop and
+intermediate samples is superseded. The current implementation computes a
+conservative lower bound over every gradient stop segment using bounded
+sub-intervals. It includes the fallback surface and alpha compositing. This is
+not an exact closed-form minimum, but it is a guaranteed lower bound under the
+declared sRGB interpolation model and cannot create a false PASS.
+
+The render plan supplies only known page surfaces. Palette solid surfaces and
+layer-free Background base/fallback colors are usable; layered or unresolved
+backgrounds remain UNKNOWN. No arbitrary white/black assumption is used.
+Title, body, links, icons, separators, per-side borders and focus-visible
+indicators are checked with their respective text/UI thresholds. Automated
+CI for the exact Cycle 04 head remains the verification gate; host runtime is
+still NOT VERIFIED and owner-waived.
