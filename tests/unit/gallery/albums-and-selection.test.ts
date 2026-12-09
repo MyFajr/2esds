@@ -1719,6 +1719,128 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(imp.tone).toBe("warning");
 	});
 
+	it("backup.restore.inspect warns without artifact then previews after backup.create", async () => {
+		const ui = createUiRuntime();
+		const empty = await ui.dispatcher.dispatch("action.backup.restore.inspect", stage7Context);
+		expect(empty.tone).toBe("warning");
+		await ui.dispatcher.dispatch("action.backup.create", stage7Context);
+		const preview = await ui.dispatcher.dispatch(
+			"action.backup.restore.inspect",
+			stage7Context,
+		);
+		expect(preview.tone).toBe("success");
+		expect(preview.message).toMatch(/Restore preview/i);
+	});
+
+	it("backup.restore.commit requires confirmed replace strategy", async () => {
+		const ui = createUiRuntime();
+		await ui.dispatcher.dispatch("action.backup.create", stage7Context);
+		const blocked = await ui.dispatcher.dispatch("action.backup.restore.commit", stage7Context);
+		expect(blocked.tone).toBe("warning");
+		const restored = await ui.dispatcher.dispatch("action.backup.restore.commit", {
+			...stage7Context,
+			input: { confirmed: true, strategy: "replace" },
+		});
+		expect(["success", "warning"]).toContain(restored.tone);
+	});
+
+	it("object/category/selection/library export warn without fileIO", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const objectExport = await ui.dispatcher.dispatch("action.object.export", stage7Context);
+		expect(objectExport.tone).toBe("warning");
+		expect(objectExport.message).toMatch(/file-picker|unavailable/i);
+
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const categoryExport = await ui.dispatcher.dispatch(
+			"action.category.export",
+			stage7Context,
+		);
+		expect(categoryExport.tone).toBe("warning");
+
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const selectionExport = await ui.dispatcher.dispatch(
+			"action.selection.export",
+			stage7Context,
+		);
+		expect(selectionExport.tone).toBe("warning");
+
+		const libraryExport = await ui.dispatcher.dispatch("action.library.export", stage7Context);
+		expect(libraryExport.tone).toBe("warning");
+	});
+
+	it("import.inspect/palette/background/bundle warn without file picker", async () => {
+		const ui = createUiRuntime();
+		for (const id of [
+			"action.import.inspect",
+			"action.import.palette",
+			"action.import.background",
+			"action.import.bundle",
+		] as const) {
+			const result = await ui.dispatcher.dispatch(id, stage7Context);
+			expect(result.tone).toBe("warning");
+		}
+	});
+
+	it("import.choose-entries/resolve-conflict/commit warn without active import", async () => {
+		const ui = createUiRuntime();
+		for (const id of [
+			"action.import.choose-entries",
+			"action.import.resolve-conflict",
+			"action.import.commit",
+		] as const) {
+			const result = await ui.dispatcher.dispatch(id, stage7Context);
+			expect(result.tone).toBe("warning");
+		}
+	});
+
+	it("object.update-metadata requires revision and description or tags", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const noRev = await ui.dispatcher.dispatch("action.object.update-metadata", stage7Context);
+		expect(noRev.tone).toBe("warning");
+		const current = ui.library.get("palette", seeded.itemId);
+		expect(current?.kind).toBe("palette");
+		const noFields = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...stage7Context,
+			input: { revision: current!.revision },
+		});
+		expect(noFields.tone).toBe("warning");
+		const withTags = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...stage7Context,
+			input: { revision: current!.revision, tags: ["meta-tag"] },
+		});
+		expect(withTags.tone).toBe("success");
+		const after = ui.library.get("palette", seeded.itemId);
+		if (after?.kind === "palette") expect(after.tags).toContain("meta-tag");
+	});
+
+	it("operation.report.open and copy require a recent operation", async () => {
+		const ui = createUiRuntime();
+		const open = await ui.dispatcher.dispatch("action.operation.report.open", stage7Context);
+		expect(open.tone).toBe("warning");
+		const copy = await ui.dispatcher.dispatch("action.operation.report.copy", stage7Context);
+		expect(copy.tone).toBe("warning");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
