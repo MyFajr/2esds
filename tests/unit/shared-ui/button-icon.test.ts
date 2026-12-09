@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createButton } from "../../../src/features/shared-ui/components";
 import type { UiLifecycleOwner } from "../../../src/features/shared-ui/contracts";
 
@@ -20,6 +20,23 @@ describe("F05 createButton icon rendering", () => {
 		expect(icon).not.toBeNull();
 		expect(icon?.getAttribute("aria-hidden")).toBe("true");
 		expect(label?.textContent).toBe("Apply");
+	});
+
+	it("delegates host icon rendering through the injected adapter", () => {
+		const renderIcon = vi.fn();
+		const adapterOwner: UiLifecycleOwner = {
+			register: () => {},
+			renderIcon,
+		};
+		const btn = createButton(document, adapterOwner, {
+			label: "Apply",
+			iconKey: "check",
+		});
+		expect(renderIcon).toHaveBeenCalledOnce();
+		expect(renderIcon).toHaveBeenCalledWith(
+			btn.querySelector(".esds-ui-button-icon"),
+			"check",
+		);
 	});
 
 	it("renders label only when iconKey is absent", () => {
