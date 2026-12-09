@@ -65,7 +65,7 @@ function searchRank(item: CatalogItem, queryText: string): number | null {
 	);
 	if (exactTags) return 2;
 	const startsWord = (value: string): boolean =>
-		value.split(/[\\s._/-]+/).some((word) => word.startsWith(query));
+		value.split(/[\s._/-]+/).some((word) => word.startsWith(query));
 	if (startsWord(name) || startsWord(category)) return 3;
 	if (name.includes(query)) return 4;
 	if (normalizeSearch(item.description ?? "").includes(query)) return 5;
@@ -250,30 +250,32 @@ export class MemoryCatalogRepository {
 		let status: CatalogPage["status"] = cursor === null ? "ok" : "out-of-range";
 		if (cursor !== null) {
 			const key = decodeCursor(cursor);
-			if (key !== null) {
-				if (key.mode !== mode || key.fingerprint !== cursorFingerprint(input)) {
-					return {
-						query: input,
-						items: [],
-						totalCount: list.length,
-						queryRevision: this.revision,
-						status: "out-of-range",
-						nextCursor: null,
-					};
-				}
-				start = list.findIndex((item) => this.isAfterCursor(item, key, mode, input.queryText));
-				if (start === -1) {
-					return {
-						query: input,
-						items: [],
-						totalCount: list.length,
-						queryRevision: this.revision,
-						status: "ok",
-						nextCursor: null,
-					};
-				}
-				status = "ok";
+			if (
+				key === null ||
+				key.mode !== mode ||
+				key.fingerprint !== cursorFingerprint(input)
+			) {
+				return {
+					query: input,
+					items: [],
+					totalCount: list.length,
+					queryRevision: this.revision,
+					status: "out-of-range",
+					nextCursor: null,
+				};
 			}
+			start = list.findIndex((item) => this.isAfterCursor(item, key, mode, input.queryText));
+			if (start === -1) {
+				return {
+					query: input,
+					items: [],
+					totalCount: list.length,
+					queryRevision: this.revision,
+					status: "ok",
+					nextCursor: null,
+				};
+			}
+			status = "ok";
 		}
 		if (list.length === 0) status = "empty";
 		const pageSize = Math.min(Math.max(1, input.pageSize), MAX_CATALOG_PAGE_SIZE);
