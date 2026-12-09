@@ -19,3 +19,18 @@
 ## Summary
 
 The three previously missing normative schemas **exist** on TZ branch `docs/phase-3-effects-builder-spec` and are labelled Accepted. Gate 4.0 is partially unblocked for pure core work. Owner confirmation (D1) and ADR-002 decision (D2) remain residual gates.
+
+
+## Cycle 04 reconciliation — 2026-12-09
+
+- Markup decision: ADR-002 ACCEPTED; ADR-004 defines inline scope for all 30
+  semantic IDs. Historical PROPOSED references are superseded.
+- Callout source: owner v1.2 contract SHA-256
+  `185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc`.
+- Schemas: Palette v2, Background v1 and Callout v1.2 documents exist under
+  `schemas/`; Draft 2020-12 meta-validation and full validator parity remain
+  PARTIAL.
+- Contrast: alpha compositing, accent-independent explicit colors, per-side
+  borders and UNKNOWN diagnostics are covered in source; gradient continuous
+  minimum remains PARTIAL.
+- Host runtime: Desktop/Android NOT VERIFIED; owner-waived for this cycle.
