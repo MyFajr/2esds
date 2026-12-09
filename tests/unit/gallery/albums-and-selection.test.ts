@@ -455,6 +455,30 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().density).toBe("comfortable");
 	});
 
+	it("background details-preview renders large preview with layer count", () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createBackground({
+			name: "BG Layers",
+			layers: [
+				{ id: "l0", effectType: "solid", opacity: 1, order: 0 },
+				{ id: "l1", effectType: "solid", opacity: 0.5, order: 1 },
+			],
+		});
+		if (!created.ok || !created.value) throw new Error("background create failed");
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("details-preview", {
+			libraryKind: "background",
+			focusedItemId: created.value.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const preview = findByAttr(ui.root, "data-esds-large-preview", "background");
+		expect(preview).not.toBeNull();
+		const text = ui.root.textContent ?? "";
+		expect(text).toMatch(/2 layers/);
+		expect(text).toContain("BG Layers");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);

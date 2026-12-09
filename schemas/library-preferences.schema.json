@@ -1,0 +1,53 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/library-preferences.schema.json",
+	"title": "2ESDS Library Preferences",
+	"description": "Structural contract for LibraryPreferences (palette/background view preferences). Sort value set matches LibraryItemSort including legacy migration keys.",
+	"type": "object",
+	"required": ["palette", "background"],
+	"additionalProperties": false,
+	"properties": {
+		"palette": { "$ref": "#/$defs/LibraryViewPreferences" },
+		"background": { "$ref": "#/$defs/LibraryViewPreferences" }
+	},
+	"$defs": {
+		"LibraryViewPreferences": {
+			"type": "object",
+			"required": ["density", "itemSort", "categorySort", "searchScope"],
+			"additionalProperties": false,
+			"properties": {
+				"density": {
+					"type": "string",
+					"enum": ["large", "medium", "compact", "list"]
+				},
+				"itemSort": {
+					"type": "string",
+					"enum": [
+						"default",
+						"name",
+						"nameDesc",
+						"updatedAt",
+						"updatedAtOld",
+						"createdAt",
+						"createdAtOld",
+						"lastUsedAt",
+						"lastUsedAtOld",
+						"name-asc",
+						"name-desc",
+						"created-desc",
+						"updated-desc",
+						"last-used-desc"
+					]
+				},
+				"categorySort": {
+					"type": "string",
+					"enum": ["manual", "name-asc", "name-desc", "item-count", "updated-desc"]
+				},
+				"searchScope": {
+					"type": "string",
+					"enum": ["category", "library"]
+				}
+			}
+		}
+	}
+}

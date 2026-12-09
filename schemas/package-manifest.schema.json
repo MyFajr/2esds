@@ -1,0 +1,83 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/package-manifest.schema.json",
+	"title": "2ESDS Library Package Manifest",
+	"description": "Structural contract for PackageManifest. Integrity algorithms, state body hash and record payload domain rules remain enforced by package-format typed validators.",
+	"type": "object",
+	"required": ["packageId", "packageVersion", "schemaVersion", "createdAt", "entries"],
+	"additionalProperties": false,
+	"properties": {
+		"packageId": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128
+		},
+		"packageVersion": {
+			"const": 1
+		},
+		"schemaVersion": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 32
+		},
+		"createdAt": {
+			"type": "integer",
+			"minimum": 0
+		},
+		"entries": {
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/PackageManifestEntry"
+			}
+		},
+		"stateIntegrity": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128
+		},
+		"stateIntegrityAlgorithm": {
+			"const": "SHA-256"
+		}
+	},
+	"$defs": {
+		"PackageManifestEntry": {
+			"type": "object",
+			"required": ["stableId", "type", "schemaVersion", "relativePath", "byteSize", "integrityToken"],
+			"additionalProperties": false,
+			"properties": {
+				"stableId": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 128
+				},
+				"type": {
+					"type": "string",
+					"enum": ["palette", "background", "category", "manifest"]
+				},
+				"schemaVersion": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 32
+				},
+				"relativePath": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 512
+				},
+				"byteSize": {
+					"type": "integer",
+					"minimum": 0
+				},
+				"integrityToken": {
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 128
+				},
+				"integrityAlgorithm": {
+					"type": "string",
+					"enum": ["SHA-256", "FNV-1a-32"]
+				}
+			}
+		}
+	}
+}

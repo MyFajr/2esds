@@ -247,3 +247,95 @@ describe("Draft 2020-12 schema and runtime conformance", () => {
 		expect(validatePaletteV2(nested).ok).toBe(true);
 	});
 });
+
+
+describe("package manifest and library preferences schemas (F06 expansion)", () => {
+	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
+	const manifestSchema = readSchema("../../schemas/package-manifest.schema.json") as never;
+	const preferencesSchema = readSchema("../../schemas/library-preferences.schema.json") as never;
+	const validateManifest = ajv.compile(manifestSchema);
+	const validatePreferences = ajv.compile(preferencesSchema);
+
+	it("declares Draft 2020-12 dialect and stable identifiers", () => {
+		for (const schema of [manifestSchema, preferencesSchema] as Array<Record<string, unknown>>) {
+			expect(schema["$schema"]).toBe("https://json-schema.org/draft/2020-12/schema");
+			expect(String(schema["$id"])).toMatch(/^https:\/\/2esds\.local\/schemas\//);
+		}
+		expect(manifestSchema["$id"]).not.toBe(preferencesSchema["$id"]);
+	});
+
+	it("validates package-manifest and library-preferences against the meta-schema", () => {
+		expect(ajv.validateSchema(manifestSchema)).toBe(true);
+		expect(ajv.validateSchema(preferencesSchema)).toBe(true);
+	});
+
+	it("accepts a minimal valid PackageManifest and rejects broken shapes", () => {
+		const valid = {
+			packageId: "pkg-1",
+			packageVersion: 1,
+			schemaVersion: 2,
+			createdAt: 1,
+			entries: [
+				{
+					stableId: "pal-1",
+					type: "palette",
+					schemaVersion: 2,
+					relativePath: "records/pal-1.json",
+					byteSize: 12,
+					integrityToken: "abc",
+					integrityAlgorithm: "SHA-256",
+				},
+			],
+			stateIntegrity: "deadbeef",
+			stateIntegrityAlgorithm: "SHA-256",
+		};
+		expect(validateManifest(valid)).toBe(true);
+
+		expect(validateManifest({ ...valid, packageVersion: 2 })).toBe(false);
+		expect(validateManifest({ ...valid, packageId: "" })).toBe(false);
+		expect(
+			validateManifest({
+				...valid,
+				entries: [{ ...valid.entries[0], type: "note" }],
+			}),
+		).toBe(false);
+	});
+
+	it("accepts default LibraryPreferences and rejects unknown density/sort", () => {
+		const valid = {
+			palette: {
+				density: "medium",
+				itemSort: "updatedAt",
+				categorySort: "manual",
+				searchScope: "library",
+			},
+			background: {
+				density: "list",
+				itemSort: "name",
+				categorySort: "name-asc",
+				searchScope: "category",
+			},
+		};
+		expect(validatePreferences(valid)).toBe(true);
+		expect(
+			validatePreferences({
+				...valid,
+				palette: { ...valid.palette, density: "comfortable" },
+			}),
+		).toBe(false);
+		expect(
+			validatePreferences({
+				...valid,
+				background: { ...valid.background, itemSort: "not-a-sort" },
+			}),
+		).toBe(false);
+	});
+
+	it("keeps local $ref pointers resolvable in the new schemas", () => {
+		for (const schema of [manifestSchema, preferencesSchema] as Array<Record<string, unknown>>) {
+			for (const ref of collectRefs(schema)) {
+				if (ref.startsWith("#/")) expect(resolvePointer(schema, ref), ref).toBeDefined();
+			}
+		}
+	});
+});
