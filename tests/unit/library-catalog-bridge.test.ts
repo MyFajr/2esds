@@ -14,6 +14,27 @@ describe("catalogItemsFromLibrary", () => {
 });
 
 
+	it("maps open events to lastOpenedAt and apply events to lastUsedAt", () => {
+		const library = new MemoryLibraryRepository();
+		const palette = library.createPalette({ name: "Recent and used" });
+		expect(palette.ok).toBe(true);
+		library.recordRecent({
+			kind: "palette",
+			recordId: palette.value!.id,
+			eventType: "open",
+			at: 100,
+		});
+		library.recordRecent({
+			kind: "palette",
+			recordId: palette.value!.id,
+			eventType: "apply",
+			at: 200,
+		});
+		const item = catalogItemsFromLibrary(library)[0]!;
+		expect(item.lastOpenedAt).toBe(100);
+		expect(item.lastUsedAt).toBe(200);
+	});
+
 	it("projects category names and exact-match tags for relevance search", () => {
 		const library = new MemoryLibraryRepository();
 		const category = library.createCategory({ name: "Vocabulary", ownerKind: "palette" });
