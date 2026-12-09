@@ -1,4 +1,4 @@
-import type { ActionId } from "./canonical-registry";
+import { ACTION_RECORDS, type ActionId } from "./canonical-registry";
 import { getActionVisualMetadata, listMessageKeys } from "./action-visual-metadata";
 
 export type ConfirmationRule =
@@ -22,7 +22,8 @@ export type AvailabilityRule =
 	| "selection-required"
 	| "active-import-only"
 	| "active-export-only"
-	| "hidden-not-applicable";
+	| "hidden-not-applicable"
+	| "deprecated-alias-to-canonical";
 
 export interface ActionInteractionPolicy {
 	readonly availability: AvailabilityRule;
@@ -49,6 +50,7 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 	const metadata = getActionVisualMetadata(id);
 	if (!metadata) return null;
 	const actionId = metadata.id;
+	const actionRecord = ACTION_RECORDS.find((record) => record.id === actionId);
 	const hasPromptKey = metadata.messageOutcomes.includes("confirm-title");
 	const confirmation: ConfirmationRule = HANDLER_CONFIRMATION_GATES.has(actionId)
 		? "required-handler-gate"
@@ -72,7 +74,9 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 					? "not-applicable-no-active-backup"
 					: "not-applicable";
 	const availability: AvailabilityRule =
-		actionId === "action.palette.apply" || actionId === "action.background.apply"
+		actionRecord?.deprecatedAliasOf !== undefined
+			? "deprecated-alias-to-canonical"
+			: actionId === "action.palette.apply" || actionId === "action.background.apply"
 			? "preview-capability"
 			: actionId === "action.selection.clear"
 				? "selection-required"
