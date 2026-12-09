@@ -999,7 +999,7 @@ export function parseCalloutContract(callouts: Readonly<Record<string, unknown>>
 						continue;
 					}
 					const parsed = parseCalloutStyle(value, issues, `callouts.families.${key}`);
-					if (parsed !== null) families[family] = { ...families[family], ...parsed };
+					if (parsed !== null) families[family] = mergeFamilyStyle(families[family], parsed);
 				}
 			} else {
 				issues.push({
@@ -1064,30 +1064,47 @@ function mergeBorder(
 	};
 }
 
+function mergeFamilyStyle(
+	base: CalloutFamilyStyle | undefined,
+	override: CalloutFamilyStyle,
+): CalloutFamilyStyle {
+	const defaults = base ?? {};
+	return {
+		...defaults,
+		...override,
+		icon: defaults.icon || override.icon ? { ...defaults.icon, ...override.icon } : undefined,
+		border: mergeBorder(defaults.border, override.border),
+		radius:
+			defaults.radius || override.radius
+				? { ...defaults.radius, ...override.radius }
+				: undefined,
+		shadow:
+			defaults.shadow || override.shadow
+				? { ...defaults.shadow, ...override.shadow }
+				: undefined,
+		glow: defaults.glow || override.glow ? { ...defaults.glow, ...override.glow } : undefined,
+		typography:
+			defaults.typography || override.typography
+				? { ...defaults.typography, ...override.typography }
+				: undefined,
+		spacing:
+			defaults.spacing || override.spacing
+				? { ...defaults.spacing, ...override.spacing }
+				: undefined,
+		layout:
+			defaults.layout || override.layout
+				? { ...defaults.layout, ...override.layout }
+				: undefined,
+	};
+}
+
 /** Merge order: defaults < flat family entry < families entry, including partial nested overrides. */
 export function resolveFamilyStyle(
 	contract: CalloutContract,
 	family: CalloutFamily,
 ): CalloutFamilyStyle {
-	const base = contract.defaults;
 	const override = contract.families[family];
-	if (override === undefined) return base;
-	return {
-		...base,
-		...override,
-		icon: base.icon || override.icon ? { ...base.icon, ...override.icon } : undefined,
-		border: mergeBorder(base.border, override.border),
-		radius: base.radius || override.radius ? { ...base.radius, ...override.radius } : undefined,
-		shadow: base.shadow || override.shadow ? { ...base.shadow, ...override.shadow } : undefined,
-		glow: base.glow || override.glow ? { ...base.glow, ...override.glow } : undefined,
-		typography:
-			base.typography || override.typography
-				? { ...base.typography, ...override.typography }
-				: undefined,
-		spacing:
-			base.spacing || override.spacing ? { ...base.spacing, ...override.spacing } : undefined,
-		layout: base.layout || override.layout ? { ...base.layout, ...override.layout } : undefined,
-	};
+	return override === undefined ? contract.defaults : mergeFamilyStyle(contract.defaults, override);
 }
 
 /** All families covered by the contract (exactly the 12 canonical families). */
