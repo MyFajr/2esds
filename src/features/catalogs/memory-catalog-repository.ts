@@ -17,6 +17,7 @@ type SortMode =
 	| "createdAtOld"
 	| "lastUsedAt"
 	| "lastUsedAtOld"
+	| "lastOpenedAt"
 	| "default";
 
 interface CursorKey {
@@ -29,7 +30,7 @@ interface CursorKey {
 }
 
 function sortModeFor(input: CatalogQuery | CatalogCursorQuery): SortMode {
-	if (input.recentsOnly) return "lastUsedAt";
+	if (input.recentsOnly) return "lastOpenedAt";
 	const key = input.sortKey;
 	if (
 		key === "name" ||
@@ -58,6 +59,8 @@ function numericFor(item: CatalogItem, mode: SortMode): number {
 		case "lastUsedAt":
 		case "lastUsedAtOld":
 			return item.lastUsedAt ?? 0;
+		case "lastOpenedAt":
+			return item.lastOpenedAt ?? 0;
 		case "default":
 			return item.updatedAt;
 		default:
@@ -71,6 +74,7 @@ function isDescMode(mode: SortMode): boolean {
 		mode === "updatedAt" ||
 		mode === "createdAt" ||
 		mode === "lastUsedAt" ||
+		mode === "lastOpenedAt" ||
 		mode === "nameDesc"
 	);
 }
@@ -127,6 +131,7 @@ function decodeCursor(cursor: string): CursorKey | null {
 			"createdAtOld",
 			"lastUsedAt",
 			"lastUsedAtOld",
+			"lastOpenedAt",
 			"default",
 		];
 		if (
