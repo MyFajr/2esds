@@ -19,7 +19,7 @@ import {
 	createSelect,
 	createTextInput,
 } from "../shared-ui/components";
-import type { UiLifecycleOwner } from "../shared-ui/contracts";
+import { UiLifecycleScope, type UiLifecycleOwner } from "../shared-ui/contracts";
 import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
 import { createStyleSession } from "../../core/visualization/apply";
@@ -119,7 +119,7 @@ function heading(doc: Document, className: string, text: string): HTMLHeadingEle
 
 export class MainViewRenderer {
 	private readonly doc: Document;
-	private readonly owner: UiLifecycleOwner;
+	private readonly owner: UiLifecycleScope;
 	private readonly services: MainViewRendererServices;
 	private feedback: ActionFeedback | null = null;
 	private lastSearchFocusRevision = 0;
@@ -141,7 +141,7 @@ export class MainViewRenderer {
 
 	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
 		this.doc = doc;
-		this.owner = owner;
+		this.owner = new UiLifecycleScope(owner);
 		this.services = services;
 		this.searchDebounce = new SearchDebounceController(
 			services.searchDebounceScheduler ?? createTimeoutScheduler(),
@@ -171,6 +171,7 @@ export class MainViewRenderer {
 			? activeElement.selectionStart
 			: null;
 		const selectionEnd = isHTMLInputElement(activeElement) ? activeElement.selectionEnd : null;
+		this.owner.reset();
 		clearChildren(root);
 		const state = this.services.navigation.getState();
 		// Gallery shell: scrollable content + fixed bottom navigation (Samsung Gallery IA).
