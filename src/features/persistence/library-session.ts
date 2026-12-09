@@ -223,12 +223,10 @@ export class LibrarySession {
 		const staged = await this.loadStaging();
 		if (!staged.ok) return staged.result;
 		if (staged.value.loaded.generation < this.generation) {
-			return {
-				ok: false,
-				code: "GENERATION_CONFLICT",
-				message:
-					"Stored generation is older than this session's last confirmed generation; no in-memory data was replaced",
-			};
+			const message =
+				"Stored generation is older than this session's last confirmed generation; no in-memory data was replaced";
+			this.markUnhealthy(message);
+			return { ok: false, code: "GENERATION_CONFLICT", message };
 		}
 		const stagedText = JSON.stringify(staged.value.snapshot);
 		const committedText = JSON.stringify(this.committedState.snapshot);
@@ -236,12 +234,10 @@ export class LibrarySession {
 			staged.value.loaded.generation === this.generation &&
 			stagedText !== committedText
 		) {
-			return {
-				ok: false,
-				code: "GENERATION_CONFLICT",
-				message:
-					"Stored content differs without a newer generation; no in-memory data was replaced",
-			};
+			const message =
+				"Stored content differs without a newer generation; no in-memory data was replaced";
+			this.markUnhealthy(message);
+			return { ok: false, code: "GENERATION_CONFLICT", message };
 		}
 		return this.applyStagedLoad(staged.value);
 	}
@@ -361,6 +357,12 @@ export class LibrarySession {
 				this.commitPersistenceState(state, result.generation);
 				this.syncCatalogFromSnapshot(state.snapshot);
 				return result;
+			}
+			if (result.ok && result.generation === undefined) {
+				this.rollbackToCommitted();
+				const message = "Storage write returned success without a verified generation";
+				this.markUnhealthy(message);
+				return { ok: false, code: "GENERATION_MISSING", message };
 			}
 			if (
 				result.code === "OUTCOME_UNKNOWN" ||
