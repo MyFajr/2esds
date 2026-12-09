@@ -247,10 +247,10 @@ function paddingDeclaration(style: CalloutFamilyStyle): string | null {
 	const parts: string[] = [];
 	const x = spacing.paddingXPx;
 	const y = spacing.paddingYPx;
-	if (x !== undefined) parts.push(\`padding-inline:\${x}px\`);
-	if (y !== undefined) parts.push(\`padding-block:\${y}px\`);
+	if (x !== undefined) parts.push("padding-inline:" + x + "px");
+	if (y !== undefined) parts.push("padding-block:" + y + "px");
 	if (spacing.marginBlockPx !== undefined) {
-		parts.push(\`margin-block:\${spacing.marginBlockPx}px\`);
+		parts.push("margin-block:" + spacing.marginBlockPx + "px");
 	}
 	if (parts.length === 0) return null;
 	return parts.join(";") + ";";
