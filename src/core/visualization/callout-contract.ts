@@ -1054,14 +1054,13 @@ function mergeBorder(
 ): CalloutBorder | undefined {
 	if (override === undefined) return base;
 	if (base === undefined) return override;
-	return {
-		...base,
-		...override,
-		start: mergeSide(base.start, override.start),
-		end: mergeSide(base.end, override.end),
-		top: mergeSide(base.top, override.top),
-		bottom: mergeSide(base.bottom, override.bottom),
-	};
+	const merged: CalloutBorder = { ...base, ...override };
+	for (const side of ["start", "end", "top", "bottom"] as const) {
+		const value = mergeSide(base[side], override[side]);
+		if (value === undefined) delete merged[side];
+		else merged[side] = value;
+	}
+	return merged;
 }
 
 function mergeFamilyStyle(
@@ -1069,32 +1068,46 @@ function mergeFamilyStyle(
 	override: CalloutFamilyStyle,
 ): CalloutFamilyStyle {
 	const defaults = base ?? {};
+	const icon =
+		defaults.icon || override.icon
+			? { ...defaults.icon, ...override.icon }
+			: undefined;
+	const border = mergeBorder(defaults.border, override.border);
+	const radius =
+		defaults.radius || override.radius
+			? { ...defaults.radius, ...override.radius }
+			: undefined;
+	const shadow =
+		defaults.shadow || override.shadow
+			? { ...defaults.shadow, ...override.shadow }
+			: undefined;
+	const glow =
+		defaults.glow || override.glow
+			? { ...defaults.glow, ...override.glow }
+			: undefined;
+	const typography =
+		defaults.typography || override.typography
+			? { ...defaults.typography, ...override.typography }
+			: undefined;
+	const spacing =
+		defaults.spacing || override.spacing
+			? { ...defaults.spacing, ...override.spacing }
+			: undefined;
+	const layout =
+		defaults.layout || override.layout
+			? { ...defaults.layout, ...override.layout }
+			: undefined;
 	return {
 		...defaults,
 		...override,
-		icon: defaults.icon || override.icon ? { ...defaults.icon, ...override.icon } : undefined,
-		border: mergeBorder(defaults.border, override.border),
-		radius:
-			defaults.radius || override.radius
-				? { ...defaults.radius, ...override.radius }
-				: undefined,
-		shadow:
-			defaults.shadow || override.shadow
-				? { ...defaults.shadow, ...override.shadow }
-				: undefined,
-		glow: defaults.glow || override.glow ? { ...defaults.glow, ...override.glow } : undefined,
-		typography:
-			defaults.typography || override.typography
-				? { ...defaults.typography, ...override.typography }
-				: undefined,
-		spacing:
-			defaults.spacing || override.spacing
-				? { ...defaults.spacing, ...override.spacing }
-				: undefined,
-		layout:
-			defaults.layout || override.layout
-				? { ...defaults.layout, ...override.layout }
-				: undefined,
+		...(icon !== undefined ? { icon } : {}),
+		...(border !== undefined ? { border } : {}),
+		...(radius !== undefined ? { radius } : {}),
+		...(shadow !== undefined ? { shadow } : {}),
+		...(glow !== undefined ? { glow } : {}),
+		...(typography !== undefined ? { typography } : {}),
+		...(spacing !== undefined ? { spacing } : {}),
+		...(layout !== undefined ? { layout } : {}),
 	};
 }
 
