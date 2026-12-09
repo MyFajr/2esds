@@ -8,6 +8,21 @@ import {
 	flush,
 } from "../helpers/ui-harness";
 import type { CatalogItem } from "../../src/features/catalogs/types";
+import { semanticClassIds, type SemanticClassId } from "../../src/core/semantic-classes/ids";
+import type { PaletteColorRole, PaletteV2 } from "../../src/core/palette/types";
+
+function metadataPalettePayload(): PaletteV2 {
+	const semanticRoles = {} as Record<SemanticClassId, PaletteColorRole>;
+	for (const id of semanticClassIds) semanticRoles[id] = { color: "#ffffff" };
+	return {
+		schemaVersion: "2.0",
+		type: "esds-palette",
+		id: "metadata-ui-palette",
+		name: "Metadata UI palette",
+		paletteVersion: "1.0",
+		semanticRoles,
+	};
+}
 
 describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 	it("filter panel opens and closes through action.filter.open with visible UI", async () => {
@@ -167,6 +182,41 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		expect(surface).not.toBeNull();
 		expect(surface.getAttribute("style")).toBe("width: 96px;");
 		expect(ui.root.textContent).toContain("Preview scale set to 2");
+	});
+
+	it("renders and saves the accessible object metadata editor", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({
+			name: "Metadata UI palette",
+			payload: metadataPalettePayload(),
+		});
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+		expect((await ui.session.afterMutation()).ok).toBe(true);
+		ui.nav.navigate("details", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		buttonByLabel(ui.root, "Изменить описание и теги")!.dispatch("click");
+		await flush();
+		const editor = findByAttr(ui.root, "data-esds-metadata-editor", "true");
+		expect(editor).not.toBeNull();
+		const description = findById(ui.root, "esds-metadata-description")!;
+		const tags = findById(ui.root, "esds-metadata-tags")!;
+		description.value = "Описание из редактора";
+		description.dispatch("input");
+		tags.value = "english, grammar";
+		tags.dispatch("input");
+
+		buttonByLabel(ui.root, "Сохранить")!.dispatch("click");
+		await flush();
+		const updated = ui.library.get("palette", created.value.id);
+		expect(updated?.payload?.description).toBe("Описание из редактора");
+		expect(updated?.tags).toEqual(["english", "grammar"]);
+		expect(findByAttr(ui.root, "data-esds-metadata-editor", "true")).toBeNull();
+		expect(ui.root.textContent).toContain("Метаданные сохранены.");
 	});
 
 	it("settings-help offers diagnostics copy and reports clipboard success", async () => {
