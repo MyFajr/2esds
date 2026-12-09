@@ -5,12 +5,18 @@ import type { CatalogItem } from "./types";
 export function catalogItemsFromLibrary(library: LibraryRepository): CatalogItem[] {
 	const items: CatalogItem[] = [];
 	for (const kind of ["palette", "background"] as const) {
+		const categoryNames = new Map(
+			library.listCategoriesOrdered(kind).map((category) => [category.id, category.name] as const),
+		);
 		for (const record of library.list(kind)) {
 			if (record.kind !== kind) continue;
 			items.push({
 				ref: { libraryKind: kind, id: record.id },
 				name: record.name,
 				categoryId: record.categoryId ?? "uncategorized",
+				categoryName: record.categoryId ? categoryNames.get(record.categoryId) : undefined,
+				tags: record.tags,
+				description: record.payload?.description ?? undefined,
 				updatedAt: record.updatedAt,
 				createdAt: record.createdAt,
 				favorite: record.favorite,
