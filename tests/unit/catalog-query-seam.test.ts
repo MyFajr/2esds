@@ -44,6 +44,35 @@ describe("Stage 6 catalog query seam", () => {
 		expect(page.status).toBe("ok");
 	});
 
+	it("renders bounded 50-item cursor pages and returns to the previous page", () => {
+		const ui = createUiRuntime({ seed: largePaletteSeed(125) });
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const firstPageIds = itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"));
+		expect(firstPageIds).toHaveLength(50);
+		const next = buttonByLabel(ui.root, "Следующая страница");
+		expect(next).not.toBeNull();
+		next!.dispatch("click");
+		const secondPageIds = itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"));
+		expect(secondPageIds).toHaveLength(50);
+		expect(secondPageIds.some((id) => firstPageIds.includes(id))).toBe(false);
+		const previous = buttonByLabel(ui.root, "Предыдущая страница");
+		previous!.dispatch("click");
+		expect(itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"))).toEqual(firstPageIds);
+	});
+
+	it("resets cursor history when the sort/query context changes", () => {
+		const ui = createUiRuntime({ seed: largePaletteSeed(125) });
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		buttonByLabel(ui.root, "Следующая страница")!.dispatch("click");
+		expect(ui.nav.getState().pageIndex).toBe(1);
+		ui.nav.setSortKey("nameDesc");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().pageIndex).toBe(0);
+		expect(itemCards(ui.root)).toHaveLength(50);
+	});
+
 	it("keeps the category summary seam free of item DOM on the category screen", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("category", { libraryKind: "palette" });
