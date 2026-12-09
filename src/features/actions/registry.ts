@@ -22,7 +22,7 @@ export function availabilityFor(
 	handlerRegistered: boolean,
 ): ActionAvailability {
 	const record = getActionRecord(id);
-	if (!record) return "hidden";
+	if (!record || record.deprecatedAliasOf !== undefined) return "hidden";
 	if (record.minStage > ctx.stageCeiling) return "hidden";
 	if (id === "action.backup.cancel") return "hidden";
 	if (id === "action.import.cancel" && ctx.activeImport !== true) return "hidden";
