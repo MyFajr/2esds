@@ -49,7 +49,9 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		});
 		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6 };
 		const handlerRegistered = ui.dispatcher.hasHandler("action.object.move-category");
-		expect(availabilityFor("action.object.move-category", stage6Context, handlerRegistered)).toBe("enabled");
+		expect(
+			availabilityFor("action.object.move-category", stage6Context, handlerRegistered),
+		).toBe("enabled");
 
 		const result = await ui.dispatcher.dispatch("action.object.move-category", stage6Context);
 		expect(result.tone).toBe("success");
@@ -76,11 +78,16 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 			},
 		};
 		const handlerRegistered = ui.dispatcher.hasHandler("action.object.update-metadata");
-		expect(availabilityFor("action.object.update-metadata", stage6Context, handlerRegistered)).toBe("enabled");
+		expect(
+			availabilityFor("action.object.update-metadata", stage6Context, handlerRegistered),
+		).toBe("enabled");
 
 		const result = await ui.dispatcher.dispatch("action.object.update-metadata", stage6Context);
 		expect(result.tone).toBe("success");
-		expect(ui.library.get("palette", created.value.id)?.tags).toEqual(["stage6", "metadata"]);
+		const updated = ui.library.get("palette", created.value.id);
+		expect(updated?.kind).toBe("palette");
+		if (updated?.kind !== "palette") return;
+		expect(updated.tags).toEqual(["stage6", "metadata"]);
 		expect(ui.stored.data).toBeNull();
 	});
 
