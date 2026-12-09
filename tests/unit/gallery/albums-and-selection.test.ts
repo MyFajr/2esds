@@ -513,6 +513,62 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.selection.count()).toBeGreaterThanOrEqual(2);
 	});
 
+	it("category.cover.set and cover.remove update coverItemId durably", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const setResult = await ui.dispatcher.dispatch("action.category.cover.set", stage7Context);
+		expect(setResult.tone).toBe("success");
+		expect(ui.library.get("category", seeded.sourceId)?.coverItemId).toBe(seeded.itemId);
+
+		const removeResult = await ui.dispatcher.dispatch(
+			"action.category.cover.remove",
+			stage7Context,
+		);
+		expect(removeResult.tone).toBe("success");
+		expect(ui.library.get("category", seeded.sourceId)?.coverItemId).toBeNull();
+	});
+
+	it("selection.move-category moves selected items to the target category", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const result = await ui.dispatcher.dispatch("action.selection.move-category", {
+			...stage7Context,
+			input: { categoryId: seeded.targetId },
+		});
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+	});
+
+	it("selection.move-category rejects cross-kind selection via assertMoveKind", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.selection.selectAllQuery(
+			"background",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			["bg-foreign"],
+		);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		const result = await ui.dispatcher.dispatch("action.selection.move-category", {
+			...stage7Context,
+			input: { categoryId: seeded.targetId },
+		});
+		expect(result.tone).toBe("warning");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
