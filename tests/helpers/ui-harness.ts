@@ -50,6 +50,19 @@ export class FakeEl {
 			return should;
 		},
 	};
+	readonly style: { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void; cssText: string } = (() => {
+		const props = new Map<string, string>();
+		return {
+			cssText: "",
+			setProperty: (name: string, value: string) => {
+				props.set(name, value);
+			},
+			getPropertyValue: (name: string) => props.get(name) ?? "",
+			removeProperty: (name: string) => {
+				props.delete(name);
+			},
+		};
+	})();
 	dataset: Record<string, string> = {};
 	children: FakeEl[] = [];
 	parent: FakeEl | null = null;
