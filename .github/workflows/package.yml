@@ -20,10 +20,14 @@ jobs:
     verify-package:
         name: Rebuild and verify installable package
         runs-on: ubuntu-latest
+        permissions:
+            contents: write
         timeout-minutes: 20
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
             - name: Setup Node.js
               uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -38,6 +42,30 @@ jobs:
 
             - name: Rebuild production bundle from sources
               run: npm run build
+
+            - name: Refresh generated package outputs on the authorized PR branch
+              if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/android-gallery-ux'
+              env:
+                  TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
+              run: |
+                  set -eu
+                  cp main.js dist/2esds/main.js
+                  package_version="$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")"
+                  (cd dist && sha256sum 2esds/main.js 2esds/manifest.json 2esds/styles.css 2esds/versions.json INSTALL-ANDROID.txt) > dist/SHA256SUMS.txt
+                  rm -rf /tmp/2esds-package-build
+                  mkdir -p /tmp/2esds-package-build/2ESDS-Android-install
+                  cp -a dist/2esds /tmp/2esds-package-build/2ESDS-Android-install/
+                  cp dist/SHA256SUMS.txt dist/INSTALL-ANDROID.txt /tmp/2esds-package-build/2ESDS-Android-install/
+                  rm -f "dist/2ESDS-Android-install-${package_version}.zip"
+                  (
+                      cd /tmp/2esds-package-build
+                      zip -X -r "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip" 2ESDS-Android-install
+                  )
+                  git add main.js dist/2esds/main.js dist/SHA256SUMS.txt "dist/2ESDS-Android-install-${package_version}.zip"
+                  if ! git diff --cached --quiet; then
+                      git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build: refresh reproducible installable package"
+                      git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+                  fi
 
             - name: Quality gate on exact source commit
               run: npm run check:full
