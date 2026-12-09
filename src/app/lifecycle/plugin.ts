@@ -233,14 +233,17 @@ export class ESDSPlugin extends Plugin {
 			this.journal,
 			storageGeneration,
 		);
+		this.librarySession.hydrateEnvelopeState({
+			lastBackup: loaded.ok ? loaded.lastBackup : null,
+			recoveryPoint: loaded.ok ? recoveryPoint : null,
+			migrationBackup: loaded.ok ? migrationBackup : null,
+		});
 		this.librarySession.syncCatalogFromLibrary();
-		if (loaded.ok && loaded.lastBackup) {
-			this.librarySession.setLastBackup(loaded.lastBackup);
+		if (!this.libraryLoadOk) {
+			this.librarySession.markUnhealthy(
+				"Library load or migration verification failed; refresh is required before persistent actions",
+			);
 		}
-		if (loaded.ok && recoveryPoint) {
-			this.librarySession.setRecoveryPoint(recoveryPoint);
-		}
-		this.librarySession.syncCatalogFromLibrary();
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
