@@ -52,9 +52,11 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		};
 		const created = ui.library.createPalette({ name: "Metadata palette", payload });
 		expect(created.ok).toBe(true);
-		if (!created.ok) return;
+		if (!created.ok || !created.value) return;
+		const createdRecord = created.value;
 		expect((await ui.session.afterMutation()).ok).toBe(true);
-		const current = ui.library.get("palette", created.value.id)!;
+		const current = ui.library.get("palette", createdRecord.id);
+		if (!current || current.kind !== "palette") return;
 		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
 			...CTX,
 			input: {
@@ -67,8 +69,10 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		});
 		expect(result.tone).toBe("success");
 		const updated = ui.library.get("palette", current.id);
-		expect(updated?.payload?.description).toBe("Описание для карточки");
-		expect(updated?.tags).toEqual(["english", "grammar"]);
+		expect(updated?.kind).toBe("palette");
+		if (updated?.kind !== "palette") return;
+		expect(updated.payload?.description).toBe("Описание для карточки");
+		expect(updated.tags).toEqual(["english", "grammar"]);
 		const durableLibrary = new MemoryLibraryRepository();
 		const loaded = await loadLibraryFromPluginData(
 			{
@@ -80,8 +84,10 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		expect(loaded.ok).toBe(true);
 		if (loaded.ok) {
 			const durable = durableLibrary.get("palette", current.id);
-			expect(durable?.payload?.description).toBe("Описание для карточки");
-			expect(durable?.tags).toEqual(["english", "grammar"]);
+			expect(durable?.kind).toBe("palette");
+			if (durable?.kind !== "palette") return;
+			expect(durable.payload?.description).toBe("Описание для карточки");
+			expect(durable.tags).toEqual(["english", "grammar"]);
 		}
 	});
 
