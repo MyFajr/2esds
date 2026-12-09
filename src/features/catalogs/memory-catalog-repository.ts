@@ -25,8 +25,9 @@ interface CursorKey {
 	readonly numeric: number;
 	readonly text: string;
 	readonly id: string;
-	/** Distinguishes unknown last-used timestamps from a real epoch value. */
 	readonly missing: boolean;
+	readonly rank: number;
+	readonly fingerprint: string;
 }
 
 function sortModeFor(input: CatalogQuery | CatalogCursorQuery): SortMode {
@@ -46,6 +47,43 @@ function sortModeFor(input: CatalogQuery | CatalogCursorQuery): SortMode {
 		return key;
 	}
 	return "default";
+}
+
+function normalizeSearch(value: string): string {
+	return value.normalize("NFKC").trim().toLowerCase();
+}
+
+function searchRank(item: CatalogItem, queryText: string): number | null {
+	const query = normalizeSearch(queryText);
+	if (!query) return 0;
+	const name = normalizeSearch(item.name);
+	const category = normalizeSearch(item.categoryName ?? "");
+	if (name === query) return 0;
+	if (category === query) return 1;
+	const exactTags = [...(item.tags ?? []), ...(item.keywords ?? [])].some(
+		(value) => normalizeSearch(value) === query,
+	);
+	if (exactTags) return 2;
+	const startsWord = (value: string): boolean =>
+		value.split(/[\\s._/-]+/).some((word) => word.startsWith(query));
+	if (startsWord(name) || startsWord(category)) return 3;
+	if (name.includes(query)) return 4;
+	if (normalizeSearch(item.description ?? "").includes(query)) return 5;
+	return null;
+}
+
+function cursorFingerprint(input: CatalogQuery | CatalogCursorQuery): string {
+	return JSON.stringify({
+		libraryKind: input.libraryKind,
+		queryText: normalizeSearch(input.queryText),
+		categoryId: input.categoryId,
+		sortKey: input.sortKey,
+		favoritesOnly: Boolean(input.favoritesOnly),
+		recentsOnly: Boolean(input.recentsOnly),
+		modifiedWithinDays: input.modifiedWithinDays ?? null,
+		modifiedFromMs: input.modifiedFromMs ?? null,
+		modifiedToMs: input.modifiedToMs ?? null,
+	});
 }
 
 function numericFor(item: CatalogItem, mode: SortMode): number {
@@ -109,6 +147,8 @@ function encodeCursor(key: CursorKey): string {
 		t: key.text,
 		i: key.id,
 		z: key.missing,
+		r: key.rank,
+		q: key.fingerprint,
 	});
 	return encodeURIComponent(payload);
 }
@@ -121,6 +161,8 @@ function decodeCursor(cursor: string): CursorKey | null {
 			t?: unknown;
 			i?: unknown;
 			z?: unknown;
+			r?: unknown;
+			q?: unknown;
 		};
 		const modes: SortMode[] = [
 			"name",
@@ -141,7 +183,10 @@ function decodeCursor(cursor: string): CursorKey | null {
 			!Number.isFinite(raw.n) ||
 			typeof raw.t !== "string" ||
 			typeof raw.i !== "string" ||
-			(raw.z !== undefined && typeof raw.z !== "boolean")
+			(raw.z !== undefined && typeof raw.z !== "boolean") ||
+			typeof raw.r !== "number" ||
+			!Number.isFinite(raw.r) ||
+			typeof raw.q !== "string"
 		) {
 			return null;
 		}
@@ -151,6 +196,8 @@ function decodeCursor(cursor: string): CursorKey | null {
 			text: raw.t,
 			id: raw.i,
 			missing: raw.z === true,
+			rank: raw.r,
+			fingerprint: raw.q,
 		};
 	} catch {
 		return null;
@@ -204,7 +251,7 @@ export class MemoryCatalogRepository {
 		if (cursor !== null) {
 			const key = decodeCursor(cursor);
 			if (key !== null) {
-				if (key.mode !== mode) {
+				if (key.mode !== mode || key.fingerprint !== cursorFingerprint(input)) {
 					return {
 						query: input,
 						items: [],
@@ -214,7 +261,7 @@ export class MemoryCatalogRepository {
 						nextCursor: null,
 					};
 				}
-				start = list.findIndex((item) => this.isAfterCursor(item, key, mode));
+				start = list.findIndex((item) => this.isAfterCursor(item, key, mode, input.queryText));
 				if (start === -1) {
 					return {
 						query: input,
@@ -229,11 +276,18 @@ export class MemoryCatalogRepository {
 			}
 		}
 		if (list.length === 0) status = "empty";
-		const pageSize = Math.max(1, input.pageSize);
+		const pageSize = Math.min(Math.max(1, input.pageSize), MAX_CATALOG_PAGE_SIZE);
 		const pageItems = list.slice(start, start + pageSize);
 		const nextCursor =
 			start + pageSize < list.length && pageItems.length > 0
-				? encodeCursor(this.cursorKeyOf(pageItems[pageItems.length - 1]!, mode))
+				? encodeCursor(
+					this.cursorKeyOf(
+						pageItems[pageItems.length - 1]!,
+						mode,
+						input.queryText,
+						cursorFingerprint(input),
+					),
+				)
 				: null;
 		return {
 			query: input,
@@ -245,7 +299,14 @@ export class MemoryCatalogRepository {
 		};
 	}
 
-	private isAfterCursor(item: CatalogItem, key: CursorKey, mode: SortMode): boolean {
+	private isAfterCursor(
+		item: CatalogItem,
+		key: CursorKey,
+		mode: SortMode,
+		queryText: string,
+	): boolean {
+		const rank = searchRank(item, queryText) ?? Number.POSITIVE_INFINITY;
+		if (rank !== key.rank) return rank > key.rank;
 		if (mode === "name" || mode === "nameDesc") {
 			const byName =
 				mode === "nameDesc"
@@ -267,7 +328,12 @@ export class MemoryCatalogRepository {
 		return byName > 0 || (byName === 0 && item.ref.id > key.id);
 	}
 
-	private cursorKeyOf(item: CatalogItem, mode: SortMode): CursorKey {
+	private cursorKeyOf(
+		item: CatalogItem,
+		mode: SortMode,
+		queryText: string,
+		fingerprint: string,
+	): CursorKey {
 		return {
 			mode,
 			numeric: numericFor(item, mode),
@@ -275,6 +341,8 @@ export class MemoryCatalogRepository {
 			id: item.ref.id,
 			missing:
 				(mode === "lastUsedAt" || mode === "lastUsedAtOld") && item.lastUsedAt === null,
+			rank: searchRank(item, queryText) ?? Number.POSITIVE_INFINITY,
+			fingerprint,
 		};
 	}
 
@@ -307,10 +375,20 @@ export class MemoryCatalogRepository {
 				list = list.filter((item) => item.updatedAt <= toMs);
 			}
 		}
-		if (normalized) {
-			list = list.filter((item) => item.name.toLowerCase().includes(normalized));
-		}
 		const mode = sortModeFor(input);
+		if (normalized) {
+			const ranked: Array<{ item: CatalogItem; rank: number }> = [];
+			for (const item of list) {
+				const rank = searchRank(item, normalized);
+				if (rank !== null) ranked.push({ item, rank });
+			}
+			return ranked
+				.sort(
+					(a, b) =>
+						a.rank - b.rank || compareCatalogItems(a.item, b.item, mode),
+				)
+				.map((entry) => entry.item);
+		}
 		return [...list].sort((a, b) => compareCatalogItems(a, b, mode));
 	}
 
