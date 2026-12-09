@@ -126,6 +126,11 @@ export class MainViewRenderer {
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
 	private pendingCategoryDeleteId: string | null = null;
+	private metadataEditorOpen = false;
+	private metadataEditorTargetId: string | null = null;
+	private metadataBaseRevision: number | null = null;
+	private metadataDescriptionDraft = "";
+	private metadataTagsDraft = "";
 	private showHiddenCategories = false;
 	private createCategoryDraft = "";
 	private prefsHydratedKind: "palette" | "background" | null = null;
@@ -496,6 +501,75 @@ export class MainViewRenderer {
 				},
 			}),
 		);
+		if (
+			this.metadataEditorOpen &&
+			this.metadataEditorTargetId === id &&
+			editableRecord &&
+			(editableRecord.kind === "palette" || editableRecord.kind === "background")
+		) {
+			const editor = div(doc, "esds-ui-metadata-editor");
+			editor.setAttribute("data-esds-metadata-editor", "true");
+			editor.setAttribute("role", "group");
+			editor.setAttribute("aria-label", "Редактирование метаданных объекта");
+			editor.appendChild(heading(doc, "esds-ui-card-title", "Метаданные объекта"));
+			const descriptionField = createTextInput(doc, this.owner, {
+				id: "esds-metadata-description",
+				label: "Описание",
+				value: this.metadataDescriptionDraft,
+				disabled: editableRecord.payload === null,
+				description:
+					editableRecord.payload === null
+						? "У объекта нет структурированного payload; можно изменить только теги."
+						: "До 2000 символов. Пустое значение удаляет описание.",
+				onValueChange: (value) => {
+					this.metadataDescriptionDraft = value;
+				},
+			});
+			descriptionField.input.maxLength = 2000;
+			descriptionField.root.setAttribute("data-esds-metadata-field", "description");
+			const tagsField = createTextInput(doc, this.owner, {
+				id: "esds-metadata-tags",
+				label: "Теги",
+				value: this.metadataTagsDraft,
+				placeholder: "english, grammar, study",
+				description: "Теги через запятую; максимум 32 уникальных тега.",
+				onValueChange: (value) => {
+					this.metadataTagsDraft = value;
+				},
+			});
+			tagsField.input.maxLength = 2000;
+			tagsField.root.setAttribute("data-esds-metadata-field", "tags");
+			editor.append(descriptionField.root, tagsField.root);
+			editor.appendChild(
+				createButton(doc, this.owner, {
+					label: "Сохранить",
+					onActivate: () => {
+						const input: Record<string, unknown> = {
+							kind,
+							id,
+							revision: this.metadataBaseRevision,
+							tags: this.metadataTagsDraft,
+						};
+						if (editableRecord.payload !== null) {
+							input.description = this.metadataDescriptionDraft;
+						}
+						void this.run("action.object.update-metadata", input);
+					},
+				}),
+			);
+			editor.appendChild(
+				createButton(doc, this.owner, {
+					label: "Отмена",
+					onActivate: () => {
+						this.metadataEditorOpen = false;
+						this.metadataEditorTargetId = null;
+						this.metadataBaseRevision = null;
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(editor);
+		}
 	}
 
 	// prettier-ignore
@@ -1242,6 +1316,11 @@ export class MainViewRenderer {
 		input?: Readonly<Record<string, unknown>>,
 	): Promise<void> {
 		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
+		if (id === "action.object.update-metadata" && this.feedback.tone === "success") {
+			this.metadataEditorOpen = false;
+			this.metadataEditorTargetId = null;
+			this.metadataBaseRevision = null;
+		}
 		this.redraw();
 	}
 
@@ -1564,6 +1643,7 @@ export class MainViewRenderer {
 			return;
 		}
 		const item = this.services.catalogs.getById(kind, id);
+		const editableRecord = this.services.library?.get(kind, id) ?? null;
 		if (!item) {
 			parent.appendChild(
 				createCard(doc, {
@@ -1670,6 +1750,25 @@ export class MainViewRenderer {
 				},
 			}),
 		);
+		if (
+			editableRecord &&
+			(editableRecord.kind === "palette" || editableRecord.kind === "background")
+		) {
+			parent.appendChild(
+				createButton(doc, this.owner, {
+					label: "Изменить описание и теги",
+					onActivate: () => {
+						this.metadataEditorOpen = true;
+						this.metadataEditorTargetId = id;
+						this.metadataBaseRevision = editableRecord.revision;
+						this.metadataDescriptionDraft =
+							editableRecord.payload?.description ?? "";
+						this.metadataTagsDraft = editableRecord.tags.join(", ");
+						this.redraw();
+					},
+				}),
+			);
+		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Version history",
