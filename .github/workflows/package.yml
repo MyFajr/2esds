@@ -58,9 +58,10 @@ jobs:
                   cp -a dist/2esds /tmp/2esds-package-build/2ESDS-Android-install/
                   cp dist/SHA256SUMS.txt dist/INSTALL-ANDROID.txt /tmp/2esds-package-build/2ESDS-Android-install/
                   rm -f "dist/2ESDS-Android-install-${package_version}.zip"
+                  find /tmp/2esds-package-build/2ESDS-Android-install -exec touch -t 198001010000 {} +
                   (
                       cd /tmp/2esds-package-build
-                      zip -X -r "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip" 2ESDS-Android-install
+                      find 2ESDS-Android-install -type f -print | LC_ALL=C sort | zip -X -@ "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip"
                   )
                   git add -f main.js dist/2esds/main.js dist/SHA256SUMS.txt "dist/2ESDS-Android-install-${package_version}.zip"
                   if ! git diff --cached --quiet; then
