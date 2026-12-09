@@ -12,8 +12,8 @@ function diagnostics(callouts: unknown) {
 	return computeCalloutContrastDiagnostics({ contract, semanticStyles: STYLES });
 }
 
-describe("Cycle04 F02: gradient continuous minimum", () => {
-	it("stop colors alone pass, but the interpolated midpoint fails the diagnostic", () => {
+describe("Cycle04 F02: gradient interpolation samples", () => {
+	it("stop colors alone pass, but the sampled interpolated midpoint fails", () => {
 		const gradient = {
 			defaults: {
 				color: "#ffffff",
