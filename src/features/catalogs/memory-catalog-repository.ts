@@ -23,6 +23,8 @@ interface CursorKey {
 	readonly numeric: number;
 	readonly text: string;
 	readonly id: string;
+	/** Distinguishes unknown last-used timestamps from a real epoch value. */
+	readonly missing: boolean;
 }
 
 function sortModeFor(input: CatalogQuery | CatalogCursorQuery): SortMode {
@@ -55,6 +57,8 @@ function numericFor(item: CatalogItem, mode: SortMode): number {
 		case "lastUsedAt":
 		case "lastUsedAtOld":
 			return item.lastUsedAt ?? 0;
+		case "default":
+			return item.updatedAt;
 		default:
 			return 0;
 	}
@@ -62,8 +66,35 @@ function numericFor(item: CatalogItem, mode: SortMode): number {
 
 function isDescMode(mode: SortMode): boolean {
 	return (
-		mode === "updatedAt" || mode === "createdAt" || mode === "lastUsedAt" || mode === "nameDesc"
+		mode === "default" ||
+		mode === "updatedAt" ||
+		mode === "createdAt" ||
+		mode === "lastUsedAt" ||
+		mode === "nameDesc"
 	);
+}
+
+function compareCatalogItems(a: CatalogItem, b: CatalogItem, mode: SortMode): number {
+	if (mode === "name" || mode === "nameDesc") {
+		const byName =
+			mode === "nameDesc" ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
+		return byName || a.ref.id.localeCompare(b.ref.id);
+	}
+	if (mode === "lastUsedAt" || mode === "lastUsedAtOld") {
+		const aMissing = a.lastUsedAt === null;
+		const bMissing = b.lastUsedAt === null;
+		if (aMissing !== bMissing) {
+			// Unknown timestamps remain unknown: last-used recent puts them last,
+			// last-used old puts them first.
+			return mode === "lastUsedAt" ? (aMissing ? 1 : -1) : aMissing ? -1 : 1;
+		}
+	}
+	const na = numericFor(a, mode);
+	const nb = numericFor(b, mode);
+	const byNumber = isDescMode(mode) ? nb - na : na - nb;
+	if (byNumber !== 0) return byNumber;
+	const byName = a.name.localeCompare(b.name);
+	return byName || a.ref.id.localeCompare(b.ref.id);
 }
 
 function encodeCursor(key: CursorKey): string {
@@ -72,6 +103,7 @@ function encodeCursor(key: CursorKey): string {
 		n: key.numeric,
 		t: key.text,
 		i: key.id,
+		z: key.missing,
 	});
 	return Buffer.from(payload, "utf8").toString("base64url");
 }
@@ -83,6 +115,7 @@ function decodeCursor(cursor: string): CursorKey | null {
 			n?: unknown;
 			t?: unknown;
 			i?: unknown;
+			z?: unknown;
 		};
 		const modes: SortMode[] = [
 			"name",
@@ -101,11 +134,18 @@ function decodeCursor(cursor: string): CursorKey | null {
 			typeof raw.n !== "number" ||
 			!Number.isFinite(raw.n) ||
 			typeof raw.t !== "string" ||
-			typeof raw.i !== "string"
+			typeof raw.i !== "string" ||
+			(raw.z !== undefined && typeof raw.z !== "boolean")
 		) {
 			return null;
 		}
-		return { mode: raw.m as SortMode, numeric: raw.n, text: raw.t, id: raw.i };
+		return {
+			mode: raw.m as SortMode,
+			numeric: raw.n,
+			text: raw.t,
+			id: raw.i,
+			missing: raw.z === true,
+		};
 	} catch {
 		return null;
 	}
@@ -200,18 +240,25 @@ export class MemoryCatalogRepository {
 	}
 
 	private isAfterCursor(item: CatalogItem, key: CursorKey, mode: SortMode): boolean {
-		if (mode === "name" || mode === "nameDesc" || mode === "default") {
+		if (mode === "name" || mode === "nameDesc") {
 			const byName =
 				mode === "nameDesc"
 					? key.text.localeCompare(item.name)
 					: item.name.localeCompare(key.text);
 			return byName > 0 || (byName === 0 && item.ref.id > key.id);
 		}
-		const numeric = numericFor(item, mode);
-		if (isDescMode(mode)) {
-			return numeric < key.numeric || (numeric === key.numeric && item.ref.id > key.id);
+		if (mode === "lastUsedAt" || mode === "lastUsedAtOld") {
+			const missing = item.lastUsedAt === null;
+			if (missing !== key.missing) {
+				return mode === "lastUsedAt" ? missing : !missing;
+			}
 		}
-		return numeric > key.numeric || (numeric === key.numeric && item.ref.id > key.id);
+		const numeric = numericFor(item, mode);
+		if (numeric !== key.numeric) {
+			return isDescMode(mode) ? numeric < key.numeric : numeric > key.numeric;
+		}
+		const byName = item.name.localeCompare(key.text);
+		return byName > 0 || (byName === 0 && item.ref.id > key.id);
 	}
 
 	private cursorKeyOf(item: CatalogItem, mode: SortMode): CursorKey {
@@ -220,6 +267,8 @@ export class MemoryCatalogRepository {
 			numeric: numericFor(item, mode),
 			text: item.name,
 			id: item.ref.id,
+			missing:
+				(mode === "lastUsedAt" || mode === "lastUsedAtOld") && item.lastUsedAt === null,
 		};
 	}
 
@@ -256,21 +305,7 @@ export class MemoryCatalogRepository {
 			list = list.filter((item) => item.name.toLowerCase().includes(normalized));
 		}
 		const mode = sortModeFor(input);
-		return [...list].sort((a, b) => {
-			if (mode === "name" || mode === "default") {
-				const byName = a.name.localeCompare(b.name);
-				if (byName !== 0) return byName;
-			} else if (mode === "nameDesc") {
-				const byName = b.name.localeCompare(a.name);
-				if (byName !== 0) return byName;
-			} else {
-				const na = numericFor(a, mode);
-				const nb = numericFor(b, mode);
-				const byNum = isDescMode(mode) ? nb - na : na - nb;
-				if (byNum !== 0) return byNum;
-			}
-			return a.ref.id.localeCompare(b.ref.id);
-		});
+		return [...list].sort((a, b) => compareCatalogItems(a, b, mode));
 	}
 
 	/**
