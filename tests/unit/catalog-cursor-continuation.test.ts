@@ -302,3 +302,80 @@ describe("recents use the last-opened signal, not last-used", () => {
 		expect(actual).toEqual(expected);
 	});
 });
+
+
+describe("catalog search relevance and cursor binding", () => {
+	it("ranks exact name, category, tag, word prefix, partial name and description in order", () => {
+		const catalog = new MemoryCatalogRepository([
+			item("description", "Other item", { description: "lesson appears in the description" }),
+			item("partial", "My lesson item"),
+			item("prefix", "lesson one"),
+			item("tag", "Tagged item", { tags: ["lesson"] }),
+			item("category", "Categorized item", { categoryName: "lesson" }),
+			item("exact", "lesson"),
+			item("miss", "unrelated"),
+		]);
+		const page = catalog.query({
+			...baseQuery,
+			queryText: "lesson",
+			pageIndex: 0,
+			pageSize: 50,
+		});
+		expect(page.items.map((entry) => entry.ref.id)).toEqual([
+			"exact",
+			"category",
+			"tag",
+			"prefix",
+			"partial",
+			"description",
+		]);
+	});
+
+	it("uses the selected sort as the stable tie-break inside one relevance rank", () => {
+		const catalog = new MemoryCatalogRepository([
+			item("a", "lesson alpha"),
+			item("z", "lesson zulu"),
+		]);
+		const page = catalog.query({
+			...baseQuery,
+			queryText: "lesson",
+			sortKey: "nameDesc",
+			pageIndex: 0,
+			pageSize: 10,
+		});
+		expect(page.items.map((entry) => entry.ref.id)).toEqual(["z", "a"]);
+	});
+
+	it("rejects a cursor reused with a different search/filter context", () => {
+		const catalog = new MemoryCatalogRepository(seed(30));
+		const first = catalog.queryWithCursor({
+			...baseQuery,
+			queryText: "Item",
+			pageSize: 5,
+		});
+		expect(first.nextCursor).not.toBeNull();
+		const mismatched = catalog.queryWithCursor({
+			...baseQuery,
+			queryText: "Item 2",
+			pageSize: 5,
+			cursor: first.nextCursor,
+		});
+		expect(mismatched.status).toBe("out-of-range");
+		expect(mismatched.items).toHaveLength(0);
+	});
+
+	it("caps both index and cursor pages at the shared 50-item maximum", () => {
+		const catalog = new MemoryCatalogRepository(seed(120));
+		const indexed = catalog.query({
+			...baseQuery,
+			pageIndex: 0,
+			pageSize: 500,
+		});
+		const cursor = catalog.queryWithCursor({
+			...baseQuery,
+			pageSize: 500,
+		});
+		expect(indexed.items).toHaveLength(50);
+		expect(cursor.items).toHaveLength(50);
+	});
+});
