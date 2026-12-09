@@ -843,6 +843,28 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const cleanPatch = Object.fromEntries(
 			Object.entries(recordPatch).filter(([, value]) => value !== undefined),
 		) as typeof recordPatch;
+		if (current.kind === "palette" && cleanPatch.payload !== undefined && cleanPatch.payload !== null) {
+			const validated = validatePaletteV2(cleanPatch.payload);
+			if (!validated.ok || !validated.value) {
+				return {
+					ok: false,
+					code: "PALETTE_PAYLOAD_INVALID",
+					message: "Palette payload failed the Palette V2 validator",
+				};
+			}
+			cleanPatch.payload = validated.value;
+		}
+		if (current.kind === "background" && cleanPatch.payload !== undefined && cleanPatch.payload !== null) {
+			const validated = validateBackgroundV1(cleanPatch.payload);
+			if (!validated.ok || !validated.value) {
+				return {
+					ok: false,
+					code: "BACKGROUND_PAYLOAD_INVALID",
+					message: "Background payload failed the Background V1 validator",
+				};
+			}
+			cleanPatch.payload = validated.value;
+		}
 		const next = {
 			...current,
 			...cleanPatch,

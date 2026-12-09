@@ -376,9 +376,11 @@ export function computeCalloutContrastDiagnostics(
 				const rawColor = sideStyle?.color ?? style.border?.color ?? accentRaw ?? undefined;
 				const opacity = sideStyle?.opacity ?? style.border?.opacity ?? 1;
 				const borderPath = "callouts." + family + ".border." + side;
+				const colorPath =
+					sideStyle?.color !== undefined ? borderPath + ".color" : borderPath;
 				const parsed = rawColor === undefined ? null : parseColorToRgba(rawColor);
 				if (parsed === null) {
-					issues.push(unknown(borderPath));
+					issues.push(unknown(colorPath));
 					continue;
 				}
 				const colorWithOpacity =
@@ -392,7 +394,7 @@ export function computeCalloutContrastDiagnostics(
 					parsed.a * opacity +
 					")";
 				const colorDiagnostics = checkColor(
-					borderPath,
+					colorPath,
 					colorWithOpacity,
 					borderAdjacentBounds,
 					CALLOUT_CONTRAST_UI_MIN,
@@ -402,7 +404,7 @@ export function computeCalloutContrastDiagnostics(
 					titleBounds.length === 0 ||
 					bodyBounds.length === 0
 				) {
-					issues.push(unknown(borderPath));
+					issues.push(unknown(colorPath));
 					issues.push(
 						...colorDiagnostics.filter((item) => item.code === "CALLOUT_CONTRAST_LOW"),
 					);

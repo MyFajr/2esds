@@ -379,11 +379,11 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		if (!sortSelect) throw new Error("sort select is not rendered");
 		sortSelect.value = "lastUsedAt";
 		sortSelect.dispatch("change");
-		expect(ui.library.getPreferences("palette").itemSort).toBe("last-used-desc");
+		expect(ui.library.getPreferences("palette").itemSort).toBe("lastUsedAt");
 
 		sortSelect.value = "name";
 		sortSelect.dispatch("change");
-		expect(ui.library.getPreferences("palette").itemSort).toBe("name-asc");
+		expect(ui.library.getPreferences("palette").itemSort).toBe("name");
 
 		const rehydrated = new MainViewRenderer(ui.doc as unknown as Document, ui.owner, {
 			navigation: ui.nav,

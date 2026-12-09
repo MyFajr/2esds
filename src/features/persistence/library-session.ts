@@ -243,25 +243,31 @@ export class LibrarySession {
 	}
 
 	private async reconcileUncertainWrite(
-		expectedSnapshot: LibrarySnapshot,
+		expectedState: PersistenceState,
 	): Promise<PersistenceResult> {
 		const staged = await this.loadStaging();
 		if (!staged.ok) return staged.result;
-		const stagedText = JSON.stringify(staged.value.snapshot);
-		const expectedText = JSON.stringify(expectedSnapshot);
-		const committedText = JSON.stringify(this.committedState.snapshot);
+		const stagedState: PersistenceState = {
+			snapshot: staged.value.snapshot,
+			lastBackup: staged.value.loaded.lastBackup,
+			recoveryPoint: staged.value.loaded.recoveryPoint,
+			migrationBackup: staged.value.loaded.migrationBackup,
+			journalEntries: staged.value.loaded.journalEntries,
+		};
+		const stagedText = JSON.stringify(stagedState);
+		const expectedText = JSON.stringify(expectedState);
+		const committedText = JSON.stringify(this.committedState);
 		if (
 			stagedText === expectedText &&
 			(staged.value.loaded.generation > this.generation ||
-				(expectedText === committedText &&
-					staged.value.loaded.generation === this.generation))
+				(expectedText === committedText && staged.value.loaded.generation === this.generation))
 		) {
 			const applied = this.applyStagedLoad(staged.value);
 			return applied.ok
 				? {
 						...applied,
 						code: "RECONCILED",
-						message: "Uncertain save outcome reconciled: attempted snapshot is durable",
+						message: "Uncertain save outcome reconciled: the complete persistence envelope is durable",
 					}
 				: applied;
 		}
@@ -271,7 +277,7 @@ export class LibrarySession {
 				ok: false,
 				code: "NOT_COMMITTED",
 				message:
-					"Readback confirms the previous committed snapshot; attempted mutation was not saved",
+					"The previous committed persistence envelope remains stored; the attempted mutation was not saved",
 			};
 		}
 		if (staged.value.loaded.generation > this.generation) {
@@ -290,7 +296,7 @@ export class LibrarySession {
 			ok: false,
 			code: "RECONCILE_CONFLICT",
 			message:
-				"Readback differs from both the attempted and last confirmed snapshots; session remains unsafe",
+				"Readback differs from both the attempted and last confirmed persistence envelopes; session remains unsafe",
 		};
 	}
 
@@ -320,8 +326,11 @@ export class LibrarySession {
 					() => this.persistNow(state),
 				)
 			: this.persistNow(state);
-		this.pendingPersistence = pending;
-		return pending;
+		const tracked = pending.finally(() => {
+			if (this.pendingPersistence === tracked) this.pendingPersistence = null;
+		});
+		this.pendingPersistence = tracked;
+		return tracked;
 	}
 
 	private async persistNow(state: PersistenceState): Promise<PersistenceResult> {
@@ -370,13 +379,16 @@ export class LibrarySession {
 				result.code === "GENERATION_CONFLICT" ||
 				!this.persistenceHealthy
 			) {
-				const reconciled = await this.reconcileUncertainWrite(state.snapshot);
+				const reconciled = await this.reconcileUncertainWrite(state);
 				if (reconciled.ok) return reconciled;
-				if (reconciled.code === "NOT_COMMITTED") return result;
+				if (reconciled.code === "NOT_COMMITTED") {
+					this.rollbackToCommitted();
+					return result;
+				}
 				if (reconciled.code === "GENERATION_CONFLICT") return reconciled;
 				this.rollbackToCommitted();
 				this.markUnhealthy(reconciled.message || result.message);
-				return reconciled;
+				return result.code === "OUTCOME_UNKNOWN" ? result : reconciled;
 			}
 			this.rollbackToCommitted();
 			this.markUnhealthy(result.message);

@@ -369,7 +369,12 @@ describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
 
 		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
 			...STAGE7_CONTEXT,
-			input: { tags: ["edu", " exam ", "edu"] },
+			input: {
+				kind: "palette",
+				id: created.value.id,
+				revision: created.value.revision,
+				tags: ["edu", " exam ", "edu"],
+			},
 		});
 		expect(result.tone).toBe("success");
 		const updated = ui.library.get("palette", created.value.id);
@@ -405,9 +410,12 @@ describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
 
 		const result = await ui.dispatcher.dispatch(
 			"action.object.update-metadata",
-			STAGE7_CONTEXT,
+			{
+				...STAGE7_CONTEXT,
+				input: { kind: "palette", id: created.value.id, revision: created.value.revision },
+			},
 		);
 		expect(result.tone).toBe("warning");
-		expect(result.message).toContain("no values were changed");
+		expect(result.message).toContain("изменений не внесено");
 	});
 });

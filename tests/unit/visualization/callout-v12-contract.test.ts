@@ -626,7 +626,7 @@ describe("Cycle04 F01: layout, independent section padding and partial merges", 
 			},
 		});
 		expect(parsed.issues.filter((issue) => issue.severity === "error")).toHaveLength(0);
-		expect(css).toContain("padding:0px 20px;");
+		expect(css).toContain("padding-inline:20px;");
 		expect(css).toContain("padding-block:8px;");
 		expect(css).toContain("padding-inline:12px;");
 		expect(css).toContain("border-block-start:2px dashed rgb(17, 34, 51);");

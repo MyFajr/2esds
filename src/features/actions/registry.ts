@@ -21,8 +21,10 @@ export function availabilityFor(
 	ctx: ActionContext,
 	handlerRegistered: boolean,
 ): ActionAvailability {
-	const record = getActionRecord(id);
-	if (!record || record.deprecatedAliasOf !== undefined) return "hidden";
+	const directRecord = ACTION_RECORDS.find((candidate) => candidate.id === id);
+	if (directRecord?.deprecatedAliasOf !== undefined) return "hidden";
+	const record = directRecord ?? getActionRecord(id);
+	if (!record) return "hidden";
 	if (record.minStage > ctx.stageCeiling) return "hidden";
 	if (
 		id === "action.backup.cancel" ||

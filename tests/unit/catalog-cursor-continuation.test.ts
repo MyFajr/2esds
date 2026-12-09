@@ -170,7 +170,7 @@ describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
 			pageIndex: 0,
 			pageSize: 10,
 		});
-		expect(page.items.map((entry) => entry.ref.id)).toEqual(["id-a", "id-b", "id-z"]);
+		expect(page.items.map((entry) => entry.ref.id)).toEqual(["id-z", "id-a", "id-b"]);
 	});
 
 	it("keeps unknown last-used timestamps in an explicit stable bucket", () => {

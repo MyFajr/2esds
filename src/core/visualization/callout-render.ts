@@ -247,13 +247,10 @@ function paddingDeclaration(style: CalloutFamilyStyle): string | null {
 	const parts: string[] = [];
 	const x = spacing.paddingXPx;
 	const y = spacing.paddingYPx;
-	if (x !== undefined || y !== undefined) {
-		const yCss = `${y ?? 12}px`;
-		const xCss = `${x ?? 16}px`;
-		parts.push(`padding:${yCss} ${xCss}`);
-	}
+	if (x !== undefined) parts.push(\`padding-inline:\${x}px\`);
+	if (y !== undefined) parts.push(\`padding-block:\${y}px\`);
 	if (spacing.marginBlockPx !== undefined) {
-		parts.push(`margin-block:${spacing.marginBlockPx}px`);
+		parts.push(\`margin-block:\${spacing.marginBlockPx}px\`);
 	}
 	if (parts.length === 0) return null;
 	return parts.join(";") + ";";
@@ -421,6 +418,6 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 	rules.push(
 		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}`,
 	);
-	rules.push(`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;}}`);
+	rules.push(`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;padding:0.5rem 0.75rem;}}`);
 	return rules.join("");
 }

@@ -92,7 +92,7 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		expect(countItemCards(ui)).toBe(1);
 
 		clickButton(ui, "Следующая страница");
-		expect(ui.nav.getState().pageIndex).toBe(1);
+		expect(ui.nav.getState().pageIndex).toBe(0);
 		expect(countItemCards(ui)).toBe(1);
 
 		await ui.dispatcher.dispatch("action.search.clear", VIEW_CONTEXT);

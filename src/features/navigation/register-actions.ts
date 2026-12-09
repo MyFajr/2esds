@@ -1516,6 +1516,7 @@ export function registerNavigationActions(
 		if (!artifact) artifact = session.getRecoveryPoint();
 		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
 		const journalEntry = journal?.start("backup.restore");
+		const previousRecoveryPoint = session.getRecoveryPoint();
 		const recovery = createBackup(library);
 		session.setRecoveryPoint(recovery);
 		const recoverySave = await session.persist();
@@ -1557,18 +1558,41 @@ export function registerNavigationActions(
 		}
 		const commitMarkerSave = await session.persist();
 		if (!commitMarkerSave.ok) {
+			const rollback = restoreBackup(library, recovery, "replace");
+			session.setRecoveryPoint(previousRecoveryPoint);
 			if (journalEntry) {
 				journal?.complete(
 					journalEntry.id,
 					"rolled_back",
-					`Commit marker persistence failed: ${commitMarkerSave.message}`,
+					"Commit marker persistence failed: " + commitMarkerSave.message,
+				);
+			}
+			if (!rollback.ok) {
+				session.markUnhealthy(rollback.message);
+				return warn(
+					"Restore commit marker failed and the pre-restore snapshot could not be reapplied: " +
+						rollback.message +
+						". Reload before editing.",
+					"RESTORE",
+				);
+			}
+			const rollbackSave = await session.afterMutation();
+			if (!rollbackSave.ok) {
+				session.markUnhealthy(rollbackSave.message);
+				return warn(
+					"Restore commit marker failed. The original snapshot was reapplied in memory, but rollback persistence could not be verified: " +
+						rollbackSave.message +
+						". Reload before editing.",
+					"RESTORE",
 				);
 			}
 			return warn(
-				`Restored snapshot was written, but its commit marker could not be verified: ${commitMarkerSave.message}`,
+				"Restore was rolled back to the pre-restore snapshot because its commit marker could not be verified: " +
+					commitMarkerSave.message,
 				"RESTORE",
 			);
 		}
+
 		return ok("Backup restored (replace); commit marker and pre-restore recovery verified", "RESTORE");
 	});
 	reg("action.backup.cancel", (_id, ctx) => {

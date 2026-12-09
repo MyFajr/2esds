@@ -175,15 +175,19 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 
 	it("marks the session unhealthy when the rollback itself cannot be persisted", async () => {
 		const stored: { data: unknown } = { data: null };
+		let failSave = false;
 		const ui = createUiRuntime({
 			host: {
 				loadData: async () => stored.data,
-				saveData: async () => {
-					throw new Error("disk offline");
+				saveData: async (data) => {
+					if (failSave) throw new Error("disk offline");
+					stored.data = data;
 				},
 			},
 		});
 		const record = createFirstPalette(ui.library, "Fragile");
+		expect((await ui.session.persist()).ok).toBe(true);
+		failSave = true;
 		ui.selection.toggle({ libraryKind: "palette", id: record.id }, QUERY);
 		const snapshotBefore = ui.library.exportSnapshot();
 
@@ -236,10 +240,10 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 
 		expect(result.tone).toBe("warning");
 		expect(result.message).toBe(
-			"Storage write failed: Stored library changed since this session loaded it; reload before writing to avoid overwriting newer data. The in-memory snapshot was restored, but durable state may have changed externally. Reload the plugin before editing.",
+			"Storage write was not accepted: A newer external generation was loaded; the attempted mutation was not replayed. Authoritative storage was reloaded; review the current state before retrying.",
 		);
-		expect(ui.session.isHealthy).toBe(false);
-		expect(ui.library.exportSnapshot()).toEqual(snapshotBefore);
+		expect(ui.session.isHealthy).toBe(true);
+		expect(namesOf(ui.library)).toEqual(["Foreign session"]);
 
 		const readBack = new MemoryLibraryRepository();
 		const load = await loadLibraryFromPluginData(host, readBack);
@@ -272,7 +276,7 @@ describe("Stage 7 adapter fault injection", () => {
 		const conflict = await sessionA.persist();
 		expect(conflict).toMatchObject({ ok: false, code: "GENERATION_CONFLICT" });
 		expect(conflict.message).toBe(
-			"Stored library changed since this session loaded it; reload before writing to avoid overwriting newer data",
+			"A newer external generation was loaded; the attempted mutation was not replayed",
 		);
 
 		const restored = new MemoryLibraryRepository();
