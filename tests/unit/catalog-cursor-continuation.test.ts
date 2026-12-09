@@ -156,3 +156,96 @@ describe("catalog cursor continuation (G02)", () => {
 		expect(zeroPage.items).toHaveLength(1);
 	});
 });
+
+
+describe("catalog sort contract parity (Stage5 Core-03 / Stage6.3)", () => {
+	it("uses updatedAt descending as default, then normalized name and stable id", () => {
+		const catalog = new MemoryCatalogRepository([
+			item("id-z", "Zulu", { updatedAt: 20 }),
+			item("id-b", "Beta", { updatedAt: 10 }),
+			item("id-a", "Alpha", { updatedAt: 10 }),
+		]);
+		const page = catalog.query({ ...baseQuery, sortKey: "default", pageIndex: 0, pageSize: 10 });
+		expect(page.items.map((entry) => entry.ref.id)).toEqual(["id-a", "id-b", "id-z"]);
+	});
+
+	it("keeps unknown last-used timestamps in an explicit stable bucket", () => {
+		const catalog = new MemoryCatalogRepository([
+			item("known-new", "New", { lastUsedAt: 300 }),
+			item("unknown-z", "Zulu", { lastUsedAt: null }),
+			item("known-old", "Old", { lastUsedAt: 100 }),
+			item("unknown-a", "Alpha", { lastUsedAt: null }),
+		]);
+		const recent = catalog.query({
+			...baseQuery,
+			sortKey: "lastUsedAt",
+			pageIndex: 0,
+			pageSize: 10,
+		});
+		expect(recent.items.map((entry) => entry.ref.id)).toEqual([
+			"known-new",
+			"known-old",
+			"unknown-a",
+			"unknown-z",
+		]);
+		const old = catalog.query({
+			...baseQuery,
+			sortKey: "lastUsedAtOld",
+			pageIndex: 0,
+			pageSize: 10,
+		});
+		expect(old.items.map((entry) => entry.ref.id)).toEqual([
+			"unknown-a",
+			"unknown-z",
+			"known-old",
+			"known-new",
+		]);
+	});
+
+	it("keeps cursor traversal identical to index results for all nine sort choices", () => {
+		const seedItems = Array.from({ length: 31 }, (_, index) =>
+			item(`sort-${String(index).padStart(2, "0")}`, `Name ${index % 7}`, {
+				updatedAt: 100 + (index % 4),
+				createdAt: 10 + (index % 5),
+				lastUsedAt: index % 3 === 0 ? null : 50 + (index % 6),
+			}),
+		);
+		const catalog = new MemoryCatalogRepository(seedItems);
+		const sortKeys = [
+			"default",
+			"name",
+			"nameDesc",
+			"updatedAt",
+			"updatedAtOld",
+			"createdAt",
+			"createdAtOld",
+			"lastUsedAt",
+			"lastUsedAtOld",
+		] as const;
+		for (const sortKey of sortKeys) {
+			const expected = catalog.query({
+				...baseQuery,
+				sortKey,
+				pageIndex: 0,
+				pageSize: 100,
+			}).items.map((entry) => entry.ref.id);
+			const actual: string[] = [];
+			let cursor: string | null = null;
+			let guard = 0;
+			do {
+				const page = catalog.queryWithCursor({
+					...baseQuery,
+					sortKey,
+					pageSize: 6,
+					cursor,
+				});
+				expect(page.status).toBe("ok");
+				actual.push(...page.items.map((entry) => entry.ref.id));
+				cursor = page.nextCursor;
+				guard += 1;
+				expect(guard).toBeLessThan(20);
+			} while (cursor !== null);
+			expect(actual).toEqual(expected);
+		}
+	});
+});
