@@ -23,6 +23,8 @@ jobs:
         run: npm install --save-dev --save-exact ajv@8.20.0 --no-audit --no-fund
         env:
           npm_config_registry: https://registry.npmjs.org
+      - name: Apply exact Prettier formatting to published files
+        run: npx prettier --write .github/workflows/ajv-schema-setup-once.yml schemas/palette-v2.schema.json tests/unit/schema-documents.test.ts
       - name: Verify Draft 2020-12 meta-schema and canonical schema compilation
         run: |
           node --input-type=module <<'NODE'
@@ -43,16 +45,17 @@ jobs:
           console.log("Draft 2020-12 meta-schema and all three schemas compile successfully");
           console.log("Ajv version:", JSON.parse(readFileSync("node_modules/ajv/package.json", "utf8")).version);
           NODE
-      - name: Emit updated package manifests for GitHub App publication
+      - name: Emit formatted files for GitHub App publication
         run: |
           set -eu
           emit_payload() {
             key="$1"
             file="$2"
-            base64 -w0 "$file" | fold -w 2000 | awk -v k="$key" 'BEGIN { n = 0 } { printf("@@DATA_%s_%06d_%s@@\n", k, n, $0); n += 1 }'
+            base64 -w0 "$file" | fold -w 2000 | awk -v k="$key" 'BEGIN { n = 0 } { printf("@@DATA_%s_%06d_%s@@\\n", k, n, $0); n += 1 }'
           }
-          emit_payload PKG package.json
-          emit_payload LOCK package-lock.json
+          emit_payload SCHEMA schemas/palette-v2.schema.json
+          emit_payload TEST tests/unit/schema-documents.test.ts
+          emit_payload WORKFLOW .github/workflows/ajv-schema-setup-once.yml
 
 # Trigger the one-shot schema validator setup.
 
