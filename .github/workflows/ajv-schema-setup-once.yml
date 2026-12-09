@@ -1,61 +1,61 @@
 name: One-shot Ajv 2020-12 setup
 on:
-  push:
-    branches:
-      - feature/android-gallery-ux
-    paths:
-      - .github/workflows/ajv-schema-setup-once.yml
+    push:
+        branches:
+            - feature/android-gallery-ux
+        paths:
+            - .github/workflows/ajv-schema-setup-once.yml
 permissions:
-  contents: read
+    contents: read
 jobs:
-  setup:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
-        env:
-          npm_config_registry: https://registry.npmjs.org
-      - name: Install exact build/test-time Draft 2020-12 validator
-        run: npm install --save-dev --save-exact ajv@8.20.0 --no-audit --no-fund
-        env:
-          npm_config_registry: https://registry.npmjs.org
-      - name: Apply exact Prettier formatting to published files
-        run: npx prettier --write .github/workflows/ajv-schema-setup-once.yml schemas/palette-v2.schema.json tests/unit/schema-documents.test.ts
-      - name: Verify Draft 2020-12 meta-schema and canonical schema compilation
-        run: |
-          node --input-type=module <<'NODE'
-          import Ajv2020 from "ajv/dist/2020.js";
-          import { readFileSync } from "node:fs";
-          const read = (p) => JSON.parse(readFileSync(p, "utf8"));
-          const palette = read("schemas/palette-v2.schema.json");
-          const background = read("schemas/background-v1.schema.json");
-          const callout = read("schemas/callout-v12-contract.schema.json");
-          const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
-          for (const [name, schema] of [["palette", palette], ["background", background], ["callout", callout]]) {
-            if (!ajv.validateSchema(schema)) throw new Error(name + ": " + JSON.stringify(ajv.errors));
-          }
-          ajv.addSchema(callout);
-          ajv.compile(palette);
-          ajv.compile(background);
-          ajv.compile(callout);
-          console.log("Draft 2020-12 meta-schema and all three schemas compile successfully");
-          console.log("Ajv version:", JSON.parse(readFileSync("node_modules/ajv/package.json", "utf8")).version);
-          NODE
-      - name: Emit formatted files for GitHub App publication
-        run: |
-          set -eu
-          emit_payload() {
-            key="$1"
-            file="$2"
-            base64 -w0 "$file" | fold -w 2000 | awk -v k="$key" 'BEGIN { n = 0 } { printf("@@DATA_%s_%06d_%s@@\\n", k, n, $0); n += 1 }'
-          }
-          emit_payload SCHEMA schemas/palette-v2.schema.json
-          emit_payload TEST tests/unit/schema-documents.test.ts
-          emit_payload WORKFLOW .github/workflows/ajv-schema-setup-once.yml
+    setup:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+            - run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+              env:
+                  npm_config_registry: https://registry.npmjs.org
+            - name: Install exact build/test-time Draft 2020-12 validator
+              run: npm install --save-dev --save-exact ajv@8.20.0 --no-audit --no-fund
+              env:
+                  npm_config_registry: https://registry.npmjs.org
+            - name: Apply exact Prettier formatting to published files
+              run: npx prettier --write .github/workflows/ajv-schema-setup-once.yml schemas/palette-v2.schema.json tests/unit/schema-documents.test.ts
+            - name: Verify Draft 2020-12 meta-schema and canonical schema compilation
+              run: |
+                  node --input-type=module <<'NODE'
+                  import Ajv2020 from "ajv/dist/2020.js";
+                  import { readFileSync } from "node:fs";
+                  const read = (p) => JSON.parse(readFileSync(p, "utf8"));
+                  const palette = read("schemas/palette-v2.schema.json");
+                  const background = read("schemas/background-v1.schema.json");
+                  const callout = read("schemas/callout-v12-contract.schema.json");
+                  const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
+                  for (const [name, schema] of [["palette", palette], ["background", background], ["callout", callout]]) {
+                    if (!ajv.validateSchema(schema)) throw new Error(name + ": " + JSON.stringify(ajv.errors));
+                  }
+                  ajv.addSchema(callout);
+                  ajv.compile(palette);
+                  ajv.compile(background);
+                  ajv.compile(callout);
+                  console.log("Draft 2020-12 meta-schema and all three schemas compile successfully");
+                  console.log("Ajv version:", JSON.parse(readFileSync("node_modules/ajv/package.json", "utf8")).version);
+                  NODE
+            - name: Emit formatted files for GitHub App publication
+              run: |
+                  set -eu
+                  emit_payload() {
+                    key="$1"
+                    file="$2"
+                    base64 -w0 "$file" | fold -w 2000 | awk -v k="$key" 'BEGIN { n = 0 } { printf("@@DATA_%s_%06d_%s@@\\n", k, n, $0); n += 1 }'
+                  }
+                  emit_payload SCHEMA schemas/palette-v2.schema.json
+                  emit_payload TEST tests/unit/schema-documents.test.ts
+                  emit_payload WORKFLOW .github/workflows/ajv-schema-setup-once.yml
 
 # Trigger the one-shot schema validator setup.
 

@@ -160,7 +160,6 @@ describe("canonical Draft 2020-12 schema documents", () => {
 	});
 });
 
-
 describe("Draft 2020-12 schema and runtime conformance", () => {
 	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 	const paletteSchema = readSchema("../../schemas/palette-v2.schema.json") as never;

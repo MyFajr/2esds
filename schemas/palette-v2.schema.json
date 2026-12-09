@@ -4,14 +4,7 @@
 	"title": "2ESDS Palette v2",
 	"description": "Canonical structural contract for Palette v2. Domain rules (exact semantic ID set, color token resolution and safe CSS emission) remain enforced by the typed runtime validator.",
 	"type": "object",
-	"required": [
-		"schemaVersion",
-		"type",
-		"id",
-		"name",
-		"paletteVersion",
-		"semanticRoles"
-	],
+	"required": ["schemaVersion", "type", "id", "name", "paletteVersion", "semanticRoles"],
 	"properties": {
 		"schemaVersion": {
 			"type": "string",
@@ -413,9 +406,7 @@
 		},
 		"semanticRole": {
 			"type": "object",
-			"required": [
-				"color"
-			],
+			"required": ["color"],
 			"properties": {
 				"color": {
 					"$ref": "#/$defs/color"
@@ -443,14 +434,10 @@
 	"not": {
 		"anyOf": [
 			{
-				"required": [
-					"background"
-				]
+				"required": ["background"]
 			},
 			{
-				"required": [
-					"backgroundId"
-				]
+				"required": ["backgroundId"]
 			}
 		]
 	},
