@@ -35,10 +35,7 @@ jobs:
       - name: Format repository with the pinned Prettier version
         run: npx prettier --write .
 
-      - name: Run complete quality gate
-        run: npm run check:full
-
-      - name: Commit only formatting changes
+      - name: Commit formatting before full gate
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "github-actions[bot]"
@@ -49,3 +46,6 @@ jobs:
           else
             echo "No formatting changes."
           fi
+
+      - name: Run complete quality gate
+        run: npm run check:full
