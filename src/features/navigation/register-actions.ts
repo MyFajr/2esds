@@ -219,7 +219,10 @@ export function registerNavigationActions(
 	const recordOpened = (kind: "palette" | "background", recordId: string): void => {
 		const at = Date.now();
 		catalogs.markOpened(kind, recordId, at);
-		library?.recordRecent({ kind, recordId, eventType: "open", at });
+		if (library) {
+			library.recordRecent({ kind, recordId, eventType: "open", at });
+			void session?.afterMutation();
+		}
 	};
 	reg("action.library.refresh", () => {
 		if (!library) {
@@ -403,7 +406,7 @@ export function registerNavigationActions(
 				queryText: state.queryText,
 				categoryId: state.categoryId,
 				sortKey: state.sortKey,
-				pageIndex: state.pageIndex,
+				pageIndex: 0,
 				pageSize: 1,
 			});
 			const recordId = state.focusedItemId ?? page.items[0]?.ref.id;
@@ -821,7 +824,10 @@ export function registerNavigationActions(
 				if (result.ok) {
 					const at = Date.now();
 					catalogs.markUsed(kind, recordId, at);
-					library?.recordRecent({ kind, recordId, eventType: "apply", at });
+					if (library) {
+						library.recordRecent({ kind, recordId, eventType: "apply", at });
+						void session?.afterMutation();
+					}
 				}
 				return result.ok ? ok(result.message, "READ") : warn(result.message, "READ");
 			}
