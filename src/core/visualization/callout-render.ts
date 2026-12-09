@@ -362,6 +362,26 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		if (style.linkColor !== undefined) {
 			rules.push(`${group} .callout-content a{color:${style.linkColor};}`);
 		}
+		const focusColor =
+			style.linkColor ?? style.bodyColor ?? style.titleColor ?? accentRaw ?? "currentColor";
+		rules.push(
+			`${group} .callout-content :is(a,button,input,select,textarea,[role=button]):focus-visible{outline:2px solid ${focusColor};outline-offset:2px;}`,
+		);
+		rules.push(
+			`${group} .callout-content a:hover{text-decoration:underline;text-underline-offset:0.15em;}`,
+		);
+
+		if (
+			style.border?.mode !== "none" &&
+			(style.border !== undefined || accentRgba !== null)
+		) {
+			rules.push(
+				`${group} .callout .callout{border-inline-start-width:2px;outline:1px solid currentColor;outline-offset:-1px;}`,
+			);
+			rules.push(
+				`${group} .callout .callout .callout{border-inline-start-width:3px;outline-width:2px;}`,
+			);
+		}
 
 		if (accentRgba !== null && style.border?.mode !== "none") {
 			rules.push(
@@ -375,7 +395,9 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		}
 	}
 
-	rules.push(`${scopeSelector} .callout{padding:0.75rem 1rem;margin-block:0.5rem;min-width:0;}`);
+	rules.push(
+		`${scopeSelector} .callout{width:100%;max-width:100%;box-sizing:border-box;padding:0.75rem 1rem;margin-block:0.5rem;min-width:0;}`,
+	);
 	rules.push(
 		`${scopeSelector} .callout .callout-title{display:flex;align-items:center;gap:0.4rem;margin-block-end:0.35rem;}`,
 	);
@@ -383,11 +405,10 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 	rules.push(`${scopeSelector} .callout .callout-content > :first-child{margin-block-start:0;}`);
 	rules.push(`${scopeSelector} .callout .callout-content > :last-child{margin-block-end:0;}`);
 	rules.push(
-		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;border-inline-start-width:2px;opacity:0.97;}`,
+		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}`,
 	);
 	rules.push(
-		`${scopeSelector} .callout .callout .callout{border-inline-start-width:3px;opacity:0.94;}`,
+		`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;}}`,
 	);
-	rules.push(`@media (max-width:480px){${scopeSelector} .callout{padding:0.5rem 0.75rem;}}`);
 	return rules.join("");
 }
