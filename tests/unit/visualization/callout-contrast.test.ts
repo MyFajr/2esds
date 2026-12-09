@@ -141,3 +141,52 @@ describe("Cycle04 F02: separator contrast", () => {
 		expect(issues.find((i) => i.path.includes("separatorColor"))).toBeUndefined();
 	});
 });
+
+
+describe("Cycle04 F02: complete adjacent-surface diagnostics", () => {
+	it("composites translucent solid surfaces over both possible page bounds", () => {
+		const issues = diagnostics({
+			defaults: {
+				surface: { type: "solid", color: "rgba(0, 0, 0, 0.5)" },
+				bodyColor: "#000000",
+			},
+		});
+		expect(issues.some((i) => i.path.includes("bodyColor") && i.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
+	});
+
+	it("evaluates explicit text and surfaces without requiring an accent color", () => {
+		const { contract } = parseCalloutContract({
+			defaults: {
+				surface: { type: "solid", color: "#777777" },
+				bodyColor: "#888888",
+			},
+		});
+		const issues = computeCalloutContrastDiagnostics({ contract, semanticStyles: {} });
+		expect(issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
+	});
+
+	it("reports unknown body and link contrast for transparent surfaces", () => {
+		const issues = diagnostics({
+			defaults: {
+				surface: { type: "transparent" },
+				bodyColor: "#ffffff",
+				linkColor: "#ffffff",
+			},
+		});
+		expect(issues.some((i) => i.path === "callouts.note.bodyColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN")).toBe(true);
+		expect(issues.some((i) => i.path === "callouts.note.linkColor" && i.code === "CALLOUT_CONTRAST_UNKNOWN")).toBe(true);
+	});
+
+	it("checks independent per-side border colors against adjacent surfaces", () => {
+		const issues = diagnostics({
+			defaults: {
+				surface: { type: "solid", color: "#777777" },
+				border: {
+					mode: "sides",
+					start: { color: "#888888", widthPx: 2 },
+				},
+			},
+		});
+		expect(issues.some((i) => i.path === "callouts.note.border.start.color" && i.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
+	});
+});
