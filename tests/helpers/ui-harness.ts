@@ -50,7 +50,12 @@ export class FakeEl {
 			return should;
 		},
 	};
-	readonly style: { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void; cssText: string } = (() => {
+	readonly style: {
+		setProperty: (name: string, value: string) => void;
+		getPropertyValue: (name: string) => string;
+		removeProperty: (name: string) => void;
+		cssText: string;
+	} = (() => {
 		const props = new Map<string, string>();
 		return {
 			cssText: "",
