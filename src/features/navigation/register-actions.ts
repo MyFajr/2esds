@@ -239,13 +239,22 @@ export function registerNavigationActions(
 			void session?.afterMutation();
 		}
 	};
-	reg("action.library.refresh", () => {
-		if (!library) {
-			return warn("Library repository is unavailable; catalogs were not refreshed", "READ");
+	reg("action.library.refresh", async () => {
+		if (!library || !session?.hasPersistenceHost) {
+			return warn("Persistent storage is unavailable; library was not refreshed", "READ");
 		}
-		const items = catalogItemsFromLibrary(library);
-		catalogs.replaceAll(items);
-		return ok(`Library refreshed (${items.length} items)`, "READ");
+		const refreshed = await session.reloadFromHost();
+		if (!refreshed.ok) {
+			return warn("Library refresh failed: " + refreshed.message, "READ");
+		}
+		const items =
+			library.list("palette").length +
+			library.list("background").length +
+			library.list("category").length;
+		return ok(
+			"Библиотека перечитана из хранилища; записей: " + items + ". Каталог сверён.",
+			"READ",
+		);
 	});
 
 	// —— Search / sort / filter / view ——
@@ -516,43 +525,82 @@ export function registerNavigationActions(
 	reg("action.object.update-metadata", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Metadata update requires Stage 7", "EDIT");
-		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const id = state.focusedItemId;
+		const input = ctx.input ?? {};
+		const kindRaw = input.kind;
+		const kind =
+			kindRaw === "palette" || kindRaw === "background"
+				? kindRaw
+				: navigation.getState().libraryKind;
+		const idRaw = input.id;
+		const id = typeof idRaw === "string" ? idRaw : navigation.getState().focusedItemId;
 		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
-			return warn("Focus an object", "EDIT");
+			return warn("Выберите палитру или фон для редактирования метаданных.", "EDIT");
 		}
 		const current = library.get(kind, id);
-		if (!current || (current.kind !== "palette" && current.kind !== "background")) {
-			return warn("Record not found", "EDIT");
+		if (!current || current.kind !== kind || current.trashedAt !== null) {
+			return warn("Объект не найден или находится в корзине.", "EDIT");
 		}
-		const input = ctx.input ?? {};
+		const revision = input.revision;
+		if (typeof revision !== "number" || !Number.isInteger(revision)) {
+			return warn("Не передана версия объекта; обновите карточку и повторите.", "CONFLICT");
+		}
+		if (revision !== current.revision) {
+			return warn("Версия объекта изменилась; обновите карточку перед сохранением.", "CONFLICT");
+		}
+		if (input.notes !== undefined) {
+			return warn("Поле notes не входит в контракт метаданных; используйте description.", "EDIT");
+		}
+		const hasDescription = input.description !== undefined;
 		const hasTags = input.tags !== undefined;
-		const hasNotes = input.notes !== undefined;
-		if (!hasTags && !hasNotes) {
-			return warn("Provide tags or notes input; no values were changed", "EDIT");
+		if (!hasDescription && !hasTags) {
+			return warn("Укажите описание или теги; изменений не внесено.", "EDIT");
 		}
-		if (hasNotes && typeof input.notes !== "string") {
-			return warn("Notes must be a string; no values were changed", "EDIT");
-		}
-		if (hasNotes && (input.notes as string).trim() !== "") {
-			return warn("Notes are edited in the object editor; no values were changed", "EDIT");
-		}
-		if (!hasTags) {
-			return warn("Notes alone are edited in the object editor; no values were changed", "EDIT");
-		}
-		const rawTags = Array.isArray(input.tags) ? input.tags : [input.tags];
-		const tags: string[] = [];
-		for (const entry of rawTags) {
-			if (typeof entry !== "string") {
-				return warn("Tags must be strings; no values were changed", "EDIT");
+		let nextPayload: typeof current.payload | undefined;
+		if (hasDescription) {
+			if (typeof input.description !== "string") {
+				return warn("Описание должно быть строкой.", "EDIT");
 			}
-			const tag = entry.trim();
-			if (tag !== "" && !tags.includes(tag)) tags.push(tag);
+			const description = input.description.trim();
+			if (description.length > 2000) {
+				return warn("Описание не должно превышать 2000 символов.", "EDIT");
+			}
+			if (current.payload === null) {
+				return warn("У этого объекта нет структурированного payload для хранения description.", "EDIT");
+			}
+			const payloadRecord = { ...current.payload } as Record<string, unknown>;
+			if (description === "") delete payloadRecord["description"];
+			else payloadRecord["description"] = description;
+			nextPayload = payloadRecord as typeof current.payload;
 		}
-		const outcome = library.updateTags(kind, id, tags, current.revision);
-		if (!outcome.ok) return warn(`Metadata update failed: ${outcome.message}`, "EDIT");
-		return ok(`Metadata updated: ${tags.length} tag(s)`, "EDIT");
+		let normalizedTags: string[] | undefined;
+		if (hasTags) {
+			let rawTags: unknown[];
+			if (typeof input.tags === "string") rawTags = input.tags.split(",");
+			else if (Array.isArray(input.tags)) rawTags = input.tags;
+			else return warn("Теги должны быть строкой со списком через запятую или массивом строк.", "EDIT");
+			if (!rawTags.every((entry) => typeof entry === "string")) {
+				return warn("Каждый тег должен быть строкой.", "EDIT");
+			}
+			normalizedTags = [
+				...new Set(
+					(rawTags as string[])
+						.map((entry) => entry.trim())
+						.filter((entry) => entry.length > 0),
+				),
+			];
+			if (normalizedTags.length > 32) {
+				return warn("Можно сохранить не более 32 тегов.", "EDIT");
+			}
+		}
+		const patch: {
+			payload?: typeof current.payload;
+			tags?: readonly string[];
+		} = {};
+		if (nextPayload !== undefined) patch.payload = nextPayload;
+		if (normalizedTags !== undefined) patch.tags = normalizedTags;
+		const outcome = library.update(kind, id, revision, patch);
+		if (!outcome.ok) return warn("Не удалось обновить метаданные: " + outcome.message, "EDIT");
+		return ok("Метаданные сохранены.", "EDIT");
 	});
 	reg("action.object.favorite.add", () => {
 		const state = navigation.getState();
