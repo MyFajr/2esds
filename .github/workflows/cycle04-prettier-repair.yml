@@ -1,0 +1,48 @@
+name: Cycle 04 one-time Prettier repair
+
+on:
+  push:
+    branches:
+      - feature/android-gallery-ux
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cycle04-prettier-repair
+  cancel-in-progress: false
+
+jobs:
+  format:
+    if: ${{ !contains(github.event.head_commit.message, '[cycle04-format-repair]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: feature/android-gallery-ux
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+
+      - name: Apply pinned Prettier
+        run: npx prettier --write .
+
+      - name: Commit only source formatting
+        run: |
+          git add -u
+          if git diff --cached --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "style: format Cycle 04 fixes [cycle04-format-repair]"
+          git push origin HEAD:refs/heads/feature/android-gallery-ux
