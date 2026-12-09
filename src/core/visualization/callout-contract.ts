@@ -859,7 +859,9 @@ function parseCalloutStyle(
 				["paddingYPx", 48],
 				["titleGapPx", 32],
 				["contentTopGapPx", 32],
+				["headerPaddingXPx", 48],
 				["headerPaddingYPx", 32],
+				["contentPaddingXPx", 48],
 				["contentPaddingYPx", 48],
 				["marginBlockPx", 48],
 			] as const) {
@@ -1030,14 +1032,62 @@ export function parseCalloutContract(callouts: Readonly<Record<string, unknown>>
 	return { contract: { defaults, families }, issues };
 }
 
-/** Merge order: defaults < flat family entry < families entry. */
+function mergeSide(
+	base: boolean | CalloutBorderSide | undefined,
+	override: boolean | CalloutBorderSide | undefined,
+): boolean | CalloutBorderSide | undefined {
+	if (override === undefined) return base;
+	if (
+		typeof base === "object" &&
+		base !== null &&
+		typeof override === "object" &&
+		override !== null
+	) {
+		return { ...base, ...override };
+	}
+	return override;
+}
+
+function mergeBorder(
+	base: CalloutBorder | undefined,
+	override: CalloutBorder | undefined,
+): CalloutBorder | undefined {
+	if (override === undefined) return base;
+	if (base === undefined) return override;
+	return {
+		...base,
+		...override,
+		start: mergeSide(base.start, override.start),
+		end: mergeSide(base.end, override.end),
+		top: mergeSide(base.top, override.top),
+		bottom: mergeSide(base.bottom, override.bottom),
+	};
+}
+
+/** Merge order: defaults < flat family entry < families entry, including partial nested overrides. */
 export function resolveFamilyStyle(
 	contract: CalloutContract,
 	family: CalloutFamily,
 ): CalloutFamilyStyle {
+	const base = contract.defaults;
 	const override = contract.families[family];
-	if (override === undefined) return contract.defaults;
-	return { ...contract.defaults, ...override };
+	if (override === undefined) return base;
+	return {
+		...base,
+		...override,
+		icon: base.icon || override.icon ? { ...base.icon, ...override.icon } : undefined,
+		border: mergeBorder(base.border, override.border),
+		radius: base.radius || override.radius ? { ...base.radius, ...override.radius } : undefined,
+		shadow: base.shadow || override.shadow ? { ...base.shadow, ...override.shadow } : undefined,
+		glow: base.glow || override.glow ? { ...base.glow, ...override.glow } : undefined,
+		typography:
+			base.typography || override.typography
+				? { ...base.typography, ...override.typography }
+				: undefined,
+		spacing:
+			base.spacing || override.spacing ? { ...base.spacing, ...override.spacing } : undefined,
+		layout: base.layout || override.layout ? { ...base.layout, ...override.layout } : undefined,
+	};
 }
 
 /** All families covered by the contract (exactly the 12 canonical families). */
