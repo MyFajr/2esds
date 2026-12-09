@@ -69,16 +69,17 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		const updated = ui.library.get("palette", current.id);
 		expect(updated?.payload?.description).toBe("Описание для карточки");
 		expect(updated?.tags).toEqual(["english", "grammar"]);
+		const durableLibrary = new MemoryLibraryRepository();
 		const loaded = await loadLibraryFromPluginData(
 			{
 				loadData: async () => ui.stored.data,
 				saveData: async () => {},
 			},
-			new MemoryLibraryRepository(),
+			durableLibrary,
 		);
 		expect(loaded.ok).toBe(true);
 		if (loaded.ok) {
-			const durable = loaded.library.get("palette", current.id);
+			const durable = durableLibrary.get("palette", current.id);
 			expect(durable?.payload?.description).toBe("Описание для карточки");
 			expect(durable?.tags).toEqual(["english", "grammar"]);
 		}
