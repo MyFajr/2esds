@@ -24,7 +24,13 @@ export function availabilityFor(
 	const record = getActionRecord(id);
 	if (!record || record.deprecatedAliasOf !== undefined) return "hidden";
 	if (record.minStage > ctx.stageCeiling) return "hidden";
-	if (id === "action.backup.cancel") return "hidden";
+	if (
+		id === "action.backup.cancel" ||
+		id === "action.category.update-metadata" ||
+		id === "action.search.history.clear"
+	) {
+		return "hidden";
+	}
 	if (id === "action.import.cancel" && ctx.activeImport !== true) return "hidden";
 	if (id === "action.export.cancel" && ctx.activeExport !== true) return "hidden";
 	if (!handlerRegistered) return "disabled";
