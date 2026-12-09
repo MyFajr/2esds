@@ -122,15 +122,19 @@ Extended geometry fields added to close residual F01 gaps from the owner Callout
 - `typography.bodyLineHeight`: unitless number in [1.0, 2.5]
 - `spacing.headerPaddingYPx`, `spacing.contentPaddingYPx`, `spacing.marginBlockPx`
 
-Parser validates strictly; invalid values produce warnings and are ignored. CSS emission updated in `callout-render.ts`. Unit tests added in `callout-v12-contract.test.ts`.
+Parser validates strictly; invalid values produce warnings and are ignored. CSS emission is
+updated in `callout-render.ts`. Unit tests are in `callout-v12-contract.test.ts`.
 
 Further per-side border, density presets and nested-depth visual tokens remain open for subsequent READY units.
 
 ## Cycle 04 F13 documentation correction
 
 The earlier claim that the owner Callout source file was unavailable is **superseded**.
-The primary Callout v1.2 source (SHA-256 `185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc`) is the normative reference.
-ADR-011 remains limited to syntax-token highlighting and must not be cited as a Callout geometry deferral.
+The primary Callout v1.2 source (SHA-256
+`185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc`) is the
+normative reference.
+ADR-011 remains limited to syntax-token highlighting and must not be cited as a
+Callout geometry deferral.
 
 
 ## Cycle 04 independent source reconciliation — 2026-12-09
@@ -142,10 +146,10 @@ is present and its SHA-256 is
 It must be treated as the normative Stage 3 visual contract, with implementation
 remaining in the approved later stages.
 
-The earlier addendum's statement that per-side borders, density and nested
-depth remained open is also superseded by the current contract and renderer:
-`border.mode: sides`, independent side objects, `density`, and nested-depth
-rules are present in the implementation at the current Cycle 04 line. This
+The earlier addendum's statement that per-side borders, density and nested depth
+remained open is also superseded by the current contract and renderer:
+`border.mode: sides`, independent side objects, `density`, and nested-depth rules
+are present in the implementation at the current Cycle 04 line. This
 does not by itself prove every acceptance criterion: contrast diagnostics
 still have a separate PARTIAL finding recorded in the Cycle 04 audit matrix.
 
