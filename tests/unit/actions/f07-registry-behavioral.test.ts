@@ -4,6 +4,12 @@ import {
 	CANONICAL_ACTION_IDS,
 } from "../../../src/features/actions/canonical-registry";
 import type { ActionContext } from "../../../src/features/actions/types";
+import { semanticClassIds, type SemanticClassId } from "../../../src/core/semantic-classes/ids";
+import type { PaletteColorRole, PaletteV2 } from "../../../src/core/palette/types";
+import { MemoryCatalogRepository } from "../../../src/features/catalogs/memory-catalog-repository";
+import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
+import { LibrarySession } from "../../../src/features/persistence/library-session";
+import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
 import { createUiRuntime } from "../../helpers/ui-harness";
 
 const CTX: ActionContext = {
@@ -30,6 +36,85 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		const viaAlias = await ui.dispatcher.dispatch("action.library.open.trash", CTX);
 		expect(viaAlias.tone).not.toBe("danger");
 		expect(viaAlias).toEqual(direct);
+	});
+
+	it("updates object description and tags through the typed metadata contract and persists them", async () => {
+		const ui = createUiRuntime();
+		const semanticRoles = {} as Record<SemanticClassId, PaletteColorRole>;
+		for (const id of semanticClassIds) semanticRoles[id] = { color: "#ffffff" };
+		const payload: PaletteV2 = {
+			schemaVersion: "2.0",
+			type: "esds-palette",
+			id: "metadata-palette",
+			name: "Metadata palette",
+			paletteVersion: "1.0",
+			semanticRoles,
+		};
+		const created = ui.library.createPalette({ name: "Metadata palette", payload });
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+		expect((await ui.session.afterMutation()).ok).toBe(true);
+		const current = ui.library.get("palette", created.value.id)!;
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...CTX,
+			input: {
+				kind: "palette",
+				id: current.id,
+				revision: current.revision,
+				description: "Описание для карточки",
+				tags: "english, grammar, english",
+			},
+		});
+		expect(result.tone).toBe("success");
+		const updated = ui.library.get("palette", current.id);
+		expect(updated?.payload?.description).toBe("Описание для карточки");
+		expect(updated?.tags).toEqual(["english", "grammar"]);
+		const loaded = await loadLibraryFromPluginData(
+			{
+				loadData: async () => ui.stored.data,
+				saveData: async () => {},
+			},
+			new MemoryLibraryRepository(),
+		);
+		expect(loaded.ok).toBe(true);
+		if (loaded.ok) {
+			const durable = loaded.library.get("palette", current.id);
+			expect(durable?.payload?.description).toBe("Описание для карточки");
+			expect(durable?.tags).toEqual(["english", "grammar"]);
+		}
+	});
+
+	it("refreshes from authoritative plugin storage and replaces stale catalog data", async () => {
+		const ui = createUiRuntime();
+		const host = {
+			loadData: async () => ui.stored.data,
+			saveData: async (data: unknown) => {
+				ui.stored.data = data;
+			},
+		};
+		const externalLibrary = new MemoryLibraryRepository();
+		externalLibrary.createPalette({ name: "External authoritative item" });
+		const externalSession = new LibrarySession(
+			externalLibrary,
+			new MemoryCatalogRepository([]),
+			host,
+		);
+		expect((await externalSession.afterMutation()).ok).toBe(true);
+		const result = await ui.dispatcher.dispatch("action.library.refresh", CTX);
+		expect(result.tone).toBe("success");
+		expect(ui.library.list("palette").map((record) => record.name)).toEqual([
+			"External authoritative item",
+		]);
+		expect(
+			ui.catalogs.query({
+				libraryKind: "palette",
+				queryText: "",
+				categoryId: null,
+				sortKey: "name",
+				pageIndex: 0,
+				pageSize: 10,
+			}).totalCount,
+		).toBe(1);
 	});
 
 	it("unknown ids still fail honestly with a danger feedback", async () => {
