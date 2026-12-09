@@ -1196,6 +1196,85 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(result.tone).toBe("warning");
 	});
 
+	it("object.create creates durable palette and opens editor", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const before = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		const result = await ui.dispatcher.dispatch("action.object.create", stage7Context);
+		expect(result.tone).toBe("success");
+		const after = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		expect(after).toBe(before + 1);
+		expect(ui.nav.getState().destination).toBe("palette-editor");
+		expect(ui.nav.getState().focusedItemId).toBeTruthy();
+	});
+
+	it("object.edit loads focused palette into editor", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("palette-editor");
+		expect(ui.editors.getDraft()?.draftId).toBe(seeded.itemId);
+	});
+
+	it("object.open and object.preview navigate to details-preview", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("palette-library", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+		});
+		const open = await ui.dispatcher.dispatch("action.object.open", stage7Context);
+		expect(open.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("details-preview");
+
+		ui.nav.navigate("palette-library", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+		});
+		const preview = await ui.dispatcher.dispatch("action.object.preview", stage7Context);
+		expect(preview.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("details-preview");
+	});
+
+	it("category.move-items moves focused item into current category", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.targetId,
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.category.move-items", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+	});
+
+	it("library.open.activity-log navigates to activity-history", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch(
+			"action.library.open.activity-log",
+			stage7Context,
+		);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("activity-history");
+	});
+
+	it("command.availability.explain returns success feedback", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch(
+			"action.command.availability.explain",
+			stage7Context,
+		);
+		expect(result.tone).toBe("success");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
