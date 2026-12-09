@@ -39,6 +39,23 @@ describe("canonical action registry", () => {
 		expect(availabilityFor("action.library.open.palette", ctx, true)).toBe("enabled");
 	});
 
+	it("hides commands whose backing schema or persisted history does not exist", () => {
+		const ctx = {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7 as const,
+		};
+		expect(availabilityFor("action.category.update-metadata", ctx, true)).toBe("hidden");
+		expect(availabilityFor("action.search.history.clear", ctx, true)).toBe("hidden");
+		expect(getActionInteractionPolicy("action.category.update-metadata")?.availability).toBe(
+			"hidden-not-applicable",
+		);
+		expect(getActionInteractionPolicy("action.search.history.clear")?.availability).toBe(
+			"hidden-not-applicable",
+		);
+	});
+
 	it("hides deprecated aliases while retaining the canonical handler", () => {
 		const ctx = {
 			hasPaletteSelection: false,
