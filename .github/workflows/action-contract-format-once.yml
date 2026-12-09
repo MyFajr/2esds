@@ -1,0 +1,34 @@
+name: One-shot Stage5 action contract formatter
+on:
+  push:
+    branches:
+      - feature/android-gallery-ux
+    paths:
+      - .github/workflows/action-contract-format-once.yml
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund --fetch-retries=2 --fetch-timeout=120000
+        env:
+          npm_config_registry: https://registry.npmjs.org
+      - name: Apply exact Prettier output and emit GitHub App payloads
+        run: |
+          set -eu
+          npx prettier --write src/features/actions/action-visual-metadata.ts tests/fixtures/actions/stage5-action-contracts.json tests/unit/action-registry.test.ts tests/unit/action-visual-metadata.test.ts
+          emit_payload() {
+            key="$1"
+            file="$2"
+            base64 -w0 "$file" | fold -w 2000 | awk -v k="$key" 'BEGIN { n = 0 } { printf("@@DATA_%s_%06d_%s@@\n", k, n, $0); n += 1 }'
+          }
+          emit_payload VISUAL src/features/actions/action-visual-metadata.ts
+          emit_payload FIXTURE tests/fixtures/actions/stage5-action-contracts.json
+          emit_payload REGTEST tests/unit/action-registry.test.ts
+          emit_payload VISTEST tests/unit/action-visual-metadata.test.ts
