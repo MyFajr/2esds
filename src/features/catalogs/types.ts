@@ -1,5 +1,9 @@
 import type { CatalogSortKey, LibraryKind } from "../navigation/types";
 
+/** Stage 5/6 default and maximum page size; UI surfaces cannot request unbounded pages. */
+export const DEFAULT_CATALOG_PAGE_SIZE = 50;
+export const MAX_CATALOG_PAGE_SIZE = DEFAULT_CATALOG_PAGE_SIZE;
+
 export interface CatalogItemRef {
 	readonly libraryKind: LibraryKind;
 	readonly id: string;
