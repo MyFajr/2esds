@@ -42,6 +42,42 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.get("palette", id)?.name).toBe("P2");
 	});
 
+	it("updates description and tags atomically with one revision and undo record", () => {
+		const repo = new MemoryLibraryRepository();
+		const payload = validPalettePayload("p-meta", "Metadata");
+		const created = repo.createPalette({ name: "Metadata", payload });
+		const current = repo.get("palette", created.value!.id)!;
+		const updated = repo.update("palette", current.id, current.revision, {
+			payload: { ...payload, description: "Updated description" },
+			tags: ["study", "english", "study"],
+		});
+		expect(updated.ok).toBe(true);
+		if (!updated.ok || updated.value.kind !== "palette") return;
+		expect(updated.value.revision).toBe(current.revision + 1);
+		expect(updated.value.payload?.description).toBe("Updated description");
+		expect(updated.value.tags).toEqual(["study", "english"]);
+		expect(repo.listObjectVersions("palette", current.id)).toHaveLength(1);
+		expect(repo.listActivity({ recordId: current.id }).some((event) => event.operation === "update")).toBe(
+			true,
+		);
+	});
+
+	it("rejects over-limit tags and category metadata patches", () => {
+		const repo = new MemoryLibraryRepository();
+		const palette = repo.createPalette({ name: "P" }).value!;
+		const category = repo.createCategory({ name: "C", ownerKind: "palette" }).value!;
+		const tooMany = repo.update("palette", palette.id, palette.revision, {
+			tags: Array.from({ length: 33 }, (_, index) => "tag-" + index),
+		});
+		expect(tooMany.ok).toBe(false);
+		expect(tooMany.code).toBe("INVALID_TAGS");
+		const categoryPatch = repo.update("category", category.id, category.revision, {
+			tags: ["not-supported"],
+		});
+		expect(categoryPatch.ok).toBe(false);
+		expect(categoryPatch.code).toBe("PATCH_KIND_MISMATCH");
+	});
+
 	it("stores a recoverable trash record and preserves full payload through restore", () => {
 		const repo = new MemoryLibraryRepository();
 		const payload = validPalettePayload("p", "Full");
