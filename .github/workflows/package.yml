@@ -61,7 +61,7 @@ jobs:
                       cd /tmp/2esds-package-build
                       zip -X -r "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip" 2ESDS-Android-install
                   )
-                  git add main.js dist/2esds/main.js dist/SHA256SUMS.txt "dist/2ESDS-Android-install-${package_version}.zip"
+                  git add -f main.js dist/2esds/main.js dist/SHA256SUMS.txt "dist/2ESDS-Android-install-${package_version}.zip"
                   if ! git diff --cached --quiet; then
                       git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build: refresh reproducible installable package"
                       git push origin "HEAD:refs/heads/$TARGET_BRANCH"
