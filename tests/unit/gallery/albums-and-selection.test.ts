@@ -1109,6 +1109,93 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().libraryKind).toBe("background");
 	});
 
+	it("filter.open toggles filterPanelOpen shield", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const before = ui.nav.getState().filterPanelOpen;
+		const result = await ui.dispatcher.dispatch("action.filter.open", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().filterPanelOpen).toBe(!before);
+	});
+
+	it("view.toggle-metadata flips showMetadata", async () => {
+		const ui = createUiRuntime();
+		const before = ui.nav.getState().showMetadata;
+		const result = await ui.dispatcher.dispatch("action.view.toggle-metadata", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().showMetadata).toBe(!before);
+	});
+
+	it("sort.set cycles to a different sort key", async () => {
+		const ui = createUiRuntime();
+		const before = ui.nav.getState().sortKey;
+		const result = await ui.dispatcher.dispatch("action.sort.set", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().sortKey).not.toBe(before);
+	});
+
+	it("library.open.settings and help land on settings-help", async () => {
+		const ui = createUiRuntime();
+		const settings = await ui.dispatcher.dispatch(
+			"action.library.open.settings",
+			stage7Context,
+		);
+		expect(settings.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("settings-help");
+		const help = await ui.dispatcher.dispatch("action.library.open.help", stage7Context);
+		expect(help.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("settings-help");
+	});
+
+	it("object.move-category moves focused item into current navigation category", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.targetId,
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.move-category", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+	});
+
+	it("object.create-from duplicates focused item and focuses the copy", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const before = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.create-from", stage7Context);
+		expect(result.tone).toBe("success");
+		const after = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		expect(after).toBe(before + 1);
+		expect(ui.nav.getState().focusedItemId).not.toBe(seeded.itemId);
+		expect(ui.nav.getState().focusedItemId).toBeTruthy();
+	});
+
+	it("category.sort normalizes order indices without error", async () => {
+		const ui = createUiRuntime();
+		seedLibrary(ui);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const result = await ui.dispatcher.dispatch("action.category.sort", stage7Context);
+		expect(result.tone).toBe("success");
+		const ordered = ui.library.listCategoriesOrdered("palette");
+		ordered.forEach((cat, index) => {
+			expect(cat.order).toBe(index);
+		});
+	});
+
+	it("search.history.clear remains an honest unavailable shield", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.search.history.clear", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
