@@ -952,10 +952,16 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 	it("category.reorder moves category by delta when neighbor exists", async () => {
 		const ui = createUiRuntime();
 		seedLibrary(ui);
-		// Ensure ordered list has at least two palette categories as neighbors
+		// Assign distinct order values so a swap is observable (create defaults to 0)
 		const ordered = ui.library.listCategoriesOrdered("palette");
 		expect(ordered.length).toBeGreaterThanOrEqual(2);
-		const source = ordered[0]!;
+		for (let i = 0; i < ordered.length; i += 1) {
+			const cat = ordered[i]!;
+			const outcome = ui.library.reorderCategory(cat.id, i, cat.revision);
+			expect(outcome.ok).toBe(true);
+		}
+		const prepared = ui.library.listCategoriesOrdered("palette");
+		const source = prepared[0]!;
 		ui.nav.navigate("category", {
 			libraryKind: "palette",
 			categoryId: source.id,
@@ -967,7 +973,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		});
 		expect(result.tone).toBe("success");
 		const after = ui.library.listCategoriesOrdered("palette");
-		expect(after.findIndex((c) => c.id === source.id)).toBeGreaterThan(0);
+		expect(after.findIndex((c) => c.id === source.id)).toBe(1);
 	});
 
 	it("trash.open reports trash inventory for the active library kind", async () => {
