@@ -376,7 +376,7 @@ export function computeCalloutContrastDiagnostics(
 
 		const borderMode = style.border?.mode ?? "all";
 		const borderAdjacentBounds = [...pageBounds, ...titleBounds, ...bodyBounds];
-		if (borderMode !== "none") {
+		if (borderMode !== "none" && (style.border !== undefined || accent !== null)) {
 			for (const side of sideNames(borderMode)) {
 				const sideValue = borderSideValue(style, side, borderMode);
 				if (sideValue === false || sideValue === undefined) continue;
@@ -384,31 +384,38 @@ export function computeCalloutContrastDiagnostics(
 					typeof sideValue === "object" && sideValue !== null ? sideValue : undefined;
 				const rawColor = sideStyle?.color ?? style.border?.color ?? accentRaw ?? undefined;
 				const opacity = sideStyle?.opacity ?? style.border?.opacity ?? 1;
-				if (pageBounds.length === 0) {
-					issues.push(unknown("callouts." + family + ".border." + side));
-					continue;
-				}
+				const borderPath = "callouts." + family + ".border." + side;
 				const parsed = rawColor === undefined ? null : parseColorToRgba(rawColor);
 				if (parsed === null) {
-					issues.push(unknown("callouts." + family + ".border." + side));
+					issues.push(unknown(borderPath));
 					continue;
 				}
-				issues.push(
-					...checkColor(
-						"callouts." + family + ".border." + side,
-						"rgba(" +
-							parsed.r +
-							", " +
-							parsed.g +
-							", " +
-							parsed.b +
-							", " +
-							parsed.a * opacity +
-							")",
-						borderAdjacentBounds,
-						CALLOUT_CONTRAST_UI_MIN,
-					),
+				const colorWithOpacity =
+					"rgba(" +
+					parsed.r +
+					", " +
+					parsed.g +
+					", " +
+					parsed.b +
+					", " +
+					parsed.a * opacity +
+					")";
+				const colorDiagnostics = checkColor(
+					borderPath,
+					colorWithOpacity,
+					borderAdjacentBounds,
+					CALLOUT_CONTRAST_UI_MIN,
 				);
+				if (
+					pageBounds.length === 0 ||
+					titleBounds.length === 0 ||
+					bodyBounds.length === 0
+				) {
+					issues.push(unknown(borderPath));
+					issues.push(...colorDiagnostics.filter((item) => item.code === "CALLOUT_CONTRAST_LOW"));
+				} else {
+					issues.push(...colorDiagnostics);
+				}
 			}
 		}
 
