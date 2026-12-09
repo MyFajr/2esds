@@ -222,3 +222,20 @@ CI run #95 on code commit `e872c10d37c9047cec5411b31cc86fdce9bf21cb` completed s
 - Package workflow first reached SUCCESS on `676bf23d0178e618a48af8f77873bcc3bcb43411` (run 48075037755): reproducible build, dist inventory, SHA-256 and ZIP entry integrity verified inside the runner; earlier package runs on the P0/P1 commits failed while the ZIP step was skipped and were superseded.
 - Quality gate on `676bf23` (run 48075023788): raw Vitest log shows 89 test files / 807 tests passing. Earlier counts (591, 594) are superseded history.
 - Evidence ledger rebound to `676bf23`; remaining Gallery findings ADR-018; syntax theme and Callout geometry matrix deferred by ADR-011.
+
+
+## Cycle 04 status reconciliation — 2026-12-09
+
+Historical entries above describe the state at their original dates. ADR-002
+is now ACCEPTED, and ADR-004 (2026-12-07) defines inline scope for all 30
+semantic IDs. The previous "ADR-002 proposed" status is superseded.
+
+The owner Callout v1.2 source is available and is normative for the Stage 3
+visual contract (SHA-256
+`185793623615c3b009f6ac0bc31b1eda830515ff8fd7fecfb3c05239654ca8fc`).
+The implementation and schema are reconciled in ADR-013 and the Cycle 04 audit.
+Callout contrast diagnostics are still PARTIAL because gradient contrast uses
+discrete samples rather than a proven continuous minimum.
+
+Obsidian Desktop/Android host runtime remains NOT VERIFIED and owner-waived
+for this cycle. Automated CI is the enforced code gate, not host evidence.
