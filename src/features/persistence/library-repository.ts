@@ -119,6 +119,7 @@ export interface LibraryRepository {
 			baseColor: string;
 			layers: BackgroundRecord["layers"];
 			payload: PaletteRecord["payload"] | BackgroundRecord["payload"];
+			tags: readonly string[];
 		}>,
 	): OperationOutcome<LibraryRecord>;
 	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord>;
@@ -760,6 +761,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			baseColor: string;
 			layers: BackgroundRecord["layers"];
 			payload: PaletteRecord["payload"] | BackgroundRecord["payload"];
+			tags: readonly string[];
 		}>,
 	): OperationOutcome<LibraryRecord> {
 		const current = this.get(kind, id);
@@ -810,19 +812,40 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Background payload failed the Background V1 validator",
 			};
 		}
-		if (current.kind === "category" && patch.payload !== undefined) {
+		if (
+			current.kind === "category" &&
+			(patch.payload !== undefined || patch.tags !== undefined)
+		) {
 			return {
 				ok: false,
 				code: "PATCH_KIND_MISMATCH",
-				message: "Payloads cannot be applied to a Category",
+				message: "Payloads and object tags cannot be applied to a Category",
 			};
 		}
+		if (
+			patch.tags !== undefined &&
+			(!Array.isArray(patch.tags) ||
+				patch.tags.length > 32 ||
+				!patch.tags.every((tag) => typeof tag === "string"))
+		) {
+			return {
+				ok: false,
+				code: "INVALID_TAGS",
+				message: "Tags must be an array of at most 32 strings",
+			};
+		}
+		const normalizedTags =
+			patch.tags === undefined
+				? undefined
+				: [...new Set(patch.tags.map((tag) => tag.trim()).filter(Boolean))];
+		const { tags: _tags, ...recordPatch } = patch;
 		const cleanPatch = Object.fromEntries(
-			Object.entries(patch).filter(([, value]) => value !== undefined),
-		) as typeof patch;
+			Object.entries(recordPatch).filter(([, value]) => value !== undefined),
+		) as typeof recordPatch;
 		const next = {
 			...current,
 			...cleanPatch,
+			...(normalizedTags !== undefined ? { tags: normalizedTags } : {}),
 			...(patch.roleColors ? { roleColors: { ...patch.roleColors } } : {}),
 			...(patch.layers ? { layers: patch.layers.map((layer) => ({ ...layer })) } : {}),
 			name: patch.name !== undefined ? patch.name.trim() || current.name : current.name,
