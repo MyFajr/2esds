@@ -505,6 +505,7 @@ export class MainViewRenderer {
 			this.metadataEditorOpen &&
 			this.metadataEditorTargetId === id &&
 			editableRecord &&
+			editableRecord.trashedAt === null &&
 			(editableRecord.kind === "palette" || editableRecord.kind === "background")
 		) {
 			const editor = div(doc, "esds-ui-metadata-editor");
@@ -1315,8 +1316,9 @@ export class MainViewRenderer {
 		id: Parameters<ActionDispatcher["dispatch"]>[0],
 		input?: Readonly<Record<string, unknown>>,
 	): Promise<void> {
-		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
-		if (id === "action.object.update-metadata" && this.feedback.tone === "success") {
+		const feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
+		this.feedback = feedback;
+		if (id === "action.object.update-metadata" && feedback.tone === "success") {
 			this.metadataEditorOpen = false;
 			this.metadataEditorTargetId = null;
 			this.metadataBaseRevision = null;
