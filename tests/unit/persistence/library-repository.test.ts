@@ -52,14 +52,16 @@ describe("MemoryLibraryRepository", () => {
 			tags: ["study", "english", "study"],
 		});
 		expect(updated.ok).toBe(true);
-		if (!updated.ok || updated.value.kind !== "palette") return;
+		if (!updated.ok || !updated.value || updated.value.kind !== "palette") return;
 		expect(updated.value.revision).toBe(current.revision + 1);
 		expect(updated.value.payload?.description).toBe("Updated description");
 		expect(updated.value.tags).toEqual(["study", "english"]);
 		expect(repo.listObjectVersions("palette", current.id)).toHaveLength(1);
-		expect(repo.listActivity({ recordId: current.id }).some((event) => event.operation === "update")).toBe(
-			true,
-		);
+		expect(
+			repo
+				.listActivity()
+				.some((event) => event.recordId === current.id && event.operation === "update"),
+		).toBe(true);
 	});
 
 	it("rejects over-limit tags and category metadata patches", () => {
