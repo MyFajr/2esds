@@ -94,6 +94,17 @@ describe("canonical Draft 2020-12 schema documents", () => {
 			object(object(typography["properties"])["titleAlign"])["enum"],
 		).toEqual(["start", "center", "end"]);
 		expect(object(typography["properties"])["bodyLineHeight"]).toBeDefined();
+		const spacing = object(fields["spacing"]);
+		const spacingProperties = object(spacing["properties"]);
+		expect(spacingProperties["headerPaddingXPx"]).toBeDefined();
+		expect(spacingProperties["headerPaddingYPx"]).toBeDefined();
+		expect(spacingProperties["contentPaddingXPx"]).toBeDefined();
+		expect(spacingProperties["contentPaddingYPx"]).toBeDefined();
+		const layout = object(fields["layout"]);
+		const layoutProperties = object(object(defs["layout"])["properties"]);
+		expect(layout["$ref"]).toBe("#/$defs/layout");
+		expect(layoutProperties["maxWidthPx"]).toBeDefined();
+		expect(object(layoutProperties["align"])["enum"]).toEqual(["start", "center", "end"]);
 		expect(
 			object(object(callout["properties"])["families"])["additionalProperties"],
 		).toEqual({ "$ref": "#/$defs/familyStyle" });
