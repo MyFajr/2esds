@@ -48,8 +48,6 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
 	return { tone: "warning", message, profile };
 }
 
-
-
 /**
  * Registers Stage 6 handlers for canonical Action IDs.
  * Stage 7 IDs remain unregistered → availability hidden/disabled via stageCeiling.

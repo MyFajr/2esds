@@ -97,7 +97,7 @@ export interface FeedbackProfileContract {
 	readonly resultOutcomes: readonly FeedbackResultOutcome[];
 }
 
-/** Stage 5 §25.1.2 profile-level interaction contract; actual controls remain audited separately. */
+/** Stage 5 §25.1.2 profile contract; actual controls are audited separately. */
 export const FEEDBACK_PROFILE_CONTRACTS: Record<FeedbackProfileId, FeedbackProfileContract> = {
 	NAV: {
 		presentation: "inline-error-only",

@@ -79,7 +79,9 @@ describe("canonical action registry", () => {
 			stageCeiling: 7 as const,
 			hasDurableStorage: false,
 		};
-		expect(availabilityFor("action.object.trash", noDurableStorage, true)).toBe("disabled");
+		expect(
+			availabilityFor("action.object.trash", noDurableStorage, true),
+		).toBe("disabled");
 		expect(
 			getActionInteractionPolicy("action.object.trash", noDurableStorage)?.availability,
 		).toBe("durable-storage-required");
