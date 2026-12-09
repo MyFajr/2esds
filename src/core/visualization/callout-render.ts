@@ -292,6 +292,14 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		if (elevation !== null) head.push(elevation);
 		const padding = paddingDeclaration(style);
 		if (padding !== null) head.push(padding);
+		if (style.layout?.maxWidthPx !== undefined) {
+			head.push(
+				`width:100%;max-width:min(100%, ${style.layout.maxWidthPx}px);box-sizing:border-box;`,
+			);
+		}
+		if (style.layout?.align === "center") head.push("margin-inline-start:auto;margin-inline-end:auto;");
+		if (style.layout?.align === "start") head.push("margin-inline-start:0;margin-inline-end:auto;");
+		if (style.layout?.align === "end") head.push("margin-inline-start:auto;margin-inline-end:0;");
 		if (style.density === "compact") {
 			head.push("padding-block:0.4rem;padding-inline:0.65rem;font-size:0.92em;");
 		} else if (style.density === "spacious") {
@@ -324,6 +332,9 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 			);
 			title.push(`text-align:${style.typography.titleAlign};`);
 		}
+		if (style.spacing?.headerPaddingXPx !== undefined) {
+			title.push(`padding-inline:${style.spacing.headerPaddingXPx}px;`);
+		}
 		if (style.spacing?.headerPaddingYPx !== undefined) {
 			title.push(`padding-block:${style.spacing.headerPaddingYPx}px;`);
 		}
@@ -353,6 +364,9 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 		}
 		if (style.typography?.bodyLineHeight !== undefined) {
 			content.push(`line-height:${style.typography.bodyLineHeight};`);
+		}
+		if (style.spacing?.contentPaddingXPx !== undefined) {
+			content.push(`padding-inline:${style.spacing.contentPaddingXPx}px;`);
 		}
 		if (style.spacing?.contentPaddingYPx !== undefined) {
 			content.push(`padding-block:${style.spacing.contentPaddingYPx}px;`);
