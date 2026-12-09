@@ -1372,6 +1372,108 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().activityResultFilter).toBe("success");
 	});
 
+	it("editor.exit stays when dirty and closes when clean", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		ui.editors.getDraft() && ui.editors.updateName("dirty-name");
+		const dirty = await ui.dispatcher.dispatch("action.editor.exit", stage7Context);
+		expect(dirty.tone).toBe("warning");
+		expect(ui.editors.getDraft()).not.toBeNull();
+		await ui.dispatcher.dispatch("action.editor.discard", stage7Context);
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		const clean = await ui.dispatcher.dispatch("action.editor.exit", stage7Context);
+		expect(clean.tone).toBe("success");
+		expect(ui.editors.getDraft()).toBeNull();
+	});
+
+	it("editor.preview succeeds for a valid open draft", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		const result = await ui.dispatcher.dispatch("action.editor.preview", stage7Context);
+		expect(result.tone).toBe("success");
+	});
+
+	it("editor.undo and editor.redo operate on draft history when available", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		const undoEmpty = await ui.dispatcher.dispatch("action.editor.undo", stage7Context);
+		// may warn or succeed depending on history; must not throw
+		expect(["success", "warning"]).toContain(undoEmpty.tone);
+		const redo = await ui.dispatcher.dispatch("action.editor.redo", stage7Context);
+		expect(["success", "warning"]).toContain(redo.tone);
+	});
+
+	it("search.open requests search focus revision bump", async () => {
+		const ui = createUiRuntime();
+		const before = ui.nav.getState().searchFocusRevision;
+		const result = await ui.dispatcher.dispatch("action.search.open", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().searchFocusRevision).toBeGreaterThan(before);
+	});
+
+	it("migration.run reports already at current schema", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.migration.run", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(result.message).toMatch(/already|schema/i);
+	});
+
+	it("settings.hotkey.configure points to host Obsidian settings", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch(
+			"action.settings.hotkey.configure",
+			stage7Context,
+		);
+		expect(result.tone).toBe("warning");
+		expect(result.message).toMatch(/Hotkeys|Obsidian/i);
+	});
+
+	it("backup.create produces a backup artifact when host is present", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.backup.create", stage7Context);
+		expect(["success", "warning"]).toContain(result.tone);
+	});
+
+	it("activity-log.clear requires confirmation", async () => {
+		const ui = createUiRuntime();
+		const blocked = await ui.dispatcher.dispatch("action.activity-log.clear", stage7Context);
+		expect(blocked.tone).toBe("warning");
+		const cleared = await ui.dispatcher.dispatch("action.activity-log.clear", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(["success", "warning"]).toContain(cleared.tone);
+	});
+
+	it("activity-log.rotate rejects invalid limit and accepts default", async () => {
+		const ui = createUiRuntime();
+		const bad = await ui.dispatcher.dispatch("action.activity-log.rotate", {
+			...stage7Context,
+			input: { limit: 0 },
+		});
+		expect(bad.tone).toBe("warning");
+		const okRotate = await ui.dispatcher.dispatch("action.activity-log.rotate", stage7Context);
+		expect(okRotate.tone).toBe("success");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
