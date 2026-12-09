@@ -23,9 +23,14 @@ describe("catalogItemsFromLibrary", () => {
 			categoryId: category.value!.id,
 		});
 		expect(palette.ok).toBe(true);
-		const updated = library.updateTags("palette", palette.value!.id, ["lesson"], palette.value!.revision);
+		const updated = library.updateTags(
+			"palette",
+			palette.value!.id,
+			["lesson"],
+			palette.value!.revision,
+		);
 		expect(updated.ok).toBe(true);
-		const [item] = catalogItemsFromLibrary(library);
+		const item = catalogItemsFromLibrary(library)[0]!;
 		expect(item.categoryName).toBe("Vocabulary");
 		expect(item.tags).toEqual(["lesson"]);
 	});
