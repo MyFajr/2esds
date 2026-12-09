@@ -1002,6 +1002,113 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(result.message).toMatch(/Библиотека перечитана/);
 	});
 
+	it("search.query updates queryText and search.clear resets it", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const missing = await ui.dispatcher.dispatch("action.search.query", stage7Context);
+		expect(missing.tone).toBe("warning");
+		const queried = await ui.dispatcher.dispatch("action.search.query", {
+			...stage7Context,
+			input: { queryText: "kraken" },
+		});
+		expect(queried.tone).toBe("success");
+		expect(ui.nav.getState().queryText).toBe("kraken");
+		const cleared = await ui.dispatcher.dispatch("action.search.clear", stage7Context);
+		expect(cleared.tone).toBe("success");
+		expect(ui.nav.getState().queryText).toBe("");
+	});
+
+	it("view.set-list and view.set-grid switch layout", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		const list = await ui.dispatcher.dispatch("action.view.set-list", stage7Context);
+		expect(list.tone).toBe("success");
+		expect(ui.nav.getState().layout).toBe("list");
+		const grid = await ui.dispatcher.dispatch("action.view.set-grid", stage7Context);
+		expect(grid.tone).toBe("success");
+		expect(ui.nav.getState().layout).toBe("grid");
+	});
+
+	it("view.set-density toggles comfortable and compact", async () => {
+		const ui = createUiRuntime();
+		ui.nav.setDensity("comfortable");
+		const a = await ui.dispatcher.dispatch("action.view.set-density", stage7Context);
+		expect(a.tone).toBe("success");
+		expect(ui.nav.getState().density).toBe("compact");
+		const b = await ui.dispatcher.dispatch("action.view.set-density", stage7Context);
+		expect(b.tone).toBe("success");
+		expect(ui.nav.getState().density).toBe("comfortable");
+	});
+
+	it("object.open-details navigates to details-preview for focused item", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("palette-library", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.open-details", stage7Context);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("details-preview");
+	});
+
+	it("object.rename requires name and renames focused palette", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const missing = await ui.dispatcher.dispatch("action.object.rename", stage7Context);
+		expect(missing.tone).toBe("warning");
+		const renamed = await ui.dispatcher.dispatch("action.object.rename", {
+			...stage7Context,
+			input: { name: "Kraken Palette" },
+		});
+		expect(renamed.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("Kraken Palette");
+	});
+
+	it("object.duplicate creates a durable copy of focused palette", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const before = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.duplicate", stage7Context);
+		expect(result.tone).toBe("success");
+		const after = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
+		expect(after).toBe(before + 1);
+	});
+
+	it("category.create.background creates a background-owned category", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.category.create.background", {
+			...stage7Context,
+			input: { name: "BG Album" },
+		});
+		expect(result.tone).toBe("success");
+		const found = ui.library
+			.list("category")
+			.find((r) => r.kind === "category" && r.name === "BG Album");
+		expect(found?.kind === "category" && found.ownerKind === "background").toBe(true);
+	});
+
+	it("library.open.background navigates to background-library", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch(
+			"action.library.open.background",
+			stage7Context,
+		);
+		expect(result.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("background-library");
+		expect(ui.nav.getState().libraryKind).toBe("background");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
