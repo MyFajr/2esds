@@ -2,11 +2,11 @@
 
 **2ESDS** (English Study Design Studio) is an Obsidian plugin for professional semantic styling of educational notes.
 
-> **Current status:** Stage 1–7 integrated on default branch `foundation/phase-1-project-foundation`.  
-> Version **0.1.3** — post-integration release candidate.  
-> CI quality gate (typecheck, lint, formatting, tests, production build) passes on the current default-branch commit.  
-> Automated tests: **807 passing in 89 test files** (raw CI log on `676bf23d0178e618a48af8f77873bcc3bcb43411`, run 48075023788).  
-> **Runtime behaviour in a real Obsidian vault (Desktop and Android): PHYSICAL HOST RUNTIME NOT VERIFIED — OWNER WAIVED / NON-BLOCKING.** Manual host QA was waived by the owner for this cycle and does not block delivery; automated CI verification (typecheck, lint, formatting, tests, production build) is the enforced quality gate.
+> **Current integration line:** `feature/android-gallery-ux`; delivery is tracked by [PR #28](https://github.com/MyFajr/2esds/pull/28) against `delivery/android-installable`.  
+> The default branch `foundation/phase-1-project-foundation` is the historical foundation line, not the current integration baseline.  
+> Version **0.1.3** — installable candidate; no merge, release or tag is implied.  
+> **Last independently verified baseline:** `5a44d999` — CI [48155954295](https://github.com/MyFajr/2esds/actions/runs/48155954295), 859/859 tests across 95 files; Package [48155971199](https://github.com/MyFajr/2esds/actions/runs/48155971199). Later audit commits must be checked on their own exact SHA; historical test counts are not carried forward.  
+> **Runtime behaviour in a real Obsidian vault (Desktop and Android): NOT VERIFIED — OWNER-WAIVED / NON-BLOCKING.** Automated CI does not establish physical host behavior.
 
 ## What is included (Stage 1–7)
 
