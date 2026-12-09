@@ -343,7 +343,6 @@ describe("package manifest and library preferences schemas (F06 expansion)", () 
 	});
 });
 
-
 describe("activity-event and recent-event schemas (F06 library-storage slice)", () => {
 	const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 	const activitySchema = readSchema("../../schemas/activity-event.schema.json") as never;

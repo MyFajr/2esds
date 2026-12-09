@@ -7,10 +7,25 @@
 	"required": ["id", "recordId", "kind", "eventType", "at"],
 	"additionalProperties": false,
 	"properties": {
-		"id": { "type": "string", "minLength": 1 },
-		"recordId": { "type": "string", "minLength": 1 },
-		"kind": { "type": "string", "enum": ["palette", "background"] },
-		"eventType": { "type": "string", "enum": ["open", "apply", "use"] },
-		"at": { "type": "integer", "minimum": 0 }
+		"id": {
+			"type": "string",
+			"minLength": 1
+		},
+		"recordId": {
+			"type": "string",
+			"minLength": 1
+		},
+		"kind": {
+			"type": "string",
+			"enum": ["palette", "background"]
+		},
+		"eventType": {
+			"type": "string",
+			"enum": ["open", "apply", "use"]
+		},
+		"at": {
+			"type": "integer",
+			"minimum": 0
+		}
 	}
 }
