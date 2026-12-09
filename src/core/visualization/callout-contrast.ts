@@ -129,7 +129,9 @@ function surfaceBounds(
 		case "solid": {
 			const c = parseColorToRgba(surface.color);
 			if (c === null) return [];
-			return [c.a >= 1 ? { r: c.r, g: c.g, b: c.b } : (compositeOver(c, WHITE) as RgbColor)];
+			const bounds: RgbColor[] = [];
+			pushColorBounds(bounds, c);
+			return bounds;
 		}
 		case "alpha": {
 			const c = parseColorToRgba(surface.color);
@@ -208,12 +210,12 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 	for (const family of CALLOUT_FAMILIES) {
 		const style = resolveFamilyStyle(input.contract, family);
 		const accent = accentOf(family, input);
-		if (accent === null) continue;
 
 		// Title against headerSurface when present, else shared surface.
+		// An explicit role/surface remains diagnosable even without an accent.
 		const titleSurface = style.headerSurface ?? style.surface;
-		const titleBounds = surfaceBounds(titleSurface, accent.rgba);
-		const titleColorRaw = style.titleColor ?? accent.raw;
+		const titleBounds = surfaceBounds(titleSurface, accent?.rgba ?? null);
+		const titleColorRaw = style.titleColor ?? accent?.raw;
 		const titleColor = parseColorToRgba(titleColorRaw);
 		if (titleColor !== null && titleBounds.length > 0) {
 			const threshold = titleThreshold(style, largeMin);
@@ -239,7 +241,7 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 
 		// Body against contentSurface when present, else shared surface.
 		const bodySurface = style.contentSurface ?? style.surface;
-		const bodyBounds = surfaceBounds(bodySurface, accent.rgba);
+		const bodyBounds = surfaceBounds(bodySurface, accent?.rgba ?? null);
 		const bodyColorRaw = style.bodyColor;
 		if (bodyColorRaw !== undefined) {
 			const bodyColor = parseColorToRgba(bodyColorRaw);
@@ -265,7 +267,7 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 			}
 		}
 
-		// Links against content surface
+		// Links against content surface. An unresolved surface is UNKNOWN, never PASS.
 		if (style.linkColor !== undefined) {
 			const linkColor = parseColorToRgba(style.linkColor);
 			if (linkColor !== null && bodyBounds.length > 0) {
@@ -279,6 +281,14 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 						safeAction: "keep-diagnostic",
 					});
 				}
+			} else if (linkColor !== null) {
+				issues.push({
+					code: "CALLOUT_CONTRAST_UNKNOWN",
+					severity: "warning",
+					path: `callouts.${family}.linkColor`,
+					message: `Link contrast for family "${family}" cannot be proven (transparent/unresolved content surface).`,
+					safeAction: "keep-diagnostic",
+				});
 			}
 		}
 
@@ -297,6 +307,14 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 						safeAction: "keep-diagnostic",
 					});
 				}
+			} else if (separatorColor !== null) {
+				issues.push({
+					code: "CALLOUT_CONTRAST_UNKNOWN",
+					severity: "warning",
+					path: `callouts.${family}.separatorColor`,
+					message: `Separator contrast for family "${family}" cannot be proven (unresolved header surface).`,
+					safeAction: "keep-diagnostic",
+				});
 			}
 		}
 
@@ -314,29 +332,67 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 						safeAction: "keep-diagnostic",
 					});
 				}
+			} else if (iconColor !== null) {
+				issues.push({
+					code: "CALLOUT_CONTRAST_UNKNOWN",
+					severity: "warning",
+					path: `callouts.${family}.icon.color`,
+					message: `Icon contrast for family "${family}" cannot be proven (unresolved header surface).`,
+					safeAction: "keep-diagnostic",
+				});
 			}
 		}
 
-		// Border color against the content/adjacent surface (non-text UI ≥ 3:1).
-		// Render semantics: border.opacity replaces the color alpha (css-emit parity).
-		if (
-			style.border !== undefined &&
-			style.border.mode !== "none" &&
-			style.border.color !== undefined
-		) {
-			const borderColor = parseColorToRgba(style.border.color);
-			if (borderColor !== null && bodyBounds.length > 0) {
+		// Border colors against adjacent surfaces (non-text UI ≥ 3:1).
+		// Inspect every configured side; side-level color/opacity overrides shared defaults.
+		const border = style.border;
+		if (border !== undefined && border.mode !== "none") {
+			const sides: Array<{ name: string; value: boolean | { color?: string; opacity?: number } | undefined }> =
+				border.mode === "logical"
+					? [
+						{ name: "start", value: border.start ?? true },
+						{ name: "end", value: border.end ?? false },
+					]
+					: border.mode === "sides"
+						? [
+							{ name: "top", value: border.top },
+							{ name: "bottom", value: border.bottom },
+							{ name: "start", value: border.start },
+							{ name: "end", value: border.end },
+						]
+						: [{ name: "all", value: true }];
+			const adjacentBounds = [...titleBounds, ...bodyBounds];
+			for (const side of sides) {
+				if (!side.value) continue;
+				const sideStyle =
+					typeof side.value === "object" && side.value !== null ? side.value : undefined;
+				const rawColor = sideStyle?.color ?? border.color ?? accent?.raw;
+				if (rawColor === undefined) continue;
+				const borderColor = parseColorToRgba(rawColor);
+				if (borderColor === null) continue;
+				const opacity = sideStyle?.opacity ?? border.opacity;
 				const effective =
-					style.border.opacity !== undefined
-						? { ...borderColor, a: style.border.opacity }
-						: borderColor;
-				const ratio = worstContrast(effective, bodyBounds);
+					opacity !== undefined ? { ...borderColor, a: opacity } : borderColor;
+				const path = side.name === "all"
+					? `callouts.${family}.border.color`
+					: `callouts.${family}.border.${side.name}.color`;
+				if (adjacentBounds.length === 0) {
+					issues.push({
+						code: "CALLOUT_CONTRAST_UNKNOWN",
+						severity: "warning",
+						path,
+						message: `Border contrast for family "${family}" cannot be proven (unresolved adjacent surface).`,
+						safeAction: "keep-diagnostic",
+					});
+					continue;
+				}
+				const ratio = worstContrast(effective, adjacentBounds);
 				if (ratio !== null && ratio < largeMin) {
 					issues.push({
 						code: "CALLOUT_CONTRAST_LOW",
 						severity: "warning",
-						path: `callouts.${family}.border.color`,
-						message: `Border contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}".`,
+						path,
+						message: `Border contrast ${ratio.toFixed(2)} is below ${largeMin} for family "${family}" on an adjacent surface.`,
 						safeAction: "keep-diagnostic",
 					});
 				}
