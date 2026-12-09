@@ -15,6 +15,9 @@ export interface ActionContext {
 	readonly hasPaletteSelection: boolean;
 	readonly hasBackgroundSelection: boolean;
 	readonly canApplyPreview: boolean;
+	/** Present only while a cancellable import/export operation is active. */
+	readonly activeImport?: boolean;
+	readonly activeExport?: boolean;
 	/** Highest stage features currently enabled in this build. */
 	readonly stageCeiling: 6 | 7;
 	/** Explicit, typed-at-the-boundary action arguments; handlers must validate each field. */
