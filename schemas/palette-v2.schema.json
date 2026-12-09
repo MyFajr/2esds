@@ -83,1834 +83,94 @@
       ],
       "properties": {
         "st-le": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-fo": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-lt": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-so": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-pr": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-tr": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-te": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-mi": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-de": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-fa": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-im": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-no": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ac": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-qt": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ar": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ct": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-pe": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ri": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-co": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-sc": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ca": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-nu": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-da": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ex": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-wa": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-qu": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-su": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-rs": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-ev": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         },
         "st-td": {
-          "type": "object",
-          "required": [
-            "color"
-          ],
-          "properties": {
-            "color": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "weight": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 1000
-            },
-            "size": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "maximum": 200
-            },
-            "surface": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            },
-            "accent": {
-              "type": "string",
-              "anyOf": [
-                {
-                  "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-                },
-                {
-                  "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-                },
-                {
-                  "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-                }
-              ]
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/semanticRole"
         }
       },
       "additionalProperties": false
@@ -1985,46 +245,13 @@
       "type": "object",
       "properties": {
         "default": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "background": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "code": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         }
       },
       "additionalProperties": true
@@ -2038,32 +265,10 @@
           "maximum": 32
         },
         "color": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "default": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         }
       },
       "additionalProperties": true
@@ -2113,60 +318,16 @@
           "maximum": 96
         },
         "codeBackground": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "codeColor": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "linkColor": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "blockquoteBorder": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         }
       },
       "additionalProperties": true
@@ -2175,32 +336,10 @@
       "type": "object",
       "properties": {
         "background": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "color": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "fontFamily": {
           "type": "string",
@@ -2213,60 +352,16 @@
       "type": "object",
       "properties": {
         "background": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "backgroundColor": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "color": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         },
         "foreground": {
-          "type": "string",
-          "anyOf": [
-            {
-              "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-            },
-            {
-              "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-            },
-            {
-              "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-            }
-          ]
+          "$ref": "#/$defs/color"
         }
       },
       "additionalProperties": true
@@ -2297,19 +392,52 @@
     "colors": {
       "type": "object",
       "additionalProperties": {
-        "type": "string",
-        "anyOf": [
-          {
-            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
-          },
-          {
-            "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
-          },
-          {
-            "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
-          }
-        ]
+        "$ref": "#/$defs/color"
       }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "anyOf": [
+        {
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        },
+        {
+          "pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
+        },
+        {
+          "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
+        }
+      ]
+    },
+    "semanticRole": {
+      "type": "object",
+      "required": [
+        "color"
+      ],
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "weight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "size": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 200
+        },
+        "surface": {
+          "$ref": "#/$defs/color"
+        },
+        "accent": {
+          "$ref": "#/$defs/color"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "not": {
