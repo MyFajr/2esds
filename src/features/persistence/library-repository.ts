@@ -1018,7 +1018,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		});
 		const current = this.get(event.kind, event.recordId);
 		if (current && current.kind !== "category") {
-			this.records.set(this.key(event.kind, event.recordId), { ...current, lastUsedAt: at });
+			if (event.eventType === "apply" || event.eventType === "use") {
+				this.records.set(this.key(event.kind, event.recordId), {
+					...current,
+					lastUsedAt: at,
+				});
+			}
 			this.recordActivity(
 				event.eventType,
 				current,
