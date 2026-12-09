@@ -3,6 +3,7 @@ import {
 	CANONICAL_ACTION_IDS,
 	FEEDBACK_PROFILES,
 } from "../../src/features/actions/canonical-registry";
+import { getActionInteractionPolicy } from "../../src/features/actions/registry";
 import {
 	ACTION_VISUAL_METADATA,
 	getActionVisualMetadata,
@@ -41,6 +42,19 @@ describe("G-07 action visual metadata completeness", () => {
 		expect(keys.length).toBeGreaterThan(0);
 		for (const key of keys) {
 			expect(key.startsWith("ui.message.library.open.palette.")).toBe(true);
+		}
+	});
+
+	it("provides an explicit interaction-policy record for every action", () => {
+		for (const id of CANONICAL_ACTION_IDS) {
+			const policy = getActionInteractionPolicy(id);
+			expect(policy).not.toBeNull();
+			expect(policy?.availability).toBeTruthy();
+			expect(policy?.confirmation).toBeTruthy();
+			expect(policy?.undo).toBeTruthy();
+			expect(policy?.retry).toBe("not-declared");
+			expect(policy?.cancel).toBeTruthy();
+			expect(policy?.messageKeys).toBeDefined();
 		}
 	});
 
