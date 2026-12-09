@@ -207,10 +207,23 @@ function decodeCursor(cursor: string): CursorKey | null {
 /** Fixture-backed in-memory catalog — not Stage 7 persistence. */
 export class MemoryCatalogRepository {
 	private readonly items: CatalogItem[];
+	private readonly queryCache = new Map<
+		string,
+		{ readonly revision: number; readonly items: CatalogItem[] }
+	>();
+	private readonly categorySummaryCache = new Map<
+		string,
+		{ readonly revision: number; readonly items: readonly CatalogCategorySummary[] }
+	>();
 	private revision = 1;
 
 	constructor(seed: readonly CatalogItem[] = []) {
 		this.items = seed.map((item) => ({ ...item }));
+	}
+
+	private invalidateCaches(): void {
+		this.queryCache.clear();
+		this.categorySummaryCache.clear();
 	}
 
 	query(input: CatalogQuery): CatalogPage {
@@ -264,7 +277,7 @@ export class MemoryCatalogRepository {
 					nextCursor: null,
 				};
 			}
-			start = list.findIndex((item) => this.isAfterCursor(item, key, mode, input.queryText));
+			start = this.findCursorStart(list, key, mode, input.queryText);
 			if (start === -1) {
 				return {
 					query: input,
@@ -299,6 +312,22 @@ export class MemoryCatalogRepository {
 			status,
 			nextCursor,
 		};
+	}
+
+	private findCursorStart(
+		list: readonly CatalogItem[],
+		key: CursorKey,
+		mode: SortMode,
+		queryText: string,
+	): number {
+		let low = 0;
+		let high = list.length;
+		while (low < high) {
+			const middle = low + Math.floor((high - low) / 2);
+			if (this.isAfterCursor(list[middle]!, key, mode, queryText)) high = middle;
+			else low = middle + 1;
+		}
+		return low < list.length ? low : -1;
 	}
 
 	private isAfterCursor(
@@ -349,7 +378,14 @@ export class MemoryCatalogRepository {
 	}
 
 	private filteredAndSorted(input: CatalogQuery | CatalogCursorQuery): CatalogItem[] {
-		const normalized = input.queryText.trim().toLowerCase();
+		const cacheKey = cursorFingerprint(input);
+		const cached = this.queryCache.get(cacheKey);
+		if (cached?.revision === this.revision) {
+			this.queryCache.delete(cacheKey);
+			this.queryCache.set(cacheKey, cached);
+			return cached.items;
+		}
+		const normalized = normalizeSearch(input.queryText);
 		let list = this.items.filter((item) => item.ref.libraryKind === input.libraryKind);
 		if (input.categoryId) {
 			list = list.filter((item) => item.categoryId === input.categoryId);
@@ -391,7 +427,14 @@ export class MemoryCatalogRepository {
 				)
 				.map((entry) => entry.item);
 		}
-		return [...list].sort((a, b) => compareCatalogItems(a, b, mode));
+		const sorted = [...list].sort((a, b) => compareCatalogItems(a, b, mode));
+		this.queryCache.set(cacheKey, { revision: this.revision, items: sorted });
+		while (this.queryCache.size > 24) {
+			const oldestKey = this.queryCache.keys().next().value;
+			if (oldestKey === undefined) break;
+			this.queryCache.delete(oldestKey);
+		}
+		return sorted;
 	}
 
 	/**
@@ -435,14 +478,21 @@ export class MemoryCatalogRepository {
 	listCategorySummaries(
 		libraryKind: CatalogItem["ref"]["libraryKind"],
 	): readonly CatalogCategorySummary[] {
+		const cached = this.categorySummaryCache.get(libraryKind);
+		if (cached?.revision === this.revision) return cached.items;
 		const counts = new Map<string, number>();
 		for (const item of this.items) {
 			if (item.ref.libraryKind !== libraryKind) continue;
 			counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
 		}
-		return [...counts.entries()]
+		const summaries = [...counts.entries()]
 			.map(([categoryId, itemCount]) => ({ categoryId, itemCount }))
 			.sort((a, b) => a.categoryId.localeCompare(b.categoryId));
+		this.categorySummaryCache.set(libraryKind, {
+			revision: this.revision,
+			items: summaries,
+		});
+		return summaries;
 	}
 
 	getById(libraryKind: CatalogItem["ref"]["libraryKind"], id: string): CatalogItem | null {
@@ -462,6 +512,7 @@ export class MemoryCatalogRepository {
 		);
 		if (!item) return false;
 		item.favorite = favorite;
+		this.invalidateCaches();
 		this.revision += 1;
 		return true;
 	}
@@ -469,6 +520,7 @@ export class MemoryCatalogRepository {
 	replaceAll(items: readonly CatalogItem[]): void {
 		this.items.length = 0;
 		this.items.push(...items.map((item) => ({ ...item })));
+		this.invalidateCaches();
 		this.revision += 1;
 	}
 
@@ -478,6 +530,7 @@ export class MemoryCatalogRepository {
 		);
 		if (!item) return false;
 		item.lastOpenedAt = Date.now();
+		this.invalidateCaches();
 		this.revision += 1;
 		return true;
 	}
