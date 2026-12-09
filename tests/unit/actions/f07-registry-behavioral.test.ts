@@ -124,7 +124,10 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		});
 		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6 };
 
-		const createdFrom = await ui.dispatcher.dispatch("action.object.create-from", stage6Context);
+		const createdFrom = await ui.dispatcher.dispatch(
+			"action.object.create-from",
+			stage6Context,
+		);
 		expect(createdFrom.tone).toBe("success");
 		const focusedAfterCopy = ui.nav.getState().focusedItemId;
 		expect(focusedAfterCopy).not.toBe(created.value.id);
