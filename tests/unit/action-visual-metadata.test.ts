@@ -5,6 +5,10 @@ import {
 } from "../../src/features/actions/canonical-registry";
 import { getActionInteractionPolicy } from "../../src/features/actions/registry";
 import {
+	ACTION_ICON_CATALOG_VERSION,
+	isActionIconId,
+} from "../../src/features/actions/action-icon-catalog";
+import {
 	ACTION_VISUAL_METADATA,
 	getActionVisualMetadata,
 	isVisualMetadataComplete,
@@ -27,7 +31,8 @@ describe("G-07 action visual metadata completeness", () => {
 			expect(row.label.trim().length).toBeGreaterThan(0);
 			expect(row.accessibleName.trim().length).toBeGreaterThan(0);
 			expect(row.iconKey.trim().length).toBeGreaterThan(0);
-			expect(row.iconSource).toBe("stage5-proposal");
+			expect(row.iconSource).toBe("lucide-0.446.0-name-checked");
+			expect(isActionIconId(row.iconKey)).toBe(true);
 			expect(row.placement.trim().length).toBeGreaterThan(0);
 			expect(FEEDBACK_PROFILES).toContain(row.feedbackProfile);
 			expect(["primary", "secondary", "tertiary"]).toContain(row.priority);
@@ -35,6 +40,7 @@ describe("G-07 action visual metadata completeness", () => {
 			expect(Array.isArray(row.messageOutcomes)).toBe(true);
 		}
 		expect(listActionIconKeys().length).toBeGreaterThan(20);
+		expect(ACTION_ICON_CATALOG_VERSION).toBe("lucide@0.446.0");
 	});
 
 	it("builds deterministic message keys from profile outcomes", () => {
