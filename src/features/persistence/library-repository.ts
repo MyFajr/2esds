@@ -4,6 +4,7 @@ import { validateBackgroundV1 } from "../../core/background/validate";
 import {
 	CURRENT_SCHEMA_VERSION,
 	defaultLibraryPreferences,
+	isLibraryItemSort,
 	type ActivityEvent,
 	type LibraryPreferences,
 	type TrashRecord,
@@ -243,9 +244,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const next = { ...this.preferences[kind], ...patch };
 		if (
 			!["large", "medium", "compact", "list"].includes(next.density) ||
-			!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(
-				next.itemSort,
-			) ||
+			!isLibraryItemSort(next.itemSort) ||
 			!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
 				next.categorySort,
 			) ||
@@ -1582,13 +1581,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				const item = view as Record<string, unknown>;
 				return (
 					["large", "medium", "compact", "list"].includes(String(item.density)) &&
-					[
-						"name-asc",
-						"name-desc",
-						"created-desc",
-						"updated-desc",
-						"last-used-desc",
-					].includes(String(item.itemSort)) &&
+					isLibraryItemSort(item.itemSort) &&
 					["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
 						String(item.categorySort),
 					) &&
