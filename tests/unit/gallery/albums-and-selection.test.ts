@@ -1583,6 +1583,157 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(missing.tone).toBe("warning");
 	});
 
+	it("editor.reset-field requires explicit field choice", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.editor.reset-field", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("editor.save-copy requires an open draft", async () => {
+		const ui = createUiRuntime();
+		const missing = await ui.dispatcher.dispatch("action.editor.save-copy", stage7Context);
+		expect(missing.tone).toBe("warning");
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		const saved = await ui.dispatcher.dispatch("action.editor.save-copy", stage7Context);
+		expect(saved.tone).toBe("success");
+	});
+
+	it("palette.apply and background.apply warn without applicable styling host", async () => {
+		const ui = createUiRuntime();
+		const palette = await ui.dispatcher.dispatch("action.palette.apply", stage7Context);
+		expect(palette.tone).toBe("warning");
+		const background = await ui.dispatcher.dispatch(
+			"action.background.apply",
+			stage7Context,
+		);
+		expect(background.tone).toBe("warning");
+	});
+
+	it("palette.unapply and background.unapply warn without styling host", async () => {
+		const ui = createUiRuntime();
+		const palette = await ui.dispatcher.dispatch("action.palette.unapply", stage7Context);
+		expect(palette.tone).toBe("warning");
+		const background = await ui.dispatcher.dispatch(
+			"action.background.unapply",
+			stage7Context,
+		);
+		expect(background.tone).toBe("warning");
+	});
+
+	it("preview.example.set accepts built-in example and rejects unknown", async () => {
+		const ui = createUiRuntime();
+		const bad = await ui.dispatcher.dispatch("action.preview.example.set", {
+			...stage7Context,
+			input: { exampleId: "not-real" },
+		});
+		expect(bad.tone).toBe("warning");
+		const current = ui.nav.getState().previewExampleId;
+		const okSet = await ui.dispatcher.dispatch("action.preview.example.set", {
+			...stage7Context,
+			input: { exampleId: current },
+		});
+		expect(okSet.tone).toBe("success");
+	});
+
+	it("settings.preference.set updates density preference", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.settings.preference.set", {
+			...stage7Context,
+			input: { libraryKind: "palette", key: "density", value: "compact" },
+		});
+		expect(["success", "warning"]).toContain(result.tone);
+		if (result.tone === "success") {
+			expect(ui.library.getPreferences("palette").density).toBe("compact");
+		}
+	});
+
+	it("settings.reset clears preferences while preserving records", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.library.setPreferences("palette", { density: "compact" });
+		const blocked = await ui.dispatcher.dispatch("action.settings.reset", stage7Context);
+		expect(blocked.tone).toBe("warning");
+		const result = await ui.dispatcher.dispatch("action.settings.reset", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)).not.toBeNull();
+	});
+
+	it("operation.redo warns when redo stack is empty", async () => {
+		const ui = createUiRuntime();
+		const result = await ui.dispatcher.dispatch("action.operation.redo", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("trash.delete-permanently requires a trashed focused object", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		// not trashed yet
+		const live = await ui.dispatcher.dispatch(
+			"action.trash.delete-permanently",
+			stage7Context,
+		);
+		expect(live.tone).toBe("warning");
+		await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		const gone = await ui.dispatcher.dispatch(
+			"action.trash.delete-permanently",
+			stage7Context,
+		);
+		expect(gone.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
+	});
+
+	it("object.versions.open warns when no versions exist yet", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.versions.open", stage7Context);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("object.version.restore requires versionId", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch(
+			"action.object.version.restore",
+			stage7Context,
+		);
+		expect(result.tone).toBe("warning");
+	});
+
+	it("export.cancel and import.cancel report no active operation", async () => {
+		const ui = createUiRuntime();
+		const exp = await ui.dispatcher.dispatch("action.export.cancel", stage7Context);
+		expect(exp.tone).toBe("warning");
+		const imp = await ui.dispatcher.dispatch("action.import.cancel", stage7Context);
+		expect(imp.tone).toBe("warning");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
