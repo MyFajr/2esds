@@ -570,7 +570,7 @@ export function registerNavigationActions(
 			const payloadRecord = { ...current.payload } as Record<string, unknown>;
 			if (description === "") delete payloadRecord["description"];
 			else payloadRecord["description"] = description;
-			nextPayload = payloadRecord as typeof current.payload;
+			nextPayload = payloadRecord as unknown as typeof current.payload;
 		}
 		let normalizedTags: string[] | undefined;
 		if (hasTags) {
