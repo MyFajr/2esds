@@ -951,8 +951,8 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 
 	it("category.reorder moves category by delta when neighbor exists", async () => {
 		const ui = createUiRuntime();
-		const seeded = seedLibrary(ui);
-		// Ensure ordered list has source and target as neighbors for palette
+		seedLibrary(ui);
+		// Ensure ordered list has at least two palette categories as neighbors
 		const ordered = ui.library.listCategoriesOrdered("palette");
 		expect(ordered.length).toBeGreaterThanOrEqual(2);
 		const source = ordered[0]!;
