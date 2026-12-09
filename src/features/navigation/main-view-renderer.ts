@@ -501,76 +501,7 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-		if (
-			this.metadataEditorOpen &&
-			this.metadataEditorTargetId === id &&
-			editableRecord &&
-			editableRecord.trashedAt === null &&
-			(editableRecord.kind === "palette" || editableRecord.kind === "background")
-		) {
-			const editor = div(doc, "esds-ui-metadata-editor");
-			editor.setAttribute("data-esds-metadata-editor", "true");
-			editor.setAttribute("role", "group");
-			editor.setAttribute("aria-label", "Редактирование метаданных объекта");
-			editor.appendChild(heading(doc, "esds-ui-card-title", "Метаданные объекта"));
-			const descriptionField = createTextInput(doc, this.owner, {
-				id: "esds-metadata-description",
-				label: "Описание",
-				value: this.metadataDescriptionDraft,
-				disabled: editableRecord.payload === null,
-				description:
-					editableRecord.payload === null
-						? "У объекта нет структурированного payload; можно изменить только теги."
-						: "До 2000 символов. Пустое значение удаляет описание.",
-				onValueChange: (value) => {
-					this.metadataDescriptionDraft = value;
-				},
-			});
-			descriptionField.input.maxLength = 2000;
-			descriptionField.root.setAttribute("data-esds-metadata-field", "description");
-			const tagsField = createTextInput(doc, this.owner, {
-				id: "esds-metadata-tags",
-				label: "Теги",
-				value: this.metadataTagsDraft,
-				placeholder: "english, grammar, study",
-				description: "Теги через запятую; максимум 32 уникальных тега.",
-				onValueChange: (value) => {
-					this.metadataTagsDraft = value;
-				},
-			});
-			tagsField.input.maxLength = 2000;
-			tagsField.root.setAttribute("data-esds-metadata-field", "tags");
-			editor.append(descriptionField.root, tagsField.root);
-			editor.appendChild(
-				createButton(doc, this.owner, {
-					label: "Сохранить",
-					onActivate: () => {
-						const input: Record<string, unknown> = {
-							kind,
-							id,
-							revision: this.metadataBaseRevision,
-							tags: this.metadataTagsDraft,
-						};
-						if (editableRecord.payload !== null) {
-							input.description = this.metadataDescriptionDraft;
-						}
-						void this.run("action.object.update-metadata", input);
-					},
-				}),
-			);
-			editor.appendChild(
-				createButton(doc, this.owner, {
-					label: "Отмена",
-					onActivate: () => {
-						this.metadataEditorOpen = false;
-						this.metadataEditorTargetId = null;
-						this.metadataBaseRevision = null;
-						this.redraw();
-					},
-				}),
-			);
-			parent.appendChild(editor);
-		}
+
 	}
 
 	// prettier-ignore
@@ -1754,6 +1685,7 @@ export class MainViewRenderer {
 		);
 		if (
 			editableRecord &&
+			editableRecord.trashedAt === null &&
 			(editableRecord.kind === "palette" || editableRecord.kind === "background")
 		) {
 			parent.appendChild(
@@ -1787,6 +1719,76 @@ export class MainViewRenderer {
 				},
 			}),
 		);
+		if (
+			this.metadataEditorOpen &&
+			this.metadataEditorTargetId === id &&
+			editableRecord &&
+			editableRecord.trashedAt === null &&
+			(editableRecord.kind === "palette" || editableRecord.kind === "background")
+		) {
+			const editor = div(doc, "esds-ui-metadata-editor");
+			editor.setAttribute("data-esds-metadata-editor", "true");
+			editor.setAttribute("role", "group");
+			editor.setAttribute("aria-label", "Редактирование метаданных объекта");
+			editor.appendChild(heading(doc, "esds-ui-card-title", "Метаданные объекта"));
+			const descriptionField = createTextInput(doc, this.owner, {
+				id: "esds-metadata-description",
+				label: "Описание",
+				value: this.metadataDescriptionDraft,
+				disabled: editableRecord.payload === null,
+				description:
+					editableRecord.payload === null
+						? "У объекта нет структурированного payload; можно изменить только теги."
+						: "До 2000 символов. Пустое значение удаляет описание.",
+				onValueChange: (value) => {
+					this.metadataDescriptionDraft = value;
+				},
+			});
+			descriptionField.input.maxLength = 2000;
+			descriptionField.root.setAttribute("data-esds-metadata-field", "description");
+			const tagsField = createTextInput(doc, this.owner, {
+				id: "esds-metadata-tags",
+				label: "Теги",
+				value: this.metadataTagsDraft,
+				placeholder: "english, grammar, study",
+				description: "Теги через запятую; максимум 32 уникальных тега.",
+				onValueChange: (value) => {
+					this.metadataTagsDraft = value;
+				},
+			});
+			tagsField.input.maxLength = 2000;
+			tagsField.root.setAttribute("data-esds-metadata-field", "tags");
+			editor.append(descriptionField.root, tagsField.root);
+			editor.appendChild(
+				createButton(doc, this.owner, {
+					label: "Сохранить",
+					onActivate: () => {
+						const input: Record<string, unknown> = {
+							kind,
+							id,
+							revision: this.metadataBaseRevision,
+							tags: this.metadataTagsDraft,
+						};
+						if (editableRecord.payload !== null) {
+							input.description = this.metadataDescriptionDraft;
+						}
+						void this.run("action.object.update-metadata", input);
+					},
+				}),
+			);
+			editor.appendChild(
+				createButton(doc, this.owner, {
+					label: "Отмена",
+					onActivate: () => {
+						this.metadataEditorOpen = false;
+						this.metadataEditorTargetId = null;
+						this.metadataBaseRevision = null;
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(editor);
+		}
 	}
 
 	// prettier-ignore
