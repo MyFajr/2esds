@@ -13,6 +13,11 @@ export interface CatalogItem {
 	readonly ref: CatalogItemRef;
 	readonly name: string;
 	readonly categoryId: string;
+	/** Searchable metadata copied from the owning library record. */
+	readonly categoryName?: string;
+	readonly tags?: readonly string[];
+	readonly keywords?: readonly string[];
+	readonly description?: string;
 	readonly updatedAt: number;
 	readonly createdAt: number;
 	favorite: boolean;
