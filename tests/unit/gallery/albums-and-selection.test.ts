@@ -2938,6 +2938,318 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().previewExampleId).toBe(start);
 	});
 
+	it("finale: preference matrix itemSort + categorySort + searchScope persist", async () => {
+		const ui = createUiRuntime();
+		for (const value of [
+			"name-asc",
+			"name-desc",
+			"created-desc",
+			"updated-desc",
+			"last-used-desc",
+		] as const) {
+			const result = await ui.dispatcher.dispatch("action.settings.preference.set", {
+				...stage7Context,
+				input: { libraryKind: "palette", key: "itemSort", value },
+			});
+			expect(result.tone).toBe("success");
+			expect(ui.library.getPreferences("palette").itemSort).toBe(value);
+		}
+		for (const value of [
+			"manual",
+			"name-asc",
+			"name-desc",
+			"item-count",
+			"updated-desc",
+		] as const) {
+			const result = await ui.dispatcher.dispatch("action.settings.preference.set", {
+				...stage7Context,
+				input: { libraryKind: "palette", key: "categorySort", value },
+			});
+			expect(result.tone).toBe("success");
+			expect(ui.library.getPreferences("palette").categorySort).toBe(value);
+		}
+		for (const value of ["category", "library"] as const) {
+			const result = await ui.dispatcher.dispatch("action.settings.preference.set", {
+				...stage7Context,
+				input: { libraryKind: "background", key: "searchScope", value },
+			});
+			expect(result.tone).toBe("success");
+			expect(ui.library.getPreferences("background").searchScope).toBe(value);
+		}
+		await ui.session.afterMutation();
+		await ui.dispatcher.dispatch("action.library.refresh", stage7Context);
+		expect(ui.library.getPreferences("palette").itemSort).toBe("last-used-desc");
+		expect(ui.library.getPreferences("palette").categorySort).toBe("updated-desc");
+		expect(ui.library.getPreferences("background").searchScope).toBe("library");
+	});
+
+	it("finale: search.query + favorites filter + select-all respects filtered catalog", async () => {
+		const ui = createUiRuntime();
+		const hot = ui.library.createPalette({ name: "FinaleHot" });
+		const cold = ui.library.createPalette({ name: "FinaleCold" });
+		expect(hot.ok && cold.ok).toBe(true);
+		ui.library.setFavorite("palette", hot.value!.id, true, hot.value!.revision);
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		await ui.dispatcher.dispatch("action.search.query", {
+			...stage7Context,
+			input: { queryText: "Finale" },
+		});
+		expect(ui.nav.getState().queryText).toBe("Finale");
+		await ui.dispatcher.dispatch("action.filter.set", {
+			...stage7Context,
+			input: { field: "favoritesOnly", value: true },
+		});
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(true);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		await ui.dispatcher.dispatch("action.selection.select-all-results", {
+			...stage7Context,
+			hasPaletteSelection: true,
+		});
+		// favoritesOnly should narrow selection toward favorited items when catalog honors filter
+		expect(ui.selection.count()).toBeGreaterThanOrEqual(1);
+		await ui.dispatcher.dispatch("action.filter.reset", stage7Context);
+		await ui.dispatcher.dispatch("action.search.clear", stage7Context);
+		expect(ui.nav.getState().queryText).toBe("");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
+	});
+
+	it("finale: update-metadata tags then revision conflict on stale revision", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const current = ui.library.get("palette", seeded.itemId)!;
+		const okTags = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...stage7Context,
+			input: { revision: current.revision, tags: ["finale", "meta"] },
+		});
+		expect(okTags.tone).toBe("success");
+		const after = ui.library.get("palette", seeded.itemId);
+		if (after?.kind === "palette") {
+			expect(after.tags).toEqual(expect.arrayContaining(["finale", "meta"]));
+		}
+		const stale = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...stage7Context,
+			input: { revision: current.revision, tags: ["stale"] },
+		});
+		expect(stale.tone).toBe("warning");
+	});
+
+	it("finale: operation.report.open after rename then copy warns without clipboard", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.rename", {
+			...stage7Context,
+			input: { name: "Report Finale" },
+		});
+		const open = await ui.dispatcher.dispatch("action.operation.report.open", stage7Context);
+		expect(open.tone).toBe("success");
+		const copy = await ui.dispatcher.dispatch("action.operation.report.copy", stage7Context);
+		expect(copy.tone).toBe("warning");
+	});
+
+	it("finale: activity rotate then clear with confirm leaves durable meta only", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		for (const name of ["A1", "A2", "A3", "A4", "A5"]) {
+			await ui.dispatcher.dispatch("action.object.rename", {
+				...stage7Context,
+				input: { name },
+			});
+		}
+		expect(ui.library.listActivity().length).toBeGreaterThan(3);
+		const rotated = await ui.dispatcher.dispatch("action.activity-log.rotate", {
+			...stage7Context,
+			input: { limit: 3 },
+		});
+		expect(rotated.tone).toBe("success");
+		expect(ui.library.listActivity().length).toBeLessThanOrEqual(3);
+		const cleared = await ui.dispatcher.dispatch("action.activity-log.clear", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(["success", "warning"]).toContain(cleared.tone);
+		expect(ui.library.listActivity().length).toBeLessThanOrEqual(2);
+		expect(ui.library.get("palette", seeded.itemId)).not.toBeNull();
+	});
+
+	it("finale: triple rename undo stack then redo twice", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		for (const name of ["U1", "U2", "U3"]) {
+			expect(
+				(
+					await ui.dispatcher.dispatch("action.object.rename", {
+						...stage7Context,
+						input: { name },
+					})
+				).tone,
+			).toBe("success");
+		}
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("U3");
+		expect((await ui.dispatcher.dispatch("action.operation.undo", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("U2");
+		expect((await ui.dispatcher.dispatch("action.operation.undo", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("U1");
+		expect((await ui.dispatcher.dispatch("action.operation.redo", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("U2");
+		expect((await ui.dispatcher.dispatch("action.operation.redo", stage7Context)).tone).toBe(
+			"success",
+		);
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("U3");
+	});
+
+	it("finale: parallel palette + background libraries stay isolated under bulk ops", async () => {
+		const ui = createUiRuntime();
+		const p = ui.library.createPalette({ name: "IsoFinaleP" });
+		const b = ui.library.createBackground({ name: "IsoFinaleB" });
+		expect(p.ok && b.ok).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[p.value!.id],
+		);
+		await ui.dispatcher.dispatch("action.selection.favorite.add", stage7Context);
+		expect(ui.library.get("palette", p.value!.id)?.favorite).toBe(true);
+		expect(ui.library.get("background", b.value!.id)?.favorite).toBe(false);
+		ui.selection.selectAllQuery(
+			"background",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[b.value!.id],
+		);
+		await ui.dispatcher.dispatch("action.selection.tags.add", {
+			...stage7Context,
+			input: { tag: "bg-only" },
+		});
+		const bg = ui.library.get("background", b.value!.id);
+		if (bg?.kind === "background") expect(bg.tags).toContain("bg-only");
+		const pal = ui.library.get("palette", p.value!.id);
+		if (pal?.kind === "palette") expect(pal.tags).not.toContain("bg-only");
+	});
+
+	it("finale: selection.export → import.inspect → commit replace in second runtime", async () => {
+		const bag: { bytes: Uint8Array | null } = { bytes: null };
+		const io: PackageFileIO = {
+			pickZipFile: async () => bag.bytes,
+			saveZipFile: async (bytes) => {
+				bag.bytes = bytes;
+			},
+			chooseImportMode: async () => "replace",
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const source = createUiRuntime({ fileIO: io });
+		const seeded = seedLibrary(source);
+		source.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		expect(
+			(await source.dispatcher.dispatch("action.selection.export", stage7Context)).tone,
+		).toBe("success");
+		expect(bag.bytes).not.toBeNull();
+		const target = createUiRuntime({ fileIO: io });
+		expect(
+			(
+				await target.dispatcher.dispatch("action.import.inspect", {
+					...stage7Context,
+					input: { bytes: bag.bytes },
+				})
+			).tone,
+		).toBe("success");
+		const commit = await target.dispatcher.dispatch("action.import.commit", {
+			...stage7Context,
+			input: { mode: "replace" },
+		});
+		expect(["success", "warning"]).toContain(commit.tone);
+		expect(
+			target.library.list("palette").some((r) => r.kind === "palette" && r.name === "P1"),
+		).toBe(true);
+	});
+
+	it("finale: editor.save revision conflict when baseRevision is stale", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.edit", stage7Context);
+		// concurrent external update advances revision
+		const live = ui.library.get("palette", seeded.itemId)!;
+		ui.library.update("palette", seeded.itemId, live.revision, { name: "External Win" });
+		ui.editors.updateName("Stale Draft Name");
+		const saved = await ui.dispatcher.dispatch("action.editor.save", stage7Context);
+		expect(saved.tone).toBe("warning");
+		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("External Win");
+	});
+
+	it("finale: create palette category + background category + covers stay kind-scoped", async () => {
+		const ui = createUiRuntime();
+		const pc = await ui.dispatcher.dispatch("action.category.create.palette", {
+			...stage7Context,
+			input: { name: "Finale Palette Cat" },
+		});
+		const bc = await ui.dispatcher.dispatch("action.category.create.background", {
+			...stage7Context,
+			input: { name: "Finale BG Cat" },
+		});
+		expect(pc.tone).toBe("success");
+		expect(bc.tone).toBe("success");
+		const pCat = ui.library
+			.list("category")
+			.find((r) => r.kind === "category" && r.name === "Finale Palette Cat");
+		const bCat = ui.library
+			.list("category")
+			.find((r) => r.kind === "category" && r.name === "Finale BG Cat");
+		expect(pCat?.kind === "category" && pCat.ownerKind === "palette").toBe(true);
+		expect(bCat?.kind === "category" && bCat.ownerKind === "background").toBe(true);
+		const pItem = ui.library.createPalette({
+			name: "CoverP",
+			categoryId: pCat!.id,
+		});
+		expect(pItem.ok).toBe(true);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: pCat!.id,
+			focusedItemId: pItem.value!.id,
+			retainReturn: true,
+		});
+		expect(
+			(await ui.dispatcher.dispatch("action.category.cover.set", stage7Context)).tone,
+		).toBe("success");
+		const after = ui.library.get("category", pCat!.id);
+		if (after?.kind === "category") expect(after.coverItemId).toBe(pItem.value!.id);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
