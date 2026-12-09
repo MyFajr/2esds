@@ -843,7 +843,11 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const cleanPatch = Object.fromEntries(
 			Object.entries(recordPatch).filter(([, value]) => value !== undefined),
 		) as typeof recordPatch;
-		if (current.kind === "palette" && cleanPatch.payload !== undefined && cleanPatch.payload !== null) {
+		if (
+			current.kind === "palette" &&
+			cleanPatch.payload !== undefined &&
+			cleanPatch.payload !== null
+		) {
 			const validated = validatePaletteV2(cleanPatch.payload);
 			if (!validated.ok || !validated.value) {
 				return {
@@ -854,7 +858,11 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			}
 			cleanPatch.payload = validated.value;
 		}
-		if (current.kind === "background" && cleanPatch.payload !== undefined && cleanPatch.payload !== null) {
+		if (
+			current.kind === "background" &&
+			cleanPatch.payload !== undefined &&
+			cleanPatch.payload !== null
+		) {
 			const validated = validateBackgroundV1(cleanPatch.payload);
 			if (!validated.ok || !validated.value) {
 				return {

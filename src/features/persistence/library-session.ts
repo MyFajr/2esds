@@ -260,14 +260,16 @@ export class LibrarySession {
 		if (
 			stagedText === expectedText &&
 			(staged.value.loaded.generation > this.generation ||
-				(expectedText === committedText && staged.value.loaded.generation === this.generation))
+				(expectedText === committedText &&
+					staged.value.loaded.generation === this.generation))
 		) {
 			const applied = this.applyStagedLoad(staged.value);
 			return applied.ok
 				? {
 						...applied,
 						code: "RECONCILED",
-						message: "Uncertain save outcome reconciled: the complete persistence envelope is durable",
+						message:
+							"Uncertain save outcome reconciled: the complete persistence envelope is durable",
 					}
 				: applied;
 		}

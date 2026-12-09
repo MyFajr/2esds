@@ -418,6 +418,8 @@ export function renderCalloutCss(scopeSelector: string, input: CalloutRenderInpu
 	rules.push(
 		`${scopeSelector} .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}`,
 	);
-	rules.push(`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;padding:0.5rem 0.75rem;}}`);
+	rules.push(
+		`@media (max-width:480px){${scopeSelector} .callout{max-width:100%;padding:0.5rem 0.75rem;}}`,
+	);
 	return rules.join("");
 }

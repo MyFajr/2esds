@@ -408,13 +408,10 @@ describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.nav.setFocusedItem(created.value.id);
 
-		const result = await ui.dispatcher.dispatch(
-			"action.object.update-metadata",
-			{
-				...STAGE7_CONTEXT,
-				input: { kind: "palette", id: created.value.id, revision: created.value.revision },
-			},
-		);
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...STAGE7_CONTEXT,
+			input: { kind: "palette", id: created.value.id, revision: created.value.revision },
+		});
 		expect(result.tone).toBe("warning");
 		expect(result.message).toContain("изменений не внесено");
 	});
