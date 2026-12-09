@@ -512,7 +512,6 @@ export function registerNavigationActions(
 		const current = library.get(kind, id);
 		if (!current) return warn("Record not found", "EDIT");
 		const result = library.moveToCategory(kind, id, categoryId, current.revision);
-		if (result.ok) void session?.afterMutation();
 		activityLog?.append({
 			actionId: "action.object.move-category",
 			code: result.code,
