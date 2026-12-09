@@ -85,8 +85,11 @@ A machine-readable JSON Schema Draft 2020-12 document is checked in at:
 
 It is a **conformance contract / documentation fixture**, not a runtime dependency.
 Enforcement remains the handwritten validator in `src/core/palette/validate.ts` (this ADR).
-Background v1 and Callout v1.2 schema documents may be added under `schemas/` on the same terms.
-Ajv is not added to production or test dependencies in this cycle; optional offline Ajv checks can be run by the owner when desired.
+Background v1 and Callout v1.2 schemas were added in Cycle 04 under the same
+contract; see the 2026-12-09 supersession below.
+Ajv was not added to production or test dependencies in the initial Cycle 04
+change. Build/test-time Ajv 2020-12 validation remains a preferred follow-up; it
+must not be confused with a runtime dependency.
 
 
 ## Cycle 04 source-first supersession — 2026-12-09
