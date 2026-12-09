@@ -90,6 +90,9 @@ export class FakeEl {
 	get firstChild(): FakeEl | null {
 		return this.children[0] ?? null;
 	}
+	get childElementCount(): number {
+		return this.children.length;
+	}
 	removeChild(child: FakeEl): FakeEl {
 		const index = this.children.indexOf(child);
 		if (index >= 0) this.children.splice(index, 1);
@@ -139,6 +142,18 @@ export class FakeEl {
 	querySelector(selector: string): FakeEl | null {
 		if (selector.startsWith("#")) {
 			return findById(this, selector.slice(1));
+		}
+		const attributeMatch = /^\[([a-zA-Z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/.exec(
+			selector,
+		);
+		if (attributeMatch) {
+			const [, name, expected] = attributeMatch;
+			return (
+				findAll(this, (element) => {
+					const actual = element.getAttribute(name!);
+					return actual !== null && (expected === undefined || actual === expected);
+				})[0] ?? null
+			);
 		}
 		return null;
 	}

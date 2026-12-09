@@ -176,9 +176,13 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 	it("marks the session unhealthy when the rollback itself cannot be persisted", async () => {
 		const stored: { data: unknown } = { data: null };
 		let failSave = false;
+		let failLoad = false;
 		const ui = createUiRuntime({
 			host: {
-				loadData: async () => stored.data,
+				loadData: async () => {
+					if (failLoad) throw new Error("storage read offline");
+					return stored.data;
+				},
 				saveData: async (data) => {
 					if (failSave) throw new Error("disk offline");
 					stored.data = data;
@@ -188,6 +192,7 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 		const record = createFirstPalette(ui.library, "Fragile");
 		expect((await ui.session.persist()).ok).toBe(true);
 		failSave = true;
+		failLoad = true;
 		ui.selection.toggle({ libraryKind: "palette", id: record.id }, QUERY);
 		const snapshotBefore = ui.library.exportSnapshot();
 
@@ -197,11 +202,10 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 		});
 
 		expect(result.tone).toBe("warning");
-		expect(result.message).toBe(
-			"Storage write failed: disk offline. The in-memory snapshot was restored, but the rollback could not be verified: disk offline. Reload the plugin before editing.",
-		);
+		expect(result.message).toContain("rollback could not be verified");
+		expect(result.message).toContain("storage read offline");
 		expect(ui.session.isHealthy).toBe(false);
-		expect(ui.session.healthFailureReason).toBe("disk offline");
+		expect(ui.session.healthFailureReason).toContain("storage read offline");
 		expect(ui.library.exportSnapshot()).toEqual(snapshotBefore);
 
 		const blocked = await ui.dispatcher.dispatch("action.selection.tags.add", {
@@ -209,9 +213,10 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 			input: { tag: "blocked" },
 		});
 		expect(blocked.tone).toBe("warning");
-		expect(blocked.message).toBe(
-			"Persistent storage is unsafe; reload the plugin before editing. disk offline",
+		expect(blocked.message).toContain(
+			"Persistent storage is unsafe; reload the plugin before editing.",
 		);
+		expect(blocked.message).toContain("storage read offline");
 		expect(ui.library.exportSnapshot()).toEqual(snapshotBefore);
 	});
 

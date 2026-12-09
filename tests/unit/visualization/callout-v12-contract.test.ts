@@ -312,7 +312,7 @@ describe("P0-A: typography and spacing", () => {
 		expect(css).toContain(
 			".callout-content{color:inherit;font-size:15px;margin-block-start:4px;}",
 		);
-		expect(css).toContain("padding:18px 24px;");
+		expect(css).toContain("padding-inline:24px;padding-block:18px;");
 	});
 });
 
@@ -377,7 +377,7 @@ describe("P0-A: states, nested, RTL, narrow, wrapping, reduced motion", () => {
 
 	it("narrow width media query and wrapping are handled", () => {
 		expect(css).toContain(
-			"@media (max-width:480px){.esds-root .callout{padding:0.5rem 0.75rem;}}",
+			"@media (max-width:480px){.esds-root .callout{max-width:100%;padding:0.5rem 0.75rem;}}",
 		);
 		expect(css).toContain("overflow-wrap:anywhere;");
 		expect(css).toContain("min-width:0;");
