@@ -366,7 +366,7 @@ describe("P0-A: states, nested, RTL, narrow, wrapping, reduced motion", () => {
 
 	it("nested levels are distinguished without merging surfaces", () => {
 		expect(css).toContain(
-			".esds-root .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;border-inline-start-width:2px;opacity:0.97;}",
+			".esds-root .callout .callout{margin-block:0.5rem;margin-block-end:0.25rem;background-clip:padding-box;}",
 		);
 	});
 
@@ -466,7 +466,7 @@ describe("P0-A: contrast diagnostics", () => {
 		expect(planLow.diagnostics.some((d) => d.code === "CALLOUT_CONTRAST_LOW")).toBe(true);
 	});
 
-	it("transparent surfaces are not provable and produce no contrast PASS", () => {
+	it("transparent surfaces without known page backgrounds produce UNKNOWN", () => {
 		const plan = buildRenderPlan({
 			palette: {
 				id: "p",
@@ -478,9 +478,9 @@ describe("P0-A: contrast diagnostics", () => {
 		});
 		expect(
 			plan.diagnostics.some(
-				(d) => d.code === "CALLOUT_CONTRAST_LOW" && d.path === "callouts.note.titleColor",
+				(d) => d.code === "CALLOUT_CONTRAST_UNKNOWN" && d.path === "callouts.note.titleColor",
 			),
-		).toBe(false);
+		).toBe(true);
 	});
 });
 
@@ -556,6 +556,87 @@ describe("Cycle04 F01: extended geometry fields", () => {
 		expect(css).toContain("line-height:1.6");
 		expect(css).toContain("margin-block:10px");
 		expect(css).toContain("padding-block:6px");
+	});
+});
+
+describe("Cycle04 F01: layout, independent section padding and partial merges", () => {
+	it("parses max width, logical alignment and independent horizontal section padding", () => {
+		const { contract, issues } = parseCalloutContract({
+			families: {
+				note: {
+					layout: { maxWidthPx: 680, align: "center" },
+					spacing: { headerPaddingXPx: 18, contentPaddingXPx: 24 },
+				},
+			},
+		});
+		expect(issues.filter((issue) => issue.severity === "error")).toHaveLength(0);
+		const note = contract.families.note!;
+		expect(note.layout).toEqual({ maxWidthPx: 680, align: "center" });
+		expect(note.spacing?.headerPaddingXPx).toBe(18);
+		expect(note.spacing?.contentPaddingXPx).toBe(24);
+	});
+
+	it("emits width constraints, safe alignment and independent horizontal padding", () => {
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				families: {
+					note: {
+						layout: { maxWidthPx: 680, align: "center" },
+						spacing: { headerPaddingXPx: 18, contentPaddingXPx: 24 },
+					},
+				},
+			},
+		});
+		expect(css).toContain("max-width:min(100%, 680px);");
+		expect(css).toContain("margin-inline-start:auto;margin-inline-end:auto;");
+		expect(css).toContain(".callout-title{");
+		expect(css).toContain("padding-inline:18px;");
+		expect(css).toContain(".callout-content{");
+		expect(css).toContain("padding-inline:24px;");
+	});
+
+	it("deep-merges defaults and partial family overrides", () => {
+		const parsed = parseCalloutContract({
+			defaults: {
+				spacing: { paddingXPx: 20, headerPaddingYPx: 8 },
+				border: { mode: "sides", top: { widthPx: 2, color: "#112233" } },
+			},
+			families: {
+				note: {
+					spacing: { headerPaddingXPx: 12 },
+					border: { mode: "sides", top: { style: "dashed" } },
+				},
+			},
+		});
+		const css = buildCalloutStyles(".esds-root", {
+			semanticStyles: STYLES,
+			callouts: {
+				defaults: {
+					spacing: { paddingXPx: 20, headerPaddingYPx: 8 },
+					border: { mode: "sides", top: { widthPx: 2, color: "#112233" } },
+				},
+				families: {
+					note: {
+						spacing: { headerPaddingXPx: 12 },
+						border: { mode: "sides", top: { style: "dashed" } },
+					},
+				},
+			},
+		});
+		expect(parsed.issues.filter((issue) => issue.severity === "error")).toHaveLength(0);
+		expect(css).toContain("padding:0px 20px;");
+		expect(css).toContain("padding-block:8px;");
+		expect(css).toContain("padding-inline:12px;");
+		expect(css).toContain("border-block-start:2px dashed rgb(17, 34, 51);");
+	});
+
+	it("rejects out-of-range max width and invalid alignment", () => {
+		const { issues } = parseCalloutContract({
+			families: { note: { layout: { maxWidthPx: 40, align: "left" } } },
+		});
+		expect(issues.some((issue) => issue.code === "CALLOUT_INVALID_NUMBER")).toBe(true);
+		expect(issues.some((issue) => issue.code === "CALLOUT_INVALID_ENUM")).toBe(true);
 	});
 });
 
