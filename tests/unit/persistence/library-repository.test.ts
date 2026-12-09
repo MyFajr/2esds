@@ -93,6 +93,27 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.get("palette", id)?.favorite).toBe(true);
 	});
 
+	it("updates lastUsedAt only for apply/use, never for open", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "Usage signal" });
+		expect(created.ok).toBe(true);
+		const record = created.value!;
+		repo.recordRecent({
+			kind: "palette",
+			recordId: record.id,
+			eventType: "open",
+			at: 100,
+		});
+		expect(repo.get("palette", record.id)?.lastUsedAt).toBeNull();
+		repo.recordRecent({
+			kind: "palette",
+			recordId: record.id,
+			eventType: "apply",
+			at: 200,
+		});
+		expect(repo.get("palette", record.id)?.lastUsedAt).toBe(200);
+	});
+
 	it("round-trips every canonical catalog sort preference through snapshots", () => {
 		const sortKeys = [
 			"default",
