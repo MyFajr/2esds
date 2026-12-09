@@ -524,12 +524,31 @@ export class MemoryCatalogRepository {
 		this.revision += 1;
 	}
 
-	markOpened(libraryKind: CatalogItem["ref"]["libraryKind"], id: string): boolean {
+	markOpened(
+		libraryKind: CatalogItem["ref"]["libraryKind"],
+		id: string,
+		at = Date.now(),
+	): boolean {
 		const item = this.items.find(
 			(entry) => entry.ref.libraryKind === libraryKind && entry.ref.id === id,
 		);
 		if (!item) return false;
-		item.lastOpenedAt = Date.now();
+		item.lastOpenedAt = at;
+		this.invalidateCaches();
+		this.revision += 1;
+		return true;
+	}
+
+	markUsed(
+		libraryKind: CatalogItem["ref"]["libraryKind"],
+		id: string,
+		at = Date.now(),
+	): boolean {
+		const item = this.items.find(
+			(entry) => entry.ref.libraryKind === libraryKind && entry.ref.id === id,
+		);
+		if (!item) return false;
+		item.lastUsedAt = at;
 		this.invalidateCaches();
 		this.revision += 1;
 		return true;
