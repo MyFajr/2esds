@@ -215,6 +215,12 @@ export function registerNavigationActions(
 		navigation.navigate("settings-help", { retainReturn: true });
 		return ok("Help", "NAV");
 	});
+
+	const recordOpened = (kind: "palette" | "background", recordId: string): void => {
+		const at = Date.now();
+		catalogs.markOpened(kind, recordId, at);
+		library?.recordRecent({ kind, recordId, eventType: "open", at });
+	};
 	reg("action.library.refresh", () => {
 		if (!library) {
 			return warn("Library repository is unavailable; catalogs were not refreshed", "READ");
@@ -400,17 +406,25 @@ export function registerNavigationActions(
 				pageIndex: state.pageIndex,
 				pageSize: 1,
 			});
-			const first = page.items[0];
-			if (first) catalogs.markOpened(kind, first.ref.id);
+			const recordId = state.focusedItemId ?? page.items[0]?.ref.id;
+			if (recordId) recordOpened(kind, recordId);
 		}
 		navigation.navigate("details-preview", { retainReturn: true });
 		return ok("Details", "NAV");
 	});
 	reg("action.object.open-details", () => {
+		const state = navigation.getState();
+		if (state.libraryKind && state.focusedItemId) {
+			recordOpened(state.libraryKind, state.focusedItemId);
+		}
 		navigation.navigate("details-preview", { retainReturn: true });
 		return ok("Details", "NAV");
 	});
 	reg("action.object.preview", () => {
+		const state = navigation.getState();
+		if (state.libraryKind && state.focusedItemId) {
+			recordOpened(state.libraryKind, state.focusedItemId);
+		}
 		navigation.navigate("details-preview", { retainReturn: true });
 		return ok("Object details opened", "VIEW");
 	});
@@ -804,6 +818,11 @@ export function registerNavigationActions(
 		) {
 			if (typeof styling.applySaved === "function") {
 				const result = await styling.applySaved(kind, recordId);
+				if (result.ok) {
+					const at = Date.now();
+					catalogs.markUsed(kind, recordId, at);
+					library?.recordRecent({ kind, recordId, eventType: "apply", at });
+				}
 				return result.ok ? ok(result.message, "READ") : warn(result.message, "READ");
 			}
 		}
