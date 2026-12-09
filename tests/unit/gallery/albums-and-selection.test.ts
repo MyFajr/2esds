@@ -577,6 +577,107 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
 	});
 
+	it("category.pin toggles isPinned durably", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const before = ui.library.get("category", seeded.sourceId);
+		expect(before?.kind).toBe("category");
+		const pinnedBefore = before?.kind === "category" ? before.isPinned : false;
+		const result = await ui.dispatcher.dispatch("action.category.pin", stage7Context);
+		expect(result.tone).toBe("success");
+		const after = ui.library.get("category", seeded.sourceId);
+		if (after?.kind === "category") {
+			expect(after.isPinned).toBe(!pinnedBefore);
+		}
+	});
+
+	it("category.hide then category.show round-trips isHidden", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("category", {
+			libraryKind: "palette",
+			categoryId: seeded.sourceId,
+			retainReturn: true,
+		});
+		const hide = await ui.dispatcher.dispatch("action.category.hide", stage7Context);
+		expect(hide.tone).toBe("success");
+		const hidden = ui.library.get("category", seeded.sourceId);
+		if (hidden?.kind === "category") expect(hidden.isHidden).toBe(true);
+
+		const show = await ui.dispatcher.dispatch("action.category.show", stage7Context);
+		expect(show.tone).toBe("success");
+		const shown = ui.library.get("category", seeded.sourceId);
+		if (shown?.kind === "category") expect(shown.isHidden).toBe(false);
+	});
+
+	it("selection.tags.add requires tag input and writes tags when provided", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const missing = await ui.dispatcher.dispatch("action.selection.tags.add", stage7Context);
+		expect(missing.tone).toBe("warning");
+
+		const added = await ui.dispatcher.dispatch("action.selection.tags.add", {
+			...stage7Context,
+			input: { tag: "gallery-tag" },
+		});
+		expect(added.tone).toBe("success");
+		const record = ui.library.get("palette", seeded.itemId);
+		if (record?.kind === "palette") {
+			expect(record.tags).toContain("gallery-tag");
+		}
+	});
+
+	it("selection.favorite.remove clears favorite on selected items", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const current = ui.library.get("palette", seeded.itemId);
+		if (!current || current.kind !== "palette") throw new Error("palette missing");
+		ui.library.setFavorite("palette", seeded.itemId, true, current.revision);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const result = await ui.dispatcher.dispatch(
+			"action.selection.favorite.remove",
+			stage7Context,
+		);
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.favorite).toBe(false);
+	});
+
+	it("selection.duplicate creates additional palette records", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const beforeCount = ui.library
+			.list("palette")
+			.filter((r) => r.trashedAt === null).length;
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const result = await ui.dispatcher.dispatch("action.selection.duplicate", stage7Context);
+		expect(result.tone).toBe("success");
+		const afterCount = ui.library
+			.list("palette")
+			.filter((r) => r.trashedAt === null).length;
+		expect(afterCount).toBe(beforeCount + 1);
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
