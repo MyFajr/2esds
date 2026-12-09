@@ -3,6 +3,8 @@
  */
 export interface UiLifecycleOwner {
 	register(cleanup: () => void): void;
+	/** Optional platform adapter; shared UI never imports or requires Obsidian. */
+	renderIcon?(element: HTMLElement, iconKey: string): void;
 }
 
 export interface AccessibleLabelInput {
