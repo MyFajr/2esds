@@ -348,7 +348,10 @@ export function computeCalloutContrastDiagnostics(input: CalloutContrastInput): 
 		// Inspect every configured side; side-level color/opacity overrides shared defaults.
 		const border = style.border;
 		if (border !== undefined && border.mode !== "none") {
-			const sides: Array<{ name: string; value: boolean | { color?: string; opacity?: number } | undefined }> =
+			const sides: Array<{
+				name: string;
+				value: boolean | { color?: string; opacity?: number } | undefined;
+			}> =
 				border.mode === "logical"
 					? [
 						{ name: "start", value: border.start ?? true },
