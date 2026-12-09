@@ -9,6 +9,7 @@ import {
 import { ActionDispatcher } from "../../src/features/actions/dispatcher";
 import { availabilityFor, getActionInteractionPolicy } from "../../src/features/actions/registry";
 import { getActionVisualMetadata } from "../../src/features/actions/action-visual-metadata";
+import { FEEDBACK_PROFILE_CONTRACTS } from "../../src/features/actions/action-interaction-policy";
 
 const STAGE5_ACTION_CONTRACTS = JSON.parse(
 	readFileSync(
@@ -34,6 +35,17 @@ describe("canonical action registry", () => {
 			);
 		}
 	});
+	it("provides a complete source-backed interaction contract for all 121 actions", () => {
+		expect(Object.keys(FEEDBACK_PROFILE_CONTRACTS).sort()).toEqual([...FEEDBACK_PROFILES].sort());
+		for (const record of ACTION_RECORDS) {
+			const policy = getActionInteractionPolicy(record.id);
+			expect(policy?.feedbackProfile).toBe(record.feedbackProfile);
+			expect(policy?.profileContract).toEqual(FEEDBACK_PROFILE_CONTRACTS[record.feedbackProfile]);
+			expect(policy?.profileContract.retry).not.toBe("");
+			expect(policy?.profileContract.resultOutcomes.length).toBeGreaterThan(0);
+		}
+	});
+
 	it("exposes exactly 13 feedback profiles", () => {
 		expect(FEEDBACK_PROFILES.length).toBe(13);
 		expect(new Set(FEEDBACK_PROFILES).size).toBe(13);

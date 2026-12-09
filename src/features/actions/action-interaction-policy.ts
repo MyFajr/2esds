@@ -1,4 +1,4 @@
-import { ACTION_RECORDS, type ActionId } from "./canonical-registry";
+import { ACTION_RECORDS, type ActionId, type FeedbackProfileId } from "./canonical-registry";
 import { getActionVisualMetadata, listMessageKeys } from "./action-visual-metadata";
 
 export type ConfirmationRule =
@@ -11,6 +11,194 @@ export type CancelRule =
 	| "active-export-only"
 	| "not-applicable-no-active-backup"
 	| "not-applicable";
+export type FeedbackPresentationRule =
+	| "inline-error-only"
+	| "empty-is-not-error"
+	| "state-change-snackbar"
+	| "inline-validation-and-save-snackbar"
+	| "confirmation-dialog-and-final-report"
+	| "single-summary-report"
+	| "progress-and-final-report"
+	| "preflight-progress-per-object-report"
+	| "progress-and-verified-file-result"
+	| "comparison-dialog-with-consequences"
+	| "plan-preview-confirmation-progress-report"
+	| "inline-state-and-conditional-snackbar";
+export type FeedbackConfirmationContract =
+	| "never"
+	| "conditional-on-draft-loss"
+	| "required"
+	| "conditional-on-risk"
+	| "conditional-on-consequence"
+	| "required-before-commit"
+	| "overwrite-only"
+	| "replace-only"
+	| "reset-all-only";
+export type FeedbackUndoContract =
+	| "none"
+	| "only-when-state-is-reliable"
+	| "only-when-revision-is-current"
+	| "only-if-reversible-and-snapshot-available"
+	| "per-item-checkpoint"
+	| "subject-contract"
+	| "remove-generated-file-if-supported"
+	| "strategy-checkpoint"
+	| "recovery-point"
+	| "settings-snapshot";
+export type FeedbackRetryContract =
+	| "safe-after-read-error"
+	| "after-source-reconciliation"
+	| "safe-idempotent"
+	| "after-revision-reconciliation"
+	| "after-operation-reconciliation"
+	| "failed-items-only-after-reconciliation"
+	| "failed-objects-only-after-reconciliation"
+	| "new-operation-after-file-validation"
+	| "after-recomparison"
+	| "after-journal-or-snapshot-reconciliation"
+	| "after-conflict-check";
+export type FeedbackCancelContract =
+	| "not-applicable"
+	| "only-for-long-running-reads"
+	| "close-or-navigate"
+	| "before-commit"
+	| "stop-scheduling-and-finish-current-item-safely"
+	| "finish-at-safe-boundary"
+	| "before-commit-then-safe-boundary"
+	| "remove-temporary-file"
+	| "before-commit-or-safe-boundary"
+	| "not-required";
+export type FeedbackResultOutcome =
+	| "opened"
+	| "loaded"
+	| "changed"
+	| "empty"
+	| "success"
+	| "saved"
+	| "partial"
+	| "failed"
+	| "cancelled"
+	| "outcome-unknown"
+	| "resolved"
+	| "skipped"
+	| "restored";
+export interface FeedbackProfileContract {
+	readonly presentation: FeedbackPresentationRule;
+	readonly confirmation: FeedbackConfirmationContract;
+	readonly undo: FeedbackUndoContract;
+	readonly retry: FeedbackRetryContract;
+	readonly cancel: FeedbackCancelContract;
+	readonly resultOutcomes: readonly FeedbackResultOutcome[];
+}
+
+/** Stage 5 §25.1.2 profile-level interaction contract; actual controls remain audited separately. */
+export const FEEDBACK_PROFILE_CONTRACTS: Record<FeedbackProfileId, FeedbackProfileContract> = {
+	NAV: {
+		presentation: "inline-error-only",
+		confirmation: "never",
+		undo: "none",
+		retry: "safe-after-read-error",
+		cancel: "not-applicable",
+		resultOutcomes: ["opened", "failed"],
+	},
+	READ: {
+		presentation: "inline-error-only",
+		confirmation: "never",
+		undo: "none",
+		retry: "after-source-reconciliation",
+		cancel: "only-for-long-running-reads",
+		resultOutcomes: ["loaded", "failed"],
+	},
+	VIEW: {
+		presentation: "empty-is-not-error",
+		confirmation: "never",
+		undo: "none",
+		retry: "safe-idempotent",
+		cancel: "close-or-navigate",
+		resultOutcomes: ["changed", "empty", "failed"],
+	},
+	TOGGLE: {
+		presentation: "state-change-snackbar",
+		confirmation: "never",
+		undo: "only-when-state-is-reliable",
+		retry: "safe-idempotent",
+		cancel: "not-applicable",
+		resultOutcomes: ["success", "failed"],
+	},
+	EDIT: {
+		presentation: "inline-validation-and-save-snackbar",
+		confirmation: "conditional-on-draft-loss",
+		undo: "only-when-revision-is-current",
+		retry: "after-revision-reconciliation",
+		cancel: "before-commit",
+		resultOutcomes: ["saved", "failed", "outcome-unknown"],
+	},
+	DESTRUCTIVE: {
+		presentation: "confirmation-dialog-and-final-report",
+		confirmation: "required",
+		undo: "only-if-reversible-and-snapshot-available",
+		retry: "after-operation-reconciliation",
+		cancel: "before-commit",
+		resultOutcomes: ["success", "partial", "failed", "cancelled", "outcome-unknown"],
+	},
+	BULK: {
+		presentation: "single-summary-report",
+		confirmation: "conditional-on-risk",
+		undo: "per-item-checkpoint",
+		retry: "failed-items-only-after-reconciliation",
+		cancel: "stop-scheduling-and-finish-current-item-safely",
+		resultOutcomes: ["success", "partial", "failed", "cancelled", "outcome-unknown"],
+	},
+	LONG: {
+		presentation: "progress-and-final-report",
+		confirmation: "conditional-on-consequence",
+		undo: "subject-contract",
+		retry: "after-operation-reconciliation",
+		cancel: "finish-at-safe-boundary",
+		resultOutcomes: ["success", "partial", "failed", "cancelled", "outcome-unknown"],
+	},
+	IMPORT: {
+		presentation: "preflight-progress-per-object-report",
+		confirmation: "required-before-commit",
+		undo: "per-item-checkpoint",
+		retry: "failed-objects-only-after-reconciliation",
+		cancel: "before-commit-then-safe-boundary",
+		resultOutcomes: ["success", "partial", "failed", "cancelled", "outcome-unknown"],
+	},
+	EXPORT: {
+		presentation: "progress-and-verified-file-result",
+		confirmation: "overwrite-only",
+		undo: "remove-generated-file-if-supported",
+		retry: "new-operation-after-file-validation",
+		cancel: "remove-temporary-file",
+		resultOutcomes: ["success", "failed", "cancelled"],
+	},
+	CONFLICT: {
+		presentation: "comparison-dialog-with-consequences",
+		confirmation: "replace-only",
+		undo: "strategy-checkpoint",
+		retry: "after-recomparison",
+		cancel: "before-commit",
+		resultOutcomes: ["resolved", "skipped", "failed", "outcome-unknown"],
+	},
+	RESTORE: {
+		presentation: "plan-preview-confirmation-progress-report",
+		confirmation: "required",
+		undo: "recovery-point",
+		retry: "after-journal-or-snapshot-reconciliation",
+		cancel: "before-commit-or-safe-boundary",
+		resultOutcomes: ["restored", "failed", "cancelled", "outcome-unknown"],
+	},
+	SETTINGS: {
+		presentation: "inline-state-and-conditional-snackbar",
+		confirmation: "reset-all-only",
+		undo: "settings-snapshot",
+		retry: "after-conflict-check",
+		cancel: "not-required",
+		resultOutcomes: ["changed", "failed"],
+	},
+};
+
 export type AvailabilityRule =
 	| "stage-and-handler"
 	| "preview-capability"
@@ -27,6 +215,8 @@ export interface ActionInteractionPolicy {
 	readonly retry: RetryRule;
 	readonly cancel: CancelRule;
 	readonly messageKeys: readonly string[];
+	readonly feedbackProfile: FeedbackProfileId;
+	readonly profileContract: FeedbackProfileContract;
 }
 
 /** Confirmed in the actual registered handler via ctx.input.confirmed === true. */
@@ -86,6 +276,7 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 								  actionId === "action.settings.hotkey.configure"
 								? "hidden-not-applicable"
 								: "stage-and-handler";
+	const feedbackProfile = actionRecord?.feedbackProfile ?? metadata.feedbackProfile;
 	return {
 		availability,
 		confirmation,
@@ -93,5 +284,7 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 		retry: "not-declared",
 		cancel,
 		messageKeys: listMessageKeys(actionId),
+		feedbackProfile,
+		profileContract: FEEDBACK_PROFILE_CONTRACTS[feedbackProfile],
 	};
 }
