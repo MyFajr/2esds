@@ -143,9 +143,8 @@ export class FakeEl {
 		if (selector.startsWith("#")) {
 			return findById(this, selector.slice(1));
 		}
-		const attributeMatch = /^\[([a-zA-Z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/.exec(
-			selector,
-		);
+		const attributeMatch =
+			/^\[([a-zA-Z0-9_-]+)(?:=["']?([^"'\]]+)["']?)?\]$/.exec(selector);
 		if (attributeMatch) {
 			const [, name, expected] = attributeMatch;
 			return (
