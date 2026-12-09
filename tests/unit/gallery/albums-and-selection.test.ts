@@ -455,6 +455,42 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().density).toBe("comfortable");
 	});
 
+	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const result = await ui.dispatcher.dispatch("action.selection.trash", {
+			...stage7Context,
+			input: {},
+		});
+		expect(result.tone).toBe("warning");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt ?? null).toBeNull();
+		expect(ui.selection.count()).toBe(1);
+	});
+
+	it("confirmed selection.trash moves selected items to trash and clears selection", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.selection.selectAllQuery(
+			"palette",
+			{ queryText: "", queryRevision: 1, categoryId: null },
+			[seeded.itemId],
+		);
+		const result = await ui.dispatcher.dispatch("action.selection.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt).not.toBeNull();
+		expect(ui.selection.count()).toBe(0);
+	});
+
 	it("unconfirmed category trash is rejected at the action boundary", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
