@@ -114,3 +114,27 @@ shared valid/invalid corpus comparison between the schemas and runtime
 validators pass in CI, schema/validator conformance remains **PARTIAL**.
 No runtime compilation, `eval`, `new Function`, network schema fetch or
 dynamic import is authorized.
+
+
+## Cycle 04 conformance verification — 2026-12-09
+
+The earlier Cycle 04 statement that schema/validator conformance was PARTIAL is superseded for the three canonical documents now under test. Ajv **8.20.0** is installed as an exact-version **devDependency** only; no runtime dependency or generated validator is imported by the plugin.
+
+The conformance suite in `tests/unit/schema-documents.test.ts` now:
+- validates Palette v2, Background v1 and Callout v1.2 against Ajv's actual Draft 2020-12 meta-schema;
+- compiles all three schemas with the Draft 2020-12 Ajv implementation and registers the Callout schema before compiling Palette's external Callout reference;
+- compares schema and typed runtime decisions over valid/invalid fixtures for Palette and Background;
+- compares Callout schema decisions with `parseCalloutContract` over valid geometry and invalid alignment/color cases;
+- tests that a Palette containing a valid nested Callout style passes both schema and runtime validation.
+
+Ajv is configured with `strictRequired: false` while the remaining strict checks stay enabled. This avoids treating the intentional `not/required` forbidden-field guard for Palette's `background` field as a JSON Schema error: the JSON Schema Draft 2020-12 meta-schema check itself remains enabled and passes. This is an Ajv compile-time strictness exception, not an exemption from the Draft 2020-12 dialect.
+
+The Palette font-family pattern was corrected from an invalid escaped-quote expression to the ECMAScript-compatible form `^[A-Za-z0-9 _,'"-]{1,80}$`, matching the runtime `FONT_FAMILY_RE` in `src/core/palette/bag-grammar.ts`.
+
+Evidence on exact product SHA `d9576dab3c6dbba81c7b186e6eddf347d251d7e5`:
+- CI [48278101775](https://github.com/MyFajr/2esds/actions/runs/48278101775): SUCCESS — 96 test files / 914 tests; Typecheck, Lint, Format, Test, Build and Validate all completed.
+- Package [48278117853](https://github.com/MyFajr/2esds/actions/runs/48278117853): SUCCESS — fresh production build, package inventory, reproducibility, SHA-256 and ZIP integrity completed.
+- `ajv` is in `devDependencies` only (`8.20.0`); the runtime dependencies list has no Ajv.
+- The production `dist/2esds/main.js` remains the previously verified blob `72f2e17c9e9ea40312e0f4fbc9ece5b02d99176f`; no Ajv reference is present in that bundle.
+
+**Disposition:** Draft 2020-12 meta-schema and schema/runtime fixture conformance for the three current visual payload schemas is VERIFIED on the cited SHA. This does not claim that every possible domain rule is expressible in JSON Schema; token resolution, color canonicalization, effect budgets and provider policy remain typed runtime/domain validation. Any separate package-manifest or library-storage schema requirements still require explicit source-to-schema traceability before the broader F06 finding can be closed.
