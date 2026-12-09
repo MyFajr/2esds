@@ -184,3 +184,26 @@ reduced text contrast. Depth is distinguished by scoped border/outline rules
 without changing text opacity. Interactive descendants receive scoped
 `:focus-visible` outlines; links receive a visible hover underline. No
 transition or animation is introduced, preserving the reduced-motion contract.
+
+
+## Cycle 04 F02 contrast reconciliation — 2026-12-09
+
+Contrast diagnostics now use actual known page surfaces supplied by the render
+plan: explicit Palette `surfaces.default/background`, or Background
+`baseColor/fallback.color` only when the Background has no composition layers.
+A layered Background whose final surface cannot be resolved is UNKNOWN. The
+implementation no longer assumes arbitrary white/black page bounds.
+
+Solid and alpha surfaces are composited over those supplied page surfaces.
+Transparent/alpha surfaces without a known underlay are UNKNOWN, never PASS.
+Gradient fallback and every stop segment are included. Each segment is bounded
+over 256 sub-intervals using monotonic RGB-channel bounds; the reported contrast
+is a conservative lower bound, not a sampled estimate or an exact minimum.
+The bound may warn conservatively, but cannot create a false PASS under the
+declared sRGB interpolation model.
+
+Diagnostics cover title/body/link text, visible icon color, separators,
+per-side borders against both outside and inside adjacent surfaces, and
+focus-visible indicators. Text thresholds are 4.5:1 for normal text and 3:1
+for large text; non-text indicators use 3:1. Missing foreground or surface
+information produces UNKNOWN.
