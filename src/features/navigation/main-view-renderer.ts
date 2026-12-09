@@ -355,13 +355,18 @@ export class MainViewRenderer {
 			nav.setLayout("grid");
 			nav.setDensity("comfortable");
 		}
-		if (prefs.itemSort === "name-asc" || prefs.itemSort === "name-desc") {
-			nav.setSortKey("name");
-		} else if (prefs.itemSort === "last-used-desc") {
-			nav.setSortKey("lastUsedAt");
-		} else {
-			nav.setSortKey("updatedAt");
-		}
+		const legacySortMap = {
+			"name-asc": "name",
+			"name-desc": "nameDesc",
+			"created-desc": "createdAt",
+			"updated-desc": "updatedAt",
+			"last-used-desc": "lastUsedAt",
+		} as const;
+		const sortKey =
+			prefs.itemSort in legacySortMap
+				? legacySortMap[prefs.itemSort as keyof typeof legacySortMap]
+				: (prefs.itemSort as import("./types").CatalogSortKey);
+		nav.setSortKey(sortKey);
 		this.prefsHydratedKind = kind;
 	}
 
@@ -377,13 +382,9 @@ export class MainViewRenderer {
 					: state.density === "large"
 						? "large"
 						: "compact";
-		const itemSort =
-			state.sortKey === "name" || state.sortKey === "nameDesc" || state.sortKey === "default"
-				? "name-asc"
-				: state.sortKey === "lastUsedAt" || state.sortKey === "lastUsedAtOld"
-					? "last-used-desc"
-					: "updated-desc";
-		library.setPreferences(kind, { density, itemSort });
+		// Persist the exact catalog key; collapsing to legacy three-way values
+		// loses direction and created/old/used-old choices on the next reopen.
+		library.setPreferences(kind, { density, itemSort: state.sortKey });
 	}
 
 	private renderChrome(parent: HTMLElement, state: NavigationState): void {
