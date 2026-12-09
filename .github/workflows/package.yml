@@ -43,6 +43,7 @@ jobs:
             - name: Rebuild production bundle from sources
               run: npm run build
 
+            # Stage 6–7 package outputs are refreshed only on this owner-authorized same-repo PR branch.
             - name: Refresh generated package outputs on the authorized PR branch
               if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/android-gallery-ux'
               env:
