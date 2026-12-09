@@ -1,5 +1,6 @@
 import {
 	ACTION_RECORDS,
+	PERSISTENT_WRITE_ACTION_IDS,
 	type ActionId,
 	type ActionRecord,
 	resolveActionId,
@@ -38,6 +39,13 @@ export function availabilityFor(
 	if (id === "action.import.cancel" && ctx.activeImport !== true) return "hidden";
 	if (id === "action.export.cancel" && ctx.activeExport !== true) return "hidden";
 	if (!handlerRegistered) return "disabled";
+	if (
+		ctx.hasDurableStorage === false &&
+		PERSISTENT_WRITE_ACTION_IDS.has(record.id) &&
+		!(record.id === "action.object.create" && ctx.stageCeiling === 6)
+	) {
+		return "disabled";
+	}
 	if (id === "action.palette.apply" || id === "action.background.apply") {
 		return ctx.canApplyPreview ? "enabled" : "disabled";
 	}

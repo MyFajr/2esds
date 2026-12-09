@@ -422,6 +422,11 @@ export class ESDSPlugin extends Plugin {
 				this.editors?.getDraft() && (this.editors?.getDraft()?.errors.length ?? 1) === 0,
 			),
 			stageCeiling: this.libraryLoadOk ? 7 : 6,
+			hasDurableStorage: Boolean(
+				this.libraryLoadOk &&
+				this.librarySession?.hasPersistenceHost &&
+				this.librarySession.isHealthy,
+			),
 			...(input ? { input } : {}),
 		};
 	}

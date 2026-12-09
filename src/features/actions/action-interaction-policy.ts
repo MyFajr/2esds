@@ -1,4 +1,10 @@
-import { ACTION_RECORDS, type ActionId, type FeedbackProfileId } from "./canonical-registry";
+import {
+	ACTION_RECORDS,
+	PERSISTENT_WRITE_ACTION_IDS,
+	type ActionId,
+	type FeedbackProfileId,
+} from "./canonical-registry";
+import type { ActionContext } from "./types";
 import { getActionVisualMetadata, listMessageKeys } from "./action-visual-metadata";
 
 export type ConfirmationRule =
@@ -206,7 +212,9 @@ export type AvailabilityRule =
 	| "active-import-only"
 	| "active-export-only"
 	| "hidden-not-applicable"
-	| "deprecated-alias-to-canonical";
+	| "deprecated-alias-to-canonical"
+	| "stage-gated"
+	| "durable-storage-required";
 
 export interface ActionInteractionPolicy {
 	readonly availability: AvailabilityRule;
@@ -231,7 +239,10 @@ const HANDLER_CONFIRMATION_GATES = new Set<ActionId>([
 	"action.activity-log.clear",
 ]);
 
-export function getActionInteractionPolicy(id: string): ActionInteractionPolicy | null {
+export function getActionInteractionPolicy(
+	id: string,
+	context?: ActionContext,
+): ActionInteractionPolicy | null {
 	const metadata = getActionVisualMetadata(id);
 	if (!metadata) return null;
 	const actionId = metadata.id;
@@ -258,7 +269,7 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 				: actionId === "action.backup.cancel"
 					? "not-applicable-no-active-backup"
 					: "not-applicable";
-	const availability: AvailabilityRule =
+	const availabilityBase: AvailabilityRule =
 		actionRecord?.deprecatedAliasOf !== undefined
 			? "deprecated-alias-to-canonical"
 			: actionId === "action.palette.apply" || actionId === "action.background.apply"
@@ -269,13 +280,29 @@ export function getActionInteractionPolicy(id: string): ActionInteractionPolicy 
 						? "active-import-only"
 						: actionId === "action.export.cancel"
 							? "active-export-only"
-							: actionId === "action.backup.cancel" ||
-								  actionId === "action.category.update-metadata" ||
-								  actionId === "action.search.history.clear" ||
-								  actionId === "action.editor.preview" ||
-								  actionId === "action.settings.hotkey.configure"
+						: actionId === "action.backup.cancel" ||
+							  actionId === "action.category.update-metadata" ||
+							  actionId === "action.search.history.clear" ||
+							  actionId === "action.editor.preview" ||
+							  actionId === "action.settings.hotkey.configure"
 								? "hidden-not-applicable"
 								: "stage-and-handler";
+	const stageGated =
+		context !== undefined &&
+		actionRecord !== undefined &&
+		actionRecord.minStage > context.stageCeiling;
+	const durableStorageUnavailable =
+		context?.hasDurableStorage === false &&
+		PERSISTENT_WRITE_ACTION_IDS.has(actionId) &&
+		!(actionId === "action.object.create" && context.stageCeiling === 6);
+	const availability: AvailabilityRule =
+		availabilityBase !== "stage-and-handler"
+			? availabilityBase
+			: stageGated
+				? "stage-gated"
+				: durableStorageUnavailable
+					? "durable-storage-required"
+					: "stage-and-handler";
 	const feedbackProfile = actionRecord?.feedbackProfile ?? metadata.feedbackProfile;
 	return {
 		availability,

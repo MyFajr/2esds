@@ -71,6 +71,27 @@ describe("canonical action registry", () => {
 		expect(availabilityFor("action.library.open.palette", ctx, true)).toBe("enabled");
 	});
 
+	it("disables durable-write actions when the persistence host is unavailable", () => {
+		const noDurableStorage = {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7 as const,
+			hasDurableStorage: false,
+		};
+		expect(availabilityFor("action.object.trash", noDurableStorage, true)).toBe("disabled");
+		expect(
+			getActionInteractionPolicy("action.object.trash", noDurableStorage)?.availability,
+		).toBe("durable-storage-required");
+		expect(
+			availabilityFor(
+				"action.object.create",
+				{ ...noDurableStorage, stageCeiling: 6 },
+				true,
+			),
+		).toBe("enabled");
+	});
+
 	it("hides commands whose backing schema or persisted history does not exist", () => {
 		const ctx = {
 			hasPaletteSelection: false,

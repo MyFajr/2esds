@@ -1,6 +1,6 @@
 import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
-import { ACTION_RECORDS } from "../actions/canonical-registry";
+import { ACTION_RECORDS, PERSISTENT_WRITE_ACTION_IDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
@@ -48,58 +48,7 @@ function warn(message: string, profile: ActionFeedback["profile"] = "READ"): Act
 	return { tone: "warning", message, profile };
 }
 
-// prettier-ignore
-const PERSISTENT_WRITE_ACTION_IDS = new Set<string>([
-	"action.activity-log.clear",
-	"action.activity-log.rotate",
-	"action.backup.create",
-	"action.backup.restore.commit",
-	"action.category.cover.remove",
-	"action.category.cover.set",
-	"action.category.create.background",
-	"action.category.create.palette",
-	"action.category.hide",
-	"action.category.merge",
-	"action.category.move-items",
-	"action.category.pin",
-	"action.category.reorder",
-	"action.category.rename",
-	"action.category.show",
-	"action.category.sort",
-	"action.category.trash",
-	"action.category.unpin",
-	"action.category.update-metadata",
-	"action.editor.save",
-	"action.editor.save-copy",
-	"action.import.commit",
-	"action.import.palette",
-	"action.migration.run",
-	"action.object.create",
-	"action.object.create-from",
-	"action.object.duplicate",
-	"action.object.favorite.add",
-	"action.object.favorite.remove",
-	"action.object.move-category",
-	"action.object.rename",
-	"action.object.trash",
-	"action.object.update-metadata",
-	"action.object.version.restore",
-	"action.operation.redo",
-	"action.operation.undo",
-	"action.selection.duplicate",
-	"action.selection.favorite.add",
-	"action.selection.favorite.remove",
-	"action.selection.move-category",
-	"action.selection.tags.add",
-	"action.selection.tags.remove",
-	"action.selection.trash",
-	"action.settings.hotkey.configure",
-	"action.settings.preference.set",
-	"action.settings.reset",
-	"action.trash.delete-permanently",
-	"action.trash.empty",
-	"action.trash.restore",
-]);
+
 
 /**
  * Registers Stage 6 handlers for canonical Action IDs.

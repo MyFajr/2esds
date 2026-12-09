@@ -47,7 +47,7 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 			focusedItemId: created.value.id,
 			categoryId: target.value.id,
 		});
-		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6 };
+		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6, hasDurableStorage: true };
 		const handlerRegistered = ui.dispatcher.hasHandler("action.object.move-category");
 		expect(
 			availabilityFor("action.object.move-category", stage6Context, handlerRegistered),
@@ -122,7 +122,7 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 			libraryKind: "palette",
 			focusedItemId: created.value.id,
 		});
-		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6 };
+		const stage6Context: ActionContext = { ...CTX, stageCeiling: 6, hasDurableStorage: true };
 
 		const createdFrom = await ui.dispatcher.dispatch(
 			"action.object.create-from",
