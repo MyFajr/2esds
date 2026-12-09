@@ -19,13 +19,17 @@ export function catalogItemsFromLibrary(library: LibraryRepository): CatalogItem
 		for (const record of library.list(kind)) {
 			if (record.kind !== kind) continue;
 			const recentKey = `${kind}\u0000${record.id}`;
+			const categoryName = record.categoryId
+				? categoryNames.get(record.categoryId)
+				: undefined;
+			const description = record.payload?.description;
 			items.push({
 				ref: { libraryKind: kind, id: record.id },
 				name: record.name,
 				categoryId: record.categoryId ?? "uncategorized",
-				categoryName: record.categoryId ? categoryNames.get(record.categoryId) : undefined,
+				...(categoryName !== undefined ? { categoryName } : {}),
 				tags: record.tags,
-				description: record.payload?.description ?? undefined,
+				...(description !== undefined ? { description } : {}),
 				updatedAt: record.updatedAt,
 				createdAt: record.createdAt,
 				favorite: record.favorite,
