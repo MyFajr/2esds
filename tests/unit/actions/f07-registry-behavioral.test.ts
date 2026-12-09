@@ -30,7 +30,7 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		}
 	});
 
-	it("keeps Stage 6 object category moves enabled and in-memory", async () => {
+	it("keeps Stage 6 object category moves enabled and durably persisted", async () => {
 		const ui = createUiRuntime();
 		const source = ui.library.createCategory({ name: "Source", ownerKind: "palette" });
 		const target = ui.library.createCategory({ name: "Target", ownerKind: "palette" });
@@ -57,9 +57,19 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		expect(result.tone).toBe("success");
 		expect(ui.library.get("palette", created.value.id)?.categoryId).toBe(target.value.id);
 		expect(ui.stored.data).not.toBeNull();
+		const durableLibrary = new MemoryLibraryRepository();
+		const loaded = await loadLibraryFromPluginData(
+			{
+				loadData: async () => ui.stored.data,
+				saveData: async () => {},
+			},
+			durableLibrary,
+		);
+		expect(loaded.ok).toBe(true);
+		expect(durableLibrary.get("palette", created.value.id)?.categoryId).toBe(target.value.id);
 	});
 
-	it("keeps Stage 6 object metadata updates enabled and in-memory", async () => {
+	it("keeps Stage 6 object metadata updates enabled and durably persisted", async () => {
 		const ui = createUiRuntime();
 		const created = ui.library.createPalette({ name: "Stage 6 metadata" });
 		if (!created.ok || !created.value) throw new Error("palette fixture failed");
@@ -88,7 +98,20 @@ describe("Cycle04 F07: registry behavioral evidence", () => {
 		expect(updated?.kind).toBe("palette");
 		if (updated?.kind !== "palette") return;
 		expect(updated.tags).toEqual(["stage6", "metadata"]);
-		expect(ui.stored.data).toBeNull();
+		expect(ui.stored.data).not.toBeNull();
+		const durableLibrary = new MemoryLibraryRepository();
+		const loaded = await loadLibraryFromPluginData(
+			{
+				loadData: async () => ui.stored.data,
+				saveData: async () => {},
+			},
+			durableLibrary,
+		);
+		expect(loaded.ok).toBe(true);
+		const durable = durableLibrary.get("palette", created.value.id);
+		expect(durable?.kind).toBe("palette");
+		if (durable?.kind !== "palette") return;
+		expect(durable.tags).toEqual(["stage6", "metadata"]);
 	});
 
 	it("allows Stage 6 object copy and rename actions when durable storage exists", async () => {
