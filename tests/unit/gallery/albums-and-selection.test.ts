@@ -812,6 +812,105 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().destination).toBe("category");
 	});
 
+	it("object.trash then trash.restore round-trips focused palette item", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		const trashed = await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(trashed.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt).not.toBeNull();
+
+		const restored = await ui.dispatcher.dispatch("action.trash.restore", stage7Context);
+		expect(restored.tone).toBe("success");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt ?? null).toBeNull();
+	});
+
+	it("trash.empty requires confirmation and permanently clears trash when confirmed", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: seeded.itemId,
+			retainReturn: true,
+		});
+		await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(ui.library.listTrash().length).toBeGreaterThan(0);
+
+		const blocked = await ui.dispatcher.dispatch("action.trash.empty", stage7Context);
+		expect(blocked.tone).toBe("warning");
+		expect(ui.library.listTrash().length).toBeGreaterThan(0);
+
+		const emptied = await ui.dispatcher.dispatch("action.trash.empty", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		expect(emptied.tone).toBe("success");
+		expect(ui.library.listTrash()).toHaveLength(0);
+		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
+	});
+
+	it("library open palette/favorites/recents navigate to expected destinations", async () => {
+		const ui = createUiRuntime();
+		const palette = await ui.dispatcher.dispatch("action.library.open.palette", stage7Context);
+		expect(palette.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("palette-library");
+
+		const favorites = await ui.dispatcher.dispatch(
+			"action.library.open.favorites",
+			stage7Context,
+		);
+		expect(favorites.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("favorites");
+
+		const recents = await ui.dispatcher.dispatch("action.library.open.recents", stage7Context);
+		expect(recents.tone).toBe("success");
+		expect(ui.nav.getState().destination).toBe("recents");
+	});
+
+	it("list layout preference maps to storage density list and rehydrates", () => {
+		const ui = createUiRuntime();
+		ui.library.createPalette({ name: "LayoutP" });
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const listBtn = buttonByLabel(ui.root, RU.layoutList);
+		expect(listBtn).not.toBeNull();
+		listBtn!.dispatch("click");
+		expect(ui.nav.getState().layout).toBe("list");
+		expect(ui.library.getPreferences("palette").density).toBe("list");
+
+		ui.nav.setLayout("grid");
+		ui.nav.setDensity("compact");
+		const rehydrated = new MainViewRenderer(ui.doc as unknown as Document, ui.owner, {
+			navigation: ui.nav,
+			catalogs: ui.catalogs,
+			actions: ui.dispatcher,
+			editors: ui.editors,
+			selection: ui.selection,
+			getActionContext: () => ({
+				hasPaletteSelection: false,
+				hasBackgroundSelection: false,
+				canApplyPreview: false,
+				stageCeiling: 7,
+			}),
+			library: ui.library,
+		});
+		rehydrated.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().layout).toBe("list");
+		expect(ui.nav.getState().density).toBe("comfortable");
+	});
+
 	it("unconfirmed selection.trash is rejected and leaves records intact", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
