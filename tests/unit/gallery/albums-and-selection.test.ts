@@ -406,6 +406,55 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().sortKey).toBe("name");
 	});
 
+	it("density selection round-trips through persisted view preferences", () => {
+		const ui = createUiRuntime();
+		ui.library.createPalette({ name: "P1" });
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		// Click compact density chip → storage "compact"
+		const compactBtn = buttonByLabel(ui.root, RU.densityCompact);
+		expect(compactBtn).not.toBeNull();
+		compactBtn!.dispatch("click");
+		expect(ui.library.getPreferences("palette").density).toBe("compact");
+		expect(ui.nav.getState().density).toBe("compact");
+
+		// Click large density chip → storage "large"
+		const largeBtn = buttonByLabel(ui.root, RU.densityLarge);
+		expect(largeBtn).not.toBeNull();
+		largeBtn!.dispatch("click");
+		expect(ui.library.getPreferences("palette").density).toBe("large");
+		expect(ui.nav.getState().density).toBe("large");
+
+		// Click comfortable → storage "medium" (UI name vs storage name mapping)
+		const comfortableBtn = buttonByLabel(ui.root, RU.densityComfortable);
+		expect(comfortableBtn).not.toBeNull();
+		comfortableBtn!.dispatch("click");
+		expect(ui.library.getPreferences("palette").density).toBe("medium");
+		expect(ui.nav.getState().density).toBe("comfortable");
+
+		// Rehydrate from stored preferences on a fresh renderer
+		ui.nav.setDensity("compact");
+		const rehydrated = new MainViewRenderer(ui.doc as unknown as Document, ui.owner, {
+			navigation: ui.nav,
+			catalogs: ui.catalogs,
+			actions: ui.dispatcher,
+			editors: ui.editors,
+			selection: ui.selection,
+			getActionContext: () => ({
+				hasPaletteSelection: false,
+				hasBackgroundSelection: false,
+				canApplyPreview: false,
+				stageCeiling: 7,
+			}),
+			library: ui.library,
+		});
+		rehydrated.render(ui.root as unknown as HTMLElement);
+		// Stored "medium" must restore UI density "comfortable"
+		expect(ui.nav.getState().density).toBe("comfortable");
+	});
+
 	it("unconfirmed category trash is rejected at the action boundary", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
