@@ -7,6 +7,52 @@ export interface UiLifecycleOwner {
 	renderIcon?(element: HTMLElement, iconKey: string): void;
 }
 
+/** A child listener scope that can be reset between DOM renders and disposed with its parent. */
+export class UiLifecycleScope implements UiLifecycleOwner {
+	private cleanups: Array<() => void> = [];
+	private disposed = false;
+	private parentDisposed = false;
+
+	constructor(private readonly parent: UiLifecycleOwner) {
+		parent.register(() => {
+			this.parentDisposed = true;
+			this.dispose();
+		});
+	}
+
+	register(cleanup: () => void): void {
+		if (this.disposed || this.parentDisposed) {
+			cleanup();
+			return;
+		}
+		this.cleanups.push(cleanup);
+	}
+
+	renderIcon(element: HTMLElement, iconKey: string): void {
+		this.parent.renderIcon?.(element, iconKey);
+	}
+
+	/** Remove all current-render listeners while allowing the scope to be reused. */
+	reset(): void {
+		if (this.parentDisposed) return;
+		this.dispose();
+		this.disposed = false;
+	}
+
+	dispose(): void {
+		if (this.disposed) return;
+		this.disposed = true;
+		const cleanups = this.cleanups.splice(0).reverse();
+		for (const cleanup of cleanups) {
+			try {
+				cleanup();
+			} catch {
+				// Continue releasing the remaining listeners if one cleanup fails.
+			}
+		}
+	}
+}
+
 export interface AccessibleLabelInput {
 	readonly label: string;
 	readonly accessibleName?: string;
