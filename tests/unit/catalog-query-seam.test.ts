@@ -73,6 +73,44 @@ describe("Stage 6 catalog query seam", () => {
 		expect(itemCards(ui.root)).toHaveLength(50);
 	});
 
+	it("renders removable active-filter chips without clearing the search query", () => {
+		const ui = createUiRuntime();
+		ui.nav.setQuery("Palette 2");
+		ui.nav.setFilter("favoritesOnly", true);
+		ui.nav.setModifiedWithinDays(7);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.root.querySelector('[data-esds-filter-chip="favoritesOnly"]')).not.toBeNull();
+		expect(ui.root.querySelector('[data-esds-filter-chip="modifiedWithinDays"]')).not.toBeNull();
+		buttonByLabel(ui.root, "Снять фильтр: Только избранное")!.dispatch("click");
+		expect(ui.nav.getState().queryText).toBe("Palette 2");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
+		expect(ui.nav.getState().filterModifiedWithinDays).toBe(7);
+	});
+
+	it("resets applied filters without clearing the current search query", () => {
+		const ui = createUiRuntime();
+		ui.nav.setQuery("Palette 2");
+		ui.nav.setFilter("favoritesOnly", true);
+		ui.nav.setModifiedWithinDays(30);
+		ui.nav.toggleFilterPanel();
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		buttonByLabel(ui.root, "Сбросить фильтры")!.dispatch("click");
+		expect(ui.nav.getState().queryText).toBe("Palette 2");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
+		expect(ui.nav.getState().filterModifiedWithinDays).toBeNull();
+		expect(ui.root.querySelector("[data-esds-filter-chip]")).toBeNull();
+	});
+
+	it("restores custom date bounds in the filter editor after redraw", () => {
+		const ui = createUiRuntime();
+		const from = new Date(2026, 0, 2).getTime();
+		const to = new Date(2026, 0, 8, 23, 59, 59, 999).getTime();
+		ui.nav.setCustomModifiedRange(from, to);
+		ui.nav.toggleFilterPanel();
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect((ui.root.querySelector("#esds-filter-modified-from") as HTMLInputElement | null)?.value).toBe("2026-01-02");
+		expect((ui.root.querySelector("#esds-filter-modified-to") as HTMLInputElement | null)?.value).toBe("2026-01-08");
+	});
 	it("keeps the category summary seam free of item DOM on the category screen", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("category", { libraryKind: "palette" });
