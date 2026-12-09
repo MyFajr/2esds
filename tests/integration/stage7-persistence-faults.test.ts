@@ -231,7 +231,6 @@ describe("Stage 7 dispatcher fail-closed semantics", () => {
 		const ui = createUiRuntime({ host });
 		const record = createFirstPalette(ui.library, "Unlucky");
 		ui.selection.toggle({ libraryKind: "palette", id: record.id }, QUERY);
-		const snapshotBefore = ui.library.exportSnapshot();
 
 		const result = await ui.dispatcher.dispatch("action.selection.tags.add", {
 			...STAGE7_CONTEXT,
