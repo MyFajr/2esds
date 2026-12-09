@@ -15,10 +15,32 @@ export interface ImportProvenance {
 
 export type LibraryDensity = "large" | "medium" | "compact" | "list";
 
+/** Canonical Stage5 Core-03 sort values plus legacy snapshot values for migration compatibility. */
+export const LIBRARY_ITEM_SORTS = [
+	"default",
+	"name",
+	"nameDesc",
+	"updatedAt",
+	"updatedAtOld",
+	"createdAt",
+	"createdAtOld",
+	"lastUsedAt",
+	"lastUsedAtOld",
+	"name-asc",
+	"name-desc",
+	"created-desc",
+	"updated-desc",
+	"last-used-desc",
+] as const;
+export type LibraryItemSort = (typeof LIBRARY_ITEM_SORTS)[number];
+
+export function isLibraryItemSort(value: unknown): value is LibraryItemSort {
+	return typeof value === "string" && (LIBRARY_ITEM_SORTS as readonly string[]).includes(value);
+}
+
 export interface LibraryViewPreferences {
 	readonly density: LibraryDensity;
-	readonly itemSort:
-		"name-asc" | "name-desc" | "created-desc" | "updated-desc" | "last-used-desc";
+	readonly itemSort: LibraryItemSort;
 	readonly categorySort: "manual" | "name-asc" | "name-desc" | "item-count" | "updated-desc";
 	readonly searchScope: "category" | "library";
 }
@@ -31,7 +53,7 @@ export interface LibraryPreferences {
 export function defaultLibraryPreferences(): LibraryPreferences {
 	const defaults: LibraryViewPreferences = {
 		density: "medium",
-		itemSort: "updated-desc",
+		itemSort: "updatedAt",
 		categorySort: "manual",
 		searchScope: "library",
 	};
