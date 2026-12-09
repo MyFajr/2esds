@@ -661,9 +661,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 	it("selection.duplicate creates additional palette records", async () => {
 		const ui = createUiRuntime();
 		const seeded = seedLibrary(ui);
-		const beforeCount = ui.library
-			.list("palette")
-			.filter((r) => r.trashedAt === null).length;
+		const beforeCount = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
 		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
 		ui.selection.selectAllQuery(
 			"palette",
@@ -672,9 +670,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		);
 		const result = await ui.dispatcher.dispatch("action.selection.duplicate", stage7Context);
 		expect(result.tone).toBe("success");
-		const afterCount = ui.library
-			.list("palette")
-			.filter((r) => r.trashedAt === null).length;
+		const afterCount = ui.library.list("palette").filter((r) => r.trashedAt === null).length;
 		expect(afterCount).toBe(beforeCount + 1);
 	});
 
