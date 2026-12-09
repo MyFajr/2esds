@@ -1054,7 +1054,9 @@ function mergeBorder(
 ): CalloutBorder | undefined {
 	if (override === undefined) return base;
 	if (base === undefined) return override;
-	const merged: CalloutBorder = { ...base, ...override };
+	const merged = { ...base, ...override } as {
+		-readonly [Key in keyof CalloutBorder]?: CalloutBorder[Key];
+	};
 	for (const side of ["start", "end", "top", "bottom"] as const) {
 		const value = mergeSide(base[side], override[side]);
 		if (value === undefined) delete merged[side];
