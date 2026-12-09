@@ -2,7 +2,6 @@ import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS } from "../actions/canonical-registry";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
-import { catalogItemsFromLibrary } from "../catalogs/library-catalog-bridge";
 import type { EditorSession } from "../editors/editor-session";
 import type { SelectionModel } from "../selection/selection-model";
 import type {
@@ -583,7 +582,7 @@ export function registerNavigationActions(
 			}
 			normalizedTags = [
 				...new Set(
-					(rawTags as string[])
+					rawTags
 						.map((entry) => entry.trim())
 						.filter((entry) => entry.length > 0),
 				),
