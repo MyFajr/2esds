@@ -1,9 +1,14 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	CANONICAL_ACTION_IDS,
 	FEEDBACK_PROFILES,
 } from "../../src/features/actions/canonical-registry";
 import { getActionInteractionPolicy } from "../../src/features/actions/registry";
+
+const STAGE5_ACTION_CONTRACTS = JSON.parse(
+	readFileSync(new URL("../fixtures/actions/stage5-action-contracts.json", import.meta.url), "utf8"),
+) as { actions: Record<string, { profile: string; messageOutcomes: string[] }> };
 import {
 	ACTION_ICON_CATALOG_VERSION,
 	isActionIconId,
@@ -43,6 +48,14 @@ describe("G-07 action visual metadata completeness", () => {
 		expect(ACTION_ICON_CATALOG_VERSION).toBe("lucide@0.446.0");
 	});
 
+
+	it("matches all 121 Stage 5 feedback profiles and message outcomes", () => {
+		for (const row of ACTION_VISUAL_METADATA) {
+			const expected = STAGE5_ACTION_CONTRACTS.actions[row.id];
+			expect(row.feedbackProfile).toBe(expected?.profile);
+			expect([...row.messageOutcomes]).toEqual(expected?.messageOutcomes);
+		}
+	});
 	it("builds deterministic message keys from profile outcomes", () => {
 		const keys = listMessageKeys("action.library.open.palette");
 		expect(keys.length).toBeGreaterThan(0);

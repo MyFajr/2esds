@@ -7,15 +7,24 @@ import type { ActionId, FeedbackProfileId } from "./canonical-registry";
 import type { ActionIconId } from "./action-icon-catalog";
 import { ACTION_ID_SET, ACTION_RECORDS } from "./canonical-registry";
 
+/** Stage 5 §25.1.3 / 06_ACTION_RECORDS outcome keys. */
 export type MessageOutcome =
-	| "success"
-	| "partial"
-	| "failed"
 	| "cancelled"
-	| "conflict"
-	| "outcome-unknown"
+	| "compare"
+	| "confirm-body"
 	| "confirm-title"
-	| "confirm-body";
+	| "conflict"
+	| "failed"
+	| "outcome-unknown"
+	| "partial"
+	| "plan"
+	| "preflight"
+	| "progress"
+	| "resolved"
+	| "skipped"
+	| "started"
+	| "success"
+	| "updated";
 
 export interface ActionVisualMetadata {
 	readonly id: ActionId;
@@ -205,7 +214,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.sort.set",
@@ -296,7 +305,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["updated", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.view.toggle-metadata",
@@ -309,7 +318,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["updated", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.enter",
@@ -439,7 +448,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.background.apply",
@@ -452,7 +461,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.palette.unapply",
@@ -465,7 +474,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.background.unapply",
@@ -478,7 +487,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.favorite.add",
@@ -491,7 +500,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.favorite.remove",
@@ -504,7 +513,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.create",
@@ -517,7 +526,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.create-from",
@@ -530,7 +539,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.edit",
@@ -556,7 +565,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.rename",
@@ -569,7 +578,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.update-metadata",
@@ -582,7 +591,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.move-category",
@@ -595,7 +604,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.trash",
@@ -608,7 +617,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.copy-id",
@@ -647,7 +656,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.favorite.add",
@@ -660,7 +669,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.favorite.remove",
@@ -673,7 +682,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.tags.add",
@@ -686,7 +695,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.tags.remove",
@@ -699,7 +708,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.duplicate",
@@ -712,7 +721,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.trash",
@@ -725,7 +734,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.create.palette",
@@ -738,7 +747,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.create.background",
@@ -751,7 +760,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.open",
@@ -777,7 +786,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.update-metadata",
@@ -790,7 +799,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.reorder",
@@ -803,7 +812,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.sort",
@@ -829,7 +838,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.merge",
@@ -842,7 +851,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.trash",
@@ -855,7 +864,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.pin",
@@ -868,7 +877,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.hide",
@@ -881,7 +890,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.show",
@@ -894,7 +903,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.save",
@@ -907,7 +916,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.save-copy",
@@ -920,7 +929,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.discard",
@@ -933,7 +942,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.undo",
@@ -946,7 +955,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.redo",
@@ -959,7 +968,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.reset-field",
@@ -972,7 +981,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.reset",
@@ -985,7 +994,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.editor.validate",
@@ -1037,7 +1046,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.open",
@@ -1063,7 +1072,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.delete-permanently",
@@ -1076,7 +1085,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.trash.empty",
@@ -1089,7 +1098,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.selection.export",
@@ -1102,7 +1111,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["progress", "success", "failed", "cancelled"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.export",
@@ -1115,7 +1124,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["progress", "success", "failed", "cancelled"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.export",
@@ -1128,7 +1137,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["progress", "success", "failed", "cancelled"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.library.export",
@@ -1141,7 +1150,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["progress", "success", "failed", "cancelled"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.inspect",
@@ -1154,7 +1163,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["preflight", "conflict", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.choose-entries",
@@ -1180,7 +1189,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["preflight", "conflict", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.background",
@@ -1193,7 +1202,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["preflight", "conflict", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.bundle",
@@ -1206,7 +1215,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["preflight", "conflict", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.resolve-conflict",
@@ -1219,7 +1228,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["compare", "resolved", "skipped", "failed", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.commit",
@@ -1232,7 +1241,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["preflight", "conflict", "success", "partial", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.import.cancel",
@@ -1245,7 +1254,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["started", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.create",
@@ -1258,7 +1267,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["started", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.restore.inspect",
@@ -1284,7 +1293,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["plan", "confirm-title", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.migration.run",
@@ -1297,7 +1306,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["plan", "confirm-title", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.report.open",
@@ -1362,7 +1371,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.settings.preference.set",
@@ -1375,7 +1384,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["updated", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.settings.reset",
@@ -1388,7 +1397,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 6,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.settings.hotkey.configure",
@@ -1401,7 +1410,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["updated", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.diagnostics.copy-report",
@@ -1505,7 +1514,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed", "conflict", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.category.cover.remove",
@@ -1518,7 +1527,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 6,
-		messageOutcomes: ["success"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["success", "failed"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.undo",
@@ -1531,7 +1540,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.operation.redo",
@@ -1544,7 +1553,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.export.cancel",
@@ -1557,7 +1566,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["started", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.backup.cancel",
@@ -1570,7 +1579,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["started", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.activity-log.rotate",
@@ -1583,7 +1592,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "secondary",
 		destructive: true,
 		minStage: 7,
-		messageOutcomes: ["confirm-title"] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["confirm-title", "confirm-body", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 	{
 		id: "action.object.versions.open",
@@ -1609,7 +1618,7 @@ export const ACTION_VISUAL_METADATA: readonly ActionVisualMetadata[] = [
 		priority: "tertiary",
 		destructive: false,
 		minStage: 7,
-		messageOutcomes: [] as const satisfies readonly MessageOutcome[],
+		messageOutcomes: ["plan", "confirm-title", "progress", "success", "failed", "cancelled", "outcome-unknown"] as const satisfies readonly MessageOutcome[],
 	},
 ];
 

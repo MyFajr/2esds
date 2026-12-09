@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	ACTION_RECORDS,
@@ -7,6 +8,11 @@ import {
 } from "../../src/features/actions/canonical-registry";
 import { ActionDispatcher } from "../../src/features/actions/dispatcher";
 import { availabilityFor, getActionInteractionPolicy } from "../../src/features/actions/registry";
+import { getActionVisualMetadata } from "../../src/features/actions/action-visual-metadata";
+
+const STAGE5_ACTION_CONTRACTS = JSON.parse(
+	readFileSync(new URL("../fixtures/actions/stage5-action-contracts.json", import.meta.url), "utf8"),
+) as { actions: Record<string, { profile: string; messageOutcomes: string[] }> };
 
 describe("canonical action registry", () => {
 	it("contains exactly 121 unique stable IDs", () => {
@@ -15,6 +21,13 @@ describe("canonical action registry", () => {
 		expect(ACTION_RECORDS.length).toBe(121);
 	});
 
+
+	it("keeps all canonical feedback profiles aligned with the Stage 5 action contract", () => {
+		for (const record of ACTION_RECORDS) {
+			expect(record.feedbackProfile).toBe(STAGE5_ACTION_CONTRACTS.actions[record.id]?.profile);
+			expect(getActionVisualMetadata(record.id)?.feedbackProfile).toBe(record.feedbackProfile);
+		}
+	});
 	it("exposes exactly 13 feedback profiles", () => {
 		expect(FEEDBACK_PROFILES.length).toBe(13);
 		expect(new Set(FEEDBACK_PROFILES).size).toBe(13);
