@@ -80,8 +80,8 @@ describe("Stage 6 catalog query seam", () => {
 	});
 
 	it("renders removable active-filter chips without clearing the search query", () => {
-		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.nav.setQuery("Palette 2");
 		ui.nav.setFilter("favoritesOnly", true);
 		ui.nav.setModifiedWithinDays(7);
@@ -97,8 +97,8 @@ describe("Stage 6 catalog query seam", () => {
 	});
 
 	it("resets applied filters without clearing the current search query", () => {
-		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.nav.setQuery("Palette 2");
 		ui.nav.setFilter("favoritesOnly", true);
 		ui.nav.setModifiedWithinDays(30);
@@ -112,8 +112,8 @@ describe("Stage 6 catalog query seam", () => {
 	});
 
 	it("restores custom date bounds in the filter editor after redraw", () => {
-		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		const from = new Date(2026, 0, 2).getTime();
 		const to = new Date(2026, 0, 8, 23, 59, 59, 999).getTime();
 		ui.nav.setCustomModifiedRange(from, to);
