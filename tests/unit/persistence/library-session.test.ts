@@ -4,6 +4,8 @@ import {
 	createDemoCatalogSeed,
 } from "../../../src/features/catalogs/memory-catalog-repository";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
+import { createBackup } from "../../../src/features/persistence/backup-restore";
+import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
 import { LibrarySession } from "../../../src/features/persistence/library-session";
 
 describe("LibrarySession", () => {
@@ -21,6 +23,17 @@ describe("LibrarySession", () => {
 		const result = await session.afterMutation();
 		expect(result).toMatchObject({ ok: false, code: "SAVE_FAILED" });
 		expect(result.message).toContain("quota exceeded");
+		expect(library.list("palette")).toHaveLength(0);
+		expect(
+			catalogs.query({
+				libraryKind: "palette",
+				queryText: "",
+				categoryId: null,
+				sortKey: "name",
+				pageIndex: 0,
+				pageSize: 10,
+			}).totalCount,
+		).toBe(0);
 	});
 
 	it("projects library records into catalog after mutation sync", async () => {
@@ -84,7 +97,7 @@ describe("LibrarySession", () => {
 	});
 });
 
-it("does not report success when external data changes during a pending save", async () => {
+it("reconciles a write that becomes durable while session health changes", async () => {
 	let stored: unknown = null;
 	let releaseWrite!: () => void;
 	const writeGate = new Promise<void>((resolve) => {
@@ -106,9 +119,67 @@ it("does not report success when external data changes during a pending save", a
 	releaseWrite();
 	const result = await pending;
 	expect(result).toMatchObject({
-		ok: false,
-		code: "GENERATION_CONFLICT",
+		ok: true,
+		code: "RECONCILED",
 	});
+	expect(session.isHealthy).toBe(true);
+});
+
+it("reloads a newer authoritative generation and synchronizes the catalog", async () => {
+	let stored: unknown = null;
+	const host = {
+		loadData: async () => stored,
+		saveData: async (data: unknown) => {
+			stored = data;
+		},
+	};
+	const externalLibrary = new MemoryLibraryRepository();
+	externalLibrary.createPalette({ name: "External source" });
+	const seedSession = new LibrarySession(
+		externalLibrary,
+		new MemoryCatalogRepository([]),
+		host,
+	);
+	expect((await seedSession.afterMutation()).ok).toBe(true);
+
+	const localLibrary = new MemoryLibraryRepository();
+	const localCatalogs = new MemoryCatalogRepository([]);
+	const localSession = new LibrarySession(localLibrary, localCatalogs, host, null, 0);
+	const refreshed = await localSession.reloadFromHost();
+	expect(refreshed).toMatchObject({ ok: true, code: "RELOADED", generation: 1 });
+	expect(localLibrary.list("palette").map((record) => record.name)).toEqual([
+		"External source",
+	]);
+	expect(
+		localCatalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 10,
+		}).totalCount,
+	).toBe(1);
+});
+
+it("retains migration backup data across a normal session save", async () => {
+	const library = new MemoryLibraryRepository();
+	const catalogs = new MemoryCatalogRepository([]);
+	let stored: unknown = null;
+	const host = {
+		loadData: async () => stored,
+		saveData: async (data: unknown) => {
+			stored = data;
+		},
+	};
+	const session = new LibrarySession(library, catalogs, host);
+	const migrationBackup = createBackup(library);
+	session.setMigrationBackup(migrationBackup);
+	const saved = await session.persist();
+	expect(saved.ok).toBe(true);
+	const loaded = await loadLibraryFromPluginData(host, new MemoryLibraryRepository());
+	expect(loaded.ok).toBe(true);
+	if (loaded.ok) expect(loaded.migrationBackup).toEqual(migrationBackup);
 });
 
 it("serializes concurrent saves and publishes catalog changes only after storage confirms", async () => {
