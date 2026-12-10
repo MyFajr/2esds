@@ -79,12 +79,12 @@ Reference: [W3C WAI-ARIA Authoring Practices — keyboard interface](https://www
 
 Build/test evidence is commit-specific. A green check on a prior SHA does not validate later source changes.
 
-
 ## Stage 7 Trash workflow
 
 The Trash screen is a first-class navigation destination rather than a status message from the dispatcher. It reads `TrashRecord` values from the persistence repository and renders a view through the shared UI primitives.
 
 All changes remain action-dispatched:
+
 - restore selects the precise category or object and invokes the canonical restore action;
 - permanent deletion requires an explicit, per-record confirmation;
 - emptying the Trash requires a separate collection-wide confirmation;
