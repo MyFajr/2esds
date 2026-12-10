@@ -1683,7 +1683,16 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			...stage7Context,
 			input: { confirmed: true },
 		});
-		const gone = await ui.dispatcher.dispatch("action.trash.delete-permanently", stage7Context);
+		const unconfirmed = await ui.dispatcher.dispatch(
+			"action.trash.delete-permanently",
+			stage7Context,
+		);
+		expect(unconfirmed.tone).toBe("warning");
+		expect(ui.library.get("palette", seeded.itemId)?.trashedAt ?? null).not.toBeNull();
+		const gone = await ui.dispatcher.dispatch("action.trash.delete-permanently", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
 		expect(gone.tone).toBe("success");
 		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
 	});
@@ -1708,7 +1717,10 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			focusedItemId: seeded.itemId,
 			retainReturn: true,
 		});
-		const result = await ui.dispatcher.dispatch("action.object.version.restore", stage7Context);
+		const result = await ui.dispatcher.dispatch("action.object.version.restore", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
 		expect(result.tone).toBe("warning");
 	});
 
@@ -1947,7 +1959,12 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			input: { confirmed: true },
 		});
 		expect(
-			(await ui.dispatcher.dispatch("action.trash.delete-permanently", stage7Context)).tone,
+			(
+				await ui.dispatcher.dispatch("action.trash.delete-permanently", {
+					...stage7Context,
+					input: { confirmed: true },
+				})
+			).tone,
 		).toBe("success");
 		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
 	});
@@ -2471,7 +2488,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const oldest = versions[versions.length - 1]!;
 		const restored = await ui.dispatcher.dispatch("action.object.version.restore", {
 			...stage7Context,
-			input: { versionId: oldest.id },
+			input: { versionId: oldest.id, confirmed: true },
 		});
 		expect(restored.tone).toBe("success");
 		expect(ui.library.get("palette", seeded.itemId)?.name).toBe("P1");
@@ -2836,7 +2853,12 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			input: { confirmed: true },
 		});
 		expect(
-			(await ui.dispatcher.dispatch("action.trash.delete-permanently", stage7Context)).tone,
+			(
+				await ui.dispatcher.dispatch("action.trash.delete-permanently", {
+					...stage7Context,
+					input: { confirmed: true },
+				})
+			).tone,
 		).toBe("success");
 		expect(ui.library.get("palette", seeded.itemId)).toBeNull();
 		const restore = await ui.dispatcher.dispatch("action.trash.restore", stage7Context);

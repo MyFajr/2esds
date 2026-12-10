@@ -51,6 +51,17 @@ describe("G-07 action visual metadata completeness", () => {
 		expect(ACTION_ICON_CATALOG_VERSION).toBe("lucide@0.446.0");
 	});
 
+	it("uses Russian labels and accessible names for every action", () => {
+		const cyrillic = /[\u0400-\u04FF]/;
+		for (const row of ACTION_VISUAL_METADATA) {
+			expect(cyrillic.test(row.label), `label for ${row.id} must be Russian`).toBe(true);
+			expect(
+				cyrillic.test(row.accessibleName),
+				`accessibleName for ${row.id} must be Russian`,
+			).toBe(true);
+		}
+	});
+
 	it("matches all 121 Stage 5 feedback profiles and message outcomes", () => {
 		for (const row of ACTION_VISUAL_METADATA) {
 			const expected = STAGE5_ACTION_CONTRACTS.actions[row.id];

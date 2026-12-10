@@ -126,6 +126,7 @@ export class MainViewRenderer {
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
 	private pendingCategoryDeleteId: string | null = null;
+	private pendingVersionRestoreId: string | null = null;
 	private metadataEditorOpen = false;
 	private metadataEditorTargetId: string | null = null;
 	private metadataBaseRevision: number | null = null;
@@ -1810,19 +1811,58 @@ export class MainViewRenderer {
 			row.appendChild(label);
 			row.appendChild(
 				createButton(doc, this.owner, {
-					label: "Restore this version",
+					label: "Восстановить эту версию",
 					onActivate: () => {
-						void this.run("action.object.version.restore", { versionId: version.id });
+						this.pendingVersionRestoreId = version.id;
+						this.redraw();
 					},
 				}),
 			);
 			container.appendChild(row);
+		}
+		if (this.pendingVersionRestoreId) {
+			const pending = versions.find((v) => v.id === this.pendingVersionRestoreId);
+			if (pending) {
+				const panel = div(doc, "esds-delete-disposition");
+				const info = doc.createElement("div");
+				info.className = "esds-album-meta";
+				info.textContent = `Восстановить версию r${pending.revision} объекта «${pending.record.name}»? Текущее состояние объекта будет заменено.`;
+				panel.appendChild(info);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Восстановить",
+						onActivate: () => {
+							const versionId = this.pendingVersionRestoreId;
+							this.pendingVersionRestoreId = null;
+							if (versionId) {
+								void this.run("action.object.version.restore", {
+									versionId,
+									confirmed: true,
+								});
+							}
+						},
+					}),
+				);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Отмена",
+						onActivate: () => {
+							this.pendingVersionRestoreId = null;
+							this.redraw();
+						},
+					}),
+				);
+				container.appendChild(panel);
+			} else {
+				this.pendingVersionRestoreId = null;
+			}
 		}
 		container.appendChild(
 			createButton(doc, this.owner, {
 				label: "Close versions",
 				onActivate: () => {
 					this.services.navigation.setOverlay(null);
+					this.pendingVersionRestoreId = null;
 					this.redraw();
 				},
 			}),

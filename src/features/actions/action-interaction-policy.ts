@@ -236,6 +236,8 @@ const HANDLER_CONFIRMATION_GATES = new Set<ActionId>([
 	"action.backup.restore.commit",
 	"action.settings.reset",
 	"action.trash.empty",
+	"action.trash.delete-permanently",
+	"action.object.version.restore",
 	"action.activity-log.clear",
 ]);
 

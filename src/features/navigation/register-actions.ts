@@ -1643,6 +1643,9 @@ export function registerNavigationActions(
 	reg("action.trash.delete-permanently", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit confirmation is required; nothing was permanently deleted", "DESTRUCTIVE");
+		}
 		const state = navigation.getState();
 		const categoryId = state.categoryId;
 		const category = categoryId ? library.get("category", categoryId) : null;
@@ -2434,6 +2437,9 @@ export function registerNavigationActions(
 	});
 	reg("action.object.version.restore", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Version restore requires Stage 7", "RESTORE");
+		if (ctx.input?.confirmed !== true) {
+			return warn("Explicit confirmation is required; the version was not restored", "RESTORE");
+		}
 		const versionId = ctx.input?.versionId;
 		if (typeof versionId !== "string" || versionId.length === 0) {
 			return warn("A versionId input is required to restore a version", "RESTORE");

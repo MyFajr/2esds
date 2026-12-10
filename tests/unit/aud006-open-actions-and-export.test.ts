@@ -247,6 +247,23 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 		const restoreButton = findAll(rows[0]!, (el) => el.tagName === "BUTTON")[0]!;
 		restoreButton.dispatch("click");
 		await flush();
+		expect(ui.library.get("palette", id)?.name).toBe("Versioned v2");
+		expect(buttonByLabel(ui.root, "Восстановить")).not.toBeNull();
+		buttonByLabel(ui.root, "Отмена")!.dispatch("click");
+		await flush();
+		expect(ui.library.get("palette", id)?.name).toBe("Versioned v2");
+		expect(buttonByLabel(ui.root, "Восстановить")).toBeNull();
+
+		const rowAgain = findByAttr(
+			ui.root,
+			"data-esds-object-version",
+			ui.library.listObjectVersions("palette", id)[0]!.id,
+		)!;
+		const restoreAgain = findAll(rowAgain, (el) => el.tagName === "BUTTON")[0]!;
+		restoreAgain.dispatch("click");
+		await flush();
+		buttonByLabel(ui.root, "Восстановить")!.dispatch("click");
+		await flush();
 		expect(ui.library.get("palette", id)?.name).toBe("Versioned");
 
 		buttonByLabel(ui.root, "Close versions")!.dispatch("click");
