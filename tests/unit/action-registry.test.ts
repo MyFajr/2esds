@@ -80,6 +80,9 @@ describe("canonical action registry", () => {
 			hasDurableStorage: false,
 		};
 		expect(availabilityFor("action.object.trash", noDurableStorage, true)).toBe("disabled");
+		expect(availabilityFor("action.import.palette", noDurableStorage, true)).toBe("disabled");
+		expect(availabilityFor("action.import.background", noDurableStorage, true)).toBe("disabled");
+		expect(availabilityFor("action.import.bundle", noDurableStorage, true)).toBe("disabled");
 		expect(
 			getActionInteractionPolicy("action.object.trash", noDurableStorage)?.availability,
 		).toBe("durable-storage-required");
