@@ -5,10 +5,13 @@ on:
         branches:
             - "foundation/phase-1-project-foundation"
             - "feature/**"
+            - "delivery/**"
+            - "mistral/**"
     pull_request:
         branches:
             - "foundation/phase-1-project-foundation"
             - "feature/**"
+            - "delivery/**"
     workflow_dispatch:
 
 concurrency:
