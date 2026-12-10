@@ -3474,7 +3474,6 @@ describe("Desktop drag and drop onto category chips (RW-02 / RQ-SPEC57-239)", ()
 	});
 });
 
-
 describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 	async function createTrashedPalette(ui: UiRuntime, name: string): Promise<string> {
 		const created = ui.library.createPalette({ name });
@@ -3509,7 +3508,9 @@ describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 		await openTrashFromMenu(ui);
 
 		expect(ui.root.textContent ?? "").toContain("Palette to restore");
-		expect(findByAttr(ui.root, "data-esds-trash-entry", ui.library.listTrash()[0]!.id)).not.toBeNull();
+		expect(
+			findByAttr(ui.root, "data-esds-trash-entry", ui.library.listTrash()[0]!.id),
+		).not.toBeNull();
 
 		const restore = buttonByLabel(ui.root, RU.trashRestore);
 		expect(restore).not.toBeNull();

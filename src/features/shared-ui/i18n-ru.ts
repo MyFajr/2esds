@@ -36,7 +36,8 @@ export const RU = {
 	trashConfirmEmpty: "Да, очистить корзину",
 	trashConfirmDelete: "Да, удалить навсегда",
 	trashEmptyConfirm: "Безвозвратно удалить все элементы корзины? Это действие нельзя отменить.",
-	trashDeleteConfirm: (name: string) => `Безвозвратно удалить «${name}»? Это действие нельзя отменить.`,
+	trashDeleteConfirm: (name: string) =>
+		`Безвозвратно удалить «${name}»? Это действие нельзя отменить.`,
 	trashDeletedAt: (value: string) => `Удалено: ${value}`,
 	trashEmptyState: "Корзина пуста.",
 	trashUnavailable: "Хранилище корзины недоступно в этой сессии.",

@@ -1340,22 +1340,24 @@ export class MainViewRenderer {
 		this.redraw();
 	}
 
-
 	private renderTrash(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
 		const library = this.services.library;
 		if (!library) {
-			parent.appendChild(createCard(doc, { title: RU.trash, description: RU.trashUnavailable }));
+			parent.appendChild(
+				createCard(doc, { title: RU.trash, description: RU.trashUnavailable }),
+			);
 			return;
 		}
 		const entries = library.listTrash();
 		parent.appendChild(
 			createCard(doc, {
 				title: RU.trash,
-				description: entries.length === 0
-					? RU.trashEmptyState
-					: entries.length + " · " + (entries.length === 1 ? "элемент" : "элементов"),
+				description:
+					entries.length === 0
+						? RU.trashEmptyState
+						: entries.length + " · " + (entries.length === 1 ? "элемент" : "элементов"),
 			}),
 		);
 		if (entries.length > 0) {
@@ -1406,9 +1408,12 @@ export class MainViewRenderer {
 		list.setAttribute("data-esds-trash-list", "true");
 		for (const entry of entries) {
 			const record = entry.record;
-			const kindLabel = record.kind === "category"
-				? "Категория"
-				: record.kind === "palette" ? "Палитра" : "Фон";
+			const kindLabel =
+				record.kind === "category"
+					? "Категория"
+					: record.kind === "palette"
+						? "Палитра"
+						: "Фон";
 			const row = div(doc, "esds-ui-card esds-trash-entry");
 			row.setAttribute("role", "listitem");
 			row.setAttribute("data-esds-trash-entry", entry.id);
@@ -1418,7 +1423,8 @@ export class MainViewRenderer {
 			row.appendChild(title);
 			const meta = doc.createElement("p");
 			meta.className = "esds-ui-card-description";
-			meta.textContent = kindLabel + " · " + RU.trashDeletedAt(new Date(entry.deletedAt).toLocaleString());
+			meta.textContent =
+				kindLabel + " · " + RU.trashDeletedAt(new Date(entry.deletedAt).toLocaleString());
 			row.appendChild(meta);
 			if (record.kind === "category" && entry.relatedRecordIds.length > 0) {
 				const related = doc.createElement("p");
