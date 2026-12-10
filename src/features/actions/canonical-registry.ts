@@ -297,6 +297,8 @@ export const PERSISTENT_WRITE_ACTION_IDS: ReadonlySet<ActionId> = new Set<Action
 	"action.editor.save-copy",
 	"action.import.commit",
 	"action.import.palette",
+	"action.import.background",
+	"action.import.bundle",
 	"action.migration.run",
 	"action.object.create",
 	"action.object.create-from",

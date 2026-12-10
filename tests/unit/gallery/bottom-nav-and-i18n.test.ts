@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RU } from "../../../src/features/shared-ui/i18n-ru";
 import {
 	buttonByLabel,
@@ -33,9 +33,42 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 		expect(ui.root.textContent).toContain(RU.libraryHome);
 		expect(ui.root.textContent).toContain(RU.paletteLibrary);
 		expect(ui.root.textContent).toContain(RU.backgroundLibrary);
-		expect(ui.root.textContent).toContain(RU.importZip);
+		expect(ui.root.textContent).toContain(RU.importBundleZip);
+		expect(ui.root.textContent).not.toContain(RU.importZip);
 		expect(ui.root.textContent).not.toContain("Palette Library");
 		expect(ui.root.textContent).not.toContain("Library Home");
+	});
+
+	it("Home ZIP import dispatches the full-bundle action", async () => {
+		const ui = createUiRuntime();
+		const dispatch = vi.spyOn(ui.dispatcher, "dispatch");
+		buttonByLabel(ui.root, RU.importBundleZip)!.dispatch("click");
+		await flush();
+		expect(dispatch.mock.calls[0]?.[0]).toBe("action.import.bundle");
+		dispatch.mockRestore();
+	});
+
+	it("keeps the active library navigation item selected on nested screens", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: "palette-nested",
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "aria-current", "page")?.getAttribute("data-esds-nav-tab")).toBe(
+			"palettes",
+		);
+
+		ui.nav.navigate("details-preview", {
+			libraryKind: "background",
+			focusedItemId: "background-nested",
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "aria-current", "page")?.getAttribute("data-esds-nav-tab")).toBe(
+			"backgrounds",
+		);
 	});
 
 	it("favorites tab navigates to favorites destination", async () => {
