@@ -25,6 +25,7 @@ import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
 import {
 	CURRENT_SCHEMA_VERSION,
+	isLibraryItemSort,
 	type CategoryRecord,
 	type LibraryRecord,
 } from "../persistence/types";
@@ -1566,13 +1567,17 @@ export function registerNavigationActions(
 		if (kind !== "palette" && kind !== "background") return warn("Choose Palette or Background preferences", "SETTINGS");
 		let patch: Partial<import("../persistence/types").LibraryViewPreferences>;
 		switch (key) {
+			case "layout":
+				if (value !== "grid" && value !== "list") return warn("Unsupported layout value", "SETTINGS");
+				patch = { layout: value };
+				break;
 			case "density":
 				if (value !== "large" && value !== "medium" && value !== "compact" && value !== "list") return warn("Unsupported density value", "SETTINGS");
 				patch = { density: value };
 				break;
 			case "itemSort":
-				if (!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(value))) return warn("Unsupported item sort value", "SETTINGS");
-				patch = { itemSort: value as import("../persistence/types").LibraryViewPreferences["itemSort"] };
+				if (!isLibraryItemSort(value)) return warn("Unsupported item sort value", "SETTINGS");
+				patch = { itemSort: value };
 				break;
 			case "categorySort":
 				if (!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(String(value))) return warn("Unsupported category sort value", "SETTINGS");

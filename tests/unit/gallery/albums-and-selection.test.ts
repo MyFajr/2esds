@@ -423,7 +423,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(rejected.code).toBe("REVISION_CONFLICT");
 	});
 
-	it("sort selection round-trips through persisted view preferences (G07/G08)", () => {
+	it("sort selection round-trips through persisted view preferences (G07/G08)", async () => {
 		const ui = createUiRuntime();
 		ui.library.createPalette({ name: "P1" });
 		ui.session.syncCatalogFromLibrary();
@@ -434,12 +434,14 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		if (!sortSelect) throw new Error("sort select is not rendered");
 		sortSelect.value = "lastUsedAt";
 		sortSelect.dispatch("change");
+		await flush();
 		expect(ui.library.getPreferences("palette").itemSort).toBe("lastUsedAt");
 
 		const nameSortSelect = ui.root.querySelector("#esds-sort-palette");
 		if (!nameSortSelect) throw new Error("sort select was not re-rendered");
 		nameSortSelect.value = "name";
 		nameSortSelect.dispatch("change");
+		await flush();
 		expect(ui.library.getPreferences("palette").itemSort).toBe("name");
 
 		const rehydrated = new MainViewRenderer(ui.doc as unknown as Document, ui.owner, {
@@ -461,7 +463,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().sortKey).toBe("name");
 	});
 
-	it("density selection round-trips through persisted view preferences", () => {
+	it("density selection round-trips through persisted view preferences", async () => {
 		const ui = createUiRuntime();
 		ui.library.createPalette({ name: "P1" });
 		ui.session.syncCatalogFromLibrary();
@@ -472,6 +474,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const compactBtn = buttonByLabel(ui.root, RU.densityCompact);
 		expect(compactBtn).not.toBeNull();
 		compactBtn!.dispatch("click");
+		await flush();
 		expect(ui.library.getPreferences("palette").density).toBe("compact");
 		expect(ui.nav.getState().density).toBe("compact");
 
@@ -479,6 +482,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const largeBtn = buttonByLabel(ui.root, RU.densityLarge);
 		expect(largeBtn).not.toBeNull();
 		largeBtn!.dispatch("click");
+		await flush();
 		expect(ui.library.getPreferences("palette").density).toBe("large");
 		expect(ui.nav.getState().density).toBe("large");
 
@@ -486,6 +490,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const comfortableBtn = buttonByLabel(ui.root, RU.densityComfortable);
 		expect(comfortableBtn).not.toBeNull();
 		comfortableBtn!.dispatch("click");
+		await flush();
 		expect(ui.library.getPreferences("palette").density).toBe("medium");
 		expect(ui.nav.getState().density).toBe("comfortable");
 
@@ -932,7 +937,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().destination).toBe("recents");
 	});
 
-	it("list layout preference maps to storage density list and rehydrates", () => {
+	it("persists independent Grid/List and density preferences through the UI action boundary", async () => {
 		const ui = createUiRuntime();
 		ui.library.createPalette({ name: "LayoutP" });
 		ui.session.syncCatalogFromLibrary();
@@ -942,11 +947,29 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const listBtn = buttonByLabel(ui.root, RU.layoutList);
 		expect(listBtn).not.toBeNull();
 		listBtn!.dispatch("click");
+		await flush();
 		expect(ui.nav.getState().layout).toBe("list");
-		expect(ui.library.getPreferences("palette").density).toBe("list");
+		expect(ui.library.getPreferences("palette").layout).toBe("list");
+		expect(ui.library.getPreferences("palette").density).toBe("medium");
+
+		const fresh = new MemoryLibraryRepository();
+		const readback = await loadLibraryFromPluginData(
+			{ loadData: async () => ui.stored.data, saveData: async () => {} },
+			fresh,
+		);
+		expect(readback.ok).toBe(true);
+		expect(fresh.getPreferences("palette").layout).toBe("list");
+		expect(fresh.getPreferences("palette").density).toBe("medium");
+
+		const compactBtn = buttonByLabel(ui.root, RU.densityCompact);
+		expect(compactBtn).not.toBeNull();
+		compactBtn!.dispatch("click");
+		await flush();
+		expect(ui.library.getPreferences("palette").layout).toBe("list");
+		expect(ui.library.getPreferences("palette").density).toBe("compact");
 
 		ui.nav.setLayout("grid");
-		ui.nav.setDensity("compact");
+		ui.nav.setDensity("large");
 		const rehydrated = new MainViewRenderer(ui.doc as unknown as Document, ui.owner, {
 			navigation: ui.nav,
 			catalogs: ui.catalogs,
@@ -963,7 +986,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		});
 		rehydrated.render(ui.root as unknown as HTMLElement);
 		expect(ui.nav.getState().layout).toBe("list");
-		expect(ui.nav.getState().density).toBe("comfortable");
+		expect(ui.nav.getState().density).toBe("compact");
 	});
 
 	it("object.favorite.add and remove toggle focused item through catalog and library", async () => {
@@ -2068,14 +2091,16 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const ui = createUiRuntime();
 		const set = await ui.dispatcher.dispatch("action.settings.preference.set", {
 			...stage7Context,
-			input: { libraryKind: "palette", key: "density", value: "list" },
+			input: { libraryKind: "palette", key: "density", value: "compact" },
 		});
 		expect(set.tone).toBe("success");
-		expect(ui.library.getPreferences("palette").density).toBe("list");
+		expect(ui.library.getPreferences("palette").layout).toBe("grid");
+		expect(ui.library.getPreferences("palette").density).toBe("compact");
 		await ui.session.afterMutation();
 		const refreshed = await ui.dispatcher.dispatch("action.library.refresh", stage7Context);
 		expect(refreshed.tone).toBe("success");
-		expect(ui.library.getPreferences("palette").density).toBe("list");
+		expect(ui.library.getPreferences("palette").layout).toBe("grid");
+		expect(ui.library.getPreferences("palette").density).toBe("compact");
 	});
 
 	it("deep: backup.create → restore.inspect → restore.commit replace is idempotent", async () => {
@@ -2220,7 +2245,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(saved).not.toBeNull();
 	});
 
-	it("deep: density chip + list layout persist through afterMutation and refresh", async () => {
+	it("deep: density chip + list layout persist through durable UI actions and refresh", async () => {
 		const ui = createUiRuntime();
 		ui.library.createPalette({ name: "LayoutDeep" });
 		ui.session.syncCatalogFromLibrary();
@@ -2229,11 +2254,12 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const listBtn = buttonByLabel(ui.root, RU.layoutList);
 		expect(listBtn).not.toBeNull();
 		listBtn!.dispatch("click");
+		await flush();
 		expect(ui.nav.getState().layout).toBe("list");
-		await ui.session.afterMutation();
 		const refresh = await ui.dispatcher.dispatch("action.library.refresh", stage7Context);
 		expect(refresh.tone).toBe("success");
-		expect(ui.library.getPreferences("palette").density).toBe("list");
+		expect(ui.library.getPreferences("palette").layout).toBe("list");
+		expect(ui.library.getPreferences("palette").density).toBe("medium");
 	});
 
 	it("deep: operation.undo after rename rolls back name", async () => {
