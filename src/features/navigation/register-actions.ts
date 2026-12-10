@@ -25,6 +25,7 @@ import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
 import {
 	CURRENT_SCHEMA_VERSION,
+	LIBRARY_ITEM_SORTS,
 	type CategoryRecord,
 	type LibraryRecord,
 } from "../persistence/types";
@@ -1571,7 +1572,7 @@ export function registerNavigationActions(
 				patch = { density: value };
 				break;
 			case "itemSort":
-				if (!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(value))) return warn("Unsupported item sort value", "SETTINGS");
+				if (typeof value !== "string" || !(LIBRARY_ITEM_SORTS as readonly string[]).includes(value)) return warn("Unsupported item sort value", "SETTINGS");
 				patch = { itemSort: value as import("../persistence/types").LibraryViewPreferences["itemSort"] };
 				break;
 			case "categorySort":
