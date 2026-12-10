@@ -89,7 +89,7 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 	it("backup restore requires a preview and explicit UI confirmation before replacing data", async () => {
 		const ui = createUiRuntime();
 		const created = ui.library.createPalette({ name: "Before backup" });
-		expect(created.ok && created.value).toBe(true);
+		expect(created.ok).toBe(true);
 		if (!created.ok || !created.value) throw new Error("palette fixture failed");
 		await ui.session.afterMutation();
 		ui.nav.navigate("settings-help", { retainReturn: true });
