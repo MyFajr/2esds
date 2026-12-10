@@ -5,6 +5,7 @@ on:
         branches:
             - "foundation/phase-1-project-foundation"
             - "feature/**"
+            # Installable distribution and integration branches.
             - "delivery/**"
             - "mistral/**"
     pull_request:
