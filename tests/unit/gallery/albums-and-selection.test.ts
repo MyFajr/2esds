@@ -3518,6 +3518,7 @@ describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 		await flush();
 		await flush();
 
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-heading");
 		expect(ui.library.get("palette", id)?.trashedAt).toBeNull();
 		expect(ui.library.listTrash()).toHaveLength(0);
 		expect(ui.root.textContent ?? "").toContain(RU.trashEmptyState);
@@ -3532,10 +3533,12 @@ describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 		buttonByLabel(ui.root, RU.trashDeletePermanently)!.dispatch("click");
 		await flush();
 		expect(findByAttr(ui.root, "data-esds-trash-confirm", entryId)).not.toBeNull();
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-confirm-delete-" + entryId);
 		expect(ui.library.get("palette", id)?.trashedAt).not.toBeNull();
 
 		buttonByLabel(ui.root, RU.trashDeleteCancel)!.dispatch("click");
 		await flush();
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-delete-" + entryId);
 		expect(ui.library.listTrash()).toHaveLength(1);
 		expect(ui.library.get("palette", id)).not.toBeNull();
 
@@ -3545,6 +3548,7 @@ describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 		await flush();
 		await flush();
 
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-heading");
 		expect(ui.library.get("palette", id)).toBeNull();
 		expect(ui.library.listTrash()).toHaveLength(0);
 	});
@@ -3559,8 +3563,10 @@ describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 		buttonByLabel(ui.root, RU.trashEmpty)!.dispatch("click");
 		await flush();
 		expect(findByAttr(ui.root, "data-esds-trash-empty-confirm", "true")).not.toBeNull();
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-confirm-empty");
 		buttonByLabel(ui.root, RU.trashDeleteCancel)!.dispatch("click");
 		await flush();
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-empty");
 		expect(ui.library.listTrash()).toHaveLength(2);
 
 		buttonByLabel(ui.root, RU.trashEmpty)!.dispatch("click");
@@ -3569,6 +3575,7 @@ describe("Stage 7 Trash screen — end-to-end UI flows", () => {
 		await flush();
 		await flush();
 
+		expect(ui.doc.activeElement?.id).toBe("esds-trash-heading");
 		expect(ui.library.listTrash()).toHaveLength(0);
 		expect(ui.library.get("palette", firstId)).toBeNull();
 		expect(ui.library.get("palette", secondId)).toBeNull();
