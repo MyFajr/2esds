@@ -2333,15 +2333,22 @@ export class MainViewRenderer {
 		if (state.libraryKind) {
 			const kind = state.libraryKind;
 			const categories = this.services.catalogs.listCategorySummaries(kind);
+			const orderedCategories = this.services.library?.listCategoriesOrdered?.(kind) ?? [];
+			const categoryNamesById = new Map(
+				orderedCategories.map((record) => [record.id, record.name] as const),
+			);
+			const itemCountsById = new Map(
+				categories.map((summary) => [summary.categoryId, summary.itemCount] as const),
+			);
 			const moveSelect = createSelect(doc, this.owner, {
 				id: "esds-bulk-move-category",
 				label: "Переместить в категорию",
 				value: state.categoryId ?? "",
 				options: [
 					{ value: "", label: "Без категории" },
-					...categories.map((c) => ({
-						value: c.categoryId,
-						label: `${c.categoryId} (${c.itemCount})`,
+					...orderedCategories.map((record) => ({
+						value: record.id,
+						label: `${categoryNamesById.get(record.id) ?? record.id} (${itemCountsById.get(record.id) ?? 0})`,
 					})),
 				],
 				onValueChange: (value) => {

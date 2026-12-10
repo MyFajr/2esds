@@ -3459,4 +3459,17 @@ describe("Desktop drag and drop onto category chips (RW-02 / RQ-SPEC57-239)", ()
 		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
 		expect(ui.library.get("palette", second.value!.id)?.categoryId).toBe(seeded.targetId);
 	});
+
+	it("bulk move select shows category names and includes empty categories (F-M21)", () => {
+		const ui = createUiRuntime();
+		seedLibrary(ui);
+		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const select = ui.root.querySelector("#esds-bulk-move-category");
+		expect(select).not.toBeNull();
+		const labels = select!.children.map((option) => option.textContent);
+		expect(labels).toContain("Source (1)");
+		expect(labels).toContain("Target (0)");
+		expect(labels.some((label) => label.startsWith("cat-"))).toBe(false);
+	});
 });
