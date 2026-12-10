@@ -272,8 +272,16 @@ export class MainViewRenderer {
 				id: "palettes",
 				label: RU.navPalettes,
 				active:
-					state.destination === "palette-library" ||
-					(state.destination === "library-home" && state.libraryKind === "palette"),
+					state.libraryKind === "palette" &&
+					[
+						"library-home",
+					"palette-library",
+					"category",
+					"search-results",
+					"details-preview",
+					"palette-editor",
+					"selection-mode",
+					].includes(state.destination),
 				onActivate: () => {
 					void this.run("action.library.open.palette");
 				},
@@ -282,8 +290,16 @@ export class MainViewRenderer {
 				id: "backgrounds",
 				label: RU.navBackgrounds,
 				active:
-					state.destination === "background-library" ||
-					(state.destination === "library-home" && state.libraryKind === "background"),
+					state.libraryKind === "background" &&
+					[
+						"library-home",
+						"background-library",
+						"category",
+						"search-results",
+						"details-preview",
+						"background-editor",
+						"selection-mode",
+					].includes(state.destination),
 				onActivate: () => {
 					void this.run("action.library.open.background");
 				},
@@ -654,9 +670,9 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: RU.importZip,
+				label: RU.importBundleZip,
 				onActivate: () => {
-					void this.run("action.import.palette");
+					void this.run("action.import.bundle");
 				},
 			}),
 		);
