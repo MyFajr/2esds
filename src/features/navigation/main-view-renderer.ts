@@ -130,6 +130,7 @@ export class MainViewRenderer {
 	private pendingVersionRestoreId: string | null = null;
 	private pendingPermanentDeleteEntryId: string | null = null;
 	private pendingEmptyTrashConfirmation = false;
+	private pendingFocusTargetId: string | null = null;
 	private metadataEditorOpen = false;
 	private metadataEditorTargetId: string | null = null;
 	private metadataBaseRevision: number | null = null;
@@ -265,8 +266,10 @@ export class MainViewRenderer {
 		}
 		// Fixed bottom navigation — always present, does not scroll with content.
 		gallery.appendChild(this.renderBottomNav(state));
-		if (activeId) {
-			const nextActive = root.querySelector<HTMLElement>(`#${activeId}`);
+		const focusTargetId = this.pendingFocusTargetId ?? activeId;
+		this.pendingFocusTargetId = null;
+		if (focusTargetId) {
+			const nextActive = root.querySelector<HTMLElement>(`#${focusTargetId}`);
 			nextActive?.focus();
 			if (isHTMLInputElement(nextActive) && selectionStart !== null && selectionEnd !== null) {
 				nextActive.setSelectionRange(selectionStart, selectionEnd);
@@ -1351,27 +1354,34 @@ export class MainViewRenderer {
 			return;
 		}
 		const entries = library.listTrash();
-		parent.appendChild(
-			createCard(doc, {
-				title: RU.trash,
-				description:
-					entries.length === 0
-						? RU.trashEmptyState
-						: entries.length + " · " + (entries.length === 1 ? "элемент" : "элементов"),
-			}),
-		);
+		const intro = div(doc, "esds-ui-card");
+		const introTitle = heading(doc, "esds-ui-card-title", RU.trash);
+		introTitle.id = "esds-trash-heading";
+		introTitle.tabIndex = -1;
+		intro.appendChild(introTitle);
+		const description = doc.createElement("p");
+		description.className = "esds-ui-card-description";
+		description.textContent =
+			entries.length === 0
+				? RU.trashEmptyState
+				: entries.length + " · " + (entries.length === 1 ? "элемент" : "элементов");
+		intro.appendChild(description);
+		parent.appendChild(intro);
+
 		if (entries.length > 0) {
-			parent.appendChild(
-				createButton(doc, this.owner, {
-					label: RU.trashEmpty,
-					onActivate: () => {
-						this.pendingEmptyTrashConfirmation = true;
-						this.pendingPermanentDeleteEntryId = null;
-						this.redraw();
-					},
-				}),
-			);
+			const emptyButton = createButton(doc, this.owner, {
+				label: RU.trashEmpty,
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = true;
+					this.pendingPermanentDeleteEntryId = null;
+					this.pendingFocusTargetId = "esds-trash-confirm-empty";
+					this.redraw();
+				},
+			});
+			emptyButton.id = "esds-trash-empty";
+			parent.appendChild(emptyButton);
 		}
+
 		if (this.pendingEmptyTrashConfirmation) {
 			const panel = div(doc, "esds-delete-disposition");
 			panel.setAttribute("role", "group");
@@ -1380,28 +1390,31 @@ export class MainViewRenderer {
 			const message = doc.createElement("p");
 			message.textContent = RU.trashEmptyConfirm;
 			panel.appendChild(message);
-			panel.appendChild(
-				createButton(doc, this.owner, {
-					label: RU.trashConfirmEmpty,
-					accessibleName: RU.trashConfirmEmpty,
-					className: "esds-ui-button-danger",
-					onActivate: () => {
-						this.pendingEmptyTrashConfirmation = false;
-						void this.run("action.trash.empty", { confirmed: true });
-					},
-				}),
-			);
-			panel.appendChild(
-				createButton(doc, this.owner, {
-					label: RU.trashDeleteCancel,
-					onActivate: () => {
-						this.pendingEmptyTrashConfirmation = false;
-						this.redraw();
-					},
-				}),
-			);
+			const confirmEmpty = createButton(doc, this.owner, {
+				label: RU.trashConfirmEmpty,
+				accessibleName: RU.trashConfirmEmpty,
+				className: "esds-ui-button-danger",
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = false;
+					this.pendingFocusTargetId = "esds-trash-heading";
+					void this.run("action.trash.empty", { confirmed: true });
+				},
+			});
+			confirmEmpty.id = "esds-trash-confirm-empty";
+			panel.appendChild(confirmEmpty);
+			const cancelEmpty = createButton(doc, this.owner, {
+				label: RU.trashDeleteCancel,
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = false;
+					this.pendingFocusTargetId = "esds-trash-empty";
+					this.redraw();
+				},
+			});
+			cancelEmpty.id = "esds-trash-empty-cancel";
+			panel.appendChild(cancelEmpty);
 			parent.appendChild(panel);
 		}
+
 		const list = div(doc, "esds-trash-list");
 		list.setAttribute("role", "list");
 		list.setAttribute("aria-label", RU.trash);
@@ -1441,26 +1454,30 @@ export class MainViewRenderer {
 				});
 			};
 			const actions = div(doc, "esds-album-actions");
-			actions.appendChild(
-				createButton(doc, this.owner, {
-					label: RU.trashRestore,
-					onActivate: () => {
-						focusEntry();
-						this.pendingPermanentDeleteEntryId = null;
-						void this.run("action.trash.restore");
-					},
-				}),
-			);
-			actions.appendChild(
-				createButton(doc, this.owner, {
-					label: RU.trashDeletePermanently,
-					onActivate: () => {
-						this.pendingEmptyTrashConfirmation = false;
-						this.pendingPermanentDeleteEntryId = entry.id;
-						this.redraw();
-					},
-				}),
-			);
+			const restoreButton = createButton(doc, this.owner, {
+				label: RU.trashRestore,
+				onActivate: () => {
+					focusEntry();
+					this.pendingPermanentDeleteEntryId = null;
+					this.pendingFocusTargetId = "esds-trash-heading";
+					void this.run("action.trash.restore");
+				},
+			});
+			restoreButton.id = "esds-trash-restore-" + entry.id;
+			actions.appendChild(restoreButton);
+
+			const deleteButton = createButton(doc, this.owner, {
+				label: RU.trashDeletePermanently,
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = false;
+					this.pendingPermanentDeleteEntryId = entry.id;
+					this.pendingFocusTargetId = "esds-trash-confirm-delete-" + entry.id;
+					this.redraw();
+				},
+			});
+			deleteButton.id = "esds-trash-delete-" + entry.id;
+			actions.appendChild(deleteButton);
+
 			if (this.pendingPermanentDeleteEntryId === entry.id) {
 				const confirm = div(doc, "esds-delete-disposition");
 				confirm.setAttribute("role", "group");
@@ -1469,27 +1486,29 @@ export class MainViewRenderer {
 				const warning = doc.createElement("p");
 				warning.textContent = RU.trashDeleteConfirm(record.name);
 				confirm.appendChild(warning);
-				confirm.appendChild(
-					createButton(doc, this.owner, {
-						label: RU.trashConfirmDelete,
-						accessibleName: RU.trashConfirmDelete,
-						className: "esds-ui-button-danger",
-						onActivate: () => {
-							focusEntry();
-							this.pendingPermanentDeleteEntryId = null;
-							void this.run("action.trash.delete-permanently", { confirmed: true });
-						},
-					}),
-				);
-				confirm.appendChild(
-					createButton(doc, this.owner, {
-						label: RU.trashDeleteCancel,
-						onActivate: () => {
-							this.pendingPermanentDeleteEntryId = null;
-							this.redraw();
-						},
-					}),
-				);
+				const confirmDelete = createButton(doc, this.owner, {
+					label: RU.trashConfirmDelete,
+					accessibleName: RU.trashConfirmDelete,
+					className: "esds-ui-button-danger",
+					onActivate: () => {
+						focusEntry();
+						this.pendingPermanentDeleteEntryId = null;
+						this.pendingFocusTargetId = "esds-trash-heading";
+						void this.run("action.trash.delete-permanently", { confirmed: true });
+					},
+				});
+				confirmDelete.id = "esds-trash-confirm-delete-" + entry.id;
+				confirm.appendChild(confirmDelete);
+				const cancelDelete = createButton(doc, this.owner, {
+					label: RU.trashDeleteCancel,
+					onActivate: () => {
+						this.pendingPermanentDeleteEntryId = null;
+						this.pendingFocusTargetId = "esds-trash-delete-" + entry.id;
+						this.redraw();
+					},
+				});
+				cancelDelete.id = "esds-trash-cancel-delete-" + entry.id;
+				confirm.appendChild(cancelDelete);
 				actions.appendChild(confirm);
 			}
 			row.appendChild(actions);
