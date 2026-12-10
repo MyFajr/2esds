@@ -700,11 +700,14 @@ export class MainViewRenderer {
 			this.searchDebounce.cancel();
 		}
 		this.lastCatalogContext = catalogContext;
+		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
+		const effectiveCategoryId =
+			searchScope === "library" ? null : state.categoryId;
 		const cursorContextKey = JSON.stringify({
 			destination: state.destination,
 			libraryKind: kind,
 				queryText: state.queryText,
-				categoryId: state.categoryId,
+				categoryId: effectiveCategoryId,
 				sortKey: state.sortKey,
 				favoritesOnly,
 				recentsOnly,
@@ -728,7 +731,7 @@ export class MainViewRenderer {
 		const query = {
 			libraryKind: kind,
 			queryText: state.queryText,
-			categoryId: state.categoryId,
+			categoryId: effectiveCategoryId,
 			sortKey: state.sortKey,
 			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
 			favoritesOnly,
@@ -2340,6 +2343,7 @@ export class MainViewRenderer {
 							itemCount:
 								summaries.find((s) => s.categoryId === record.id)?.itemCount ?? 0,
 							name: record.name,
+							updatedAt: record.updatedAt,
 							isPinned: record.isPinned,
 							isHidden: record.isHidden,
 							coverItemId: record.coverItemId,
@@ -2349,6 +2353,7 @@ export class MainViewRenderer {
 						categoryId: s.categoryId,
 						itemCount: s.itemCount,
 						name: s.categoryId,
+						updatedAt: 0,
 						isPinned: false,
 						isHidden: false,
 						coverItemId: null as string | null,
@@ -2402,7 +2407,24 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-		const visibleRows = this.showHiddenCategories ? rows : rows.filter((row) => !row.isHidden);
+		const categorySort = library?.getPreferences(kind).categorySort ?? "manual";
+		const sortedRows = [...rows].sort((a, b) => {
+			switch (categorySort) {
+				case "name-asc":
+					return a.name.localeCompare(b.name) || a.categoryId.localeCompare(b.categoryId);
+				case "name-desc":
+					return b.name.localeCompare(a.name) || a.categoryId.localeCompare(b.categoryId);
+				case "item-count":
+					return b.itemCount - a.itemCount || a.name.localeCompare(b.name);
+				case "updated-desc":
+					return b.updatedAt - a.updatedAt || a.name.localeCompare(b.name);
+				default:
+					return 0;
+			}
+		});
+		const visibleRows = this.showHiddenCategories
+			? sortedRows
+			: sortedRows.filter((row) => !row.isHidden);
 		const grid = div(doc, "esds-albums-grid");
 		grid.setAttribute("data-esds-albums", kind);
 		if (visibleRows.length === 0) {
@@ -2499,7 +2521,7 @@ export class MainViewRenderer {
 			actions.appendChild(
 				createButton(doc, this.owner, {
 					label: "↑",
-					disabled: index === 0,
+					disabled: categorySort !== "manual" || index === 0,
 					onActivate: () => {
 						this.services.navigation.navigate("category", {
 							libraryKind: kind,
@@ -2513,7 +2535,7 @@ export class MainViewRenderer {
 			actions.appendChild(
 				createButton(doc, this.owner, {
 					label: "↓",
-					disabled: index >= visibleOrdered.length - 1,
+					disabled: categorySort !== "manual" || index >= visibleOrdered.length - 1,
 					onActivate: () => {
 						this.services.navigation.navigate("category", {
 							libraryKind: kind,
