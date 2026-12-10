@@ -1031,21 +1031,25 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(after.findIndex((c) => c.id === source.id)).toBe(1);
 	});
 
-	it("trash.open reports trash inventory for the active library kind", async () => {
+	it("trash.open reports the same global inventory rendered by the Trash route", async () => {
 		const ui = createUiRuntime();
-		const seeded = seedLibrary(ui);
-		ui.nav.navigate("details-preview", {
-			libraryKind: "palette",
-			focusedItemId: seeded.itemId,
-			retainReturn: true,
-		});
-		await ui.dispatcher.dispatch("action.object.trash", {
-			...stage7Context,
-			input: { confirmed: true },
-		});
+		const palette = ui.library.createPalette({ name: "Trash palette" });
+		const background = ui.library.createBackground({ name: "Trash background" });
+		expect(palette.ok && palette.value).toBe(true);
+		expect(background.ok && background.value).toBe(true);
+		if (!palette.ok || !palette.value || !background.ok || !background.value) {
+			throw new Error("trash fixture failed");
+		}
+		expect(ui.library.trash("palette", palette.value.id, palette.value.revision).ok).toBe(true);
+		expect(ui.library.trash("background", background.value.id, background.value.revision).ok).toBe(true);
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		const result = await ui.dispatcher.dispatch("action.trash.open", stage7Context);
 		expect(result.tone).toBe("success");
-		expect(result.message).toMatch(/Trash items \(palette\): [1-9]/);
+		expect(result.message).toContain("всего элементов 2");
+		expect(ui.nav.getState().destination).toBe("trash");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "data-esds-trash-entry", palette.value.id)).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-trash-entry", background.value.id)).not.toBeNull();
 	});
 
 	it("library.refresh reloads from persistence host successfully", async () => {
