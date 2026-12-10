@@ -21,6 +21,8 @@ function largeSeed(): CatalogItem[] {
 			updatedAt: i,
 			favorite: i % 10 === 0,
 			lastOpenedAt: i % 3 === 0 ? i : null,
+			createdAt: 1,
+			lastUsedAt: null,
 		});
 	}
 	return seed;
@@ -39,8 +41,8 @@ function countItemCards(ui: UiRuntime): number {
 function renderItemLibrary(ui: UiRuntime): string {
 	ui.nav.navigate("palette-library", { libraryKind: "palette" });
 	ui.renderer.render(ui.root as unknown as HTMLElement);
-	const summary = ui.root.children.find((child) =>
-		child.textContent.includes("items \u00b7 page"),
+	const summary = ui.root.children.find(
+		(child) => child.textContent.includes("эл.") || child.textContent.includes("items"),
 	);
 	return summary?.textContent ?? "";
 }
@@ -56,9 +58,9 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 	it("keeps rendered item cards at the fixed page size for a 10000-item catalog", () => {
 		const ui = createUiRuntime({ seed: largeSeed() });
 		const summary = renderItemLibrary(ui);
-		expect(summary).toContain(`${LARGE_CATALOG_SIZE} items`);
-		expect(summary).toContain("page 1/834");
-		expect(countItemCards(ui)).toBe(12);
+		expect(summary).toContain(`${LARGE_CATALOG_SIZE} эл.`);
+		expect(summary).toContain("стр. 1/200");
+		expect(countItemCards(ui)).toBe(50);
 	});
 
 	it("keeps the DOM bound stable across explicit paging, search, filters and empty results", async () => {
@@ -71,13 +73,13 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		renderItemLibrary(ui);
 		record();
 
-		clickButton(ui, "Next page");
+		clickButton(ui, "Следующая страница");
 		record();
 
-		clickButton(ui, "Next page");
+		clickButton(ui, "Следующая страница");
 		record();
 
-		clickButton(ui, "Previous page");
+		clickButton(ui, "Предыдущая страница");
 		record();
 
 		await ui.dispatcher.dispatch("action.search.query", {
@@ -89,8 +91,8 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		expect(ui.nav.getState().pageIndex).toBe(0);
 		expect(countItemCards(ui)).toBe(1);
 
-		clickButton(ui, "Next page");
-		expect(ui.nav.getState().pageIndex).toBe(1);
+		clickButton(ui, "Следующая страница");
+		expect(ui.nav.getState().pageIndex).toBe(0);
 		expect(countItemCards(ui)).toBe(1);
 
 		await ui.dispatcher.dispatch("action.search.clear", VIEW_CONTEXT);
@@ -100,7 +102,7 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		record();
-		expect(countItemCards(ui)).toBe(12);
+		expect(countItemCards(ui)).toBe(50);
 
 		await ui.dispatcher.dispatch("action.filter.set", {
 			...VIEW_CONTEXT,
@@ -113,8 +115,8 @@ describe("Stage 6 catalog DOM bound at scale (measurement, not virtualization pr
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		record();
 		expect(countItemCards(ui)).toBe(0);
-		expect(ui.root.textContent).toContain("No items match this query.");
+		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 
-		expect(Math.max(...observed)).toBeLessThanOrEqual(12);
+		expect(Math.max(...observed)).toBeLessThanOrEqual(50);
 	});
 });

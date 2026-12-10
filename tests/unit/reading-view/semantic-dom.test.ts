@@ -199,4 +199,15 @@ describe("reading view semantic decoration", () => {
 		const root = section("<p>plain text</p><h3>Заголовок</h3>");
 		expect(decorateSemanticSpans(root, doc)).toBe(0);
 	});
+
+	it("keeps backslash-escaped markup literal when the escape survives host rendering", () => {
+		const root = section("<p>\\[a]{.st-le} after</p>");
+		expect(decorateSemanticSpans(root, doc)).toBe(0);
+		expect(root.querySelector("p")!.textContent).toBe("\\[a]{.st-le} after");
+	});
+
+	it("decorates only the approved registry classes at the adapter boundary", () => {
+		const root = section("<p>[a]{.ST-DE} и [b]{.st- DE} и [c]{.st-de}</p>");
+		expect(decorateSemanticSpans(root, doc)).toBe(1);
+	});
 });

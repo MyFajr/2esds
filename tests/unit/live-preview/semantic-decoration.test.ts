@@ -215,4 +215,12 @@ describe("CM6 semantic decorations", () => {
 		expect(last).toHaveLength(2);
 		expect(last[1]!.from).toBeGreaterThan(lastFrom);
 	});
+
+	it("never decorates backslash-escaped markup", () => {
+		expect(decorate("\\[a]{.st-le} after")).toHaveLength(0);
+	});
+
+	it("keeps case-sensitivity and class hygiene at the adapter boundary", () => {
+		expect(decorate("[a]{.ST-DE} and [b]{.st- DE} and [c]{.st-de}")).toHaveLength(1);
+	});
 });

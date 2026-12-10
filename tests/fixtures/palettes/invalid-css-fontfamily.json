@@ -1,0 +1,13 @@
+{
+	"schemaVersion": "2.0",
+	"type": "esds-palette",
+	"id": "inject-font",
+	"name": "Injection probe fontFamily",
+	"paletteVersion": "1.0.0",
+	"semanticRoles": {
+		"st-no": { "color": "#94a3b8" }
+	},
+	"typography": {
+		"fontFamily": "a;} body{color:red"
+	}
+}

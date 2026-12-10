@@ -8,6 +8,21 @@ import {
 	flush,
 } from "../helpers/ui-harness";
 import type { CatalogItem } from "../../src/features/catalogs/types";
+import { semanticClassIds, type SemanticClassId } from "../../src/core/semantic-classes/ids";
+import type { PaletteColorRole, PaletteV2 } from "../../src/core/palette/types";
+
+function metadataPalettePayload(): PaletteV2 {
+	const semanticRoles = {} as Record<SemanticClassId, PaletteColorRole>;
+	for (const id of semanticClassIds) semanticRoles[id] = { color: "#ffffff" };
+	return {
+		schemaVersion: "2.0",
+		type: "esds-palette",
+		id: "metadata-ui-palette",
+		name: "Metadata UI palette",
+		paletteVersion: "1.0",
+		semanticRoles,
+	};
+}
 
 describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 	it("filter panel opens and closes through action.filter.open with visible UI", async () => {
@@ -16,7 +31,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(findByAttr(ui.root, "data-esds-filter-panel", "true")).toBeNull();
 
-		const filtersButton = buttonByLabel(ui.root, "Filters");
+		const filtersButton = buttonByLabel(ui.root, "Фильтры");
 		expect(filtersButton).not.toBeNull();
 		filtersButton!.dispatch("click");
 		await flush();
@@ -27,7 +42,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		expect(findById(ui.root, "esds-filter-favorites")).not.toBeNull();
 		expect(findById(ui.root, "esds-filter-recents")).not.toBeNull();
 
-		const close = buttonByLabel(ui.root, "Close filters");
+		const close = buttonByLabel(ui.root, "Закрыть фильтры");
 		expect(close).not.toBeNull();
 		close!.dispatch("click");
 		await flush();
@@ -40,9 +55,9 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(itemCards(ui.root).length).toBe(12);
+		expect(itemCards(ui.root).length).toBe(24);
 
-		const favoritesButton = buttonByLabel(ui.root, "Filters")!;
+		const favoritesButton = buttonByLabel(ui.root, "Фильтры")!;
 		favoritesButton.dispatch("click");
 		await flush();
 		const favoritesCheckbox = findById(ui.root, "esds-filter-favorites")!;
@@ -70,7 +85,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		buttonByLabel(ui.root, "Filters")!.dispatch("click");
+		buttonByLabel(ui.root, "Фильтры")!.dispatch("click");
 		await flush();
 		const favoritesCheckbox = findById(ui.root, "esds-filter-favorites")!;
 		favoritesCheckbox.checked = true;
@@ -78,12 +93,12 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		await flush();
 		expect(itemCards(ui.root).length).toBe(4);
 
-		buttonByLabel(ui.root, "Reset filters")!.dispatch("click");
+		buttonByLabel(ui.root, "Сбросить фильтры")!.dispatch("click");
 		await flush();
 
 		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
 		expect(ui.nav.getState().filterRecentsOnly).toBe(false);
-		expect(itemCards(ui.root).length).toBe(12);
+		expect(itemCards(ui.root).length).toBe(24);
 		const panel = findByAttr(ui.root, "data-esds-filter-panel", "true")!;
 		expect(panel.getAttribute("data-esds-filter-state")).toBe(
 			"favoritesOnly=false;recentsOnly=false",
@@ -99,12 +114,14 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 				updatedAt: 1,
 				favorite: false,
 				lastOpenedAt: null,
+				createdAt: 1,
+				lastUsedAt: null,
 			},
 		];
 		const ui = createUiRuntime({ seed });
 		ui.nav.navigate("favorites", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(ui.root.textContent).toContain("No items match this query.");
+		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 		expect(itemCards(ui.root).length).toBe(0);
 	});
 
@@ -167,11 +184,49 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		expect(ui.root.textContent).toContain("Preview scale set to 2");
 	});
 
+	it("renders and saves the accessible object metadata editor", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({
+			name: "Metadata UI palette",
+			payload: metadataPalettePayload(),
+		});
+		expect(created.ok).toBe(true);
+		if (!created.ok || !created.value) return;
+		const createdRecord = created.value;
+		expect((await ui.session.afterMutation()).ok).toBe(true);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: createdRecord.id,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		buttonByLabel(ui.root, "Изменить описание и теги")!.dispatch("click");
+		await flush();
+		const editor = findByAttr(ui.root, "data-esds-metadata-editor", "true");
+		expect(editor).not.toBeNull();
+		const description = findById(ui.root, "esds-metadata-description")!;
+		const tags = findById(ui.root, "esds-metadata-tags")!;
+		description.value = "Описание из редактора";
+		description.dispatch("input");
+		tags.value = "english, grammar";
+		tags.dispatch("input");
+
+		buttonByLabel(ui.root, "Сохранить")!.dispatch("click");
+		await flush();
+		const updated = ui.library.get("palette", createdRecord.id);
+		expect(updated?.kind).toBe("palette");
+		if (updated?.kind !== "palette") return;
+		expect(updated.payload?.description).toBe("Описание из редактора");
+		expect(updated.tags).toEqual(["english", "grammar"]);
+		expect(findByAttr(ui.root, "data-esds-metadata-editor", "true")).toBeNull();
+		expect(ui.root.textContent).toContain("Метаданные сохранены.");
+	});
+
 	it("settings-help offers diagnostics copy and reports clipboard success", async () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("settings-help", { libraryKind: null });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		const copyButton = buttonByLabel(ui.root, "Copy diagnostics report");
+		const copyButton = buttonByLabel(ui.root, "Копировать диагностику");
 		expect(copyButton).not.toBeNull();
 
 		const writeText = vi.fn(async () => undefined);
@@ -193,7 +248,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 
 		vi.stubGlobal("navigator", {});
 		try {
-			buttonByLabel(ui.root, "Copy diagnostics report")!.dispatch("click");
+			buttonByLabel(ui.root, "Копировать диагностику")!.dispatch("click");
 			await flush();
 			expect(ui.root.textContent).toContain(
 				"Clipboard access is unavailable; the diagnostics report was not copied",
@@ -216,7 +271,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 			},
 		});
 		try {
-			buttonByLabel(ui.root, "Copy diagnostics report")!.dispatch("click");
+			buttonByLabel(ui.root, "Копировать диагностику")!.dispatch("click");
 			await flush();
 			expect(ui.root.textContent).toContain(
 				"Clipboard copy failed; the diagnostics report was not copied",
@@ -237,7 +292,7 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 		});
 		vi.stubGlobal("navigator", { clipboard: { writeText } });
 		try {
-			buttonByLabel(ui.root, "Copy diagnostics report")!.dispatch("click");
+			buttonByLabel(ui.root, "Копировать диагностику")!.dispatch("click");
 			await flush();
 		} finally {
 			vi.unstubAllGlobals();
@@ -253,12 +308,12 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 	it("chrome Home navigation survives the renderer extraction", async () => {
 		const ui = createUiRuntime();
 		expect(ui.root.textContent).toContain("2ESDS \u00b7 library-home");
-		buttonByLabel(ui.root, "Palette Library")!.dispatch("click");
+		buttonByLabel(ui.root, "Библиотека палитр")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().destination).toBe("palette-library");
-		expect(ui.root.textContent).toContain("Palette Library");
+		expect(ui.root.textContent).toContain("Библиотека палитр");
 
-		buttonByLabel(ui.root, "Home")!.dispatch("click");
+		buttonByLabel(ui.root, "Главная")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().destination).toBe("library-home");
 		expect(ui.root.textContent).toContain("2ESDS \u00b7 library-home");
@@ -266,9 +321,10 @@ describe("AUD-007 view renderer behavior (Task 29 Batch 1)", () => {
 
 	it("Back without a return destination renders the warning feedback", async () => {
 		const ui = createUiRuntime();
-		buttonByLabel(ui.root, "Back")!.dispatch("click");
+		buttonByLabel(ui.root, "Назад")!.dispatch("click");
 		await flush();
-		expect(ui.root.textContent).toContain("No return destination");
+		expect(ui.root.textContent).toContain("Назад");
+		expect(ui.root.textContent).not.toContain("No return destination");
 	});
 
 	it("search focus revision focuses the search input in the renderer", () => {

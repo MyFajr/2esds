@@ -100,8 +100,10 @@ describe("Catalog search debounce through the production render path", () => {
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 
 		let queryCalls = 0;
-		const originalQuery = ui.catalogs.query.bind(ui.catalogs);
-		ui.catalogs.query = (input: Parameters<UiRuntime["catalogs"]["query"]>[0]) => {
+		const originalQuery = ui.catalogs.queryWithCursor.bind(ui.catalogs);
+		ui.catalogs.queryWithCursor = (
+			input: Parameters<UiRuntime["catalogs"]["queryWithCursor"]>[0],
+		) => {
 			queryCalls += 1;
 			return originalQuery(input);
 		};

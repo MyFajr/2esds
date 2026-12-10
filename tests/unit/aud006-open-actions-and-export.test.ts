@@ -224,6 +224,8 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 					updatedAt: created.value.updatedAt,
 					favorite: false,
 					lastOpenedAt: null,
+					createdAt: 1,
+					lastUsedAt: null,
 				},
 			],
 		});
@@ -244,6 +246,23 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 
 		const restoreButton = findAll(rows[0]!, (el) => el.tagName === "BUTTON")[0]!;
 		restoreButton.dispatch("click");
+		await flush();
+		expect(ui.library.get("palette", id)?.name).toBe("Versioned v2");
+		expect(buttonByLabel(ui.root, "Восстановить")).not.toBeNull();
+		buttonByLabel(ui.root, "Отмена")!.dispatch("click");
+		await flush();
+		expect(ui.library.get("palette", id)?.name).toBe("Versioned v2");
+		expect(buttonByLabel(ui.root, "Восстановить")).toBeNull();
+
+		const rowAgain = findByAttr(
+			ui.root,
+			"data-esds-object-version",
+			ui.library.listObjectVersions("palette", id)[0]!.id,
+		)!;
+		const restoreAgain = findAll(rowAgain, (el) => el.tagName === "BUTTON")[0]!;
+		restoreAgain.dispatch("click");
+		await flush();
+		buttonByLabel(ui.root, "Восстановить")!.dispatch("click");
 		await flush();
 		expect(ui.library.get("palette", id)?.name).toBe("Versioned");
 
@@ -267,6 +286,8 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 					updatedAt: created.value.updatedAt,
 					favorite: false,
 					lastOpenedAt: null,
+					createdAt: 1,
+					lastUsedAt: null,
 				},
 			],
 		});
@@ -296,7 +317,7 @@ describe("AUD-006 open actions and export/import gaps (Task 29 Batch 3)", () => 
 			source: "ui",
 		});
 
-		buttonByLabel(ui.root, "Operation report")!.dispatch("click");
+		buttonByLabel(ui.root, "Отчёт об операции")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().overlayId).toBe("operation-report");
 		const overlay = findByAttr(ui.root, "data-esds-operation-report", "true");

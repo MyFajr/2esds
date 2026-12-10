@@ -22,6 +22,15 @@ import type {
 	SemanticStyleEntry,
 } from "./types";
 import { DEFAULT_CAPABILITIES, DEFAULT_RUNTIME_POLICY } from "./types";
+import { auditSemanticContrast } from "../palette/contrast";
+import { applyEffectBudget, DEFAULT_EFFECT_BUDGET } from "../effects/runtime";
+import { parseCalloutContract } from "./callout-contract";
+import { computeCalloutContrastDiagnostics } from "./callout-contrast";
+
+function stopCountOf(layer: { readonly params: Readonly<Record<string, unknown>> }): number {
+	const stops = layer.params["stops"];
+	return Array.isArray(stops) ? stops.length : 0;
+}
 
 function issue(
 	code: string,
@@ -101,8 +110,83 @@ export function buildRenderPlan(
 			color: role.color,
 			...(typeof role.weight === "number" ? { weight: role.weight } : {}),
 			...(typeof role.size === "number" ? { size: role.size } : {}),
+			...(typeof role.surface === "string" ? { surface: role.surface } : {}),
+			...(typeof role.accent === "string" ? { accent: role.accent } : {}),
 		};
 		semanticStyles[key] = entry;
+	}
+
+	// Contrast diagnostics vs palette surface / role surface (P0-E pipeline)
+	if (input.palette && Object.keys(semanticStyles).length > 0) {
+		const bg =
+			(typeof input.palette.surfaces?.["default"] === "string"
+				? input.palette.surfaces["default"]
+				: null) ??
+			(typeof input.palette.surfaces?.["background"] === "string"
+				? input.palette.surfaces["background"]
+				: null);
+		const roles: Record<string, { color: string; surface?: string }> = {};
+		for (const [id, entry] of Object.entries(semanticStyles)) {
+			roles[id] =
+				typeof entry.surface === "string"
+					? { color: entry.color, surface: entry.surface }
+					: { color: entry.color };
+		}
+		const audit = auditSemanticContrast(roles, bg);
+		for (const item of audit.issues) {
+			diagnostics.push(
+				issue(
+					"PLAN_CONTRAST_AA",
+					"warning",
+					`semanticRoles.${item.classId}`,
+					item.level === "unknown"
+						? "Contrast unknown: surface or colour not parseable; no PASS without a concrete surface"
+						: `Contrast ${item.ratio?.toFixed(2) ?? "?"} vs surface (${item.level})`,
+					"report-only",
+				),
+			);
+		}
+	}
+
+	// --- Callout v1.2 diagnostics (contract validation + WCAG contrast) ---
+	if (input.palette?.callouts !== undefined) {
+		const parsedCallouts = parseCalloutContract(input.palette.callouts);
+		diagnostics.push(...parsedCallouts.issues);
+		diagnostics.push(
+			...computeCalloutContrastDiagnostics({
+				contract: parsedCallouts.contract,
+				semanticStyles,
+				pageBackgrounds:
+					input.background !== undefined
+						? input.background.composition.layers.length === 0
+							? [input.background.baseColor, input.background.fallback.color]
+							: []
+						: [
+								input.palette.surfaces?.["default"],
+								input.palette.surfaces?.["background"],
+							].filter((value): value is string => typeof value === "string"),
+			}),
+		);
+	}
+
+	// --- Metadata disposition diagnostics (accessibility / paletteEffects) ---
+	if (input.palette?.accessibility !== undefined) {
+		diagnostics.push({
+			code: "PALETTE_ACCESSIBILITY_METADATA",
+			severity: "warning",
+			path: "accessibility",
+			message: "accessibility retained as metadata; not mapped to CSS in this stage",
+			safeAction: "report-only",
+		});
+	}
+	if (input.palette?.paletteEffects !== undefined) {
+		diagnostics.push({
+			code: "PALETTE_EFFECTS_METADATA",
+			severity: "warning",
+			path: "paletteEffects",
+			message: "paletteEffects retained as metadata; not mapped to CSS in this stage",
+			safeAction: "report-only",
+		});
 	}
 
 	// --- Background layers (independent of palette) ---
@@ -154,28 +238,34 @@ export function buildRenderPlan(
 			return b.priority - a.priority;
 		});
 
-		// Budget: keep highest-priority layers within maxBackgroundLayers
+		// Budget: maxLayers + progressive cost (ADR-009, incl. stop/blend units)
 		const maxLayers = Math.max(0, capabilities.maxBackgroundLayers);
-		let appliedSource = candidateLayers;
-		if (candidateLayers.length > maxLayers) {
-			const byPriority = [...candidateLayers].sort((a, b) => b.priority - a.priority);
-			const kept = new Set(byPriority.slice(0, maxLayers).map((l) => l.id));
-			appliedSource = candidateLayers.filter((l) => kept.has(l.id));
-			for (const l of candidateLayers) {
-				if (!kept.has(l.id)) {
-					diagnostics.push(
-						issue(
-							"PLAN_LAYER_BUDGET",
-							"warning",
-							`layer:${l.id}`,
-							`Dropped by maxBackgroundLayers=${maxLayers}`,
-							"skip-layer",
-						),
-					);
-					skipped.push(`layer:${l.id}`);
-					degraded.push(`layer:${l.id}`);
-				}
-			}
+		const budgetResult = applyEffectBudget(
+			candidateLayers.map((layer) => ({
+				...layer,
+				stopCount: stopCountOf(layer),
+				...(layer.blendMode === undefined ? {} : { blendMode: layer.blendMode }),
+			})),
+			{
+				...DEFAULT_EFFECT_BUDGET,
+				maxLayers,
+				minPriority:
+					typeof policy.minLayerPriority === "number" ? policy.minLayerPriority : 0,
+			},
+		);
+		let appliedSource = [...budgetResult.kept];
+		for (const id of budgetResult.dropped) {
+			diagnostics.push(
+				issue(
+					"PLAN_LAYER_BUDGET",
+					"warning",
+					`layer:${id}`,
+					`Dropped by effect budget (maxLayers=${maxLayers} / cost)`,
+					"skip-layer",
+				),
+			);
+			skipped.push(`layer:${id}`);
+			degraded.push(`layer:${id}`);
 		}
 
 		// Optional priority floor
@@ -217,6 +307,9 @@ export function buildRenderPlan(
 	const surfaces = input.palette?.surfaces ?? {};
 	const borders = input.palette?.borders ?? {};
 	const spacing = input.palette?.spacing ?? {};
+	const structural = input.palette?.structural ?? {};
+	const code = input.palette?.code ?? {};
+	const mermaid = input.palette?.mermaid ?? {};
 
 	const plan: RenderPlan = {
 		version: "1.0",
@@ -228,6 +321,13 @@ export function buildRenderPlan(
 		surfaces,
 		borders,
 		spacing,
+		...(Object.keys(structural).length ? { structural } : {}),
+		...(Object.keys(code).length ? { code } : {}),
+		...(Object.keys(mermaid).length ? { mermaid } : {}),
+		...(input.palette?.callouts ? { callouts: input.palette.callouts } : {}),
+		...(input.palette?.accessibility ? { accessibility: input.palette.accessibility } : {}),
+		...(input.palette?.paletteEffects ? { paletteEffects: input.palette.paletteEffects } : {}),
+		...(input.hostApiVersion === undefined ? {} : { hostApiVersion: input.hostApiVersion }),
 		backgroundLayers,
 		...(input.background
 			? {

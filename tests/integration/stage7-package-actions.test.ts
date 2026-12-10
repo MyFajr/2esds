@@ -108,7 +108,9 @@ describe("Stage 7 ZIP host actions", () => {
 
 		expect(result.tone).toBe("warning");
 		expect(library.list("palette").map((record) => record.name)).toEqual(["Current state"]);
-		expect(journal.list()).toHaveLength(0);
+		expect(journal.incomplete()).toHaveLength(0);
+		expect(journal.list()).toHaveLength(1);
+		expect(journal.list()[0]).toMatchObject({ phase: "rolled_back" });
 		expect(session.getRecoveryPoint()).toBeNull();
 		expect(session.isHealthy).toBe(true);
 		expect(saveCount).toBe(4);

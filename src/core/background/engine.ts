@@ -8,6 +8,8 @@ import type { PlannedBackgroundLayer, RenderPlan } from "../visualization/types"
 
 export type CssVariableMap = Readonly<Record<string, string>>;
 
+import { emitBlendMode, emitColorValue, emitIdentifier } from "../visualization/css-emit";
+
 const PREFIX = "--esds-bg";
 
 interface ParsedColor {
@@ -173,9 +175,15 @@ export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
 		return {};
 	}
 	const vars: Record<string, string> = {};
-	vars[`${PREFIX}-base`] = plan.baseColor;
-	vars[`${PREFIX}-fallback`] = plan.backgroundFallback.color;
-	vars[`${PREFIX}-id`] = plan.backgroundId;
+	const baseColor = emitColorValue(plan.baseColor);
+	const fallbackColor = emitColorValue(plan.backgroundFallback.color);
+	const backgroundId = emitIdentifier(plan.backgroundId);
+	if (baseColor === null || fallbackColor === null || backgroundId === null) {
+		return {};
+	}
+	vars[`${PREFIX}-base`] = baseColor;
+	vars[`${PREFIX}-fallback`] = fallbackColor;
+	vars[`${PREFIX}-id`] = backgroundId;
 
 	const images: string[] = [];
 	const blends: string[] = [];
@@ -187,15 +195,14 @@ export function buildBackgroundCssVariables(plan: RenderPlan): CssVariableMap {
 		const img = layerToBackgroundImage(layer);
 		if (!img) continue;
 		images.push(img);
-		blends.push(layer.blendMode || "normal");
+		blends.push(emitBlendMode(layer.blendMode) ?? "normal");
 	}
 
 	if (images.length > 0) {
 		vars[`${PREFIX}-images`] = images.join(", ");
 		vars[`${PREFIX}-blend-modes`] = blends.join(", ");
 	} else {
-		vars[`${PREFIX}-images`] =
-			`linear-gradient(${plan.backgroundFallback.color}, ${plan.backgroundFallback.color})`;
+		vars[`${PREFIX}-images`] = `linear-gradient(${fallbackColor}, ${fallbackColor})`;
 		vars[`${PREFIX}-blend-modes`] = "normal";
 	}
 

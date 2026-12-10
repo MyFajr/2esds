@@ -1,0 +1,445 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/palette-v2.schema.json",
+	"title": "2ESDS Palette v2",
+	"description": "Canonical structural contract for Palette v2. Domain rules (exact semantic ID set, color token resolution and safe CSS emission) remain enforced by the typed runtime validator.",
+	"type": "object",
+	"required": ["schemaVersion", "type", "id", "name", "paletteVersion", "semanticRoles"],
+	"properties": {
+		"schemaVersion": {
+			"type": "string",
+			"pattern": "^2\\.[0-9]+$"
+		},
+		"type": {
+			"const": "esds-palette"
+		},
+		"id": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128
+		},
+		"name": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 200
+		},
+		"paletteVersion": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 64
+		},
+		"description": {
+			"type": "string",
+			"maxLength": 2000
+		},
+		"author": {
+			"type": "string",
+			"maxLength": 200
+		},
+		"metadata": {
+			"type": "object",
+			"additionalProperties": true
+		},
+		"semanticRoles": {
+			"type": "object",
+			"required": [
+				"st-le",
+				"st-fo",
+				"st-lt",
+				"st-so",
+				"st-pr",
+				"st-tr",
+				"st-te",
+				"st-mi",
+				"st-de",
+				"st-fa",
+				"st-im",
+				"st-no",
+				"st-ac",
+				"st-qt",
+				"st-ar",
+				"st-ct",
+				"st-pe",
+				"st-ri",
+				"st-co",
+				"st-sc",
+				"st-ca",
+				"st-nu",
+				"st-da",
+				"st-ex",
+				"st-wa",
+				"st-qu",
+				"st-su",
+				"st-rs",
+				"st-ev",
+				"st-td"
+			],
+			"properties": {
+				"st-le": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-fo": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-lt": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-so": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-pr": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-tr": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-te": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-mi": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-de": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-fa": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-im": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-no": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ac": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-qt": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ar": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ct": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-pe": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ri": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-co": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-sc": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ca": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-nu": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-da": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ex": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-wa": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-qu": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-su": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-rs": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-ev": {
+					"$ref": "#/$defs/semanticRole"
+				},
+				"st-td": {
+					"$ref": "#/$defs/semanticRole"
+				}
+			},
+			"additionalProperties": false
+		},
+		"typography": {
+			"type": "object",
+			"properties": {
+				"bodySize": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 48
+				},
+				"titleSize": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 48
+				},
+				"bodyWeight": {
+					"type": "number",
+					"minimum": 100,
+					"maximum": 900
+				},
+				"headingWeight": {
+					"type": "number",
+					"minimum": 100,
+					"maximum": 900
+				},
+				"bodyLineHeight": {
+					"type": "number",
+					"minimum": 0.5,
+					"maximum": 4
+				},
+				"lineHeight": {
+					"type": "number",
+					"minimum": 0.5,
+					"maximum": 4
+				},
+				"h1Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h2Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h3Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h4Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h5Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h6Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				}
+			},
+			"additionalProperties": true
+		},
+		"surfaces": {
+			"type": "object",
+			"properties": {
+				"default": {
+					"$ref": "#/$defs/color"
+				},
+				"background": {
+					"$ref": "#/$defs/color"
+				},
+				"code": {
+					"$ref": "#/$defs/color"
+				}
+			},
+			"additionalProperties": true
+		},
+		"borders": {
+			"type": "object",
+			"properties": {
+				"radius": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 32
+				},
+				"color": {
+					"$ref": "#/$defs/color"
+				},
+				"default": {
+					"$ref": "#/$defs/color"
+				}
+			},
+			"additionalProperties": true
+		},
+		"spacing": {
+			"type": "object",
+			"properties": {
+				"block": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 200
+				}
+			},
+			"additionalProperties": true
+		},
+		"structural": {
+			"type": "object",
+			"properties": {
+				"h1Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h2Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h3Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h4Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h5Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"h6Size": {
+					"type": "number",
+					"minimum": 8,
+					"maximum": 96
+				},
+				"codeBackground": {
+					"$ref": "#/$defs/color"
+				},
+				"codeColor": {
+					"$ref": "#/$defs/color"
+				},
+				"linkColor": {
+					"$ref": "#/$defs/color"
+				},
+				"blockquoteBorder": {
+					"$ref": "#/$defs/color"
+				}
+			},
+			"additionalProperties": true
+		},
+		"code": {
+			"type": "object",
+			"properties": {
+				"background": {
+					"$ref": "#/$defs/color"
+				},
+				"color": {
+					"$ref": "#/$defs/color"
+				},
+				"fontFamily": {
+					"type": "string",
+					"pattern": "^[A-Za-z0-9 _,'\"-]{1,80}$"
+				}
+			},
+			"additionalProperties": true
+		},
+		"mermaid": {
+			"type": "object",
+			"properties": {
+				"background": {
+					"$ref": "#/$defs/color"
+				},
+				"backgroundColor": {
+					"$ref": "#/$defs/color"
+				},
+				"color": {
+					"$ref": "#/$defs/color"
+				},
+				"foreground": {
+					"$ref": "#/$defs/color"
+				}
+			},
+			"additionalProperties": true
+		},
+		"callouts": {
+			"$ref": "https://2esds.local/schemas/callout-v12-contract.schema.json"
+		},
+		"accessibility": {
+			"type": "object",
+			"properties": {
+				"minContrastBody": {
+					"type": "number",
+					"minimum": 1,
+					"maximum": 21
+				},
+				"minContrastLarge": {
+					"type": "number",
+					"minimum": 1,
+					"maximum": 21
+				}
+			},
+			"additionalProperties": true
+		},
+		"paletteEffects": {
+			"type": "object",
+			"additionalProperties": true
+		},
+		"colors": {
+			"type": "object",
+			"additionalProperties": {
+				"$ref": "#/$defs/color"
+			}
+		}
+	},
+	"$defs": {
+		"color": {
+			"type": "string",
+			"anyOf": [
+				{
+					"pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+				},
+				{
+					"pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
+				},
+				{
+					"pattern": "^\\$[a-zA-Z][a-zA-Z0-9_.]*$"
+				}
+			]
+		},
+		"semanticRole": {
+			"type": "object",
+			"required": ["color"],
+			"properties": {
+				"color": {
+					"$ref": "#/$defs/color"
+				},
+				"weight": {
+					"type": "number",
+					"exclusiveMinimum": 0,
+					"maximum": 1000
+				},
+				"size": {
+					"type": "number",
+					"exclusiveMinimum": 0,
+					"maximum": 200
+				},
+				"surface": {
+					"$ref": "#/$defs/color"
+				},
+				"accent": {
+					"$ref": "#/$defs/color"
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	"not": {
+		"anyOf": [
+			{
+				"required": ["background"]
+			},
+			{
+				"required": ["backgroundId"]
+			}
+		]
+	},
+	"additionalProperties": true
+}

@@ -127,10 +127,11 @@ describe("Stage 7 backup actions", () => {
 
 	it("does not restore when pre-restore recovery cannot be persisted", async () => {
 		const host = new BackupPluginDataHost();
-		const { dispatcher, library } = setup(host);
+		const { dispatcher, library, session } = setup(host);
 		library.createPalette({ name: "Original" });
 		await dispatcher.dispatch("action.backup.create", ctx);
 		library.createPalette({ name: "Extra" });
+		expect((await session.persist()).ok).toBe(true);
 		host.failSave = true;
 		const result = await dispatcher.dispatch("action.backup.restore.commit", ctx);
 		expect(result.tone).toBe("warning");

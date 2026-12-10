@@ -12,7 +12,7 @@ import {
 export interface ButtonProps {
 	readonly label: string;
 	readonly accessibleName?: string;
-	/** Lucide/Obsidian icon id for host setIcon — metadata only in Stage 6.7. */
+	/** Lucide/Obsidian icon id rendered by the host lifecycle adapter; text remains accessible. */
 	readonly iconKey?: string;
 	readonly disabled?: boolean;
 	readonly className?: string;
@@ -85,6 +85,24 @@ function createLabel(document: Document, id: string, text: string): HTMLLabelEle
 	return label;
 }
 
+/**
+ * Attempt to render a Lucide/Obsidian icon via the host `setIcon` API when available.
+ * Falls back silently when the host API is absent (tests / non-Obsidian environments).
+ * Icon is never the sole accessible name; label / aria-label always remain.
+ */
+function trySetHostIcon(
+	element: HTMLElement,
+	iconKey: string | undefined,
+	owner: UiLifecycleOwner,
+): void {
+	if (!iconKey || typeof iconKey !== "string" || iconKey.length === 0) return;
+	try {
+		owner.renderIcon?.(element, iconKey);
+	} catch {
+		// Host adapter unavailable or failed — keep the accessible text label.
+	}
+}
+
 export function createButton(
 	document: Document,
 	owner: UiLifecycleOwner,
@@ -93,9 +111,67 @@ export function createButton(
 	const button = document.createElement("button");
 	button.type = "button";
 	button.className = ["esds-ui-button", props.className].filter(Boolean).join(" ");
-	button.textContent = props.label;
 	button.setAttribute("aria-label", resolveAccessibleName(props));
 	button.disabled = props.disabled ?? false;
+
+	const append = (parent: HTMLElement, child: HTMLElement): void => {
+		const anyParent = parent as HTMLElement & { append?: (...nodes: Node[]) => void };
+		if (typeof anyParent.append === "function") {
+			anyParent.append(child);
+		} else if (typeof parent.appendChild === "function") {
+			parent.appendChild(child);
+		}
+	};
+
+	if (props.iconKey) {
+		const iconSpan = document.createElement("span");
+		iconSpan.className = "esds-ui-button-icon";
+		iconSpan.setAttribute("aria-hidden", "true");
+		trySetHostIcon(iconSpan, props.iconKey, owner);
+		append(button, iconSpan);
+	}
+
+	const labelSpan = document.createElement("span");
+	labelSpan.className = "esds-ui-button-label";
+	labelSpan.textContent = props.label;
+	append(button, labelSpan);
+
+	if (props.onActivate) {
+		registerUiListener(owner, button, "click", props.onActivate);
+	}
+	return button;
+}
+
+export interface IconButtonProps {
+	readonly accessibleName: string;
+	readonly iconKey?: string;
+	readonly disabled?: boolean;
+	readonly className?: string;
+	readonly onActivate?: (event: MouseEvent) => void;
+}
+
+export function createIconButton(
+	document: Document,
+	owner: UiLifecycleOwner,
+	props: IconButtonProps,
+): HTMLButtonElement {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.className = ["esds-ui-button", "esds-ui-icon-button", props.className]
+		.filter(Boolean)
+		.join(" ");
+	button.setAttribute("aria-label", props.accessibleName);
+	button.disabled = props.disabled ?? false;
+	const append = (parent: HTMLElement, child: HTMLElement): void => {
+		const anyParent = parent as HTMLElement & { append?: (...nodes: Node[]) => void };
+		if (typeof anyParent.append === "function") anyParent.append(child);
+		else if (typeof parent.appendChild === "function") parent.appendChild(child);
+	};
+	const iconSpan = document.createElement("span");
+	iconSpan.className = "esds-ui-button-icon";
+	iconSpan.setAttribute("aria-hidden", "true");
+	trySetHostIcon(iconSpan, props.iconKey, owner);
+	append(button, iconSpan);
 	if (props.onActivate) {
 		registerUiListener(owner, button, "click", props.onActivate);
 	}

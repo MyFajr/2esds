@@ -1,5 +1,6 @@
 import {
 	defaultLibraryPreferences,
+	isLibraryItemSort,
 	type ActivityEvent,
 	type ImportProvenance,
 	type LibraryPreferences,
@@ -207,9 +208,7 @@ export function isLibraryPreferences(value: unknown): value is LibraryPreference
 		if (!isObject(view)) return false;
 		return (
 			["large", "medium", "compact", "list"].includes(String(view.density)) &&
-			["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(
-				String(view.itemSort),
-			) &&
+			isLibraryItemSort(view.itemSort) &&
 			["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
 				String(view.categorySort),
 			) &&

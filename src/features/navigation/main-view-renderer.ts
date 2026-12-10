@@ -7,6 +7,7 @@ import type { ActionDispatcher } from "../actions/dispatcher";
 import { getActionVisualMetadata } from "../actions/action-visual-metadata";
 import type { ActionContext, ActionFeedback } from "../actions/types";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
+import { DEFAULT_CATALOG_PAGE_SIZE } from "../catalogs/types";
 import type { EditorSession } from "../editors/editor-session";
 import type { LibraryRepository } from "../persistence/library-repository";
 import type { SelectionModel } from "../selection/selection-model";
@@ -18,8 +19,14 @@ import {
 	createSelect,
 	createTextInput,
 } from "../shared-ui/components";
-import type { UiLifecycleOwner } from "../shared-ui/contracts";
+import { UiLifecycleScope, type UiLifecycleOwner } from "../shared-ui/contracts";
+import { FeedbackCoalescer } from "../shared-ui/feedback-coalescer";
+import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
+import { createStyleSession } from "../../core/visualization/apply";
+import type { PaletteV2 } from "../../core/palette/types";
+import { applyBackgroundPreviewStyles } from "./background-preview";
+import { renderCategoryCover, resolveCoverItemId } from "./category-cover";
 import type { NavigationController } from "./navigation-controller";
 import {
 	createTimeoutScheduler,
@@ -28,6 +35,9 @@ import {
 	type DebounceScheduler,
 } from "./search-debounce";
 import { PREVIEW_SCALES, type NavigationState } from "./types";
+
+/** Representative semantic roles shown in the compact design-system preview. */
+const PREVIEW_ROLE_IDS = ["st-le", "st-de", "st-im", "st-wa", "st-da", "st-su"] as const;
 
 export interface MainViewRendererServices {
 	readonly navigation: NavigationController;
@@ -110,18 +120,35 @@ function heading(doc: Document, className: string, text: string): HTMLHeadingEle
 
 export class MainViewRenderer {
 	private readonly doc: Document;
-	private readonly owner: UiLifecycleOwner;
+	private readonly owner: UiLifecycleScope;
 	private readonly services: MainViewRendererServices;
 	private feedback: ActionFeedback | null = null;
 	private lastSearchFocusRevision = 0;
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
+	private pendingCategoryDeleteId: string | null = null;
+	private pendingVersionRestoreId: string | null = null;
+	private pendingPermanentDeleteEntryId: string | null = null;
+	private pendingEmptyTrashConfirmation = false;
+	private pendingFocusTargetId: string | null = null;
+	private metadataEditorOpen = false;
+	private metadataEditorTargetId: string | null = null;
+	private metadataBaseRevision: number | null = null;
+	private metadataDescriptionDraft = "";
+	private metadataTagsDraft = "";
+	private showHiddenCategories = false;
+	private createCategoryDraft = "";
+	private prefsHydratedKind: "palette" | "background" | null = null;
 	private readonly searchDebounce: SearchDebounceController;
+	private readonly feedbackCoalescer = new FeedbackCoalescer();
 	private lastCatalogContext: string | null = null;
+	private draggedItemIds: string[] | null = null;
+	private cursorContextKey: string | null = null;
+	private cursorByPage: Array<string | null> = [null];
 
 	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
 		this.doc = doc;
-		this.owner = owner;
+		this.owner = new UiLifecycleScope(owner);
 		this.services = services;
 		this.searchDebounce = new SearchDebounceController(
 			services.searchDebounceScheduler ?? createTimeoutScheduler(),
@@ -151,10 +178,15 @@ export class MainViewRenderer {
 			? activeElement.selectionStart
 			: null;
 		const selectionEnd = isHTMLInputElement(activeElement) ? activeElement.selectionEnd : null;
+		this.owner.reset();
 		clearChildren(root);
 		const state = this.services.navigation.getState();
-		const shell = div(doc, "esds-ui-responsive-grid");
-		root.appendChild(shell);
+		// Gallery shell: scrollable content + fixed bottom navigation (Samsung Gallery IA).
+		const gallery = div(doc, "esds-gallery-shell");
+		root.setAttribute("data-esds-density", state.density);
+		root.appendChild(gallery);
+		const shell = div(doc, "esds-ui-responsive-grid esds-gallery-content");
+		gallery.appendChild(shell);
 		if (this.feedback) {
 			const feedbackProps = {
 				message: this.feedback.message,
@@ -190,22 +222,35 @@ export class MainViewRenderer {
 			case "activity-history":
 				this.renderActivityHistory(shell, state);
 				break;
+			case "trash":
+				this.renderTrash(shell, state);
+				break;
 			case "settings-help":
+				this.renderChrome(shell, state);
 				shell.appendChild(
 					createCard(doc, {
-						title: "Settings / Help",
-						description: "Stage 6 session help \u2014 preferences persistence is Stage 7.",
+						title: RU.navMenu,
+						description: RU.settingsHelpDesc,
 					}),
 				);
+				for (const item of [
+				{ label: RU.importZip, action: "action.import.palette" },
+				{ label: RU.exportZip, action: "action.library.export" },
+				{ label: RU.activityHistory, action: "action.library.open.activity-log" },
+				{ label: RU.trash, action: "action.trash.open" },
+				{ label: RU.operationReport, action: "action.operation.report.open" },
+				{ label: RU.copyDiagnostics, action: "action.diagnostics.copy-report" },
+			] as const) {
 				shell.appendChild(
 					createButton(doc, this.owner, {
-						label: "Copy diagnostics report",
+						label: item.label,
 						onActivate: () => {
-							void this.run("action.diagnostics.copy-report");
+							void this.run(item.action);
 						},
 					}),
 				);
-				break;
+			}
+			break;
 			default:
 				shell.appendChild(
 					createCard(doc, {
@@ -219,8 +264,12 @@ export class MainViewRenderer {
 		} else if (state.overlayId === "operation-report") {
 			this.renderOperationReportOverlay(shell);
 		}
-		if (activeId) {
-			const nextActive = root.querySelector<HTMLElement>(`#${activeId}`);
+		// Fixed bottom navigation — always present, does not scroll with content.
+		gallery.appendChild(this.renderBottomNav(state));
+		const focusTargetId = this.pendingFocusTargetId ?? activeId;
+		this.pendingFocusTargetId = null;
+		if (focusTargetId) {
+			const nextActive = root.querySelector<HTMLElement>(`#${focusTargetId}`);
 			nextActive?.focus();
 			if (isHTMLInputElement(nextActive) && selectionStart !== null && selectionEnd !== null) {
 				nextActive.setSelectionRange(selectionStart, selectionEnd);
@@ -228,12 +277,145 @@ export class MainViewRenderer {
 		}
 	}
 
+	/** Samsung Gallery-style bottom navigation (5 tabs). Fixed, non-scrolling. */
+	private renderBottomNav(state: NavigationState): HTMLElement {
+		const doc = this.doc;
+		const nav = div(doc, "esds-bottom-nav");
+		nav.setAttribute("role", "tablist");
+		nav.setAttribute("aria-label", "Основная навигация");
+		const tabs: {
+			id: string;
+			label: string;
+			active: boolean;
+			onActivate: () => void;
+		}[] = [
+			{
+				id: "palettes",
+				label: RU.navPalettes,
+				active:
+					state.destination === "palette-library" ||
+					(state.destination === "library-home" && state.libraryKind === "palette"),
+				onActivate: () => {
+					void this.run("action.library.open.palette");
+				},
+			},
+			{
+				id: "backgrounds",
+				label: RU.navBackgrounds,
+				active:
+					state.destination === "background-library" ||
+					(state.destination === "library-home" && state.libraryKind === "background"),
+				onActivate: () => {
+					void this.run("action.library.open.background");
+				},
+			},
+			{
+				id: "favorites",
+				label: RU.navFavorites,
+				active: state.destination === "favorites",
+				onActivate: () => {
+					this.services.navigation.navigate("favorites", { retainReturn: true });
+					this.redraw();
+				},
+			},
+			{
+				id: "recents",
+				label: RU.navRecents,
+				active: state.destination === "recents",
+				onActivate: () => {
+					this.services.navigation.navigate("recents", { retainReturn: true });
+					this.redraw();
+				},
+			},
+			{
+				id: "menu",
+				label: RU.navMenu,
+				active:
+					state.destination === "settings-help" ||
+					state.destination === "activity-history" ||
+					state.destination === "trash",
+				onActivate: () => {
+					this.services.navigation.navigate("settings-help", { retainReturn: true });
+					this.redraw();
+				},
+			},
+		];
+		for (const tab of tabs) {
+			const btn = doc.createElement("button");
+			btn.type = "button";
+			btn.className = "esds-bottom-nav-item" + (tab.active ? " is-active" : "");
+			btn.setAttribute("role", "tab");
+			btn.setAttribute("aria-selected", tab.active ? "true" : "false");
+			btn.setAttribute("data-esds-nav-tab", tab.id);
+			btn.textContent = tab.label;
+			btn.addEventListener("click", () => tab.onActivate());
+			nav.appendChild(btn);
+		}
+		return nav;
+	}
+
+	/** Persist catalog view preferences when library API is available. */
+	private hydrateViewPreferences(kind: "palette" | "background"): void {
+		if (this.prefsHydratedKind === kind) return;
+		const library = this.services.library;
+		if (!library?.getPreferences) {
+			this.prefsHydratedKind = kind;
+			return;
+		}
+		const prefs = library.getPreferences(kind);
+		const nav = this.services.navigation;
+		// Map library density → UI density/layout
+		if (prefs.density === "list") {
+			nav.setLayout("list");
+			nav.setDensity("comfortable");
+		} else if (prefs.density === "large") {
+			nav.setLayout("grid");
+			nav.setDensity("large");
+		} else if (prefs.density === "compact") {
+			nav.setLayout("grid");
+			nav.setDensity("compact");
+		} else {
+			nav.setLayout("grid");
+			nav.setDensity("comfortable");
+		}
+		const legacySortMap = {
+			"name-asc": "name",
+			"name-desc": "nameDesc",
+			"created-desc": "createdAt",
+			"updated-desc": "updatedAt",
+			"last-used-desc": "lastUsedAt",
+		} as const;
+		const sortKey =
+			prefs.itemSort in legacySortMap
+				? legacySortMap[prefs.itemSort as keyof typeof legacySortMap]
+				: (prefs.itemSort as import("./types").CatalogSortKey);
+		nav.setSortKey(sortKey);
+		this.prefsHydratedKind = kind;
+	}
+
+	private syncViewPreferences(kind: "palette" | "background"): void {
+		const library = this.services.library;
+		if (!library?.setPreferences) return;
+		const state = this.services.navigation.getState();
+		const density =
+			state.layout === "list"
+				? "list"
+				: state.density === "comfortable"
+					? "medium"
+					: state.density === "large"
+						? "large"
+						: "compact";
+		// Persist the exact catalog key; collapsing to legacy three-way values
+		// loses direction and created/old/used-old choices on the next reopen.
+		library.setPreferences(kind, { density, itemSort: state.sortKey });
+	}
+
 	private renderChrome(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		const bar = div(doc, "esds-ui-field");
 		bar.appendChild(
 			createButton(doc, this.owner, {
-				label: "Back",
+				label: RU.back,
 				accessibleName: "Navigate back",
 				onActivate: () => {
 					const draft = this.services.editors.getDraft();
@@ -257,7 +439,7 @@ export class MainViewRenderer {
 					const ok = this.services.navigation.goBack();
 					this.feedback = {
 						tone: ok ? "neutral" : "warning",
-						message: ok ? "Back" : "No return destination",
+						message: ok ? RU.backOk : RU.noReturnSafe,
 					};
 					this.redraw();
 				},
@@ -265,7 +447,7 @@ export class MainViewRenderer {
 		);
 		bar.appendChild(
 			createButton(doc, this.owner, {
-				label: "Home",
+				label: RU.home,
 				iconKey: getActionVisualMetadata("action.library.open.palette")?.iconKey ?? "home",
 				onActivate: () => {
 					this.services.navigation.navigate("library-home", { libraryKind: null });
@@ -282,13 +464,13 @@ export class MainViewRenderer {
 		this.renderChrome(parent, this.services.navigation.getState());
 		parent.appendChild(
 			createCard(doc, {
-				title: "Library Home",
-				description: "Open Palette and Background libraries separately.",
+				title: RU.libraryHome,
+				description: RU.libraryHomeDesc,
 			}),
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Palette Library",
+				label: RU.paletteLibrary,
 				onActivate: () => {
 					void this.run("action.library.open.palette");
 				},
@@ -296,7 +478,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Background Library",
+				label: RU.backgroundLibrary,
 				onActivate: () => {
 					void this.run("action.library.open.background");
 				},
@@ -304,7 +486,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Import ESDS ZIP",
+				label: RU.importZip,
 				onActivate: () => {
 					void this.run("action.import.palette");
 				},
@@ -312,7 +494,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Export ESDS ZIP",
+				label: RU.exportZip,
 				onActivate: () => {
 					void this.run("action.library.export");
 				},
@@ -320,7 +502,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Activity history",
+				label: RU.activityHistory,
 				onActivate: () => {
 					void this.run("action.library.open.activity-log");
 				},
@@ -328,7 +510,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Operation report",
+				label: RU.operationReport,
 				onActivate: () => {
 					void this.run("action.operation.report.open");
 				},
@@ -339,8 +521,10 @@ export class MainViewRenderer {
 	// prettier-ignore
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
-		this.renderChrome(parent, state);
 		const kind = state.libraryKind ?? "palette";
+		this.hydrateViewPreferences(kind);
+		state = this.services.navigation.getState();
+		this.renderChrome(parent, state);
 		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
 		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
 		const catalogContext = `${state.destination}:${kind}:${state.categoryId ?? ""}`;
@@ -348,19 +532,61 @@ export class MainViewRenderer {
 			this.searchDebounce.cancel();
 		}
 		this.lastCatalogContext = catalogContext;
-		const page = this.services.catalogs.query({
+		const cursorContextKey = JSON.stringify({
+			destination: state.destination,
+			libraryKind: kind,
+				queryText: state.queryText,
+				categoryId: state.categoryId,
+				sortKey: state.sortKey,
+				favoritesOnly,
+				recentsOnly,
+				modifiedWithinDays: state.filterModifiedWithinDays,
+				modifiedFromMs: state.filterModifiedFromMs,
+				modifiedToMs: state.filterModifiedToMs,
+			});
+		if (this.cursorContextKey !== cursorContextKey) {
+			this.cursorContextKey = cursorContextKey;
+			this.cursorByPage = [null];
+			if (state.pageIndex !== 0) {
+				this.services.navigation.setPageIndex(0);
+				state = this.services.navigation.getState();
+			}
+		}
+		if (this.cursorByPage[state.pageIndex] === undefined) {
+			this.cursorByPage = [null];
+			this.services.navigation.setPageIndex(0);
+			state = this.services.navigation.getState();
+		}
+		const query = {
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
 			sortKey: state.sortKey,
-			pageIndex: state.pageIndex,
-			pageSize: 12,
+			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
 			favoritesOnly,
 			recentsOnly,
+			...(state.filterModifiedWithinDays
+				? { modifiedWithinDays: state.filterModifiedWithinDays }
+				: {}),
+			...(state.filterModifiedFromMs !== null ? { modifiedFromMs: state.filterModifiedFromMs } : {}),
+			...(state.filterModifiedToMs !== null ? { modifiedToMs: state.filterModifiedToMs } : {}),
+		};
+		let page = this.services.catalogs.queryWithCursor({
+			...query,
+			cursor: this.cursorByPage[state.pageIndex] ?? null,
 		});
+		if (
+			state.pageIndex > 0 &&
+			(page.status === "out-of-range" || (page.items.length === 0 && page.totalCount > 0))
+		) {
+			this.cursorByPage = [null];
+			this.services.navigation.setPageIndex(0);
+			state = this.services.navigation.getState();
+			page = this.services.catalogs.queryWithCursor({ ...query, cursor: null });
+		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Filters",
+				label: RU.filters,
 				accessibleName: "Toggle filter panel",
 				onActivate: () => {
 					void this.run("action.filter.open");
@@ -377,7 +603,7 @@ export class MainViewRenderer {
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
 					id: "esds-filter-favorites",
-					label: "Favorites only",
+					label: RU.favoritesOnly,
 					checked: state.filterFavoritesOnly,
 					onCheckedChange: (checked) => {
 						void this.run("action.filter.set", { field: "favoritesOnly", value: checked });
@@ -387,16 +613,107 @@ export class MainViewRenderer {
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
 					id: "esds-filter-recents",
-					label: "Recents only",
+					label: RU.recentsOnly,
 					checked: state.filterRecentsOnly,
 					onCheckedChange: (checked) => {
 						void this.run("action.filter.set", { field: "recentsOnly", value: checked });
 					},
 				}),
 			);
+			const modSelect = createSelect(doc, this.owner, {
+				id: "esds-filter-modified",
+				label: RU.filterModified,
+				value:
+					state.filterModifiedFromMs !== null || state.filterModifiedToMs !== null
+						? "custom"
+						: state.filterModifiedWithinDays === null
+							? "all"
+							: String(state.filterModifiedWithinDays),
+				options: [
+					{ value: "all", label: RU.filterModifiedAll },
+					{ value: "1", label: RU.filterModified1d },
+					{ value: "7", label: RU.filterModified7d },
+					{ value: "30", label: RU.filterModified30d },
+					{ value: "custom", label: RU.filterModifiedCustom },
+				],
+				onValueChange: (value) => {
+					const days =
+						value === "1" || value === "7" || value === "30"
+							? (Number(value) as 1 | 7 | 30)
+							: null;
+					this.services.navigation.setModifiedWithinDays(days);
+					this.redraw();
+				},
+			});
+			panel.appendChild(modSelect.root);
+			if (modSelect.root.querySelector('option[value="custom"]') !== null) {
+				panel.setAttribute("data-esds-filter-custom", "true");
+			}
+			const formatDateInput = (ms: number | null): string => {
+				if (ms === null) return "";
+				const date = new Date(ms);
+				const pad = (value: number) => String(value).padStart(2, "0");
+				return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+			};
+			const toDateMs = (raw: string, endOfDay: boolean): number | null => {
+				const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+				if (match === null) return null;
+				const year = Number(match[1]);
+				const month = Number(match[2]);
+				const day = Number(match[3]);
+				const date = new Date(
+					year,
+					month - 1,
+					day,
+					endOfDay ? 23 : 0,
+					endOfDay ? 59 : 0,
+					endOfDay ? 59 : 0,
+					endOfDay ? 999 : 0,
+				);
+				if (
+					date.getFullYear() !== year ||
+					date.getMonth() !== month - 1 ||
+					date.getDate() !== day
+				) return null;
+				return date.getTime();
+			};
+			let customFromRaw = formatDateInput(state.filterModifiedFromMs);
+			let customToRaw = formatDateInput(state.filterModifiedToMs);
+			panel.appendChild(
+				createTextInput(doc, this.owner, {
+					id: "esds-filter-modified-from",
+					label: RU.filterFrom,
+					value: customFromRaw,
+					onValueChange: (value) => {
+						customFromRaw = value;
+					},
+				}).root,
+			);
+			panel.appendChild(
+				createTextInput(doc, this.owner, {
+					id: "esds-filter-modified-to",
+					label: RU.filterTo,
+					value: customToRaw,
+					onValueChange: (value) => {
+						customToRaw = value;
+					},
+				}).root,
+			);
 			panel.appendChild(
 				createButton(doc, this.owner, {
-					label: "Reset filters",
+					label: RU.applyFilters,
+					onActivate: () => {
+						const fromMs = customFromRaw.trim() === "" ? null : toDateMs(customFromRaw, false);
+						const toMs = customToRaw.trim() === "" ? null : toDateMs(customToRaw, true);
+						if (fromMs === null && toMs === null) return;
+						this.services.navigation.setCustomModifiedRange(fromMs, toMs);
+						this.redraw();
+					},
+				}),
+			);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.resetFilters,
 					onActivate: () => {
 						void this.run("action.filter.reset");
 					},
@@ -404,7 +721,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createButton(doc, this.owner, {
-					label: "Close filters",
+					label: RU.closeFilters,
 					onActivate: () => {
 						void this.run("action.filter.open");
 					},
@@ -412,9 +729,65 @@ export class MainViewRenderer {
 			);
 			parent.appendChild(panel);
 		}
+		const activeFilterChips = div(doc, "esds-active-filter-chips");
+		activeFilterChips.setAttribute("role", "group");
+		activeFilterChips.setAttribute("aria-label", RU.filters);
+		const addActiveFilterChip = (key: string, label: string, clear: () => void): void => {
+			const chip = doc.createElement("button");
+			chip.type = "button";
+			chip.className = "esds-category-chip esds-active-filter-chip";
+			chip.setAttribute("data-esds-filter-chip", key);
+			chip.setAttribute("aria-label", `Снять фильтр: ${label}`);
+			chip.textContent = `${label} ×`;
+			chip.addEventListener("click", () => {
+				clear();
+				this.redraw();
+			});
+			activeFilterChips.appendChild(chip);
+		};
+		if (state.filterFavoritesOnly) {
+			addActiveFilterChip("favoritesOnly", RU.favoritesOnly, () =>
+				this.services.navigation.setFilter("favoritesOnly", false),
+			);
+		}
+		if (state.filterRecentsOnly) {
+			addActiveFilterChip("recentsOnly", RU.recentsOnly, () =>
+				this.services.navigation.setFilter("recentsOnly", false),
+			);
+		}
+		if (state.filterModifiedWithinDays !== null) {
+			const label =
+				state.filterModifiedWithinDays === 1
+					? RU.filterModified1d
+					: state.filterModifiedWithinDays === 7
+						? RU.filterModified7d
+						: RU.filterModified30d;
+			addActiveFilterChip("modifiedWithinDays", label, () =>
+				this.services.navigation.setModifiedWithinDays(null),
+			);
+		}
+		if (state.filterModifiedFromMs !== null || state.filterModifiedToMs !== null) {
+			const formatter = new Intl.DateTimeFormat("ru-RU", {
+				day: "2-digit",
+				month: "2-digit",
+				year: "numeric",
+			});
+			const from = state.filterModifiedFromMs;
+			const to = state.filterModifiedToMs;
+			const rangeLabel =
+				from !== null && to !== null
+					? `${formatter.format(new Date(from))}–${formatter.format(new Date(to))}`
+					: from !== null
+						? `с ${formatter.format(new Date(from))}`
+						: `до ${formatter.format(new Date(to!))}`;
+			addActiveFilterChip(`modifiedRange`, `${RU.filterModified}: ${rangeLabel}`, () =>
+				this.services.navigation.setCustomModifiedRange(null, null),
+			);
+		}
+		if (activeFilterChips.childElementCount > 0) parent.appendChild(activeFilterChips);
 		const search = createTextInput(doc, this.owner, {
 			id: `esds-search-${kind}`,
-			label: "Search",
+			label: RU.search,
 			value: state.queryText,
 			onValueChange: (value) => {
 				this.searchDebounce.schedule(value, (committed) => {
@@ -427,23 +800,215 @@ export class MainViewRenderer {
 			this.lastSearchFocusRevision = state.searchFocusRevision;
 			search.input.focus();
 		}
+		// Quick category strip (Gallery Albums-style chips) with scroll affordance
+		const stripWrap = div(doc, "esds-category-strip-wrap");
+		const chipRow = div(doc, "esds-category-strip");
+		chipRow.setAttribute("role", "toolbar");
+		chipRow.setAttribute("aria-label", RU.categories);
+		const allChip = doc.createElement("button");
+		allChip.type = "button";
+		allChip.className =
+			"esds-category-chip" + (state.categoryId === null ? " is-active" : "");
+		allChip.textContent = RU.allCategories;
+		allChip.addEventListener("click", () => {
+			this.services.navigation.navigate(state.destination, {
+				libraryKind: kind,
+				categoryId: null,
+			});
+			this.redraw();
+		});
+		chipRow.appendChild(allChip);
+		const orderedCategories = this.services.library?.listCategoriesOrdered?.(kind) ?? [];
+		const categoryNameById = new Map(
+			orderedCategories.map((record) => [record.id, record.name] as const),
+		);
+		const hiddenCategoryIds = new Set(
+			orderedCategories.filter((record) => record.isHidden).map((record) => record.id),
+		);
+		const quickBarExcludedIds = new Set(
+			orderedCategories
+				.filter((record) => record.isHiddenFromQuickBar === true)
+				.map((record) => record.id),
+		);
+		const categories = this.services.catalogs
+			.listCategorySummaries(kind)
+			.filter(
+				(cat) =>
+					(this.showHiddenCategories || !hiddenCategoryIds.has(cat.categoryId)) &&
+					!quickBarExcludedIds.has(cat.categoryId),
+			);
+		for (const cat of categories) {
+			const chip = doc.createElement("button");
+			chip.type = "button";
+			chip.className =
+				"esds-category-chip" +
+				(state.categoryId === cat.categoryId ? " is-active" : "");
+			chip.textContent = `${categoryNameById.get(cat.categoryId) ?? cat.categoryId} (${cat.itemCount})`;
+			chip.addEventListener("click", () => {
+				this.services.navigation.navigate(state.destination, {
+					libraryKind: kind,
+					categoryId: cat.categoryId,
+				});
+				this.redraw();
+			});
+			chip.addEventListener("dragover", (event) => {
+				event.preventDefault();
+			});
+			chip.addEventListener("drop", (event) => {
+				event.preventDefault();
+				const ids = this.takeDraggedIds(event);
+				if (!ids || ids.length === 0) return;
+				if (ids.length === 1 && ids[0] === cat.categoryId) return;
+				const snap = this.services.selection.getSnapshot();
+				if (snap && snap.explicitIds.size > 1 && ids.some((id) => snap.explicitIds.has(id))) {
+					void this.run("action.selection.move-category", {
+						categoryId: cat.categoryId,
+					});
+					return;
+				}
+				void this.run("action.object.move-category", {
+					id: ids[0],
+					categoryId: cat.categoryId,
+				});
+			});
+			chipRow.appendChild(chip);
+		}
+		const stripMetrics = () =>
+			chipRow as unknown as {
+				scrollLeft?: number;
+				scrollWidth?: number;
+				clientWidth?: number;
+				scrollBy?: (options: { left: number; behavior: ScrollBehavior }) => void;
+			};
+		const scrollBack = doc.createElement("button");
+		scrollBack.type = "button";
+		scrollBack.className = "esds-strip-scroll-btn";
+		scrollBack.setAttribute("data-esds-strip-scroll", "back");
+		scrollBack.setAttribute("aria-label", RU.scrollStripBack);
+		scrollBack.textContent = "‹";
+		const scrollForward = doc.createElement("button");
+		scrollForward.type = "button";
+		scrollForward.className = "esds-strip-scroll-btn";
+		scrollForward.setAttribute("data-esds-strip-scroll", "forward");
+		scrollForward.setAttribute("aria-label", RU.scrollStripForward);
+		scrollForward.textContent = "›";
+		const updateScrollButtons = () => {
+			const el = stripMetrics();
+			const left = el.scrollLeft ?? 0;
+			const width = el.scrollWidth ?? 0;
+			const visible = el.clientWidth ?? 0;
+			const overflowing = width > visible && visible > 0;
+			scrollBack.disabled = !overflowing || left <= 0;
+			scrollForward.disabled = !overflowing || left + visible >= width - 1;
+		};
+		const pageScroll = (direction: 1 | -1) => {
+			const el = stripMetrics();
+			const visible = el.clientWidth ?? 0;
+			if (visible <= 0) return;
+			el.scrollBy?.({
+				left: direction * Math.max(1, Math.round(visible * 0.8)),
+				behavior: "smooth",
+			});
+		};
+		scrollBack.addEventListener("click", () => pageScroll(-1));
+		scrollForward.addEventListener("click", () => pageScroll(1));
+		chipRow.addEventListener("scroll", updateScrollButtons);
+		stripWrap.appendChild(scrollBack);
+		stripWrap.appendChild(chipRow);
+		stripWrap.appendChild(scrollForward);
+		updateScrollButtons();
+		parent.appendChild(stripWrap);
+		// Sort / layout / density toolbar (Gallery-style view controls)
+		const viewBar = div(doc, "esds-view-toolbar");
+		viewBar.setAttribute("role", "toolbar");
+		const sortSelect = createSelect(doc, this.owner, {
+			id: `esds-sort-${kind}`,
+			label: "Сортировка",
+			value: state.sortKey,
+			options: [
+				{ value: "default", label: RU.sortDefault },
+				{ value: "name", label: RU.sortName },
+				{ value: "nameDesc", label: RU.sortNameDesc },
+				{ value: "updatedAt", label: RU.sortUpdated },
+				{ value: "updatedAtOld", label: RU.sortUpdatedOld },
+				{ value: "createdAt", label: RU.sortCreated },
+				{ value: "createdAtOld", label: RU.sortCreatedOld },
+				{ value: "lastUsedAt", label: RU.sortUsed },
+				{ value: "lastUsedAtOld", label: RU.sortUsedOld },
+			],
+			onValueChange: (value) => {
+				this.services.navigation.setSortKey(value as import("./types").CatalogSortKey);
+				this.syncViewPreferences(kind);
+				this.redraw();
+			},
+		});
+		viewBar.appendChild(sortSelect.root);
+		for (const [layout, label] of [
+			["grid", RU.layoutGrid],
+			["list", RU.layoutList],
+		] as const) {
+			const b = doc.createElement("button");
+			b.type = "button";
+			b.className = "esds-category-chip" + (state.layout === layout ? " is-active" : "");
+			b.textContent = label;
+			b.addEventListener("click", () => {
+				this.services.navigation.setLayout(layout);
+				this.syncViewPreferences(kind);
+				this.redraw();
+			});
+			viewBar.appendChild(b);
+		}
+		for (const [density, label] of [
+			["large", RU.densityLarge],
+			["comfortable", RU.densityComfortable],
+			["compact", RU.densityCompact],
+		] as const) {
+			const b = doc.createElement("button");
+			b.type = "button";
+			b.className = "esds-category-chip" + (state.density === density ? " is-active" : "");
+			b.textContent = label;
+			b.addEventListener("click", () => {
+				this.services.navigation.setDensity(density);
+				this.syncViewPreferences(kind);
+				this.redraw();
+			});
+			viewBar.appendChild(b);
+		}
+		parent.appendChild(viewBar);
 		parent.appendChild(
 			createCard(doc, {
-				title: kind === "palette" ? "Palette Library" : "Background Library",
-				description: `${page.totalCount} items \u00b7 page ${page.pageIndex + 1}/${Math.max(page.pageCount, 1)} \u00b7 ${page.status} \u00b7 ${state.layout}/${state.density} \u00b7 sort=${state.sortKey}`,
+				title: kind === "palette" ? RU.paletteLibrary : RU.backgroundLibrary,
+				description: RU.itemsPage(
+					page.totalCount,
+					state.pageIndex + 1,
+					Math.max(Math.ceil(page.totalCount / DEFAULT_CATALOG_PAGE_SIZE), 1),
+				),
 			}),
 		);
 		if (page.status === "empty") {
-			parent.appendChild(
-				createInlineMessage(doc, {
-					message: "No items match this query.",
-					tone: "neutral",
-				}),
-			);
+			const emptyState = div(doc, "esds-empty-state");
+			emptyState.setAttribute("data-esds-empty", kind);
+			const illustration = div(doc, "esds-empty-illustration");
+			illustration.setAttribute("aria-hidden", "true");
+			for (const swatchClass of [
+				"esds-empty-swatch-a",
+				"esds-empty-swatch-b",
+				"esds-empty-swatch-c",
+			]) {
+				illustration.appendChild(div(doc, `esds-empty-swatch ${swatchClass}`));
+			}
+			emptyState.appendChild(illustration);
+			const emptyText = div(doc, "esds-empty-text");
+			emptyText.textContent = RU.noItemsMatch;
+			emptyState.appendChild(emptyText);
+			const emptyHint = div(doc, "esds-empty-hint");
+			emptyHint.textContent = RU.emptyStateHint;
+			emptyState.appendChild(emptyHint);
+			parent.appendChild(emptyState);
 		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Select all in query",
+				label: RU.selectAllQuery,
 				onActivate: () => {
 					void this.run("action.selection.select-all-results");
 				},
@@ -451,7 +1016,7 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Clear selection",
+				label: RU.clearSelectionShort,
 				onActivate: () => {
 					void this.run("action.selection.clear");
 				},
@@ -459,25 +1024,29 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Previous page",
+				label: RU.prevPage,
 				disabled: state.pageIndex <= 0,
 				onActivate: () => {
 					this.services.navigation.setPageIndex(state.pageIndex - 1);
+					this.redraw();
 				},
 			}),
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Next page",
-				disabled: (state.pageIndex + 1) * 12 >= page.totalCount,
+				label: RU.nextPage,
+				disabled: page.nextCursor === null,
 				onActivate: () => {
+					if (page.nextCursor === null) return;
+					this.cursorByPage[state.pageIndex + 1] = page.nextCursor;
 					this.services.navigation.setPageIndex(state.pageIndex + 1);
+					this.redraw();
 				},
 			}),
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: kind === "palette" ? "New Palette" : "New Background",
+				label: kind === "palette" ? RU.newPalette : RU.newBackground,
 				onActivate: () => {
 					void this.run("action.object.create");
 				},
@@ -486,11 +1055,21 @@ export class MainViewRenderer {
 		const selected = this.services.selection.count();
 		parent.appendChild(
 			createInlineMessage(doc, {
-				message: `Selected: ${selected} (query snapshot, not DOM count)`,
+				message: `${RU.selectedCount(selected)} (снимок выдачи)`,
 				tone: "neutral",
 			}),
 		);
+		let lastGroup: string | null = null;
 		for (const item of page.items) {
+			// Group headers by category when browsing the whole library
+			if (!state.categoryId && item.categoryId !== lastGroup) {
+				lastGroup = item.categoryId;
+				const header = doc.createElement("div");
+				header.className = "esds-group-header";
+				header.setAttribute("data-esds-group", item.categoryId);
+				header.textContent = item.categoryId || "Без категории";
+				parent.appendChild(header);
+			}
 			const selectedMark = this.services.selection.isSelected(item.ref) ? "\u2713 " : "";
 			const meta = state.showMetadata
 				? `${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""}`
@@ -503,6 +1082,26 @@ export class MainViewRenderer {
 			});
 			card.tabIndex = 0;
 			card.setAttribute("data-esds-item-id", item.ref.id);
+			card.draggable = true;
+			card.addEventListener("dragstart", (event) => {
+				const snap = this.services.selection.getSnapshot();
+				const ids =
+					snap &&
+					snap.libraryKind === item.ref.libraryKind &&
+					snap.explicitIds.has(item.ref.id)
+						? [...snap.explicitIds]
+						: [item.ref.id];
+				this.draggedItemIds = ids;
+				const transfer = event.dataTransfer;
+				if (transfer) {
+					try {
+						transfer.setData("text/plain", ids.join(","));
+						transfer.effectAllowed = "move";
+					} catch {
+						// Instance field fallback keeps the drag payload available.
+					}
+				}
+			});
 			card.addEventListener("click", () => {
 				if (state.destination === "selection-mode") {
 					this.services.selection.toggle(item.ref, {
@@ -704,13 +1303,218 @@ export class MainViewRenderer {
 		return surface;
 	}
 
+	private takeDraggedIds(event: Event): string[] | null {
+		const transfer = (event as DragEvent).dataTransfer;
+		if (transfer) {
+			try {
+				const raw = transfer.getData("text/plain");
+				const ids = raw
+					.split(",")
+					.map((id) => id.trim())
+					.filter((id) => id.length > 0);
+				if (ids.length > 0) {
+					this.draggedItemIds = null;
+					return ids;
+				}
+			} catch {
+				// Fall back to the instance field captured at dragstart.
+			}
+		}
+		const fallback = this.draggedItemIds;
+		this.draggedItemIds = null;
+		return fallback;
+	}
+
 	// prettier-ignore
 	private async run(
 		id: Parameters<ActionDispatcher["dispatch"]>[0],
 		input?: Readonly<Record<string, unknown>>,
 	): Promise<void> {
-		this.feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
+		const feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
+		this.feedback =
+			feedback.tone === "warning"
+				? { ...feedback, message: this.feedbackCoalescer.record(feedback.tone, feedback.message).message }
+				: feedback;
+		if (id === "action.object.update-metadata" && feedback.tone === "success") {
+			this.metadataEditorOpen = false;
+			this.metadataEditorTargetId = null;
+			this.metadataBaseRevision = null;
+		}
 		this.redraw();
+	}
+
+	private renderTrash(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const library = this.services.library;
+		if (!library) {
+			parent.appendChild(
+				createCard(doc, { title: RU.trash, description: RU.trashUnavailable }),
+			);
+			return;
+		}
+		const entries = library.listTrash();
+		const intro = div(doc, "esds-ui-card");
+		const introTitle = heading(doc, "esds-ui-card-title", RU.trash);
+		introTitle.id = "esds-trash-heading";
+		introTitle.tabIndex = -1;
+		intro.appendChild(introTitle);
+		const description = doc.createElement("p");
+		description.className = "esds-ui-card-description";
+		description.textContent =
+			entries.length === 0
+				? RU.trashEmptyState
+				: entries.length + " · " + (entries.length === 1 ? "элемент" : "элементов");
+		intro.appendChild(description);
+		parent.appendChild(intro);
+
+		if (entries.length > 0) {
+			const emptyButton = createButton(doc, this.owner, {
+				label: RU.trashEmpty,
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = true;
+					this.pendingPermanentDeleteEntryId = null;
+					this.pendingFocusTargetId = "esds-trash-confirm-empty";
+					this.redraw();
+				},
+			});
+			emptyButton.id = "esds-trash-empty";
+			parent.appendChild(emptyButton);
+		}
+
+		if (this.pendingEmptyTrashConfirmation) {
+			const panel = div(doc, "esds-delete-disposition");
+			panel.setAttribute("role", "group");
+			panel.setAttribute("aria-label", RU.trashEmptyConfirm);
+			panel.setAttribute("data-esds-trash-empty-confirm", "true");
+			const message = doc.createElement("p");
+			message.textContent = RU.trashEmptyConfirm;
+			panel.appendChild(message);
+			const confirmEmpty = createButton(doc, this.owner, {
+				label: RU.trashConfirmEmpty,
+				accessibleName: RU.trashConfirmEmpty,
+				className: "esds-ui-button-danger",
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = false;
+					this.pendingFocusTargetId = "esds-trash-heading";
+					void this.run("action.trash.empty", { confirmed: true });
+				},
+			});
+			confirmEmpty.id = "esds-trash-confirm-empty";
+			panel.appendChild(confirmEmpty);
+			const cancelEmpty = createButton(doc, this.owner, {
+				label: RU.trashDeleteCancel,
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = false;
+					this.pendingFocusTargetId = "esds-trash-empty";
+					this.redraw();
+				},
+			});
+			cancelEmpty.id = "esds-trash-empty-cancel";
+			panel.appendChild(cancelEmpty);
+			parent.appendChild(panel);
+		}
+
+		const list = div(doc, "esds-trash-list");
+		list.setAttribute("role", "list");
+		list.setAttribute("aria-label", RU.trash);
+		list.setAttribute("data-esds-trash-list", "true");
+		for (const entry of entries) {
+			const record = entry.record;
+			const kindLabel =
+				record.kind === "category"
+					? "Категория"
+					: record.kind === "palette"
+						? "Палитра"
+						: "Фон";
+			const row = div(doc, "esds-ui-card esds-trash-entry");
+			row.setAttribute("role", "listitem");
+			row.setAttribute("data-esds-trash-entry", entry.id);
+			const title = heading(doc, "esds-ui-card-title", record.name);
+			title.id = "esds-trash-title-" + entry.id;
+			row.setAttribute("aria-labelledby", title.id);
+			row.appendChild(title);
+			const meta = doc.createElement("p");
+			meta.className = "esds-ui-card-description";
+			meta.textContent =
+				kindLabel + " · " + RU.trashDeletedAt(new Date(entry.deletedAt).toLocaleString());
+			row.appendChild(meta);
+			if (record.kind === "category" && entry.relatedRecordIds.length > 0) {
+				const related = doc.createElement("p");
+				related.className = "esds-ui-card-description";
+				related.textContent = "Связанных объектов: " + entry.relatedRecordIds.length;
+				row.appendChild(related);
+			}
+			const focusEntry = () => {
+				this.services.navigation.navigate("trash", {
+					libraryKind: record.kind === "category" ? record.ownerKind : record.kind,
+					categoryId: record.kind === "category" ? record.id : null,
+					focusedItemId: record.kind === "category" ? null : record.id,
+					retainReturn: true,
+				});
+			};
+			const actions = div(doc, "esds-album-actions");
+			const restoreButton = createButton(doc, this.owner, {
+				label: RU.trashRestore,
+				onActivate: () => {
+					focusEntry();
+					this.pendingPermanentDeleteEntryId = null;
+					this.pendingFocusTargetId = "esds-trash-heading";
+					void this.run("action.trash.restore");
+				},
+			});
+			restoreButton.id = "esds-trash-restore-" + entry.id;
+			actions.appendChild(restoreButton);
+
+			const deleteButton = createButton(doc, this.owner, {
+				label: RU.trashDeletePermanently,
+				onActivate: () => {
+					this.pendingEmptyTrashConfirmation = false;
+					this.pendingPermanentDeleteEntryId = entry.id;
+					this.pendingFocusTargetId = "esds-trash-confirm-delete-" + entry.id;
+					this.redraw();
+				},
+			});
+			deleteButton.id = "esds-trash-delete-" + entry.id;
+			actions.appendChild(deleteButton);
+
+			if (this.pendingPermanentDeleteEntryId === entry.id) {
+				const confirm = div(doc, "esds-delete-disposition");
+				confirm.setAttribute("role", "group");
+				confirm.setAttribute("aria-label", RU.trashDeleteConfirm(record.name));
+				confirm.setAttribute("data-esds-trash-confirm", entry.id);
+				const warning = doc.createElement("p");
+				warning.textContent = RU.trashDeleteConfirm(record.name);
+				confirm.appendChild(warning);
+				const confirmDelete = createButton(doc, this.owner, {
+					label: RU.trashConfirmDelete,
+					accessibleName: RU.trashConfirmDelete,
+					className: "esds-ui-button-danger",
+					onActivate: () => {
+						focusEntry();
+						this.pendingPermanentDeleteEntryId = null;
+						this.pendingFocusTargetId = "esds-trash-heading";
+						void this.run("action.trash.delete-permanently", { confirmed: true });
+					},
+				});
+				confirmDelete.id = "esds-trash-confirm-delete-" + entry.id;
+				confirm.appendChild(confirmDelete);
+				const cancelDelete = createButton(doc, this.owner, {
+					label: RU.trashDeleteCancel,
+					onActivate: () => {
+						this.pendingPermanentDeleteEntryId = null;
+						this.pendingFocusTargetId = "esds-trash-delete-" + entry.id;
+						this.redraw();
+					},
+				});
+				cancelDelete.id = "esds-trash-cancel-delete-" + entry.id;
+				confirm.appendChild(cancelDelete);
+				actions.appendChild(confirm);
+			}
+			row.appendChild(actions);
+			list.appendChild(row);
+		}
+		parent.appendChild(list);
 	}
 
 	private renderActivityHistory(parent: HTMLElement, state: NavigationState): void {
@@ -904,6 +1708,119 @@ export class MainViewRenderer {
 		}
 	}
 
+	/**
+	 * Compact but representative design-system preview built through the
+	 * production pipeline (validate → RenderPlan → scoped stylesheet). Bounded
+	 * DOM by construction; returns false when the payload cannot be styled.
+	 */
+	private renderDesignSystemPreview(sample: HTMLElement, payload: PaletteV2): boolean {
+		const doc = this.doc;
+		const result = createStyleSession({
+			palette: payload,
+			scopeSelector: ".esds-design-preview",
+		});
+		if (!result.ok) return false;
+		const style = doc.createElement("style");
+		style.textContent = result.session.stylesheet;
+		sample.appendChild(style);
+		sample.classList.add("esds-design-preview");
+
+		const headings = div(doc, "esds-design-preview-headings");
+		for (const level of [1, 2, 3] as const) {
+			const heading = doc.createElement(`h${level}`);
+			heading.textContent = `Заголовок H${level}`;
+			headings.appendChild(heading);
+		}
+
+		const body = doc.createElement("p");
+		body.setAttribute("data-esds-preview-part", "body");
+		const stDe = doc.createElement("span");
+		stDe.className = "st-de";
+		stDe.textContent = "определение";
+		const stIm = doc.createElement("span");
+		stIm.className = "st-im";
+		stIm.textContent = "важное";
+		const stWa = doc.createElement("span");
+		stWa.className = "st-wa";
+		stWa.textContent = "предупреждение";
+		const bodyPlain = doc.createElement("span");
+		bodyPlain.textContent = "Обычный текст, ";
+		const bodyMid = doc.createElement("span");
+		bodyMid.textContent = ", ";
+		const bodyAnd = doc.createElement("span");
+		bodyAnd.textContent = " и ";
+		const bodyEnd = doc.createElement("span");
+		bodyEnd.textContent = ".";
+		body.append(bodyPlain, stDe, bodyMid, stIm, bodyAnd, stWa, bodyEnd);
+
+		const inlineParagraph = doc.createElement("p");
+		inlineParagraph.setAttribute("data-esds-preview-part", "inline-code");
+		const inlineCode = doc.createElement("code");
+		inlineCode.textContent = "inline_code";
+		const inlinePrefix = doc.createElement("span");
+		inlinePrefix.textContent = "Строка с ";
+		const inlineSuffix = doc.createElement("span");
+		inlineSuffix.textContent = " внутри.";
+		inlineParagraph.append(inlinePrefix, inlineCode, inlineSuffix);
+
+		const pre = doc.createElement("pre");
+		pre.setAttribute("data-esds-preview-part", "block-code");
+		const preCode = doc.createElement("code");
+		preCode.textContent = "const answer = 42;";
+		pre.appendChild(preCode);
+
+		const table = doc.createElement("table");
+		table.setAttribute("data-esds-preview-part", "table");
+		const thead = doc.createElement("thead");
+		const headRow = doc.createElement("tr");
+		for (const label of ["Колонка A", "Колонка B"]) {
+			const th = doc.createElement("th");
+			th.textContent = label;
+			headRow.appendChild(th);
+		}
+		thead.appendChild(headRow);
+		const tbody = doc.createElement("tbody");
+		for (const cells of [
+			["значение 1", "значение 2"],
+			["значение 3", "значение 4"],
+		]) {
+			const row = doc.createElement("tr");
+			for (const cellText of cells) {
+				const td = doc.createElement("td");
+				td.textContent = cellText;
+				row.appendChild(td);
+			}
+			tbody.appendChild(row);
+		}
+		table.append(thead, tbody);
+
+		const callout = doc.createElement("div");
+		callout.className = "callout";
+		callout.setAttribute("data-callout", "note");
+		callout.setAttribute("data-esds-preview-part", "callout");
+		const calloutTitle = doc.createElement("div");
+		calloutTitle.className = "callout-title";
+		calloutTitle.textContent = "Note";
+		const calloutContent = doc.createElement("div");
+		calloutContent.className = "callout-content";
+		calloutContent.textContent = "Стандартный Callout на цветах палитры.";
+		callout.append(calloutTitle, calloutContent);
+
+		const roleStrip = div(doc, "esds-design-preview-roles");
+		roleStrip.setAttribute("data-esds-role-count", String(PREVIEW_ROLE_IDS.length));
+		for (const classId of PREVIEW_ROLE_IDS) {
+			const short = classId.startsWith("st-") ? classId.slice(3) : classId;
+			const cell = doc.createElement("span");
+			cell.className = classId;
+			cell.setAttribute("data-esds-role", classId);
+			cell.textContent = short;
+			roleStrip.appendChild(cell);
+		}
+
+		sample.append(headings, body, inlineParagraph, pre, table, callout, roleStrip);
+		return true;
+	}
+
 	private renderDetails(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
@@ -919,6 +1836,7 @@ export class MainViewRenderer {
 			return;
 		}
 		const item = this.services.catalogs.getById(kind, id);
+		const editableRecord = this.services.library?.get(kind, id) ?? null;
 		if (!item) {
 			parent.appendChild(
 				createCard(doc, {
@@ -934,6 +1852,89 @@ export class MainViewRenderer {
 				description: `${kind} \u00b7 ${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""} \u00b7 id ${item.ref.id}`,
 			}),
 		);
+		// Large preview (~90% width of content area) — sample educational note surface
+		const preview = div(doc, "esds-large-preview");
+		preview.setAttribute("data-esds-large-preview", kind);
+		const sample = doc.createElement("div");
+		sample.className = "esds-large-preview-sample";
+		if (kind === "palette") {
+			const record = this.services.library?.get("palette", id);
+			const payload =
+				record && record.kind === "palette" && record.payload ? record.payload : null;
+			if (payload && this.renderDesignSystemPreview(sample, payload)) {
+				sample.setAttribute("data-esds-preview-mode", "design-system");
+			} else {
+				sample.setAttribute("data-esds-preview-mode", "role-swatches");
+				const roleColors =
+					record && record.kind === "palette" ? record.roleColors : undefined;
+				const grid = div(doc, "esds-role-preview-grid");
+				grid.setAttribute("data-esds-role-count", String(semanticClassIds.length));
+				for (const classId of semanticClassIds) {
+					const short = classId.startsWith("st-") ? classId.slice(3) : classId;
+					const cell = doc.createElement("span");
+					cell.className = classId;
+					cell.setAttribute("data-esds-role", classId);
+					cell.textContent = short;
+					const color = roleColors?.[short] ?? roleColors?.[classId];
+					if (color) cell.style.color = color;
+					grid.appendChild(cell);
+				}
+				sample.appendChild(grid);
+				const note = doc.createElement("div");
+				note.className = "esds-large-preview-note";
+				note.setAttribute("data-esds-preview-note", "swatch-fallback");
+				note.textContent = RU.previewSwatchFallback;
+				sample.appendChild(note);
+			}
+		} else {
+			sample.classList.add("esds-large-preview-background");
+			const bg = this.services.library?.get("background", id);
+			if (bg && bg.kind === "background") {
+				applyBackgroundPreviewStyles(sample, bg);
+				const layerNote = doc.createElement("div");
+				const source = sample.getAttribute("data-esds-bg-source");
+				const degraded =
+					source === "legacy-solid"
+						? " · preview: solid base only (no layer payload)"
+						: "";
+				layerNote.textContent = `${bg.layers.length} layers · ${item.name}${degraded}`;
+				sample.appendChild(layerNote);
+			} else {
+				sample.textContent = item.name;
+			}
+		}
+		preview.appendChild(sample);
+		parent.appendChild(preview);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "Применить",
+				onActivate: () => {
+					void this.run(
+						kind === "palette" ? "action.palette.apply" : "action.background.apply",
+					);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: item.favorite ? "Убрать из избранного" : "В избранное",
+				onActivate: () => {
+					void this.run(
+						item.favorite
+							? "action.object.favorite.remove"
+							: "action.object.favorite.add",
+					);
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: "В корзину",
+				onActivate: () => {
+					void this.run("action.object.trash", { confirmed: true });
+				},
+			}),
+		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Edit",
@@ -942,6 +1943,25 @@ export class MainViewRenderer {
 				},
 			}),
 		);
+		if (
+			editableRecord &&
+			editableRecord.trashedAt === null &&
+			(editableRecord.kind === "palette" || editableRecord.kind === "background")
+		) {
+			parent.appendChild(
+				createButton(doc, this.owner, {
+					label: "Изменить описание и теги",
+					onActivate: () => {
+						this.metadataEditorOpen = true;
+						this.metadataEditorTargetId = id;
+						this.metadataBaseRevision = editableRecord.revision;
+						this.metadataDescriptionDraft = editableRecord.payload?.description ?? "";
+						this.metadataTagsDraft = editableRecord.tags.join(", ");
+						this.redraw();
+					},
+				}),
+			);
+		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Version history",
@@ -952,12 +1972,82 @@ export class MainViewRenderer {
 		);
 		parent.appendChild(
 			createButton(doc, this.owner, {
-				label: "Operation report",
+				label: RU.operationReport,
 				onActivate: () => {
 					void this.run("action.operation.report.open");
 				},
 			}),
 		);
+		if (
+			this.metadataEditorOpen &&
+			this.metadataEditorTargetId === id &&
+			editableRecord &&
+			editableRecord.trashedAt === null &&
+			(editableRecord.kind === "palette" || editableRecord.kind === "background")
+		) {
+			const editor = div(doc, "esds-ui-metadata-editor");
+			editor.setAttribute("data-esds-metadata-editor", "true");
+			editor.setAttribute("role", "group");
+			editor.setAttribute("aria-label", "Редактирование метаданных объекта");
+			editor.appendChild(heading(doc, "esds-ui-card-title", "Метаданные объекта"));
+			const descriptionField = createTextInput(doc, this.owner, {
+				id: "esds-metadata-description",
+				label: "Описание",
+				value: this.metadataDescriptionDraft,
+				disabled: editableRecord.payload === null,
+				description:
+					editableRecord.payload === null
+						? "У объекта нет структурированного payload; можно изменить только теги."
+						: "До 2000 символов. Пустое значение удаляет описание.",
+				onValueChange: (value) => {
+					this.metadataDescriptionDraft = value;
+				},
+			});
+			descriptionField.input.maxLength = 2000;
+			descriptionField.root.setAttribute("data-esds-metadata-field", "description");
+			const tagsField = createTextInput(doc, this.owner, {
+				id: "esds-metadata-tags",
+				label: "Теги",
+				value: this.metadataTagsDraft,
+				placeholder: "english, grammar, study",
+				description: "Теги через запятую; максимум 32 уникальных тега.",
+				onValueChange: (value) => {
+					this.metadataTagsDraft = value;
+				},
+			});
+			tagsField.input.maxLength = 2000;
+			tagsField.root.setAttribute("data-esds-metadata-field", "tags");
+			editor.append(descriptionField.root, tagsField.root);
+			editor.appendChild(
+				createButton(doc, this.owner, {
+					label: "Сохранить",
+					onActivate: () => {
+						const input: Record<string, unknown> = {
+							kind,
+							id,
+							revision: this.metadataBaseRevision,
+							tags: this.metadataTagsDraft,
+						};
+						if (editableRecord.payload !== null) {
+							input.description = this.metadataDescriptionDraft;
+						}
+						void this.run("action.object.update-metadata", input);
+					},
+				}),
+			);
+			editor.appendChild(
+				createButton(doc, this.owner, {
+					label: "Отмена",
+					onActivate: () => {
+						this.metadataEditorOpen = false;
+						this.metadataEditorTargetId = null;
+						this.metadataBaseRevision = null;
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(editor);
+		}
 	}
 
 	// prettier-ignore
@@ -980,19 +2070,58 @@ export class MainViewRenderer {
 			row.appendChild(label);
 			row.appendChild(
 				createButton(doc, this.owner, {
-					label: "Restore this version",
+					label: "Восстановить эту версию",
 					onActivate: () => {
-						void this.run("action.object.version.restore", { versionId: version.id });
+						this.pendingVersionRestoreId = version.id;
+						this.redraw();
 					},
 				}),
 			);
 			container.appendChild(row);
+		}
+		if (this.pendingVersionRestoreId) {
+			const pending = versions.find((v) => v.id === this.pendingVersionRestoreId);
+			if (pending) {
+				const panel = div(doc, "esds-delete-disposition");
+				const info = doc.createElement("div");
+				info.className = "esds-album-meta";
+				info.textContent = `Восстановить версию r${pending.revision} объекта «${pending.record.name}»? Текущее состояние объекта будет заменено.`;
+				panel.appendChild(info);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Восстановить",
+						onActivate: () => {
+							const versionId = this.pendingVersionRestoreId;
+							this.pendingVersionRestoreId = null;
+							if (versionId) {
+								void this.run("action.object.version.restore", {
+									versionId,
+									confirmed: true,
+								});
+							}
+						},
+					}),
+				);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Отмена",
+						onActivate: () => {
+							this.pendingVersionRestoreId = null;
+							this.redraw();
+						},
+					}),
+				);
+				container.appendChild(panel);
+			} else {
+				this.pendingVersionRestoreId = null;
+			}
 		}
 		container.appendChild(
 			createButton(doc, this.owner, {
 				label: "Close versions",
 				onActivate: () => {
 					this.services.navigation.setOverlay(null);
+					this.pendingVersionRestoreId = null;
 					this.redraw();
 				},
 			}),
@@ -1029,27 +2158,327 @@ export class MainViewRenderer {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
 		const kind = state.libraryKind ?? "palette";
-		const categories = this.services.catalogs.listCategorySummaries(kind);
+		const library = this.services.library;
+		const summaries = this.services.catalogs.listCategorySummaries(kind);
+		const ordered = library?.listCategoriesOrdered?.(kind) ?? [];
+		// Prefer durable ordered list when available; fall back to catalog summaries
+		const rows =
+			ordered.length > 0
+				? ordered
+						.filter((record) => record.ownerKind === kind)
+						.map((record) => ({
+							categoryId: record.id,
+							itemCount:
+								summaries.find((s) => s.categoryId === record.id)?.itemCount ?? 0,
+							name: record.name,
+							isPinned: record.isPinned,
+							isHidden: record.isHidden,
+							coverItemId: record.coverItemId,
+							revision: record.revision,
+						}))
+				: summaries.map((s) => ({
+						categoryId: s.categoryId,
+						itemCount: s.itemCount,
+						name: s.categoryId,
+						isPinned: false,
+						isHidden: false,
+						coverItemId: null as string | null,
+						revision: 0,
+					}));
 		parent.appendChild(
 			createCard(doc, {
-				title: `${kind} categories`,
-				description: `${categories.length} categories (session)`,
+				title: RU.albumsTitle,
+				description: `${rows.length} · ${kind === "palette" ? RU.navPalettes : RU.navBackgrounds}`,
 			}),
 		);
-		for (const category of categories) {
-			const card = createCard(doc, {
-				title: category.categoryId,
-				description: `${kind} · ${category.itemCount} items`,
+		const createField = createTextInput(doc, this.owner, {
+			id: "esds-create-category-name",
+			label: RU.createCategory,
+			value: this.createCategoryDraft,
+			placeholder: "Название категории",
+			onValueChange: (value) => {
+				this.createCategoryDraft = value;
+			},
+		});
+		parent.appendChild(createField.root);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: RU.createCategory,
+				onActivate: () => {
+					const name = this.createCategoryDraft.trim();
+					if (!name) {
+						this.feedback = {
+							tone: "warning",
+							message: "Введите название категории",
+						};
+						this.redraw();
+						return;
+					}
+					void this.run(
+						kind === "palette"
+							? "action.category.create.palette"
+							: "action.category.create.background",
+						{ name },
+					);
+					this.createCategoryDraft = "";
+				},
+			}),
+		);
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: this.showHiddenCategories ? "Скрыть скрытые" : "Показать скрытые",
+				onActivate: () => {
+					this.showHiddenCategories = !this.showHiddenCategories;
+					this.redraw();
+				},
+			}),
+		);
+		const visibleRows = this.showHiddenCategories ? rows : rows.filter((row) => !row.isHidden);
+		const grid = div(doc, "esds-albums-grid");
+		grid.setAttribute("data-esds-albums", kind);
+		if (visibleRows.length === 0) {
+			grid.appendChild(
+				createInlineMessage(doc, {
+					message: RU.albumEmpty,
+					tone: "neutral",
+				}),
+			);
+		}
+		const visibleOrdered = visibleRows;
+		for (const [index, category] of visibleOrdered.entries()) {
+			if (category.isHidden) {
+				// Still list hidden albums with muted style so they remain manageable
+			}
+			const album = div(doc, "esds-album-card");
+			album.tabIndex = 0;
+			album.setAttribute("data-esds-category-id", category.categoryId);
+			if (category.isPinned) album.setAttribute("data-esds-pinned", "true");
+			if (category.isHidden) album.setAttribute("data-esds-hidden", "true");
+			const cover = div(doc, "esds-album-cover");
+			cover.setAttribute("aria-hidden", "true");
+			// Cover from real category content (stable, not text-only)
+			const page =
+				category.itemCount > 0
+					? this.services.catalogs.query({
+							libraryKind: kind,
+							queryText: "",
+							categoryId: category.categoryId,
+							sortKey: "updatedAt",
+							pageIndex: 0,
+							pageSize: 24,
+							favoritesOnly: false,
+							recentsOnly: false,
+						})
+					: null;
+			const candidates = page?.items ?? [];
+			const coverItemId = resolveCoverItemId(category.coverItemId, candidates, {
+				kind,
+				categoryId: category.categoryId,
+				...(library ? { library } : {}),
 			});
-			card.tabIndex = 0;
-			card.addEventListener("click", () => {
+			const coverLabel =
+				coverItemId != null
+					? (this.services.catalogs.getById(kind, coverItemId)?.name ?? coverItemId)
+					: null;
+			renderCategoryCover(doc, cover, kind, coverItemId, library, coverLabel);
+			const title = doc.createElement("div");
+			title.className = "esds-album-title";
+			title.textContent = category.name || category.categoryId;
+			const meta = doc.createElement("div");
+			meta.className = "esds-album-meta";
+			const badges: string[] = [`${category.itemCount} items`];
+			if (category.isPinned) badges.push("📌");
+			if (category.isHidden) badges.push("скрыт");
+			meta.textContent = badges.join(" · ");
+			const actions = div(doc, "esds-album-actions");
+			// Rename via text input + apply
+			const renameField = createTextInput(doc, this.owner, {
+				id: `esds-rename-${category.categoryId}`,
+				label: RU.renameCategory,
+				value: category.name || category.categoryId,
+				placeholder: "Новое имя",
+			});
+			actions.appendChild(renameField.root);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: "OK",
+					onActivate: () => {
+						const name = renameField.input.value.trim();
+						if (!name || !library) return;
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.rename", { name });
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: category.isPinned ? RU.unpinCategory : RU.pinCategory,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.pin");
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: "↑",
+					disabled: index === 0,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.reorder", { delta: -1 });
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: "↓",
+					disabled: index >= visibleOrdered.length - 1,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run("action.category.reorder", { delta: 1 });
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: category.isHidden ? RU.showCategory : RU.hideCategory,
+					onActivate: () => {
+						this.services.navigation.navigate("category", {
+							libraryKind: kind,
+							categoryId: category.categoryId,
+							retainReturn: true,
+						});
+						void this.run(
+							category.isHidden ? "action.category.show" : "action.category.hide",
+						);
+					},
+				}),
+			);
+			const del = doc.createElement("button");
+			del.type = "button";
+			del.className = "esds-category-chip";
+			del.textContent = RU.deleteCategory;
+			del.addEventListener("click", (event) => {
+				event.stopPropagation();
+				this.pendingCategoryDeleteId = category.categoryId;
+				this.redraw();
+			});
+			actions.appendChild(del);
+			if (this.pendingCategoryDeleteId === category.categoryId) {
+				const panel = div(doc, "esds-delete-disposition");
+				panel.setAttribute("data-esds-delete-panel", category.categoryId);
+				const info = doc.createElement("div");
+				info.className = "esds-album-meta";
+				info.textContent = `Удалить «${category.name || category.categoryId}» (${category.itemCount} объектов)?`;
+				panel.appendChild(info);
+				const runTrash = (
+					disposition: "uncategorized" | "block" | "move",
+					destinationCategoryId?: string,
+				) => {
+					// P0: no direct repository mutation from renderer — go through action dispatcher
+					this.services.navigation.navigate("category", {
+						libraryKind: kind,
+						categoryId: category.categoryId,
+						retainReturn: true,
+					});
+					this.pendingCategoryDeleteId = null;
+					void this.run("action.category.trash", {
+						confirmed: true,
+						disposition,
+						...(destinationCategoryId ? { destinationCategoryId } : {}),
+					});
+				};
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "В корзину + без категории",
+						onActivate: () => runTrash("uncategorized"),
+					}),
+				);
+				const destinationOptions = ordered
+					.filter((record) => record.id !== category.categoryId)
+					.map((record) => ({ value: record.id, label: record.name }));
+				if (destinationOptions.length === 0) {
+					for (const summary of summaries) {
+						if (summary.categoryId !== category.categoryId) {
+							destinationOptions.push({
+								value: summary.categoryId,
+								label: summary.categoryId,
+							});
+						}
+					}
+				}
+				if (destinationOptions.length > 0) {
+					let moveDestinationId = destinationOptions[0]!.value;
+					const destinationSelect = createSelect(doc, this.owner, {
+						id: `esds-delete-destination-${category.categoryId}`,
+						label: RU.deleteDestinationLabel,
+						options: destinationOptions,
+						value: moveDestinationId,
+						onValueChange: (value) => {
+							moveDestinationId = value;
+						},
+					});
+					panel.appendChild(destinationSelect.root);
+					panel.appendChild(
+						createButton(doc, this.owner, {
+							label: RU.deleteMoveToCategory,
+							onActivate: () => runTrash("move", moveDestinationId),
+						}),
+					);
+				}
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Только если пуста",
+						onActivate: () => runTrash("block"),
+					}),
+				);
+				panel.appendChild(
+					createButton(doc, this.owner, {
+						label: "Отмена",
+						onActivate: () => {
+							this.pendingCategoryDeleteId = null;
+							this.redraw();
+						},
+					}),
+				);
+				actions.appendChild(panel);
+			}
+			album.append(cover, title, meta, actions);
+			album.addEventListener("click", (event) => {
+				const target = event.target as HTMLElement | null;
+				if (
+					target &&
+					(target.tagName === "BUTTON" ||
+						target.tagName === "INPUT" ||
+						target.closest?.(".esds-album-actions"))
+				) {
+					return;
+				}
 				this.services.navigation.navigate(
 					kind === "palette" ? "palette-library" : "background-library",
 					{ libraryKind: kind, categoryId: category.categoryId, retainReturn: true },
 				);
+				this.redraw();
 			});
-			parent.appendChild(card);
+			grid.appendChild(album);
 		}
+		parent.appendChild(grid);
 	}
 
 	private renderSelectionMode(parent: HTMLElement, state: NavigationState): void {
@@ -1058,43 +2487,61 @@ export class MainViewRenderer {
 		const count = this.services.selection.count();
 		parent.appendChild(
 			createCard(doc, {
-				title: "Selection mode",
-				description: `${count} selected \u00b7 query snapshot (not DOM count)`,
+				title: RU.selectionTitle,
+				description: RU.selectedCount(count),
 			}),
 		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Select all in query",
-				onActivate: () => {
-					void this.run("action.selection.select-all-results");
-				},
-			}),
-		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Invert",
-				onActivate: () => {
-					void this.run("action.selection.invert");
-				},
-			}),
-		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Clear",
-				onActivate: () => {
-					void this.run("action.selection.clear");
-				},
-			}),
-		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: "Exit selection",
-				onActivate: () => {
-					void this.run("action.selection.exit");
-				},
-			}),
-		);
+		const bar = div(doc, "esds-bulk-bar");
+		bar.setAttribute("role", "toolbar");
+		bar.setAttribute("aria-label", RU.selectionTitle);
+		const actions: { label: string; action: string }[] = [
+			{ label: RU.selectAll, action: "action.selection.select-all-results" },
+			{ label: RU.invertSelection, action: "action.selection.invert" },
+			{ label: RU.clearSelection, action: "action.selection.clear" },
+			{ label: RU.bulkFavorite, action: "action.selection.favorite.add" },
+			{ label: RU.bulkUnfavorite, action: "action.selection.favorite.remove" },
+			{ label: RU.bulkTrash, action: "action.selection.trash" },
+			{ label: RU.exitSelection, action: "action.selection.exit" },
+		];
+		for (const item of actions) {
+			bar.appendChild(
+				createButton(doc, this.owner, {
+					label: item.label,
+					onActivate: () => {
+						void this.run(item.action);
+					},
+				}),
+			);
+		}
+		parent.appendChild(bar);
 		if (state.libraryKind) {
+			const kind = state.libraryKind;
+			const categories = this.services.catalogs.listCategorySummaries(kind);
+			const orderedCategories = this.services.library?.listCategoriesOrdered?.(kind) ?? [];
+			const categoryNamesById = new Map(
+				orderedCategories.map((record) => [record.id, record.name] as const),
+			);
+			const itemCountsById = new Map(
+				categories.map((summary) => [summary.categoryId, summary.itemCount] as const),
+			);
+			const moveSelect = createSelect(doc, this.owner, {
+				id: "esds-bulk-move-category",
+				label: "Переместить в категорию",
+				value: state.categoryId ?? "",
+				options: [
+					{ value: "", label: "Без категории" },
+					...orderedCategories.map((record) => ({
+						value: record.id,
+						label: `${categoryNamesById.get(record.id) ?? record.id} (${itemCountsById.get(record.id) ?? 0})`,
+					})),
+				],
+				onValueChange: (value) => {
+					void this.run("action.selection.move-category", {
+						categoryId: value === "" ? null : value,
+					});
+				},
+			});
+			parent.appendChild(moveSelect.root);
 			this.renderCatalog(parent, state);
 		}
 	}

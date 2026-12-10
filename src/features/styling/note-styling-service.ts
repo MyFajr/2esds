@@ -92,14 +92,62 @@ export class NoteStylingService {
 	}
 
 	/**
+	 * Apply a saved library record to the active note and persist the assignment.
+	 * Does not use the editor draft path.
+	 */
+	async applySaved(kind: StylingRecordKind, recordId: string): Promise<NoteStylingResult> {
+		const path = this.ports.getActiveNotePath();
+		if (!path) {
+			return { ok: false, message: "No active note; open a note to apply styling" };
+		}
+		const data = this.ports.getRecordData(kind, recordId);
+		if (data == null) {
+			return { ok: false, message: "Record not found; nothing was applied" };
+		}
+		const prev = { saved: this.saved, pending: this.pending };
+		const prevControllerState = this.ports.controller.getState();
+		const applied =
+			kind === "palette"
+				? this.ports.controller.setPalette(data)
+				: this.ports.controller.setBackground(data);
+		if (!applied) {
+			return { ok: false, message: "Styling validation failed; nothing was applied" };
+		}
+		this.saved =
+			kind === "palette"
+				? withNotePalette(this.saved, path, recordId)
+				: withNoteBackground(this.saved, path, recordId);
+		if (this.pending && this.pending.path === path) {
+			this.pending =
+				kind === "palette"
+					? { ...this.pending, paletteId: null }
+					: { ...this.pending, backgroundId: null };
+		}
+		const persisted = await this.ports.save(this.saved);
+		if (!persisted) {
+			this.saved = prev.saved;
+			this.pending = prev.pending;
+			this.restoreControllerBranch(kind, prevControllerState);
+			this.ports.onSessionChanged(this.ports.controller.getState().session);
+			return { ok: false, message: "Assignment persistence failed; session state restored" };
+		}
+		this.ports.onSessionChanged(this.ports.controller.getState().session);
+		return { ok: true, message: "Saved object applied to the current note" };
+	}
+
+	/**
 	 * Remove one branch from the current note immediately (session + saved
 	 * record). Pending preview assignment for that branch is dropped too.
+	 * On persistence failure the whole removal is rolled back so that the
+	 * in-memory state matches the persisted state again.
 	 */
 	async unapply(kind: StylingRecordKind): Promise<NoteStylingResult> {
 		const path = this.ports.getActiveNotePath();
 		if (!path) {
 			return { ok: false, message: "No active note; nothing was removed" };
 		}
+		const prev = { saved: this.saved, pending: this.pending };
+		const prevControllerState = this.ports.controller.getState();
 		const cleared = kind === "palette" ? this.ports.controller.clearPalette() : this.ports.controller.clearBackground();
 		if (!cleared) {
 			return { ok: false, message: "Nothing is applied for this branch" };
@@ -115,10 +163,36 @@ export class NoteStylingService {
 				? withNotePalette(this.saved, path, null)
 				: withNoteBackground(this.saved, path, null);
 		const persisted = await this.ports.save(this.saved);
+		if (!persisted) {
+			this.saved = prev.saved;
+			this.pending = prev.pending;
+			this.restoreControllerBranch(kind, prevControllerState);
+			this.ports.onSessionChanged(this.ports.controller.getState().session);
+			return { ok: false, message: "Branch removal was not persisted; session state restored" };
+		}
 		this.ports.onSessionChanged(this.ports.controller.getState().session);
-		return persisted
-			? { ok: true, message: "Branch removed from the current note" }
-			: { ok: false, message: "Branch removed in memory but persistence failed" };
+		return { ok: true, message: "Branch removed from the current note" };
+	}
+
+	/** Restore one controller branch from a captured state snapshot. */
+	private restoreControllerBranch(
+		kind: StylingRecordKind,
+		snapshot: ReturnType<StylingController["getState"]>,
+	): void {
+		const data = kind === "palette" ? snapshot.lastPaletteData : snapshot.lastBackgroundData;
+		if (kind === "palette") {
+			if (data === null) {
+				this.ports.controller.clearPalette();
+			} else {
+				this.ports.controller.setPalette(data);
+			}
+		} else {
+			if (data === null) {
+				this.ports.controller.clearBackground();
+			} else {
+				this.ports.controller.setBackground(data);
+			}
+		}
 	}
 
 	/**
@@ -129,6 +203,7 @@ export class NoteStylingService {
 		const path = this.ports.getActiveNotePath();
 		if (!path || !recordId) return false;
 		if (!this.pending || this.pending.path !== path) return false;
+		const prev = { saved: this.saved, pending: this.pending };
 		const assignedId =
 			kind === "palette" ? this.pending.paletteId : this.pending.backgroundId;
 		this.saved =
@@ -140,7 +215,12 @@ export class NoteStylingService {
 				? { ...this.pending, paletteId: null }
 				: { ...this.pending, backgroundId: null };
 		this.pending = nextPending.paletteId === null && nextPending.backgroundId === null ? null : nextPending;
-		return this.ports.save(this.saved);
+		const persisted = await this.ports.save(this.saved);
+		if (!persisted) {
+			this.saved = prev.saved;
+			this.pending = prev.pending;
+		}
+		return persisted;
 	}
 
 	/** Restore saved assignments for the active note (leaf change / reopen). */
@@ -158,6 +238,7 @@ export class NoteStylingService {
 			? this.ports.getRecordData("background", assignment.backgroundId)
 			: null;
 
+		const prevSaved = this.saved;
 		let needsSave = false;
 		if (assignment.paletteId && paletteData === null) {
 			this.saved = withNotePalette(this.saved, path, null);
@@ -167,7 +248,12 @@ export class NoteStylingService {
 			this.saved = withNoteBackground(this.saved, path, null);
 			needsSave = true;
 		}
-		if (needsSave) await this.ports.save(this.saved);
+		if (needsSave) {
+			const persisted = await this.ports.save(this.saved);
+			if (!persisted) {
+				this.saved = prevSaved;
+			}
+		}
 
 		if (paletteData !== null) this.ports.controller.setPalette(paletteData);
 		if (backgroundData !== null) this.ports.controller.setBackground(backgroundData);
@@ -177,20 +263,30 @@ export class NoteStylingService {
 	async handleRename(oldPath: string, newPath: string): Promise<void> {
 		const next = renameNotePath(this.saved, oldPath, newPath);
 		if (next === this.saved) return;
+		const prev = { saved: this.saved, pending: this.pending };
 		this.saved = next;
 		if (this.pending?.path === oldPath) {
 			this.pending = { ...this.pending, path: newPath };
 		}
-		await this.ports.save(this.saved);
+		const persisted = await this.ports.save(this.saved);
+		if (!persisted) {
+			this.saved = prev.saved;
+			this.pending = prev.pending;
+		}
 	}
 
 	async handleDelete(path: string): Promise<void> {
 		const next = removeNotePaths(this.saved, [path]);
 		if (next === this.saved) return;
+		const prev = { saved: this.saved, pending: this.pending };
 		this.saved = next;
 		if (this.pending?.path === path) {
 			this.pending = null;
 		}
-		await this.ports.save(this.saved);
+		const persisted = await this.ports.save(this.saved);
+		if (!persisted) {
+			this.saved = prev.saved;
+			this.pending = prev.pending;
+		}
 	}
 };

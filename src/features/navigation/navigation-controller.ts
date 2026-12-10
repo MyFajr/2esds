@@ -20,6 +20,9 @@ import {
 export class NavigationController {
 	private state: NavigationState = createInitialNavigationState();
 	private readonly listeners = new Set<(state: NavigationState) => void>();
+	/** Bounded LIFO of previous destinations (excludes current). */
+	private history: NavigationDestination[] = [];
+	private static readonly MAX_HISTORY = 32;
 
 	getState(): NavigationState {
 		return this.state;
@@ -67,6 +70,12 @@ export class NavigationController {
 		const categoryId = options.categoryId !== undefined ? options.categoryId : prev.categoryId;
 		const categoryChanged =
 			options.categoryId !== undefined && options.categoryId !== prev.categoryId;
+		if (destination !== prev.destination) {
+			this.history.push(prev.destination);
+			if (this.history.length > NavigationController.MAX_HISTORY) {
+				this.history.shift();
+			}
+		}
 		this.state = {
 			...prev,
 			destination,
@@ -102,11 +111,22 @@ export class NavigationController {
 	}
 
 	goBack(): boolean {
-		const ret = this.state.returnDestination;
-		if (!ret) return false;
+		let target: NavigationDestination | null = this.state.returnDestination;
+		if (target) {
+			const histIdx = this.history.lastIndexOf(target);
+			if (histIdx >= 0) this.history.splice(histIdx, 1);
+		} else if (this.history.length > 0) {
+			target = this.history.pop() ?? null;
+		}
+		if (!target) {
+			if (this.state.destination === "library-home") {
+				return true;
+			}
+			target = "library-home";
+		}
 		this.state = {
 			...this.state,
-			destination: ret,
+			destination: target,
 			returnDestination: null,
 			editorDraftId: null,
 			overlayId: null,
@@ -214,12 +234,48 @@ export class NavigationController {
 		this.emit();
 	}
 
+	setModifiedWithinDays(days: 1 | 7 | 30 | null): void {
+		if (this.state.filterModifiedWithinDays === days && days !== null) return;
+		this.state = {
+			...this.state,
+			filterModifiedWithinDays: days,
+			filterModifiedFromMs: null,
+			filterModifiedToMs: null,
+			pageIndex: 0,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
+	/** Custom absolute date range; clears relative presets (mutually exclusive). */
+	setCustomModifiedRange(fromMs: number | null, toMs: number | null): void {
+		this.state = {
+			...this.state,
+			filterModifiedWithinDays: null,
+			filterModifiedFromMs: fromMs,
+			filterModifiedToMs: toMs,
+			pageIndex: 0,
+			renderGeneration: this.state.renderGeneration + 1,
+		};
+		this.emit();
+	}
+
 	resetFilters(): void {
-		if (!this.state.filterFavoritesOnly && !this.state.filterRecentsOnly) return;
+		if (
+			!this.state.filterFavoritesOnly &&
+			!this.state.filterRecentsOnly &&
+			this.state.filterModifiedWithinDays === null &&
+			this.state.filterModifiedFromMs === null &&
+			this.state.filterModifiedToMs === null
+		)
+			return;
 		this.state = {
 			...this.state,
 			filterFavoritesOnly: false,
 			filterRecentsOnly: false,
+			filterModifiedWithinDays: null,
+			filterModifiedFromMs: null,
+			filterModifiedToMs: null,
 			renderGeneration: this.state.renderGeneration + 1,
 		};
 		this.emit();

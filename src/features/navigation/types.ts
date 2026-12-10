@@ -1,4 +1,4 @@
-/** Typed navigation destinations (Stage 5 IA / Stage 6.2). Stage 7 routes excluded. */
+/** Typed destinations for the plugin-owned navigation workflows, including Stage 7 Trash. */
 export type LibraryKind = "palette" | "background";
 
 export type NavigationDestination =
@@ -14,14 +14,25 @@ export type NavigationDestination =
 	| "background-editor"
 	| "selection-mode"
 	| "settings-help"
-	| "activity-history";
+	| "activity-history"
+	| "trash";
 
-export type CatalogDensity = "comfortable" | "compact";
+export type CatalogDensity = "large" | "comfortable" | "compact";
 export type CatalogLayout = "grid" | "list";
-export type CatalogSortKey = "name" | "updatedAt";
+export type CatalogSortKey =
+	| "default"
+	| "name"
+	| "nameDesc"
+	| "updatedAt"
+	| "updatedAtOld"
+	| "createdAt"
+	| "createdAtOld"
+	| "lastUsedAt"
+	| "lastUsedAtOld";
 
 /** Filter dimensions the catalog repository actually supports (CatalogQuery). */
 export type CatalogFilterField = "favoritesOnly" | "recentsOnly";
+export type ModifiedWithinDays = 1 | 7 | 30 | null;
 
 /**
  * Activity History filter dimensions. Literals mirror persistence ActivityEvent
@@ -75,6 +86,9 @@ export interface NavigationState {
 	readonly filterPanelOpen: boolean;
 	readonly filterFavoritesOnly: boolean;
 	readonly filterRecentsOnly: boolean;
+	readonly filterModifiedWithinDays: ModifiedWithinDays;
+	readonly filterModifiedFromMs: number | null;
+	readonly filterModifiedToMs: number | null;
 	readonly validationDetailsOpen: boolean;
 	readonly previewScale: PreviewScale;
 	readonly previewExampleId: PreviewExampleId;
@@ -112,6 +126,9 @@ export function createInitialNavigationState(): NavigationState {
 		filterPanelOpen: false,
 		filterFavoritesOnly: false,
 		filterRecentsOnly: false,
+		filterModifiedWithinDays: null,
+		filterModifiedFromMs: null,
+		filterModifiedToMs: null,
 		validationDetailsOpen: false,
 		previewScale: 1,
 		previewExampleId: "esds-full",
