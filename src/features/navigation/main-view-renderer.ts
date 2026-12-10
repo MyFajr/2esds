@@ -128,6 +128,8 @@ export class MainViewRenderer {
 	private activityClearArmed = false;
 	private pendingCategoryDeleteId: string | null = null;
 	private pendingVersionRestoreId: string | null = null;
+	private pendingPermanentDeleteEntryId: string | null = null;
+	private pendingEmptyTrashConfirmation = false;
 	private metadataEditorOpen = false;
 	private metadataEditorTargetId: string | null = null;
 	private metadataBaseRevision: number | null = null;
@@ -219,6 +221,9 @@ export class MainViewRenderer {
 			case "activity-history":
 				this.renderActivityHistory(shell, state);
 				break;
+			case "trash":
+				this.renderTrash(shell, state);
+				break;
 			case "settings-help":
 				this.renderChrome(shell, state);
 				shell.appendChild(
@@ -231,6 +236,7 @@ export class MainViewRenderer {
 				{ label: RU.importZip, action: "action.import.palette" },
 				{ label: RU.exportZip, action: "action.library.export" },
 				{ label: RU.activityHistory, action: "action.library.open.activity-log" },
+				{ label: RU.trash, action: "action.trash.open" },
 				{ label: RU.operationReport, action: "action.operation.report.open" },
 				{ label: RU.copyDiagnostics, action: "action.diagnostics.copy-report" },
 			] as const) {
@@ -323,7 +329,8 @@ export class MainViewRenderer {
 				label: RU.navMenu,
 				active:
 					state.destination === "settings-help" ||
-					state.destination === "activity-history",
+					state.destination === "activity-history" ||
+					state.destination === "trash",
 				onActivate: () => {
 					this.services.navigation.navigate("settings-help", { retainReturn: true });
 					this.redraw();
@@ -1331,6 +1338,158 @@ export class MainViewRenderer {
 			this.metadataBaseRevision = null;
 		}
 		this.redraw();
+	}
+
+
+	private renderTrash(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		const library = this.services.library;
+		if (!library) {
+			parent.appendChild(createCard(doc, { title: RU.trash, description: RU.trashUnavailable }));
+			return;
+		}
+		const entries = library.listTrash();
+		parent.appendChild(
+			createCard(doc, {
+				title: RU.trash,
+				description: entries.length === 0
+					? RU.trashEmptyState
+					: entries.length + " · " + (entries.length === 1 ? "элемент" : "элементов"),
+			}),
+		);
+		if (entries.length > 0) {
+			parent.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.trashEmpty,
+					onActivate: () => {
+						this.pendingEmptyTrashConfirmation = true;
+						this.pendingPermanentDeleteEntryId = null;
+						this.redraw();
+					},
+				}),
+			);
+		}
+		if (this.pendingEmptyTrashConfirmation) {
+			const panel = div(doc, "esds-delete-disposition");
+			panel.setAttribute("role", "group");
+			panel.setAttribute("aria-label", RU.trashEmptyConfirm);
+			panel.setAttribute("data-esds-trash-empty-confirm", "true");
+			const message = doc.createElement("p");
+			message.textContent = RU.trashEmptyConfirm;
+			panel.appendChild(message);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.trashConfirmEmpty,
+					accessibleName: RU.trashConfirmEmpty,
+					className: "esds-ui-button-danger",
+					onActivate: () => {
+						this.pendingEmptyTrashConfirmation = false;
+						void this.run("action.trash.empty", { confirmed: true });
+					},
+				}),
+			);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.trashDeleteCancel,
+					onActivate: () => {
+						this.pendingEmptyTrashConfirmation = false;
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(panel);
+		}
+		const list = div(doc, "esds-trash-list");
+		list.setAttribute("role", "list");
+		list.setAttribute("aria-label", RU.trash);
+		list.setAttribute("data-esds-trash-list", "true");
+		for (const entry of entries) {
+			const record = entry.record;
+			const kindLabel = record.kind === "category"
+				? "Категория"
+				: record.kind === "palette" ? "Палитра" : "Фон";
+			const row = div(doc, "esds-ui-card esds-trash-entry");
+			row.setAttribute("role", "listitem");
+			row.setAttribute("data-esds-trash-entry", entry.id);
+			const title = heading(doc, "esds-ui-card-title", record.name);
+			title.id = "esds-trash-title-" + entry.id;
+			row.setAttribute("aria-labelledby", title.id);
+			row.appendChild(title);
+			const meta = doc.createElement("p");
+			meta.className = "esds-ui-card-description";
+			meta.textContent = kindLabel + " · " + RU.trashDeletedAt(new Date(entry.deletedAt).toLocaleString());
+			row.appendChild(meta);
+			if (record.kind === "category" && entry.relatedRecordIds.length > 0) {
+				const related = doc.createElement("p");
+				related.className = "esds-ui-card-description";
+				related.textContent = "Связанных объектов: " + entry.relatedRecordIds.length;
+				row.appendChild(related);
+			}
+			const focusEntry = () => {
+				this.services.navigation.navigate("trash", {
+					libraryKind: record.kind === "category" ? record.ownerKind : record.kind,
+					categoryId: record.kind === "category" ? record.id : null,
+					focusedItemId: record.kind === "category" ? null : record.id,
+					retainReturn: true,
+				});
+			};
+			const actions = div(doc, "esds-album-actions");
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.trashRestore,
+					onActivate: () => {
+						focusEntry();
+						this.pendingPermanentDeleteEntryId = null;
+						void this.run("action.trash.restore");
+					},
+				}),
+			);
+			actions.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.trashDeletePermanently,
+					onActivate: () => {
+						this.pendingEmptyTrashConfirmation = false;
+						this.pendingPermanentDeleteEntryId = entry.id;
+						this.redraw();
+					},
+				}),
+			);
+			if (this.pendingPermanentDeleteEntryId === entry.id) {
+				const confirm = div(doc, "esds-delete-disposition");
+				confirm.setAttribute("role", "group");
+				confirm.setAttribute("aria-label", RU.trashDeleteConfirm(record.name));
+				confirm.setAttribute("data-esds-trash-confirm", entry.id);
+				const warning = doc.createElement("p");
+				warning.textContent = RU.trashDeleteConfirm(record.name);
+				confirm.appendChild(warning);
+				confirm.appendChild(
+					createButton(doc, this.owner, {
+						label: RU.trashConfirmDelete,
+						accessibleName: RU.trashConfirmDelete,
+						className: "esds-ui-button-danger",
+						onActivate: () => {
+							focusEntry();
+							this.pendingPermanentDeleteEntryId = null;
+							void this.run("action.trash.delete-permanently", { confirmed: true });
+						},
+					}),
+				);
+				confirm.appendChild(
+					createButton(doc, this.owner, {
+						label: RU.trashDeleteCancel,
+						onActivate: () => {
+							this.pendingPermanentDeleteEntryId = null;
+							this.redraw();
+						},
+					}),
+				);
+				actions.appendChild(confirm);
+			}
+			row.appendChild(actions);
+			list.appendChild(row);
+		}
+		parent.appendChild(list);
 	}
 
 	private renderActivityHistory(parent: HTMLElement, state: NavigationState): void {
