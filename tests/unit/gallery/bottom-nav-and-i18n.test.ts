@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { RU } from "../../../src/features/shared-ui/i18n-ru";
-import { buttonByLabel, createUiRuntime, findAll, findByAttr, flush } from "../../helpers/ui-harness";
+import {
+	buttonByLabel,
+	createUiRuntime,
+	findAll,
+	findByAttr,
+	flush,
+} from "../../helpers/ui-harness";
 import { buildUiStylesheet } from "../../../src/features/shared-ui/stylesheet";
 
 describe("Gallery UX — bottom navigation and Russian i18n", () => {
@@ -106,5 +112,4 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 		await flush();
 		expect(ui.library.get("palette", created.value.id)?.name).toBe("Before backup");
 	});
-
 });
