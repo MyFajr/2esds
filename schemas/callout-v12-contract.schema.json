@@ -1,0 +1,430 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/callout-v12-contract.schema.json",
+	"title": "2ESDS Callout v1.2 style contract",
+	"description": "Typed Callout v1.2 contract. Unknown family aliases are diagnosed and ignored by the runtime normalizer; no raw CSS/HTML/SVG is accepted.",
+	"type": "object",
+	"properties": {
+		"defaults": {
+			"$ref": "#/$defs/familyStyle"
+		},
+		"families": {
+			"type": "object",
+			"propertyNames": {
+				"pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+			},
+			"additionalProperties": {
+				"$ref": "#/$defs/familyStyle"
+			}
+		}
+	},
+	"patternProperties": {
+		"^(?:note|info|tip|hint|important|warning|caution|attention|danger|error|failure|fail|missing|success|check|done|question|help|faq|example|quote|cite|abstract|summary|tldr|bug|todo)$": {
+			"$ref": "#/$defs/familyStyle"
+		}
+	},
+	"$defs": {
+		"color": {
+			"type": "string",
+			"anyOf": [
+				{
+					"pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+				},
+				{
+					"pattern": "^rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}(?:\\s*,\\s*(?:0|1|0?\\.\\d+))?\\s*\\)$"
+				}
+			]
+		},
+		"side": {
+			"type": "object",
+			"properties": {
+				"widthPx": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 16
+				},
+				"style": {
+					"enum": ["solid", "dashed", "dotted", "double"]
+				},
+				"color": {
+					"$ref": "#/$defs/color"
+				},
+				"opacity": {
+					"type": "number",
+					"minimum": 0,
+					"maximum": 1
+				}
+			},
+			"additionalProperties": false
+		},
+		"sideValue": {
+			"oneOf": [
+				{
+					"type": "boolean"
+				},
+				{
+					"$ref": "#/$defs/side"
+				}
+			]
+		},
+		"surface": {
+			"oneOf": [
+				{
+					"type": "object",
+					"required": ["type"],
+					"properties": {
+						"type": {
+							"const": "transparent"
+						}
+					},
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"required": ["type", "color"],
+					"properties": {
+						"type": {
+							"const": "solid"
+						},
+						"color": {
+							"$ref": "#/$defs/color"
+						}
+					},
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"required": ["type", "color", "alpha"],
+					"properties": {
+						"type": {
+							"const": "alpha"
+						},
+						"color": {
+							"$ref": "#/$defs/color"
+						},
+						"alpha": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1
+						}
+					},
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"required": ["type", "angleDeg", "stops", "fallback"],
+					"properties": {
+						"type": {
+							"const": "gradient"
+						},
+						"angleDeg": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 360
+						},
+						"stops": {
+							"type": "array",
+							"minItems": 2,
+							"items": {
+								"type": "object",
+								"required": ["color"],
+								"properties": {
+									"color": {
+										"$ref": "#/$defs/color"
+									},
+									"positionPct": {
+										"type": "number",
+										"minimum": 0,
+										"maximum": 100
+									}
+								},
+								"additionalProperties": false
+							}
+						},
+						"fallback": {
+							"$ref": "#/$defs/color"
+						}
+					},
+					"additionalProperties": false
+				}
+			]
+		},
+		"familyStyle": {
+			"type": "object",
+			"properties": {
+				"color": {
+					"$ref": "#/$defs/color"
+				},
+				"titleColor": {
+					"$ref": "#/$defs/color"
+				},
+				"bodyColor": {
+					"$ref": "#/$defs/color"
+				},
+				"linkColor": {
+					"$ref": "#/$defs/color"
+				},
+				"separatorColor": {
+					"$ref": "#/$defs/color"
+				},
+				"surface": {
+					"$ref": "#/$defs/surface"
+				},
+				"headerSurface": {
+					"$ref": "#/$defs/surface"
+				},
+				"contentSurface": {
+					"$ref": "#/$defs/surface"
+				},
+				"icon": {
+					"type": "object",
+					"properties": {
+						"hidden": {
+							"type": "boolean"
+						},
+						"color": {
+							"$ref": "#/$defs/color"
+						},
+						"sizePx": {
+							"type": "integer",
+							"minimum": 8,
+							"maximum": 48
+						},
+						"opacity": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1
+						},
+						"lucideId": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 64
+						}
+					},
+					"additionalProperties": false
+				},
+				"border": {
+					"type": "object",
+					"properties": {
+						"mode": {
+							"enum": ["none", "all", "logical", "sides"]
+						},
+						"widthPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 16
+						},
+						"style": {
+							"enum": ["solid", "dashed", "dotted", "double"]
+						},
+						"color": {
+							"$ref": "#/$defs/color"
+						},
+						"opacity": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1
+						},
+						"start": {
+							"$ref": "#/$defs/sideValue"
+						},
+						"end": {
+							"$ref": "#/$defs/sideValue"
+						},
+						"top": {
+							"$ref": "#/$defs/sideValue"
+						},
+						"bottom": {
+							"$ref": "#/$defs/sideValue"
+						}
+					},
+					"additionalProperties": false
+				},
+				"radius": {
+					"type": "object",
+					"properties": {
+						"px": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"topLeftPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"topRightPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"bottomRightPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"bottomLeftPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						}
+					},
+					"additionalProperties": false
+				},
+				"shadow": {
+					"type": "object",
+					"properties": {
+						"offsetX": {
+							"type": "integer",
+							"minimum": -64,
+							"maximum": 64
+						},
+						"offsetY": {
+							"type": "integer",
+							"minimum": -64,
+							"maximum": 64
+						},
+						"blurPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 64
+						},
+						"spreadPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"color": {
+							"$ref": "#/$defs/color"
+						},
+						"inset": {
+							"type": "boolean"
+						}
+					},
+					"additionalProperties": false
+				},
+				"glow": {
+					"type": "object",
+					"properties": {
+						"blurPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 64
+						},
+						"color": {
+							"$ref": "#/$defs/color"
+						},
+						"opacity": {
+							"type": "number",
+							"minimum": 0,
+							"maximum": 1
+						}
+					},
+					"additionalProperties": false
+				},
+				"typography": {
+					"type": "object",
+					"properties": {
+						"titleWeight": {
+							"type": "integer",
+							"minimum": 100,
+							"maximum": 900
+						},
+						"titleSizePx": {
+							"type": "integer",
+							"minimum": 8,
+							"maximum": 48
+						},
+						"bodySizePx": {
+							"type": "integer",
+							"minimum": 8,
+							"maximum": 48
+						},
+						"titleAlign": {
+							"enum": ["start", "center", "end"]
+						},
+						"bodyLineHeight": {
+							"type": "number",
+							"minimum": 1,
+							"maximum": 2.5
+						}
+					},
+					"additionalProperties": false
+				},
+				"spacing": {
+					"type": "object",
+					"properties": {
+						"paddingXPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						},
+						"paddingYPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						},
+						"titleGapPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"contentTopGapPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"headerPaddingYPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 32
+						},
+						"contentPaddingYPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						},
+						"marginBlockPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						},
+						"headerPaddingXPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						},
+						"contentPaddingXPx": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 48
+						}
+					},
+					"additionalProperties": false
+				},
+				"density": {
+					"enum": ["compact", "standard", "spacious"]
+				},
+				"layout": {
+					"$ref": "#/$defs/layout"
+				}
+			},
+			"additionalProperties": false
+		},
+		"layout": {
+			"type": "object",
+			"properties": {
+				"maxWidthPx": {
+					"type": "integer",
+					"minimum": 120,
+					"maximum": 2000
+				},
+				"align": {
+					"enum": ["start", "center", "end"]
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	"additionalProperties": true
+}

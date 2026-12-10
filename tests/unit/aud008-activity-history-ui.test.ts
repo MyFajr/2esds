@@ -53,7 +53,7 @@ describe("AUD-008 Activity History UI (Task 29 Batch 2)", () => {
 	it("home entry opens the activity-history screen through action.library.open.activity-log", async () => {
 		const ui = createUiRuntime();
 		appendDurable(ui.library, "rename", "success");
-		buttonByLabel(ui.root, "Activity history")!.dispatch("click");
+		buttonByLabel(ui.root, "История действий")!.dispatch("click");
 		await flush();
 		expect(ui.nav.getState().destination).toBe("activity-history");
 		expect(ui.root.textContent).toContain("Activity History");
@@ -298,14 +298,19 @@ describe("AUD-008 Activity History UI (Task 29 Batch 2)", () => {
 	});
 
 	it("host write failure during clear returns a typed failure and keeps durable data", async () => {
+		const stored: { data: unknown } = { data: null };
+		let failSave = false;
 		const host: PluginDataHost = {
-			loadData: async () => null,
-			saveData: async () => {
-				throw new Error("disk full");
+			loadData: async () => stored.data,
+			saveData: async (data) => {
+				if (failSave) throw new Error("disk full");
+				stored.data = data;
 			},
 		};
 		const ui = createUiRuntime({ host });
 		appendDurable(ui.library, "rename", "success");
+		expect((await ui.session.persist()).ok).toBe(true);
+		failSave = true;
 		openActivityScreen(ui);
 		const result = await ui.dispatcher.dispatch("action.activity-log.clear", {
 			...STAGE7_CONTEXT,

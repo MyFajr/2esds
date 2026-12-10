@@ -47,6 +47,8 @@ export interface SemanticStyleEntry {
 	readonly color: string;
 	readonly weight?: number;
 	readonly size?: number;
+	readonly surface?: string;
+	readonly accent?: string;
 }
 
 /** Resolved background layer ready for an adapter (CSS-safe values only). */
@@ -77,11 +79,26 @@ export interface RenderPlan {
 	readonly surfaces: Readonly<Record<string, unknown>>;
 	readonly borders: Readonly<Record<string, unknown>>;
 	readonly spacing: Readonly<Record<string, unknown>>;
+	readonly structural?: Readonly<Record<string, unknown>>;
+	readonly code?: Readonly<Record<string, unknown>>;
+	readonly mermaid?: Readonly<Record<string, unknown>>;
 	/** Planned background layers after registry + budget filtering. */
 	readonly backgroundLayers: readonly PlannedBackgroundLayer[];
 	/** Solid fallback colour for constrained environments. */
 	readonly backgroundFallback?: { readonly type: "solid"; readonly color: string };
 	readonly baseColor?: string;
+	/** Palette callout tokens when present on the validated palette. */
+	readonly callouts?: Readonly<Record<string, unknown>>;
+	/**
+	 * Host Obsidian apiVersion (official public export). Drives the
+	 * version-adaptive --callout-color serialization (ADR-012); absent or
+	 * unparseable versions fall back to the legacy triplet, unproven.
+	 */
+	readonly hostApiVersion?: string | null;
+	/** Validated accessibility thresholds retained as metadata (P0-C chain). */
+	readonly accessibility?: Readonly<Record<string, unknown>>;
+	/** Palette effects retained as metadata-only (ADR-011 disposition). */
+	readonly paletteEffects?: Readonly<Record<string, unknown>>;
 	/** Diagnostics accumulated during plan construction. */
 	readonly diagnostics: readonly ValidationIssue[];
 	/** Layer / role IDs that were skipped. */
@@ -97,7 +114,13 @@ export interface RenderPlanInput {
 		readonly semanticRoles: Readonly<
 			Record<
 				string,
-				{ readonly color: string; readonly weight?: number; readonly size?: number }
+				{
+					readonly color: string;
+					readonly weight?: number;
+					readonly size?: number;
+					readonly surface?: string;
+					readonly accent?: string;
+				}
 			>
 		>;
 		readonly typography?: Readonly<Record<string, unknown>>;
@@ -105,6 +128,11 @@ export interface RenderPlanInput {
 		readonly borders?: Readonly<Record<string, unknown>>;
 		readonly spacing?: Readonly<Record<string, unknown>>;
 		readonly callouts?: Readonly<Record<string, unknown>>;
+		readonly structural?: Readonly<Record<string, unknown>>;
+		readonly code?: Readonly<Record<string, unknown>>;
+		readonly mermaid?: Readonly<Record<string, unknown>>;
+		readonly accessibility?: Readonly<Record<string, unknown>>;
+		readonly paletteEffects?: Readonly<Record<string, unknown>>;
 	};
 	readonly background?: {
 		readonly id: string;
@@ -114,4 +142,6 @@ export interface RenderPlanInput {
 	};
 	readonly capabilities?: AdapterCapabilities;
 	readonly policy?: RuntimePolicy;
+	/** Host Obsidian apiVersion (official public export) — see RenderPlan. */
+	readonly hostApiVersion?: string | null;
 }

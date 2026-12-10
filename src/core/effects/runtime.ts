@@ -1,42 +1,105 @@
 /**
  * Effect Runtime helpers (Stage 4.5) — budget-aware selection of layers.
  * Pure. Does not execute scripts or load network resources.
+ * Aligns with ADR-009 progressive simplification: cost units + maxLayers + minPriority.
  */
 
 import type { LayerDescriptor } from "../background/types";
-import type { PlannedBackgroundLayer } from "../visualization/types";
+
+/** Minimal layer shape for budget selection (works before/after plan status). */
+export type BudgetableLayer = {
+	readonly id: string;
+	readonly effectType: string;
+	readonly order: number;
+	readonly priority: number;
+	/** Gradient stop count (ADR-009 measurable unit). */
+	readonly stopCount?: number;
+	/** Declared CSS blend mode (ADR-009 blend complexity unit). */
+	readonly blendMode?: string;
+};
 
 export interface EffectBudget {
 	/** Maximum layers to keep after sorting by priority. */
 	readonly maxLayers: number;
 	/** Drop layers with priority strictly below this value. */
 	readonly minPriority: number;
+	/**
+	 * Soft cost ceiling. Each layer consumes units by effectType.
+	 * When exceeded, drop lowest-priority remaining layers until under budget.
+	 * 0 or omitted = no cost ceiling (count-only budget).
+	 */
+	readonly maxCostUnits?: number;
 }
 
 export const DEFAULT_EFFECT_BUDGET: EffectBudget = Object.freeze({
 	maxLayers: 8,
 	minPriority: 0,
+	maxCostUnits: 24,
 });
 
 /**
- * Apply a budget to planned layers. Deterministic: higher priority kept first.
+ * Device-class default budgets (ADR-009 §4): same composition data, different
+ * rendered subsets. Android uses the stricter subset by default.
  */
-export function applyEffectBudget(
-	layers: readonly PlannedBackgroundLayer[],
+export const DEVICE_EFFECT_BUDGETS: Readonly<{
+	desktop: EffectBudget;
+	android: EffectBudget;
+}> = Object.freeze({
+	desktop: DEFAULT_EFFECT_BUDGET,
+	android: Object.freeze({ maxLayers: 5, minPriority: 0, maxCostUnits: 16 }),
+});
+
+/** Deterministic relative cost by effect type (higher = heavier). */
+export function estimateLayerCost(layer: BudgetableLayer): number {
+	const t = (layer.effectType || "").toLowerCase();
+	let cost = 3;
+	if (t.includes("noise") || t.includes("grain")) cost = 6;
+	else if (t.includes("blur") || t.includes("filter")) cost = 5;
+	else if (t.includes("gradient") || t.includes("mesh")) cost = 4;
+	else if (t.includes("pattern") || t.includes("image")) cost = 4;
+	else if (t.includes("solid") || t.includes("color") || t.includes("fill")) cost = 1;
+	const stops = layer.stopCount ?? 0;
+	if (stops > 2) cost += Math.min(4, Math.floor((stops - 2) / 4));
+	const blend = (layer.blendMode ?? "normal").toLowerCase();
+	if (blend !== "" && blend !== "normal") cost += 1;
+	return cost;
+}
+
+/**
+ * Apply a budget to planned layers.
+ * Deterministic: higher priority kept first; then progressive drop by cost.
+ */
+export function applyEffectBudget<T extends BudgetableLayer>(
+	layers: readonly T[],
 	budget: EffectBudget = DEFAULT_EFFECT_BUDGET,
-): { readonly kept: readonly PlannedBackgroundLayer[]; readonly dropped: readonly string[] } {
+): { readonly kept: readonly T[]; readonly dropped: readonly string[] } {
 	const eligible = layers.filter((l) => l.priority >= budget.minPriority);
 	const droppedLow = layers.filter((l) => l.priority < budget.minPriority).map((l) => l.id);
 
-	const sorted = [...eligible].sort((a, b) => b.priority - a.priority);
-	const kept = sorted.slice(0, Math.max(0, budget.maxLayers));
+	const sorted = [...eligible].sort((a, b) => b.priority - a.priority || a.order - b.order);
+	let kept = sorted.slice(0, Math.max(0, budget.maxLayers));
 	const droppedBudget = sorted.slice(Math.max(0, budget.maxLayers)).map((l) => l.id);
 
-	// Restore paint order among kept
+	const maxCost = budget.maxCostUnits ?? 0;
+	const droppedCost: string[] = [];
+	if (maxCost > 0 && kept.length > 0) {
+		// Progressive simplification: drop lowest priority until under cost
+		let working = [...kept].sort((a, b) => a.priority - b.priority || b.order - a.order);
+		let cost = working.reduce((s, l) => s + estimateLayerCost(l), 0);
+		while (cost > maxCost && working.length > 1) {
+			const victim = working.shift();
+			if (!victim) break;
+			droppedCost.push(victim.id);
+			cost -= estimateLayerCost(victim);
+		}
+		// Keep remaining by paint order
+		kept = working;
+	}
+
 	const keptOrdered = [...kept].sort((a, b) => a.order - b.order);
 	return {
 		kept: keptOrdered,
-		dropped: [...droppedLow, ...droppedBudget],
+		dropped: [...droppedLow, ...droppedBudget, ...droppedCost],
 	};
 }
 

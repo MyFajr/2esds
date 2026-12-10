@@ -1,4 +1,4 @@
-import { ItemView, WorkspaceLeaf } from "obsidian";
+import { ItemView, WorkspaceLeaf, setIcon } from "obsidian";
 import {
 	MainViewRenderer,
 	type MainViewRendererServices,
@@ -30,6 +30,11 @@ export class EsdsMainView extends ItemView {
 
 	getDisplayText(): string {
 		return "2ESDS";
+	}
+
+	/** Platform-only icon bridge injected through the generic UI lifecycle owner. */
+	renderIcon(element: HTMLElement, iconKey: string): void {
+		setIcon(element, iconKey);
 	}
 
 	override async onOpen(): Promise<void> {

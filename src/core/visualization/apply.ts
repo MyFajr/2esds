@@ -26,6 +26,8 @@ export interface SessionInput {
 	readonly policy?: RuntimePolicy;
 	readonly registry?: EffectRegistry;
 	readonly scopeSelector?: string;
+	/** Host Obsidian apiVersion (official public export) — see RenderPlan. */
+	readonly hostApiVersion?: string | null;
 }
 
 export type SessionResult =
@@ -74,6 +76,11 @@ export function createStyleSession(input: SessionInput): SessionResult {
 						...(palette.borders ? { borders: palette.borders } : {}),
 						...(palette.spacing ? { spacing: palette.spacing } : {}),
 						...(palette.callouts ? { callouts: { ...palette.callouts } } : {}),
+						...(palette.structural ? { structural: { ...palette.structural } } : {}),
+						...(palette.code ? { code: { ...palette.code } } : {}),
+						...(palette.mermaid ? { mermaid: { ...palette.mermaid } } : {}),
+						...(palette.accessibility ? { accessibility: { ...palette.accessibility } } : {}),
+						...(palette.paletteEffects ? { paletteEffects: { ...palette.paletteEffects } } : {}),
 					},
 				}
 			: {}),
@@ -89,6 +96,7 @@ export function createStyleSession(input: SessionInput): SessionResult {
 			: {}),
 		capabilities: input.capabilities ?? DEFAULT_CAPABILITIES,
 		policy: input.policy ?? DEFAULT_RUNTIME_POLICY,
+		...(input.hostApiVersion === undefined ? {} : { hostApiVersion: input.hostApiVersion }),
 	};
 	const plan = buildRenderPlan(planInput, input.registry ?? createDefaultEffectRegistry());
 	const scope = input.scopeSelector ?? ".esds-root";

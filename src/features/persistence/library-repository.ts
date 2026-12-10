@@ -4,6 +4,7 @@ import { validateBackgroundV1 } from "../../core/background/validate";
 import {
 	CURRENT_SCHEMA_VERSION,
 	defaultLibraryPreferences,
+	isLibraryItemSort,
 	type ActivityEvent,
 	type LibraryPreferences,
 	type TrashRecord,
@@ -118,6 +119,7 @@ export interface LibraryRepository {
 			baseColor: string;
 			layers: BackgroundRecord["layers"];
 			payload: PaletteRecord["payload"] | BackgroundRecord["payload"];
+			tags: readonly string[];
 		}>,
 	): OperationOutcome<LibraryRecord>;
 	duplicate(kind: "palette" | "background", id: string): OperationOutcome<LibraryRecord>;
@@ -129,8 +131,9 @@ export interface LibraryRepository {
 	): OperationOutcome;
 	trashCategory(
 		categoryId: string,
-		disposition: "uncategorized" | "block",
+		disposition: "uncategorized" | "block" | "move",
 		expectedRevision: number,
+		destinationCategoryId?: string,
 	): OperationOutcome;
 	restoreCategoryFromTrash(categoryId: string, expectedRevision: number): OperationOutcome;
 	permanentDeleteCategory(categoryId: string, expectedRevision: number): OperationOutcome;
@@ -242,9 +245,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const next = { ...this.preferences[kind], ...patch };
 		if (
 			!["large", "medium", "compact", "list"].includes(next.density) ||
-			!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(
-				next.itemSort,
-			) ||
+			!isLibraryItemSort(next.itemSort) ||
 			!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
 				next.categorySort,
 			) ||
@@ -618,6 +619,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		if (!name) {
 			return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
 		}
+		if (
+			input.payload !== undefined &&
+			input.payload !== null &&
+			!validatePaletteV2(input.payload).ok
+		) {
+			return {
+				ok: false,
+				code: "PALETTE_PAYLOAD_INVALID",
+				message: "Palette payload failed the Palette V2 validator",
+			};
+		}
 		const id = newId("pal");
 		const ts = now();
 		const record: PaletteRecord = {
@@ -657,6 +669,17 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		layers?: BackgroundRecord["layers"];
 		payload?: BackgroundRecord["payload"];
 	}): OperationOutcome<BackgroundRecord> {
+		if (
+			input.payload !== undefined &&
+			input.payload !== null &&
+			!validateBackgroundV1(input.payload).ok
+		) {
+			return {
+				ok: false,
+				code: "BACKGROUND_PAYLOAD_INVALID",
+				message: "Background payload failed the Background V1 validator",
+			};
+		}
 		const name = input.name.trim();
 		if (!name) return { ok: false, code: "NAME_REQUIRED", message: "Name required" };
 		const id = newId("bg");
@@ -738,6 +761,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			baseColor: string;
 			layers: BackgroundRecord["layers"];
 			payload: PaletteRecord["payload"] | BackgroundRecord["payload"];
+			tags: readonly string[];
 		}>,
 	): OperationOutcome<LibraryRecord> {
 		const current = this.get(kind, id);
@@ -788,19 +812,71 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Background payload failed the Background V1 validator",
 			};
 		}
-		if (current.kind === "category" && patch.payload !== undefined) {
+		if (
+			current.kind === "category" &&
+			(patch.payload !== undefined || patch.tags !== undefined)
+		) {
 			return {
 				ok: false,
 				code: "PATCH_KIND_MISMATCH",
-				message: "Payloads cannot be applied to a Category",
+				message: "Payloads and object tags cannot be applied to a Category",
 			};
 		}
+		if (
+			patch.tags !== undefined &&
+			(!Array.isArray(patch.tags) ||
+				patch.tags.length > 32 ||
+				!patch.tags.every((tag) => typeof tag === "string"))
+		) {
+			return {
+				ok: false,
+				code: "INVALID_TAGS",
+				message: "Tags must be an array of at most 32 strings",
+			};
+		}
+		const normalizedTags =
+			patch.tags === undefined
+				? undefined
+				: [...new Set(patch.tags.map((tag) => tag.trim()).filter(Boolean))];
+		const recordPatch = { ...patch };
+		delete recordPatch.tags;
 		const cleanPatch = Object.fromEntries(
-			Object.entries(patch).filter(([, value]) => value !== undefined),
-		) as typeof patch;
+			Object.entries(recordPatch).filter(([, value]) => value !== undefined),
+		) as typeof recordPatch;
+		if (
+			current.kind === "palette" &&
+			cleanPatch.payload !== undefined &&
+			cleanPatch.payload !== null
+		) {
+			const validated = validatePaletteV2(cleanPatch.payload);
+			if (!validated.ok || !validated.value) {
+				return {
+					ok: false,
+					code: "PALETTE_PAYLOAD_INVALID",
+					message: "Palette payload failed the Palette V2 validator",
+				};
+			}
+			cleanPatch.payload = validated.value;
+		}
+		if (
+			current.kind === "background" &&
+			cleanPatch.payload !== undefined &&
+			cleanPatch.payload !== null
+		) {
+			const validated = validateBackgroundV1(cleanPatch.payload);
+			if (!validated.ok || !validated.value) {
+				return {
+					ok: false,
+					code: "BACKGROUND_PAYLOAD_INVALID",
+					message: "Background payload failed the Background V1 validator",
+				};
+			}
+			cleanPatch.payload = validated.value;
+		}
 		const next = {
 			...current,
 			...cleanPatch,
+			...(normalizedTags !== undefined ? { tags: normalizedTags } : {}),
 			...(patch.roleColors ? { roleColors: { ...patch.roleColors } } : {}),
 			...(patch.layers ? { layers: patch.layers.map((layer) => ({ ...layer })) } : {}),
 			name: patch.name !== undefined ? patch.name.trim() || current.name : current.name,
@@ -996,7 +1072,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		});
 		const current = this.get(event.kind, event.recordId);
 		if (current && current.kind !== "category") {
-			this.records.set(this.key(event.kind, event.recordId), { ...current, lastUsedAt: at });
+			if (event.eventType === "apply" || event.eventType === "use") {
+				this.records.set(this.key(event.kind, event.recordId), {
+					...current,
+					lastUsedAt: at,
+				});
+			}
 			this.recordActivity(
 				event.eventType,
 				current,
@@ -1115,8 +1196,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 
 	trashCategory(
 		categoryId: string,
-		disposition: "uncategorized" | "block",
+		disposition: "uncategorized" | "block" | "move",
 		expectedRevision: number,
+		destinationCategoryId?: string,
 	): OperationOutcome {
 		const current = this.get("category", categoryId);
 		if (!current || current.kind !== "category") {
@@ -1142,6 +1224,44 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				message: "Category has items; move them first or choose uncategorized disposition",
 			};
 		}
+		if (disposition === "move") {
+			if (!destinationCategoryId) {
+				return {
+					ok: false,
+					code: "DESTINATION_REQUIRED",
+					message: "Choose a destination category of the same kind",
+				};
+			}
+			if (destinationCategoryId === categoryId) {
+				return {
+					ok: false,
+					code: "DESTINATION_INVALID",
+					message: "Destination category must differ from the deleted category",
+				};
+			}
+			const candidate = this.get("category", destinationCategoryId);
+			if (!candidate || candidate.kind !== "category") {
+				return {
+					ok: false,
+					code: "DESTINATION_NOT_FOUND",
+					message: "Destination category not found",
+				};
+			}
+			if (candidate.trashedAt !== null) {
+				return {
+					ok: false,
+					code: "DESTINATION_TRASHED",
+					message: "Destination category is in trash",
+				};
+			}
+			if (candidate.ownerKind !== current.ownerKind) {
+				return {
+					ok: false,
+					code: "DESTINATION_KIND_MISMATCH",
+					message: "Destination category must hold the same kind of items",
+				};
+			}
+		}
 		const deletedAt = now();
 		const trashedCategory: CategoryRecord = {
 			...current,
@@ -1149,11 +1269,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			revision: current.revision + 1,
 			updatedAt: deletedAt,
 		};
-		const relatedRecords = disposition === "uncategorized" ? members : [];
+		const relatedRecords =
+			disposition === "uncategorized" || disposition === "move" ? members : [];
 		for (const member of relatedRecords) {
 			this.records.set(this.key(member.kind, member.id), {
 				...member,
-				categoryId: null,
+				categoryId: disposition === "move" ? destinationCategoryId! : null,
 				revision: member.revision + 1,
 				updatedAt: deletedAt,
 			});
@@ -1178,7 +1299,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				operationId: `trash-category-${categoryId}-${deletedAt}`,
 				relatedRecordIds: relatedRecords.map((record) => record.id),
 				relatedRecords,
-				dependencyPolicy: disposition === "uncategorized" ? "uncategorize" : "block",
+				dependencyPolicy:
+					disposition === "uncategorized"
+						? "uncategorize"
+						: disposition === "move"
+							? "keep"
+							: "block",
 			},
 			...this.trashRecords.filter(
 				(entry) => !(entry.recordKind === "category" && entry.recordId === categoryId),
@@ -1427,6 +1553,37 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		return { ok: true, code: "HIDDEN", message: hidden ? "Hidden" : "Shown", value: next };
 	}
 
+	/**
+	 * Toggles quick-bar-only hiding. The category stays visible everywhere else
+	 * (management views, direct navigation); only the quick strip excludes it.
+	 */
+	setCategoryHiddenFromQuickBar(
+		categoryId: string,
+		hidden: boolean,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const current = this.records.get(this.key("category", categoryId));
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: CategoryRecord = {
+			...current,
+			isHiddenFromQuickBar: hidden,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return {
+			ok: true,
+			code: "HIDDEN",
+			message: hidden ? "Hidden from quick bar" : "Shown in quick bar",
+			value: next,
+		};
+	}
+
 	setCategoryCover(
 		categoryId: string,
 		coverItemId: string | null,
@@ -1514,13 +1671,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 				const item = view as Record<string, unknown>;
 				return (
 					["large", "medium", "compact", "list"].includes(String(item.density)) &&
-					[
-						"name-asc",
-						"name-desc",
-						"created-desc",
-						"updated-desc",
-						"last-used-desc",
-					].includes(String(item.itemSort)) &&
+					isLibraryItemSort(item.itemSort) &&
 					["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
 						String(item.categorySort),
 					) &&

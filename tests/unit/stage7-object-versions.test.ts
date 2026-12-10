@@ -252,9 +252,16 @@ describe("AUD-009 durable object versions", () => {
 			...STAGE7_CONTEXT,
 		});
 		expect(missingInput.tone).toBe("warning");
-		const result = await dispatcher.dispatch("action.object.version.restore", {
+		const unconfirmed = await dispatcher.dispatch("action.object.version.restore", {
 			...STAGE7_CONTEXT,
 			input: { versionId, expectedRevision: 2 },
+		});
+		expect(unconfirmed.tone).toBe("warning");
+		expect(unconfirmed.message).toContain("confirmation");
+		expect(library.get("palette", created.value.id)?.name).toBe("v2");
+		const result = await dispatcher.dispatch("action.object.version.restore", {
+			...STAGE7_CONTEXT,
+			input: { versionId, expectedRevision: 2, confirmed: true },
 		});
 		expect(result.tone).toBe("success");
 		expect(result.message).toContain("Version restored");

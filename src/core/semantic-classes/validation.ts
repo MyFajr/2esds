@@ -145,7 +145,7 @@ function requireNonEmpty(
 /**
  * Self-check of the shipped catalog against the Stage 2 contract:
  * exact ID set, group composition 6/8/4/5/7, required fields, reference
- * integrity and the undecided per-class scopes of the semantic registry.
+ * integrity and ADR-004 inline scope of the semantic registry.
  */
 export function validateSemanticClassRegistry(): SemanticValidationResult {
 	const diagnostics: SemanticDiagnostic[] = [];
@@ -185,12 +185,8 @@ export function validateSemanticClassRegistry(): SemanticValidationResult {
 				fail("distinguishFrom references an unknown ID: " + JSON.stringify(ref) + ".");
 			}
 		}
-		if (definition.scope !== "undecided") {
-			fail(
-				'Scope must stay "undecided" until ADR-002 is accepted and scopes are approved: ' +
-					definition.id +
-					".",
-			);
+		if (definition.scope !== "inline") {
+			fail('Scope must be "inline" per ADR-004 for all 30 IDs: ' + definition.id + ".");
 		}
 	}
 	for (const group of semanticClassGroups) {

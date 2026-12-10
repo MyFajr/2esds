@@ -62,6 +62,14 @@ describe("package E UI reconciliation", () => {
 		expect(stylesheet).toContain("--esds-ui-target-min:48px");
 	});
 
+	it("category chips meet minimum touch target via design tokens", () => {
+		const stylesheet = buildUiStylesheet();
+		expect(stylesheet).toContain(".esds-category-chip{");
+		expect(stylesheet).toContain("min-height:var(--esds-ui-target-min)");
+		expect(stylesheet).toContain('data-esds-density="compact"] .esds-category-chip');
+		expect(stylesheet).toContain('data-esds-density="large"] .esds-category-chip');
+	});
+
 	it("wires preview example actions end-to-end through the navigation state", async () => {
 		const { dispatcher, navigation } = createRuntime();
 		const next = await dispatcher.dispatch("action.preview.next", CONTEXT);

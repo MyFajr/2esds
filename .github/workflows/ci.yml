@@ -5,10 +5,14 @@ on:
         branches:
             - "foundation/phase-1-project-foundation"
             - "feature/**"
+            # Installable distribution and integration branches.
+            - "delivery/**"
+            - "mistral/**"
     pull_request:
         branches:
             - "foundation/phase-1-project-foundation"
             - "feature/**"
+            - "delivery/**"
     workflow_dispatch:
 
 concurrency:
@@ -43,8 +47,14 @@ jobs:
 
             - name: Lint
               run: |
-                  npx eslint . --format json --output-file /tmp/eslint-report.json || true
+                  set +e
+                  npx eslint . --format json --output-file /tmp/eslint-report.json
+                  eslint_status=$?
                   node scripts/eslint-annotations.mjs /tmp/eslint-report.json
+                  annotations_status=$?
+                  if [ "$eslint_status" -ne 0 ] || [ "$annotations_status" -ne 0 ]; then
+                    exit 1
+                  fi
 
             - name: Format check
               run: |
@@ -62,3 +72,6 @@ jobs:
 
             - name: Build
               run: npm run build
+
+            - name: Validate package
+              run: npm run validate

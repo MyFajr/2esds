@@ -12,6 +12,14 @@
 
 import { semanticClassIds, isSemanticClassId, type SemanticClassId } from "../semantic-classes/ids";
 import type { PaletteV2, PaletteColorRole, ValidationIssue, ValidationResult } from "./types";
+import { isTokenRef, resolveValue } from "./token-resolver";
+import {
+	BAG_SECTIONS,
+	COLOR_BAG_KEYS,
+	FONT_FAMILY_RE,
+	NUMERIC_BAG_KEYS,
+	STRING_BAG_KEYS,
+} from "./bag-grammar";
 
 const FORBIDDEN_TOP_LEVEL = new Set(["background", "backgroundId"]);
 
@@ -56,6 +64,101 @@ function issue(
 }
 
 /**
+ * Strictly validate one token bag: every key must be known for the section,
+ * numbers must be inside their property range, colors must use the palette
+ * grammar, and unknown keys produce a warning and are dropped (never CSS).
+ */
+function validateTokenBag(
+	section: string,
+	raw: Record<string, unknown>,
+	root: Record<string, unknown>,
+	issues: ValidationIssue[],
+): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	const numericKeys = NUMERIC_BAG_KEYS[section] ?? {};
+	const colorKeys = COLOR_BAG_KEYS[section] ?? [];
+	const stringKeys = STRING_BAG_KEYS[section] ?? [];
+	for (const [key, value] of Object.entries(raw)) {
+		const path = `${section}.${key}`;
+		const range = numericKeys[key];
+		if (range !== undefined) {
+			const resolved = resolveValue(value, root);
+			issues.push(...resolved.issues.map((i) => ({ ...i, path })));
+			const numeric = resolved.resolved ? resolved.value : value;
+			if (
+				typeof numeric === "number" &&
+				Number.isFinite(numeric) &&
+				numeric >= range[0] &&
+				numeric <= range[1]
+			) {
+				out[key] = numeric;
+			} else {
+				issues.push(
+					issue(
+						"PALETTE_BAG_VALUE",
+						"warning",
+						path,
+						`Value must be a number in [${range[0]}, ${range[1]}]; ignored`,
+						"ignore-property",
+					),
+				);
+			}
+			continue;
+		}
+		if (colorKeys.includes(key)) {
+			const resolved = resolveValue(value, root);
+			issues.push(...resolved.issues.map((i) => ({ ...i, path })));
+			const color = resolved.resolved ? resolved.value : value;
+			if (
+				typeof color === "string" &&
+				color.length > 0 &&
+				!looksLikeRawCssOrThemeVar(color) &&
+				isAllowedColor(color)
+			) {
+				out[key] = color;
+			} else {
+				issues.push(
+					issue(
+						"PALETTE_BAG_VALUE",
+						"warning",
+						path,
+						"Value must be a palette color or in-palette token; ignored",
+						"ignore-property",
+					),
+				);
+			}
+			continue;
+		}
+		if (stringKeys.includes(key)) {
+			if (typeof value === "string" && FONT_FAMILY_RE.test(value)) {
+				out[key] = value;
+			} else {
+				issues.push(
+					issue(
+						"PALETTE_BAG_VALUE",
+						"warning",
+						path,
+						"Value must be a plain font-family name; ignored",
+						"ignore-property",
+					),
+				);
+			}
+			continue;
+		}
+		issues.push(
+			issue(
+				"PALETTE_BAG_UNKNOWN_KEY",
+				"warning",
+				path,
+				`Unknown key "${key}" for section "${section}"; ignored and never emitted to CSS`,
+				"ignore-property",
+			),
+		);
+	}
+	return out;
+}
+
+/**
  * Validate unknown JSON against Palette Schema v2.
  * Returns a typed PaletteV2 only when ok === true.
  */
@@ -89,9 +192,32 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		// already caught by top-level key, but keep explicit
 	}
 
-	// schemaVersion
+	// schemaVersion: unknown major -> reject; compatible minor -> warning
 	const schemaVersion = input["schemaVersion"];
-	if (schemaVersion !== "2.0") {
+	if (typeof schemaVersion === "string") {
+		const versionMatch = /^(\d+)\.(\d+)$/.exec(schemaVersion.trim());
+		if (versionMatch === null || Number(versionMatch[1]) !== 2) {
+			issues.push(
+				issue(
+					"PALETTE_SCHEMA_VERSION",
+					"error",
+					"schemaVersion",
+					`Unsupported schemaVersion ${JSON.stringify(schemaVersion)}; major must be 2`,
+					"reject",
+				),
+			);
+		} else if (Number(versionMatch[2]) !== 0) {
+			issues.push(
+				issue(
+					"PALETTE_SCHEMA_MINOR",
+					"warning",
+					"schemaVersion",
+					`Compatible minor version ${schemaVersion}: unknown optional fields are ignored with warnings`,
+					"ignore-unknown-optional",
+				),
+			);
+		}
+	} else {
 		issues.push(
 			issue(
 				"PALETTE_SCHEMA_VERSION",
@@ -246,10 +372,123 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 				);
 				continue;
 			}
-			normalizedRoles[classId] = { color };
+			let effectiveColor = color;
+			if (isTokenRef(color)) {
+				const resolved = resolveValue(color, input);
+				issues.push(
+					...resolved.issues.map((i) => ({
+						...i,
+						path: `semanticRoles.${classId}.color`,
+					})),
+				);
+				const resolvedColor = resolved.value;
+				if (
+					resolvedColor === undefined ||
+					typeof resolvedColor !== "string" ||
+					!isAllowedColor(resolvedColor) ||
+					isTokenRef(resolvedColor)
+				) {
+					issues.push(
+						issue(
+							"PALETTE_ROLE_COLOR_TOKEN",
+							"error",
+							`semanticRoles.${classId}.color`,
+							`token reference "${color}" must resolve to a palette color inside this palette`,
+							"reject",
+						),
+					);
+					continue;
+				}
+				effectiveColor = resolvedColor;
+			}
+			const roleOut: {
+				color: string;
+				weight?: number;
+				size?: number;
+				surface?: string;
+				accent?: string;
+			} = { color: effectiveColor };
+			const weight = role["weight"];
+			if (
+				typeof weight === "number" &&
+				Number.isFinite(weight) &&
+				weight > 0 &&
+				weight <= 1000
+			) {
+				roleOut.weight = weight;
+			} else if (weight !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_WEIGHT",
+						"warning",
+						`semanticRoles.${classId}.weight`,
+						"weight must be a finite number in (0, 1000]; ignored",
+						"skip",
+					),
+				);
+			}
+			const size = role["size"];
+			if (typeof size === "number" && Number.isFinite(size) && size > 0 && size <= 200) {
+				roleOut.size = size;
+			} else if (size !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_SIZE",
+						"warning",
+						`semanticRoles.${classId}.size`,
+						"size must be a finite number in (0, 200]; ignored",
+						"skip",
+					),
+				);
+			}
+			const surface = role["surface"];
+			const surfaceResolved =
+				typeof surface === "string" ? resolveValue(surface, input) : null;
+			const surfaceValue =
+				surfaceResolved && surfaceResolved.resolved ? surfaceResolved.value : surface;
+			if (
+				typeof surfaceValue === "string" &&
+				surfaceValue.length > 0 &&
+				!looksLikeRawCssOrThemeVar(surfaceValue) &&
+				isAllowedColor(surfaceValue)
+			) {
+				roleOut.surface = surfaceValue;
+			} else if (surface !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_SURFACE",
+						"warning",
+						`semanticRoles.${classId}.surface`,
+						"surface must be an allowed color string; ignored",
+						"skip",
+					),
+				);
+			}
+			const accent = role["accent"];
+			const accentResolved = typeof accent === "string" ? resolveValue(accent, input) : null;
+			const accentValue =
+				accentResolved && accentResolved.resolved ? accentResolved.value : accent;
+			if (
+				typeof accentValue === "string" &&
+				accentValue.length > 0 &&
+				!looksLikeRawCssOrThemeVar(accentValue) &&
+				isAllowedColor(accentValue)
+			) {
+				roleOut.accent = accentValue;
+			} else if (accent !== undefined) {
+				issues.push(
+					issue(
+						"PALETTE_ROLE_ACCENT",
+						"warning",
+						`semanticRoles.${classId}.accent`,
+						"accent must be an allowed color string; ignored",
+						"skip",
+					),
+				);
+			}
+			normalizedRoles[classId] = roleOut;
 		}
 	}
-
 	// Optional description / author — type check only
 	if (
 		"description" in input &&
@@ -300,18 +539,56 @@ export function validatePaletteV2(input: unknown): ValidationResult<PaletteV2> {
 		extras["callouts"] = input["callouts"];
 	}
 	if (isPlainObject(input["accessibility"])) {
-		extras["accessibility"] = input["accessibility"];
+		const accessibility: Record<string, unknown> = {};
+		for (const key of ["minContrastBody", "minContrastLarge"] as const) {
+			const rawValue = input["accessibility"][key];
+			if (rawValue === undefined) continue;
+			if (
+				typeof rawValue === "number" &&
+				Number.isFinite(rawValue) &&
+				rawValue >= 1 &&
+				rawValue <= 21
+			) {
+				accessibility[key] = rawValue;
+			} else {
+				issues.push(
+					issue(
+						"PALETTE_BAG_VALUE",
+						"warning",
+						`accessibility.${key}`,
+						"Contrast threshold must be a number in [1, 21]; ignored",
+						"ignore-property",
+					),
+				);
+			}
+		}
+		extras["accessibility"] = accessibility;
+		issues.push(
+			issue(
+				"PALETTE_ACCESSIBILITY_METADATA",
+				"warning",
+				"accessibility",
+				"accessibility retained as metadata; not mapped to CSS in this stage",
+				"report-only",
+			),
+		);
 	}
-	for (const key of [
-		"surfaces",
-		"borders",
-		"spacing",
-		"structural",
-		"code",
-		"mermaid",
-	] as const) {
-		if (isPlainObject(input[key])) {
-			extras[key] = input[key];
+	if (isPlainObject(input["paletteEffects"])) {
+		extras["paletteEffects"] = input["paletteEffects"];
+		issues.push(
+			issue(
+				"PALETTE_EFFECTS_METADATA",
+				"warning",
+				"paletteEffects",
+				"paletteEffects retained as metadata; not mapped to CSS in this stage",
+				"report-only",
+			),
+		);
+	}
+	for (const section of BAG_SECTIONS) {
+		const raw = input[section];
+		if (isPlainObject(raw)) {
+			extras[section] = validateTokenBag(section, raw, input, issues);
 		}
 	}
 	Object.assign(value, extras);

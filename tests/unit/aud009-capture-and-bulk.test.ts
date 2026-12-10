@@ -358,3 +358,61 @@ describe("AUD-009 retention indication in Activity History UI", () => {
 		expect(ui.root.textContent).toContain("oldest version(s) dropped");
 	});
 });
+
+describe("Cycle04 F04: object.update-metadata real tags persistence", () => {
+	it("updates tags with typed input and reports success", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Metadata target" });
+		if (!created.ok || !created.value) throw new Error("fixture failed");
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setFocusedItem(created.value.id);
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...STAGE7_CONTEXT,
+			input: {
+				kind: "palette",
+				id: created.value.id,
+				revision: created.value.revision,
+				tags: ["edu", " exam ", "edu"],
+			},
+		});
+		expect(result.tone).toBe("success");
+		const updated = ui.library.get("palette", created.value.id);
+		expect(updated && updated.kind === "palette" ? updated.tags : null).toEqual([
+			"edu",
+			"exam",
+		]);
+		expect(ui.library.listUndoEntries()).toHaveLength(1);
+	});
+
+	it("rejects non-string tags without changing values", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Bad tags" });
+		if (!created.ok || !created.value) throw new Error("fixture failed");
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setFocusedItem(created.value.id);
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...STAGE7_CONTEXT,
+			input: { tags: [1, 2] },
+		});
+		expect(result.tone).toBe("warning");
+		const unchanged = ui.library.get("palette", created.value.id);
+		expect(unchanged && unchanged.kind === "palette" ? unchanged.tags : null).toEqual([]);
+	});
+
+	it("without input stays honestly unavailable", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "No input" });
+		if (!created.ok || !created.value) throw new Error("fixture failed");
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setFocusedItem(created.value.id);
+
+		const result = await ui.dispatcher.dispatch("action.object.update-metadata", {
+			...STAGE7_CONTEXT,
+			input: { kind: "palette", id: created.value.id, revision: created.value.revision },
+		});
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("изменений не внесено");
+	});
+});

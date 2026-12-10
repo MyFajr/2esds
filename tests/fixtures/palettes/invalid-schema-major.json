@@ -1,0 +1,10 @@
+{
+	"schemaVersion": "9.0",
+	"type": "esds-palette",
+	"id": "bad-major",
+	"name": "Unsupported major",
+	"paletteVersion": "1.0.0",
+	"semanticRoles": {
+		"st-no": { "color": "#94a3b8" }
+	}
+}

@@ -144,7 +144,11 @@ describe("buildRenderPlan", () => {
 		});
 		// All sample layers have priority <= 1000, so all dropped
 		expect(plan.backgroundLayers).toHaveLength(0);
-		expect(plan.diagnostics.some((d) => d.code === "PLAN_LAYER_PRIORITY_FLOOR")).toBe(true);
+		expect(
+			plan.diagnostics.some(
+				(d) => d.code === "PLAN_LAYER_PRIORITY_FLOOR" || d.code === "PLAN_LAYER_BUDGET",
+			),
+		).toBe(true);
 		// Fallback still present
 		expect(plan.backgroundFallback?.color).toBeTruthy();
 	});

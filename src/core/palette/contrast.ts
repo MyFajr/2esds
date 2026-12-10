@@ -1,7 +1,20 @@
 /**
- * WCAG 2.2 contrast helpers (Stage 4.3).
+ * WCAG 2.2 contrast pipeline (Stage 4.3 / P0-E).
  * Pure functions — no DOM. Used to diagnose palette readability.
+ *
+ * Real pipeline: alpha colours are composited (per role surface, and over
+ * white/black page bounds for translucent surfaces) before ratios are
+ * computed; the reported ratio is the worst case across candidate
+ * backgrounds. Unknown backgrounds or unparseable colours never PASS.
  */
+
+import {
+	compositeOver,
+	contrastRatioOf,
+	parseColorToRgba,
+	type RgbaColor,
+	type RgbColor,
+} from "./color";
 
 /** sRGB channel 0–255 → linear. */
 function linearize(channel: number): number {
@@ -86,30 +99,93 @@ export interface RoleContrastIssue {
 	readonly level: ContrastLevel;
 }
 
+/** Opaque page bounds used when a surface itself is translucent. */
+const PAGE_BOUNDS: readonly { readonly name: string; readonly rgb: RgbColor }[] = [
+	{ name: "white", rgb: { r: 255, g: 255, b: 255 } },
+	{ name: "black", rgb: { r: 0, g: 0, b: 0 } },
+];
+
 /**
- * Check each semantic role colour against a solid background colour.
- * Does not auto-correct palette identity — reports only.
+ * Worst-case WCAG ratio of a (possibly translucent) foreground over a
+ * (possibly translucent) surface: the surface is composited over white and
+ * black page bounds, the foreground over each candidate, and the minimum
+ * ratio is reported.
+ */
+export function worstCaseContrastRatio(foreground: RgbaColor, surface: RgbaColor): number | null {
+	const surfaceCandidates: readonly { readonly label: string; readonly rgb: RgbColor }[] =
+		surface.a < 1
+			? PAGE_BOUNDS.map((b) => ({
+					label: `${rgbaLabel(surface)} over ${b.name}`,
+					rgb: compositeOver(surface, b.rgb) ?? b.rgb,
+				}))
+			: [{ label: rgbaLabel(surface), rgb: { r: surface.r, g: surface.g, b: surface.b } }];
+
+	let worst: number | null = null;
+	for (const candidate of surfaceCandidates) {
+		const composited = compositeOver(foreground, candidate.rgb);
+		if (composited === null) return null;
+		const ratio = contrastRatioOf(composited, candidate.rgb);
+		if (worst === null || ratio < worst) worst = ratio;
+	}
+	return worst;
+}
+
+function rgbaLabel(color: RgbaColor): string {
+	return color.a >= 1
+		? `rgb(${color.r}, ${color.g}, ${color.b})`
+		: `rgba(${color.r}, ${color.g}, ${color.b}, ${color.a})`;
+}
+
+export interface ContrastAuditRole {
+	readonly color: string;
+	/** Per-role surface; falls back to the palette background when absent. */
+	readonly surface?: string;
+	readonly largeText?: boolean;
+}
+
+/**
+ * Check each semantic role colour against its effective surface using the
+ * real WCAG pipeline (alpha compositing, worst-case bounds). Does not
+ * auto-correct palette identity — reports only. Unknown surfaces or
+ * unparseable colours yield "unknown" issues and never count as passes.
  */
 export function auditSemanticContrast(
-	roles: Readonly<Record<string, { readonly color: string }>>,
-	backgroundColor: string,
-	options?: { largeTextIds?: ReadonlySet<string> },
+	roles: Readonly<Record<string, ContrastAuditRole>>,
+	backgroundColor: string | null,
 ): { readonly issues: readonly RoleContrastIssue[]; readonly passCount: number } {
 	const issues: RoleContrastIssue[] = [];
 	let passCount = 0;
-	const largeIds = options?.largeTextIds;
 	for (const [classId, role] of Object.entries(roles)) {
-		const largeText = largeIds?.has(classId) === true;
-		const result = classifyContrast(role.color, backgroundColor, { largeText });
-		if (result.passes) {
+		const surface = role.surface ?? backgroundColor;
+		const fg = parseColorToRgba(role.color);
+		const surfaceRgba =
+			surface === null || surface === undefined ? null : parseColorToRgba(surface);
+		const ratio =
+			fg === null || surfaceRgba === null ? null : worstCaseContrastRatio(fg, surfaceRgba);
+		let level: ContrastLevel;
+		let passes: boolean;
+		if (ratio === null) {
+			level = "unknown";
+			passes = false;
+		} else if (ratio >= 4.5) {
+			level = "AA-normal";
+			passes = true;
+		} else if (role.largeText === true && ratio >= 3) {
+			level = "AA-large";
+			passes = true;
+		} else {
+			level = "fail";
+			passes = false;
+		}
+		if (passes) {
 			passCount += 1;
 		} else {
 			issues.push({
 				classId,
 				foreground: role.color,
-				background: backgroundColor,
-				ratio: result.ratio,
-				level: result.level,
+				background: surface ?? "unknown",
+				ratio,
+				level,
 			});
 		}
 	}

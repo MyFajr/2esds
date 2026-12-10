@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogItem } from "../../src/features/catalogs/types";
-import { buttonByLabel, createUiRuntime, itemCards, type UiRuntime } from "../helpers/ui-harness";
+import {
+	buttonByLabel,
+	createUiRuntime,
+	findByAttr,
+	flush,
+	itemCards,
+	type UiRuntime,
+} from "../helpers/ui-harness";
 
 function largePaletteSeed(total: number): CatalogItem[] {
 	const seed: CatalogItem[] = [];
@@ -12,6 +19,8 @@ function largePaletteSeed(total: number): CatalogItem[] {
 			updatedAt: i,
 			favorite: i % 10 === 0,
 			lastOpenedAt: i % 3 === 0 ? i : null,
+			createdAt: 1,
+			lastUsedAt: null,
 		});
 	}
 	return seed;
@@ -42,6 +51,91 @@ describe("Stage 6 catalog query seam", () => {
 		expect(page.status).toBe("ok");
 	});
 
+	it("renders bounded 50-item cursor pages and returns to the previous page", () => {
+		const ui = createUiRuntime({ seed: largePaletteSeed(125) });
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const firstPageIds = itemCards(ui.root).map((card) =>
+			card.getAttribute("data-esds-item-id"),
+		);
+		expect(firstPageIds).toHaveLength(50);
+		const next = buttonByLabel(ui.root, "Следующая страница");
+		expect(next).not.toBeNull();
+		next!.dispatch("click");
+		const secondPageIds = itemCards(ui.root).map((card) =>
+			card.getAttribute("data-esds-item-id"),
+		);
+		expect(secondPageIds).toHaveLength(50);
+		expect(secondPageIds.some((id) => firstPageIds.includes(id))).toBe(false);
+		const previous = buttonByLabel(ui.root, "Предыдущая страница");
+		previous!.dispatch("click");
+		expect(itemCards(ui.root).map((card) => card.getAttribute("data-esds-item-id"))).toEqual(
+			firstPageIds,
+		);
+	});
+
+	it("resets cursor history when the sort/query context changes", () => {
+		const ui = createUiRuntime({ seed: largePaletteSeed(125) });
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		buttonByLabel(ui.root, "Следующая страница")!.dispatch("click");
+		expect(ui.nav.getState().pageIndex).toBe(1);
+		ui.nav.setSortKey("nameDesc");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().pageIndex).toBe(0);
+		expect(itemCards(ui.root)).toHaveLength(50);
+	});
+
+	it("renders removable active-filter chips without clearing the search query", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setQuery("Palette 2");
+		ui.nav.setFilter("favoritesOnly", true);
+		ui.nav.setModifiedWithinDays(7);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.root.querySelector('[data-esds-filter-chip="favoritesOnly"]')).not.toBeNull();
+		expect(
+			ui.root.querySelector('[data-esds-filter-chip="modifiedWithinDays"]'),
+		).not.toBeNull();
+		const removeFavorite = findByAttr(ui.root, "aria-label", "Снять фильтр: Только избранное");
+		expect(removeFavorite).not.toBeNull();
+		removeFavorite!.dispatch("click");
+		expect(ui.nav.getState().queryText).toBe("Palette 2");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
+		expect(ui.nav.getState().filterModifiedWithinDays).toBe(7);
+	});
+
+	it("resets applied filters without clearing the current search query", async () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.nav.setQuery("Palette 2");
+		ui.nav.setFilter("favoritesOnly", true);
+		ui.nav.setModifiedWithinDays(30);
+		ui.nav.toggleFilterPanel();
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		buttonByLabel(ui.root, "Сбросить фильтры")!.dispatch("click");
+		await flush();
+		expect(ui.nav.getState().queryText).toBe("Palette 2");
+		expect(ui.nav.getState().filterFavoritesOnly).toBe(false);
+		expect(ui.nav.getState().filterModifiedWithinDays).toBeNull();
+		expect(ui.root.querySelector("[data-esds-filter-chip]")).toBeNull();
+	});
+
+	it("restores custom date bounds in the filter editor after redraw", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		const from = new Date(2026, 0, 2).getTime();
+		const to = new Date(2026, 0, 8, 23, 59, 59, 999).getTime();
+		ui.nav.setCustomModifiedRange(from, to);
+		ui.nav.toggleFilterPanel();
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(
+			(ui.root.querySelector("#esds-filter-modified-from") as HTMLInputElement | null)?.value,
+		).toBe("2026-01-02");
+		expect(
+			(ui.root.querySelector("#esds-filter-modified-to") as HTMLInputElement | null)?.value,
+		).toBe("2026-01-08");
+	});
 	it("keeps the category summary seam free of item DOM on the category screen", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("category", { libraryKind: "palette" });
@@ -142,17 +236,17 @@ describe("Stage 6 catalog query seam", () => {
 		expect(page.totalCount).toBe(0);
 		expect(page.pageIndex).toBe(0);
 		expect(itemCards(ui.root)).toHaveLength(0);
-		expect(ui.root.textContent).toContain("No items match this query.");
+		expect(ui.root.textContent).toContain("Нет объектов по этому запросу.");
 	});
 
 	it("selects the full query snapshot, not only the open page", async () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(itemCards(ui.root)).toHaveLength(12);
+		expect(itemCards(ui.root)).toHaveLength(24);
 		const total = queryPage(ui).totalCount;
 		expect(total).toBe(24);
-		const button = buttonByLabel(ui.root, "Select all in query");
+		const button = buttonByLabel(ui.root, "Выделить все в выдаче");
 		expect(button).not.toBeNull();
 		button!.dispatch("click");
 		await new Promise((resolve) => setTimeout(resolve, 0));

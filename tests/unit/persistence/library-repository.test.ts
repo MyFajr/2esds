@@ -42,6 +42,44 @@ describe("MemoryLibraryRepository", () => {
 		expect(repo.get("palette", id)?.name).toBe("P2");
 	});
 
+	it("updates description and tags atomically with one revision and undo record", () => {
+		const repo = new MemoryLibraryRepository();
+		const payload = validPalettePayload("p-meta", "Metadata");
+		const created = repo.createPalette({ name: "Metadata", payload });
+		const current = repo.get("palette", created.value!.id)!;
+		const updated = repo.update("palette", current.id, current.revision, {
+			payload: { ...payload, description: "Updated description" },
+			tags: ["study", "english", "study"],
+		});
+		expect(updated.ok).toBe(true);
+		if (!updated.ok || !updated.value || updated.value.kind !== "palette") return;
+		expect(updated.value.revision).toBe(current.revision + 1);
+		expect(updated.value.payload?.description).toBe("Updated description");
+		expect(updated.value.tags).toEqual(["study", "english"]);
+		expect(repo.listObjectVersions("palette", current.id)).toHaveLength(1);
+		expect(
+			repo
+				.listActivity()
+				.some((event) => event.recordId === current.id && event.operation === "update"),
+		).toBe(true);
+	});
+
+	it("rejects over-limit tags and category metadata patches", () => {
+		const repo = new MemoryLibraryRepository();
+		const palette = repo.createPalette({ name: "P" }).value!;
+		const category = repo.createCategory({ name: "C", ownerKind: "palette" }).value!;
+		const tooMany = repo.update("palette", palette.id, palette.revision, {
+			tags: Array.from({ length: 33 }, (_, index) => "tag-" + index),
+		});
+		expect(tooMany.ok).toBe(false);
+		expect(tooMany.code).toBe("INVALID_TAGS");
+		const categoryPatch = repo.update("category", category.id, category.revision, {
+			tags: ["not-supported"],
+		});
+		expect(categoryPatch.ok).toBe(false);
+		expect(categoryPatch.code).toBe("PATCH_KIND_MISMATCH");
+	});
+
 	it("stores a recoverable trash record and preserves full payload through restore", () => {
 		const repo = new MemoryLibraryRepository();
 		const payload = validPalettePayload("p", "Full");
@@ -91,6 +129,67 @@ describe("MemoryLibraryRepository", () => {
 		repo.clearRecents();
 		expect(repo.listRecents()).toHaveLength(0);
 		expect(repo.get("palette", id)?.favorite).toBe(true);
+	});
+
+	it("updates lastUsedAt only for apply/use, never for open", () => {
+		const repo = new MemoryLibraryRepository();
+		const created = repo.createPalette({ name: "Usage signal" });
+		expect(created.ok).toBe(true);
+		const record = created.value!;
+		repo.recordRecent({
+			kind: "palette",
+			recordId: record.id,
+			eventType: "open",
+			at: 100,
+		});
+		expect(repo.get("palette", record.id)?.lastUsedAt).toBeNull();
+		repo.recordRecent({
+			kind: "palette",
+			recordId: record.id,
+			eventType: "apply",
+			at: 200,
+		});
+		expect(repo.get("palette", record.id)?.lastUsedAt).toBe(200);
+		const restored = new MemoryLibraryRepository();
+		expect(restored.importSnapshot(repo.exportSnapshot(), "replace").ok).toBe(true);
+		expect(restored.get("palette", record.id)?.lastUsedAt).toBe(200);
+		expect(restored.listRecents()).toHaveLength(2);
+	});
+
+	it("round-trips every canonical catalog sort preference through snapshots", () => {
+		const sortKeys = [
+			"default",
+			"name",
+			"nameDesc",
+			"updatedAt",
+			"updatedAtOld",
+			"createdAt",
+			"createdAtOld",
+			"lastUsedAt",
+			"lastUsedAtOld",
+		] as const;
+		for (const itemSort of sortKeys) {
+			const repo = new MemoryLibraryRepository();
+			expect(repo.setPreferences("palette", { itemSort }).ok).toBe(true);
+			const snapshot = repo.exportSnapshot();
+			const restored = new MemoryLibraryRepository();
+			expect(restored.importSnapshot(snapshot, "replace").ok).toBe(true);
+			expect(restored.getPreferences("palette").itemSort).toBe(itemSort);
+		}
+	});
+
+	it("continues accepting legacy sort values in older snapshots", () => {
+		const repo = new MemoryLibraryRepository();
+		for (const itemSort of [
+			"name-asc",
+			"name-desc",
+			"created-desc",
+			"updated-desc",
+			"last-used-desc",
+		] as const) {
+			expect(repo.setPreferences("palette", { itemSort }).ok).toBe(true);
+			expect(repo.getPreferences("palette").itemSort).toBe(itemSort);
+		}
 	});
 
 	it("persists separate Palette and Background preferences and activity events in snapshots", () => {

@@ -1,0 +1,81 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://2esds.local/schemas/activity-event.schema.json",
+	"title": "2ESDS Activity Event",
+	"description": "Structural contract for ActivityEvent journal entries in library storage / packages.",
+	"type": "object",
+	"required": [
+		"id",
+		"operationId",
+		"at",
+		"operation",
+		"result",
+		"recordKind",
+		"recordId",
+		"displayName",
+		"description",
+		"beforeHash",
+		"afterHash",
+		"reversible",
+		"undoRef",
+		"source"
+	],
+	"additionalProperties": false,
+	"properties": {
+		"id": {
+			"type": "string",
+			"minLength": 1
+		},
+		"operationId": {
+			"type": ["string", "null"]
+		},
+		"at": {
+			"type": "integer",
+			"minimum": 0
+		},
+		"operation": {
+			"type": "string",
+			"minLength": 1
+		},
+		"result": {
+			"type": "string",
+			"enum": ["success", "partial", "failed", "cancelled"]
+		},
+		"recordKind": {
+			"anyOf": [
+				{
+					"type": "null"
+				},
+				{
+					"type": "string",
+					"enum": ["palette", "background", "category"]
+				}
+			]
+		},
+		"recordId": {
+			"type": ["string", "null"]
+		},
+		"displayName": {
+			"type": ["string", "null"]
+		},
+		"description": {
+			"type": "string"
+		},
+		"beforeHash": {
+			"type": ["string", "null"]
+		},
+		"afterHash": {
+			"type": ["string", "null"]
+		},
+		"reversible": {
+			"type": "boolean"
+		},
+		"undoRef": {
+			"type": ["string", "null"]
+		},
+		"source": {
+			"type": "string",
+			"enum": ["ui", "import", "restore", "migration", "system"]
+		}
+	}
+}

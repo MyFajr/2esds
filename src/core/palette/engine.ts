@@ -6,6 +6,12 @@
 
 import { semanticClassIds } from "../semantic-classes/ids";
 import type { RenderPlan } from "../visualization/types";
+import {
+	emitColorValue,
+	emitIdentifier,
+	emitPxLength,
+	emitUnitlessNumber,
+} from "../visualization/css-emit";
 
 /** Map of CSS custom property name → value (already validated colours/tokens). */
 export type CssVariableMap = Readonly<Record<string, string>>;
@@ -21,31 +27,41 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 	for (const id of semanticClassIds) {
 		const entry = plan.semanticStyles[id];
 		if (!entry) continue;
-		vars[`${PREFIX}-role-${id}-color`] = entry.color;
-		if (typeof entry.weight === "number") {
-			vars[`${PREFIX}-role-${id}-weight`] = String(entry.weight);
+		const color = emitColorValue(entry.color);
+		if (color === null) continue;
+		vars[`${PREFIX}-role-${id}-color`] = color;
+		const weight =
+			entry.weight === undefined ? null : emitUnitlessNumber(entry.weight, 100, 1000);
+		if (weight !== null) {
+			vars[`${PREFIX}-role-${id}-weight`] = weight;
 		}
-		if (typeof entry.size === "number") {
-			vars[`${PREFIX}-role-${id}-size`] = `${entry.size}px`;
+		const size = entry.size === undefined ? null : emitPxLength(entry.size, 8, 96);
+		if (size !== null) {
+			vars[`${PREFIX}-role-${id}-size`] = size;
+		}
+		const surface = entry.surface === undefined ? null : emitColorValue(entry.surface);
+		if (surface !== null) {
+			vars[`${PREFIX}-role-${id}-surface`] = surface;
+		}
+		const accent = entry.accent === undefined ? null : emitColorValue(entry.accent);
+		if (accent !== null) {
+			vars[`${PREFIX}-role-${id}-accent`] = accent;
 		}
 	}
 
-	// Pass-through known typography numbers if present
+	// Bounded typography numbers
 	const typo = plan.typography;
-	if (typeof typo["bodySize"] === "number") {
-		vars[`${PREFIX}-type-body-size`] = `${Number(typo["bodySize"])}px`;
-	}
-	if (typeof typo["bodyWeight"] === "number") {
-		vars[`${PREFIX}-type-body-weight`] = String(Number(typo["bodyWeight"]));
-	}
-	if (typeof typo["headingWeight"] === "number") {
-		vars[`${PREFIX}-type-heading-weight`] = String(Number(typo["headingWeight"]));
-	}
-	if (typeof typo["titleSize"] === "number") {
-		vars[`${PREFIX}-type-title-size`] = `${Number(typo["titleSize"])}px`;
-	}
+	const bodySize = emitPxLength(typo["bodySize"], 8, 48);
+	if (bodySize !== null) vars[`${PREFIX}-type-body-size`] = bodySize;
+	const bodyWeight = emitUnitlessNumber(typo["bodyWeight"], 100, 900);
+	if (bodyWeight !== null) vars[`${PREFIX}-type-body-weight`] = bodyWeight;
+	const headingWeight = emitUnitlessNumber(typo["headingWeight"], 100, 900);
+	if (headingWeight !== null) vars[`${PREFIX}-type-heading-weight`] = headingWeight;
+	const titleSize = emitPxLength(typo["titleSize"], 8, 48);
+	if (titleSize !== null) vars[`${PREFIX}-type-title-size`] = titleSize;
 
-	if (plan.paletteId !== undefined) vars[`${PREFIX}-palette-id`] = plan.paletteId;
+	const paletteId = emitIdentifier(plan.paletteId);
+	if (paletteId !== null) vars[`${PREFIX}-palette-id`] = paletteId;
 	return vars;
 }
 
@@ -57,7 +73,15 @@ export function buildPaletteCssVariables(plan: RenderPlan): CssVariableMap {
 export function buildSemanticClassRules(scopeSelector: string): string {
 	const lines: string[] = [];
 	for (const id of semanticClassIds) {
-		lines.push(`${scopeSelector} .${id}{color:var(${PREFIX}-role-${id}-color);}`);
+		lines.push(
+			`${scopeSelector} .${id}{` +
+				`color:var(${PREFIX}-role-${id}-color);` +
+				`font-weight:var(${PREFIX}-role-${id}-weight,inherit);` +
+				`font-size:var(${PREFIX}-role-${id}-size,inherit);` +
+				`background-color:var(${PREFIX}-role-${id}-surface,transparent);` +
+				`box-shadow:inset 3px 0 0 0 var(${PREFIX}-role-${id}-accent,transparent);` +
+				`}`,
+		);
 	}
 	return lines.join("");
 }

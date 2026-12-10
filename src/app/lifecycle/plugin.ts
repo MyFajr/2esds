@@ -2,7 +2,7 @@
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
 
-import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
+import { apiVersion, Notice, Plugin, WorkspaceLeaf } from "obsidian";
 import { ActionDispatcher } from "../../features/actions/dispatcher";
 import type { ActionContext } from "../../features/actions/types";
 import { MemoryCatalogRepository } from "../../features/catalogs/memory-catalog-repository";
@@ -83,6 +83,7 @@ export class ESDSPlugin extends Plugin {
 				maxBackgroundLayers: 8,
 				cssVariables: true,
 			},
+			hostApiVersion: apiVersion,
 		});
 
 		this.navigation = new NavigationController();
@@ -232,14 +233,17 @@ export class ESDSPlugin extends Plugin {
 			this.journal,
 			storageGeneration,
 		);
+		this.librarySession.hydrateEnvelopeState({
+			lastBackup: loaded.ok ? loaded.lastBackup : null,
+			recoveryPoint: loaded.ok ? recoveryPoint : null,
+			migrationBackup: loaded.ok ? migrationBackup : null,
+		});
 		this.librarySession.syncCatalogFromLibrary();
-		if (loaded.ok && loaded.lastBackup) {
-			this.librarySession.setLastBackup(loaded.lastBackup);
+		if (!this.libraryLoadOk) {
+			this.librarySession.markUnhealthy(
+				"Library load or migration verification failed; refresh is required before persistent actions",
+			);
 		}
-		if (loaded.ok && recoveryPoint) {
-			this.librarySession.setRecoveryPoint(recoveryPoint);
-		}
-		this.librarySession.syncCatalogFromLibrary();
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
@@ -339,6 +343,10 @@ export class ESDSPlugin extends Plugin {
 				void this.activateMainView();
 			},
 		});
+		// Ribbon via official Obsidian API (may be hidden on some Android builds).
+		this.addRibbonIcon("palette", "Open 2ESDS library", () => {
+			void this.activateMainView();
+		});
 
 		this.registerEditorExtension(createLivePreviewExtensions());
 
@@ -414,6 +422,11 @@ export class ESDSPlugin extends Plugin {
 				this.editors?.getDraft() && (this.editors?.getDraft()?.errors.length ?? 1) === 0,
 			),
 			stageCeiling: this.libraryLoadOk ? 7 : 6,
+			hasDurableStorage: Boolean(
+				this.libraryLoadOk &&
+				this.librarySession?.hasPersistenceHost &&
+				this.librarySession.isHealthy,
+			),
 			...(input ? { input } : {}),
 		};
 	}

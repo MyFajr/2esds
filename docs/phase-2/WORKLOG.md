@@ -52,3 +52,24 @@
 - PR #10 contains the Stage 2 implementation, accepted conservative matrix v1, exhaustive tests and markup ADR recommendation.
 - PR #11, #12 and #13 were closed as superseded; their changes were consolidated into PR #10.
 - Main unresolved technical risk: Obsidian rendering/editor behaviour is NOT VERIFIED on Desktop or Android.
+
+## Addendum 2026-12-08 (post-0.1.3)
+
+- ADR-004 scope set to `inline` for all 30 IDs in registry + validation.
+- Residual visual contract work continues on `feature/android-gallery-ux` (Draft PR #28).
+- Host Obsidian/Android QA remains owner-gated; CI is not host evidence.
+
+## Cycle 04 status reconciliation — 2026-12-09
+
+Historical entries above remain unchanged. Their statements that ADR-002 is
+PROPOSED or cannot be accepted without device verification are superseded by
+the accepted owner decision recorded in ADR-002 on 2026-12-06. ADR-004 was
+accepted on 2026-12-07 and fixes the production inline scope to all 30 canonical
+IDs. Host Desktop/Android rendering verification remains a separate runtime
+evidence item; it is not a prerequisite for the recorded owner decision.
+
+The 435 unordered-pair matrix remains conservative: 83 explicit rules and
+352 `UNDECIDED` pairs. `UNDECIDED` is not treated as ALLOWED. The current
+Cycle 04 audit rechecks symmetry, contextual predicates and diagnostics against
+the implementation and tests; no blanket promotion of undecided pairs is
+authorized.
