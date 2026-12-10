@@ -369,6 +369,50 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.root.textContent ?? "").toContain("Secret Album");
 	});
 
+	it("quick strip excludes isHiddenFromQuickBar categories but keeps them elsewhere (RQ-SPEC57-046)", () => {
+		const ui = createUiRuntime();
+		const visible = ui.library.createCategory({ name: "Shown Album", ownerKind: "palette" });
+		const quickHidden = ui.library.createCategory({
+			name: "Quiet Album",
+			ownerKind: "palette",
+		});
+		expect(visible.ok && quickHidden.ok).toBe(true);
+		expect(ui.library.createPalette({ name: "P1", categoryId: visible.value!.id }).ok).toBe(
+			true,
+		);
+		expect(ui.library.createPalette({ name: "P2", categoryId: quickHidden.value!.id }).ok).toBe(
+			true,
+		);
+		const excluded = ui.library.setCategoryHiddenFromQuickBar(
+			quickHidden.value!.id,
+			true,
+			quickHidden.value!.revision,
+		);
+		expect(excluded.ok).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const text = ui.root.textContent ?? "";
+		expect(text).toContain("Shown Album");
+		expect(text).not.toContain("Quiet Album");
+
+		expect(
+			ui.library.setCategoryHiddenFromQuickBar(
+				quickHidden.value!.id,
+				false,
+				excluded.value!.revision,
+			).ok,
+		).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.root.textContent ?? "").toContain("Quiet Album");
+
+		const rejected = ui.library.setCategoryHiddenFromQuickBar(quickHidden.value!.id, true, 0);
+		expect(rejected.ok).toBe(false);
+		expect(rejected.code).toBe("REVISION_CONFLICT");
+	});
+
 	it("sort selection round-trips through persisted view preferences (G07/G08)", () => {
 		const ui = createUiRuntime();
 		ui.library.createPalette({ name: "P1" });

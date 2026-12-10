@@ -1553,6 +1553,37 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		return { ok: true, code: "HIDDEN", message: hidden ? "Hidden" : "Shown", value: next };
 	}
 
+	/**
+	 * Toggles quick-bar-only hiding. The category stays visible everywhere else
+	 * (management views, direct navigation); only the quick strip excludes it.
+	 */
+	setCategoryHiddenFromQuickBar(
+		categoryId: string,
+		hidden: boolean,
+		expectedRevision: number,
+	): OperationOutcome<CategoryRecord> {
+		const current = this.records.get(this.key("category", categoryId));
+		if (!current || current.kind !== "category") {
+			return { ok: false, code: "NOT_FOUND", message: "Category not found" };
+		}
+		if (current.revision !== expectedRevision) {
+			return { ok: false, code: "REVISION_CONFLICT", message: "Stale revision" };
+		}
+		const next: CategoryRecord = {
+			...current,
+			isHiddenFromQuickBar: hidden,
+			revision: current.revision + 1,
+			updatedAt: now(),
+		};
+		this.records.set(this.key("category", categoryId), next);
+		return {
+			ok: true,
+			code: "HIDDEN",
+			message: hidden ? "Hidden from quick bar" : "Shown in quick bar",
+			value: next,
+		};
+	}
+
 	setCategoryCover(
 		categoryId: string,
 		coverItemId: string | null,

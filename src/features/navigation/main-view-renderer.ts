@@ -814,10 +814,17 @@ export class MainViewRenderer {
 		const hiddenCategoryIds = new Set(
 			orderedCategories.filter((record) => record.isHidden).map((record) => record.id),
 		);
+		const quickBarExcludedIds = new Set(
+			orderedCategories
+				.filter((record) => record.isHiddenFromQuickBar === true)
+				.map((record) => record.id),
+		);
 		const categories = this.services.catalogs
 			.listCategorySummaries(kind)
 			.filter(
-				(cat) => this.showHiddenCategories || !hiddenCategoryIds.has(cat.categoryId),
+				(cat) =>
+					(this.showHiddenCategories || !hiddenCategoryIds.has(cat.categoryId)) &&
+					!quickBarExcludedIds.has(cat.categoryId),
 			);
 		for (const cat of categories) {
 			const chip = doc.createElement("button");
