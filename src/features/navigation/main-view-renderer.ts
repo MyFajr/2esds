@@ -702,7 +702,9 @@ export class MainViewRenderer {
 		this.lastCatalogContext = catalogContext;
 		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
 		const effectiveCategoryId =
-			searchScope === "library" ? null : state.categoryId;
+			state.queryText.trim().length > 0 && searchScope === "library"
+				? null
+				: state.categoryId;
 		const cursorContextKey = JSON.stringify({
 			destination: state.destination,
 			libraryKind: kind,
