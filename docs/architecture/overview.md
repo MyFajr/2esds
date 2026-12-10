@@ -1,58 +1,80 @@
 # Architecture overview
 
-## Style
+## Chosen architecture
 
-**Feature-oriented modular monolith.**
+**Feature-oriented modular monolith.** 2ESDS is one Obsidian plugin, one TypeScript codebase, one production bundle and one installable package. Its modules are organised around user-facing capabilities, with explicit boundaries and inward-facing dependencies.
 
-One Obsidian plugin, one repository, one build. Code is organised into clear layers and vertical feature modules so that defects stay local and features can evolve independently.
+The accepted baseline is [ADR 001: Modular monolith and toolchain](decisions/001-modular-monolith-and-toolchain.md). This document describes the current implementation layout and the rules for extending it; it does not authorize a broad rewrite.
 
-## Layers and dependency direction
+## Current source layout
 
-```
-main.ts
-  └── app/                    (lifecycle + composition root)
-        ├── features/         (vertical modules, when implemented)
-        │     └── application use-cases
-        ├── core/             (pure types, contracts, rules)
-        ├── platform/obsidian (Obsidian adapters)
-        └── infrastructure/   (storage and other external I/O)
-```
-
-Allowed:
-
-- `main → app → features → core`
-- `app → platform / infrastructure` (implements core contracts)
-
-Forbidden:
-
-- Obsidian / DOM / UI imports inside `core`
-- UI controlling low-level storage directly
-- Circular imports
-- Global service locators
-
-## Current structure (Phase 1 + Stage 2 semantic domain)
-
-```
+```text
 src/
-  main.ts                       # thin entry point (re-exports the plugin class)
+  main.ts                         # thin Obsidian entry point
   app/
     lifecycle/
-      plugin.ts                 # ESDSPlugin extends Plugin
+      plugin.ts                   # plugin lifecycle and composition root
   core/
-    semantic-classes/           # Stage 2: semantic catalog, pure domain logic
-      ids.ts                    # the 30 approved st-* IDs (single executable source)
-      groups.ts                 # the five approved groups (6/8/4/5/7)
-      registry.ts               # the 30 class definitions
-      rules.ts                  # combination rules (matrix PROPOSED, all UNDECIDED)
-      validation.ts             # pure validators with stable diagnostic codes
-      types.ts                  # public domain types
-      index.ts                  # public API of the domain module
+    background/                   # pure background model and validation
+    effects/                      # effect registry and bounded runtime
+    palette/                      # palette grammar, colors, validation and contrast
+    semantic-classes/             # canonical semantic IDs, groups and rules
+    semantic-markup/              # accepted markup parser and contracts
+    visualization/                # render plans, Callout contract, safe CSS output
+  features/
+    actions/                      # canonical action contracts, policy and dispatcher
+    catalogs/                     # catalog models and repository bridges
+    editors/                      # editor sessions
+    navigation/                   # Gallery/navigation UI and action entry points
+    persistence/                  # library repositories, import/export and recovery
+    selection/                    # selection state and bulk-selection model
+    shared-ui/                    # reusable UI contracts, components and feedback
+    styling/                      # note-assignment and styling workflows
+  platform/
+    obsidian/                     # Obsidian API adapters
+      live-preview/
+      persistence/
+      reading-view/
+      styles/
+      view/
 ```
 
-The semantic domain is pure TypeScript: no Obsidian API, DOM, palette, color or CSS imports (see AGENTS.md). The way a semantic ID is written in a note is an open decision: [ADR-002](decisions/002-semantic-markup-format.md) is PROPOSED, so no note syntax is fixed in code and every class scope stays `undecided`.
+The layout is capability-oriented, not a requirement to create a separate package for every folder. Keep cohesive behavior together and extract a module only when it creates a real boundary or allows independent change/testing.
 
-## Design constraints retained from the product vision
+## Dependency direction and boundaries
 
-- Future CSS rules for semantic elements must be scoped and must not alter ordinary Obsidian notes.
-- Storage of user data (palettes, etc.) will go through a single adapter, never scattered `loadData`/`saveData` calls.
-- The plugin remains mobile-compatible (`isDesktopOnly: false`).
+- `main.ts` delegates to the plugin in `app/lifecycle`; it should remain a thin host entry point.
+- `app/lifecycle` is the composition root. It creates services, supplies explicit dependencies and registers/unregisters plugin-owned resources.
+- `features` implement user workflows and may depend on stable contracts from `core`; cross-feature interaction must use explicit typed interfaces rather than hidden global state.
+- `core` contains deterministic domain rules, types, parsers and render planning. It must not import Obsidian, DOM, Electron, Node.js or storage APIs.
+- `platform/obsidian` adapts host APIs to feature/core contracts. Host-specific behavior must not leak into pure domain code.
+- Persistence must go through the established repository/adapter boundary. Do not scatter direct `Plugin.loadData`/`Plugin.saveData` calls through UI or domain modules.
+
+Avoid circular imports, global service locators, implicit mutable singletons, speculative abstractions, unnecessary event buses, microservices, multiple independently versioned packages or a heavyweight dependency-injection container. Use constructor/function injection at composition boundaries and small explicit contracts.
+
+## Lifecycle ownership
+
+Every event listener, DOM handler, interval, observer or child component must have an explicit owner and cleanup path. Prefer Obsidian's `Component` lifecycle helpers such as `registerEvent`, `registerDomEvent` and `registerInterval`, or a child `Component` whose lifetime is attached to the owning component. Do not leave callbacks attached after a view or plugin unloads.
+
+See the [official Obsidian lifecycle-management guide](https://docs.obsidian.md/plugins/guides/lifecycle-management).
+
+## UI, accessibility and platform compatibility
+
+- Prefer native Obsidian controls and semantics where they fit; do not introduce a UI framework without a demonstrated need and a verified mobile-compatible build.
+- Interactive controls need meaningful accessible names, correct roles/states, visible focus, predictable keyboard behavior and focus restoration when dialogs/overlays close or content is removed.
+- Distinguish keyboard focus from selection. For composite widgets, follow the applicable WAI-ARIA Authoring Practices pattern rather than inventing key behavior.
+- Keep Android support: `manifest.json` must retain `isDesktopOnly: false`; never import Node.js, Electron or `fs` into Android runtime paths.
+- Do not claim real Android/Desktop host verification from DOM/unit tests. Record physical host checks separately.
+
+Reference: [W3C WAI-ARIA Authoring Practices — keyboard interface](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/).
+
+## Change and verification strategy
+
+1. Make the smallest cohesive change within the owning feature or adapter.
+2. Keep public contracts typed and backward-compatible where practical; add an explicit migration when persisted data contracts must change.
+3. Add unit tests for pure rules, integration tests for adapter/persistence contracts and DOM/UI tests for user-visible interaction.
+4. Exercise failure, cancellation, retry, cleanup and reload paths for stateful workflows.
+5. Run `npm run check:full` and the package workflow on the exact commit intended for integration.
+6. Verify that generated build outputs, manifest/version metadata, checksums and the installable ZIP all correspond to that same source commit.
+
+Build/test evidence is commit-specific. A green check on a prior SHA does not validate later source changes.
