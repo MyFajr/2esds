@@ -34,7 +34,7 @@ import {
 	SearchDebounceController,
 	type DebounceScheduler,
 } from "./search-debounce";
-import { PREVIEW_SCALES, type NavigationState } from "./types";
+import { PREVIEW_SCALES, type LibraryKind, type NavigationState } from "./types";
 
 /** Representative semantic roles shown in the compact design-system preview. */
 const PREVIEW_ROLE_IDS = ["st-le", "st-de", "st-im", "st-wa", "st-da", "st-su"] as const;
@@ -130,6 +130,8 @@ export class MainViewRenderer {
 	private pendingVersionRestoreId: string | null = null;
 	private pendingPermanentDeleteEntryId: string | null = null;
 	private pendingEmptyTrashConfirmation = false;
+	private pendingBackupRestoreConfirmation = false;
+	private settingsLibraryKind: LibraryKind = "palette";
 	private pendingFocusTargetId: string | null = null;
 	private metadataEditorOpen = false;
 	private metadataEditorTargetId: string | null = null;
@@ -226,31 +228,8 @@ export class MainViewRenderer {
 				this.renderTrash(shell, state);
 				break;
 			case "settings-help":
-				this.renderChrome(shell, state);
-				shell.appendChild(
-					createCard(doc, {
-						title: RU.navMenu,
-						description: RU.settingsHelpDesc,
-					}),
-				);
-				for (const item of [
-				{ label: RU.importZip, action: "action.import.palette" },
-				{ label: RU.exportZip, action: "action.library.export" },
-				{ label: RU.activityHistory, action: "action.library.open.activity-log" },
-				{ label: RU.trash, action: "action.trash.open" },
-				{ label: RU.operationReport, action: "action.operation.report.open" },
-				{ label: RU.copyDiagnostics, action: "action.diagnostics.copy-report" },
-			] as const) {
-				shell.appendChild(
-					createButton(doc, this.owner, {
-						label: item.label,
-						onActivate: () => {
-							void this.run(item.action);
-						},
-					}),
-				);
-			}
-			break;
+				this.renderSettingsHelp(shell, state);
+				break;
 			default:
 				shell.appendChild(
 					createCard(doc, {
@@ -280,8 +259,8 @@ export class MainViewRenderer {
 	/** Samsung Gallery-style bottom navigation (5 tabs). Fixed, non-scrolling. */
 	private renderBottomNav(state: NavigationState): HTMLElement {
 		const doc = this.doc;
-		const nav = div(doc, "esds-bottom-nav");
-		nav.setAttribute("role", "tablist");
+		const nav = doc.createElement("nav");
+		nav.className = "esds-bottom-nav";
 		nav.setAttribute("aria-label", "Основная навигация");
 		const tabs: {
 			id: string;
@@ -344,14 +323,194 @@ export class MainViewRenderer {
 			const btn = doc.createElement("button");
 			btn.type = "button";
 			btn.className = "esds-bottom-nav-item" + (tab.active ? " is-active" : "");
-			btn.setAttribute("role", "tab");
-			btn.setAttribute("aria-selected", tab.active ? "true" : "false");
+			if (tab.active) btn.setAttribute("aria-current", "page");
 			btn.setAttribute("data-esds-nav-tab", tab.id);
 			btn.textContent = tab.label;
 			btn.addEventListener("click", () => tab.onActivate());
 			nav.appendChild(btn);
 		}
 		return nav;
+	}
+
+	private renderSettingsHelp(parent: HTMLElement, state: NavigationState): void {
+		const doc = this.doc;
+		this.renderChrome(parent, state);
+		parent.appendChild(
+			createCard(doc, {
+				title: RU.navMenu,
+				description: RU.settingsHelpDesc,
+			}),
+		);
+		const menuItems = [
+			{ label: RU.manageCategories, action: "action.library.open.categories" },
+			{ label: RU.importPaletteZip, action: "action.import.palette" },
+			{ label: RU.importBackgroundZip, action: "action.import.background" },
+			{ label: RU.importBundleZip, action: "action.import.bundle" },
+			{ label: RU.exportZip, action: "action.library.export" },
+			{ label: RU.backupCreate, action: "action.backup.create" },
+			{ label: RU.activityHistory, action: "action.library.open.activity-log" },
+			{ label: RU.trash, action: "action.trash.open" },
+			{ label: RU.operationReport, action: "action.operation.report.open" },
+			{ label: RU.copyDiagnostics, action: "action.diagnostics.copy-report" },
+			{ label: RU.settingsHotkeys, action: "action.settings.hotkey.configure" },
+		] as const;
+		for (const item of menuItems) {
+			parent.appendChild(
+				createButton(doc, this.owner, {
+					label: item.label,
+					onActivate: () => {
+						void this.run(item.action);
+					},
+				}),
+			);
+		}
+		parent.appendChild(
+			createButton(doc, this.owner, {
+				label: RU.backupRestorePreview,
+				onActivate: () => {
+					void this.run("action.backup.restore.inspect").then((feedback) => {
+						if (
+							feedback.tone === "success" &&
+							this.services.navigation.getState().destination === "settings-help"
+						) {
+							this.pendingBackupRestoreConfirmation = true;
+							this.redraw();
+						}
+					});
+				},
+			}),
+		);
+		if (this.pendingBackupRestoreConfirmation) {
+			const panel = div(doc, "esds-delete-disposition");
+			panel.setAttribute("role", "group");
+			panel.setAttribute("aria-label", RU.backupRestoreConfirmBody);
+			panel.setAttribute("data-esds-backup-restore-confirm", "true");
+			const message = doc.createElement("p");
+			message.textContent = RU.backupRestoreConfirmBody;
+			panel.appendChild(message);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.backupRestoreConfirm,
+					className: "esds-ui-button-danger",
+					onActivate: () => {
+						this.pendingBackupRestoreConfirmation = false;
+						void this.run("action.backup.restore.commit", {
+							confirmed: true,
+							strategy: "replace",
+						});
+					},
+				}),
+			);
+			panel.appendChild(
+				createButton(doc, this.owner, {
+					label: RU.backupRestoreCancel,
+					onActivate: () => {
+						this.pendingBackupRestoreConfirmation = false;
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(panel);
+		}
+		const library = this.services.library;
+		if (!library) {
+			parent.appendChild(
+				createCard(doc, {
+					title: RU.libraryPreferences,
+					description: RU.settingsUnavailable,
+				}),
+			);
+			return;
+		}
+		parent.appendChild(
+			createCard(doc, {
+				title: RU.libraryPreferences,
+				description: "Настройки сохраняются отдельно для палитр и фонов.",
+			}),
+		);
+		const kindSelect = createSelect(doc, this.owner, {
+			id: "esds-settings-library-kind",
+			label: RU.settingsLibraryKind,
+			value: this.settingsLibraryKind,
+			options: [
+				{ value: "palette", label: RU.navPalettes },
+				{ value: "background", label: RU.navBackgrounds },
+			],
+			onValueChange: (value) => {
+				if (value === "palette" || value === "background") {
+					this.settingsLibraryKind = value;
+					this.redraw();
+				}
+			},
+		});
+		parent.appendChild(kindSelect.root);
+		const preferences = library.getPreferences(this.settingsLibraryKind);
+		const preferenceSelects = [
+			{
+				id: "esds-settings-density",
+				label: RU.settingsDensity,
+				key: "density",
+				value: preferences.density,
+				options: [
+					{ value: "large", label: RU.densityLarge },
+					{ value: "medium", label: RU.densityComfortable },
+					{ value: "compact", label: RU.densityCompact },
+					{ value: "list", label: RU.layoutList },
+				],
+			},
+			{
+				id: "esds-settings-item-sort",
+				label: RU.settingsItemSort,
+				key: "itemSort",
+				value: preferences.itemSort,
+				options: [
+					{ value: "name-asc", label: RU.sortName },
+					{ value: "name-desc", label: RU.sortNameDesc },
+					{ value: "created-desc", label: RU.sortCreated },
+					{ value: "updated-desc", label: RU.sortUpdated },
+					{ value: "last-used-desc", label: RU.sortUsed },
+				],
+			},
+			{
+				id: "esds-settings-category-sort",
+				label: RU.settingsCategorySort,
+				key: "categorySort",
+				value: preferences.categorySort,
+				options: [
+					{ value: "manual", label: "Вручную" },
+					{ value: "name-asc", label: RU.sortName },
+					{ value: "name-desc", label: RU.sortNameDesc },
+					{ value: "item-count", label: "По количеству объектов" },
+					{ value: "updated-desc", label: RU.sortUpdated },
+				],
+			},
+			{
+				id: "esds-settings-search-scope",
+				label: RU.settingsSearchScope,
+				key: "searchScope",
+				value: preferences.searchScope,
+				options: [
+					{ value: "category", label: RU.settingsSearchScopeCategory },
+					{ value: "library", label: RU.settingsSearchScopeLibrary },
+				],
+			},
+		] as const;
+		for (const preference of preferenceSelects) {
+			const select = createSelect(doc, this.owner, {
+				id: preference.id,
+				label: preference.label,
+				value: preference.value,
+				options: preference.options,
+				onValueChange: (value) => {
+					void this.run("action.settings.preference.set", {
+						libraryKind: this.settingsLibraryKind,
+						key: preference.key,
+						value,
+					});
+				},
+			});
+			parent.appendChild(select.root);
+		}
 	}
 
 	/** Persist catalog view preferences when library API is available. */
@@ -1329,7 +1488,7 @@ export class MainViewRenderer {
 	private async run(
 		id: Parameters<ActionDispatcher["dispatch"]>[0],
 		input?: Readonly<Record<string, unknown>>,
-	): Promise<void> {
+	): Promise<ActionFeedback> {
 		const feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
 		this.feedback =
 			feedback.tone === "warning"
@@ -1341,6 +1500,7 @@ export class MainViewRenderer {
 			this.metadataBaseRevision = null;
 		}
 		this.redraw();
+		return feedback;
 	}
 
 	private renderTrash(parent: HTMLElement, state: NavigationState): void {
