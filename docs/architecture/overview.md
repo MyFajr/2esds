@@ -78,3 +78,18 @@ Reference: [W3C WAI-ARIA Authoring Practices — keyboard interface](https://www
 6. Verify that generated build outputs, manifest/version metadata, checksums and the installable ZIP all correspond to that same source commit.
 
 Build/test evidence is commit-specific. A green check on a prior SHA does not validate later source changes.
+
+
+## Stage 7 Trash workflow
+
+The Trash screen is a first-class navigation destination rather than a status message from the dispatcher. It reads `TrashRecord` values from the persistence repository and renders a view through the shared UI primitives.
+
+All changes remain action-dispatched:
+- restore selects the precise category or object and invokes the canonical restore action;
+- permanent deletion requires an explicit, per-record confirmation;
+- emptying the Trash requires a separate collection-wide confirmation;
+- cancel never dispatches a mutation.
+
+The renderer owns only transient confirmation/focus state. It does not write repositories directly. Confirmation panels have accessible group names, and focus moves to the confirmation action when a panel opens, returns to the initiating control on cancel, and returns to the Trash heading after a completed operation. UI-harness tests cover open/list/restore, permanent-delete confirmation/cancel and empty-Trash confirmation/cancel, including focus restoration.
+
+Physical Obsidian Android/Desktop host behavior remains a separate owner-side verification step; automated UI tests do not claim device acceptance.
