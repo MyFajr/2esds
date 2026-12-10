@@ -56,9 +56,9 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 			retainReturn: true,
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(
-			findByAttr(ui.root, "aria-current", "page")?.getAttribute("data-esds-nav-tab"),
-		).toBe("palettes");
+		expect(findByAttr(ui.root, "aria-current", "page")?.getAttribute("data-esds-nav-tab")).toBe(
+			"palettes",
+		);
 
 		ui.nav.navigate("details-preview", {
 			libraryKind: "background",
@@ -66,9 +66,9 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 			retainReturn: true,
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(
-			findByAttr(ui.root, "aria-current", "page")?.getAttribute("data-esds-nav-tab"),
-		).toBe("backgrounds");
+		expect(findByAttr(ui.root, "aria-current", "page")?.getAttribute("data-esds-nav-tab")).toBe(
+			"backgrounds",
+		);
 	});
 
 	it("favorites tab navigates to favorites destination", async () => {

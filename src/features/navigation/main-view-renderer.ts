@@ -275,12 +275,12 @@ export class MainViewRenderer {
 					state.libraryKind === "palette" &&
 					[
 						"library-home",
-					"palette-library",
-					"category",
-					"search-results",
-					"details-preview",
-					"palette-editor",
-					"selection-mode",
+						"palette-library",
+						"category",
+						"search-results",
+						"details-preview",
+						"palette-editor",
+						"selection-mode",
 					].includes(state.destination),
 				onActivate: () => {
 					void this.run("action.library.open.palette");
