@@ -1035,8 +1035,8 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const ui = createUiRuntime();
 		const palette = ui.library.createPalette({ name: "Trash palette" });
 		const background = ui.library.createBackground({ name: "Trash background" });
-		expect(palette.ok && palette.value).toBe(true);
-		expect(background.ok && background.value).toBe(true);
+		expect(palette.ok).toBe(true);
+		expect(background.ok).toBe(true);
 		if (!palette.ok || !palette.value || !background.ok || !background.value) {
 			throw new Error("trash fixture failed");
 		}
