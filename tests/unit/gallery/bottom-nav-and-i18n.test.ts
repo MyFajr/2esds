@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { RU } from "../../../src/features/shared-ui/i18n-ru";
-import { createUiRuntime, findByAttr, flush } from "../../helpers/ui-harness";
+import {
+	buttonByLabel,
+	createUiRuntime,
+	findAll,
+	findByAttr,
+	flush,
+} from "../../helpers/ui-harness";
+import { buildUiStylesheet } from "../../../src/features/shared-ui/stylesheet";
 
 describe("Gallery UX — bottom navigation and Russian i18n", () => {
-	it("renders bottom nav with five Russian tabs", () => {
+	it("renders a semantic navigation landmark with five Russian destinations", () => {
 		const ui = createUiRuntime();
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		const nav = findByAttr(ui.root, "role", "tablist");
+		const nav = findByAttr(ui.root, "aria-label", "Основная навигация");
 		expect(nav).not.toBeNull();
+		expect(nav?.tagName).toBe("NAV");
+		expect(findByAttr(ui.root, "role", "tablist")).toBeNull();
 		for (const id of ["palettes", "backgrounds", "favorites", "recents", "menu"]) {
 			expect(findByAttr(ui.root, "data-esds-nav-tab", id)).not.toBeNull();
 		}
@@ -46,5 +55,61 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 		expect(ui.root.textContent).toContain(RU.paletteLibrary);
 		expect(ui.root.textContent).toContain(RU.search);
 		expect(ui.root.textContent).toContain(RU.filters);
+	});
+	it("marks the current destination with aria-current instead of aria-selected", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const current = findByAttr(ui.root, "aria-current", "page");
+		expect(current?.getAttribute("data-esds-nav-tab")).toBe("palettes");
+		expect(findByAttr(ui.root, "aria-selected", "true")).toBeNull();
+	});
+
+	it("switches the navigation into tablet rail and desktop drawer layouts by available width", () => {
+		const css = buildUiStylesheet();
+		expect(css).toContain("@container esds-ui (min-width:600px) and (max-width:839px)");
+		expect(css).toContain("@container esds-ui (min-width:840px)");
+		expect(css).toContain(".esds-gallery-shell{flex-direction:row");
+		expect(css).toContain("width:5.25rem");
+		expect(css).toContain("width:14rem");
+	});
+
+	it("menu exposes Palette, Background and mixed-package imports plus backup controls", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("settings-help", { retainReturn: true });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(buttonByLabel(ui.root, RU.importPaletteZip)).not.toBeNull();
+		expect(buttonByLabel(ui.root, RU.importBackgroundZip)).not.toBeNull();
+		expect(buttonByLabel(ui.root, RU.importBundleZip)).not.toBeNull();
+		expect(buttonByLabel(ui.root, RU.backupCreate)).not.toBeNull();
+		expect(buttonByLabel(ui.root, RU.backupRestorePreview)).not.toBeNull();
+		expect(findAll(ui.root, (el) => el.id === "esds-settings-library-kind")).toHaveLength(1);
+	});
+
+	it("backup restore requires a preview and explicit UI confirmation before replacing data", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Before backup" });
+		expect(created.ok).toBe(true);
+		if (!created.ok || !created.value) throw new Error("palette fixture failed");
+		await ui.session.afterMutation();
+		ui.nav.navigate("settings-help", { retainReturn: true });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		buttonByLabel(ui.root, RU.backupCreate)!.dispatch("click");
+		await flush();
+		const changed = ui.library.update("palette", created.value.id, created.value.revision, {
+			name: "After backup",
+		});
+		expect(changed.ok).toBe(true);
+		await ui.session.afterMutation();
+
+		buttonByLabel(ui.root, RU.backupRestorePreview)!.dispatch("click");
+		await flush();
+		await flush();
+		expect(findByAttr(ui.root, "data-esds-backup-restore-confirm", "true")).not.toBeNull();
+		buttonByLabel(ui.root, RU.backupRestoreConfirm)!.dispatch("click");
+		await flush();
+		await flush();
+		expect(ui.library.get("palette", created.value.id)?.name).toBe("Before backup");
 	});
 });

@@ -25,6 +25,7 @@ import type { ActivityLog } from "../persistence/activity-log";
 import type { OperationJournal } from "../persistence/operation-journal";
 import {
 	CURRENT_SCHEMA_VERSION,
+	LIBRARY_ITEM_SORTS,
 	type CategoryRecord,
 	type LibraryRecord,
 } from "../persistence/types";
@@ -1571,7 +1572,7 @@ export function registerNavigationActions(
 				patch = { density: value };
 				break;
 			case "itemSort":
-				if (!["name-asc", "name-desc", "created-desc", "updated-desc", "last-used-desc"].includes(String(value))) return warn("Unsupported item sort value", "SETTINGS");
+				if (typeof value !== "string" || !(LIBRARY_ITEM_SORTS as readonly string[]).includes(value)) return warn("Unsupported item sort value", "SETTINGS");
 				patch = { itemSort: value as import("../persistence/types").LibraryViewPreferences["itemSort"] };
 				break;
 			case "categorySort":
@@ -1613,20 +1614,14 @@ export function registerNavigationActions(
 	// G-09: action.library.open.trash is deprecatedAliasOf action.trash.open — single handler below.
 	reg("action.trash.open", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
-		const state = navigation.getState();
-		const kind = state.libraryKind === "background" ? "background" : "palette";
-		const trashed = library.listTrash().filter(
-			(entry) =>
-				entry.recordKind === kind ||
-				(entry.record.kind === "category" && entry.record.ownerKind === kind),
-		);
+		const total = library.listTrash().length;
 		navigation.navigate("trash", {
 			libraryKind: null,
 			categoryId: null,
 			focusedItemId: null,
 			retainReturn: true,
 		});
-		return ok(`Trash items (${kind}): ${trashed.length}`, "NAV");
+		return ok(`Корзина открыта: всего элементов ${total}`, "NAV");
 	});
 
 	reg("action.trash.restore", (_id, ctx) => {
