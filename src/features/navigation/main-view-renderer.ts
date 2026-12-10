@@ -20,6 +20,7 @@ import {
 	createTextInput,
 } from "../shared-ui/components";
 import { UiLifecycleScope, type UiLifecycleOwner } from "../shared-ui/contracts";
+import { FeedbackCoalescer } from "../shared-ui/feedback-coalescer";
 import { RU } from "../shared-ui/i18n-ru";
 import { semanticClassIds } from "../../core/semantic-classes/ids";
 import { createStyleSession } from "../../core/visualization/apply";
@@ -136,6 +137,7 @@ export class MainViewRenderer {
 	private createCategoryDraft = "";
 	private prefsHydratedKind: "palette" | "background" | null = null;
 	private readonly searchDebounce: SearchDebounceController;
+	private readonly feedbackCoalescer = new FeedbackCoalescer();
 	private lastCatalogContext: string | null = null;
 	private cursorContextKey: string | null = null;
 	private cursorByPage: Array<string | null> = [null];
@@ -1249,7 +1251,10 @@ export class MainViewRenderer {
 		input?: Readonly<Record<string, unknown>>,
 	): Promise<void> {
 		const feedback = await this.services.actions.dispatch(id, this.services.getActionContext(input));
-		this.feedback = feedback;
+		this.feedback =
+			feedback.tone === "warning"
+				? { ...feedback, message: this.feedbackCoalescer.record(feedback.tone, feedback.message).message }
+				: feedback;
 		if (id === "action.object.update-metadata" && feedback.tone === "success") {
 			this.metadataEditorOpen = false;
 			this.metadataEditorTargetId = null;
