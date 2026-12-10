@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RU } from "../../../src/features/shared-ui/i18n-ru";
-import { buttonByLabel, createUiRuntime, findByAttr, flush } from "../../helpers/ui-harness";
+import { buttonByLabel, createUiRuntime, findAll, findByAttr, flush } from "../../helpers/ui-harness";
 import { buildUiStylesheet } from "../../../src/features/shared-ui/stylesheet";
 
 describe("Gallery UX — bottom navigation and Russian i18n", () => {
@@ -77,7 +77,7 @@ describe("Gallery UX — bottom navigation and Russian i18n", () => {
 		expect(buttonByLabel(ui.root, RU.importBundleZip)).not.toBeNull();
 		expect(buttonByLabel(ui.root, RU.backupCreate)).not.toBeNull();
 		expect(buttonByLabel(ui.root, RU.backupRestorePreview)).not.toBeNull();
-		expect(findByAttr(ui.root, "id", "esds-settings-library-kind")).not.toBeNull();
+		expect(findAll(ui.root, (el) => el.id === "esds-settings-library-kind")).toHaveLength(1);
 	});
 
 	it("backup restore requires a preview and explicit UI confirmation before replacing data", async () => {
