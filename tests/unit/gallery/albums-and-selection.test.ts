@@ -1041,14 +1041,18 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 			throw new Error("trash fixture failed");
 		}
 		expect(ui.library.trash("palette", palette.value.id, palette.value.revision).ok).toBe(true);
-		expect(ui.library.trash("background", background.value.id, background.value.revision).ok).toBe(true);
+		expect(
+			ui.library.trash("background", background.value.id, background.value.revision).ok,
+		).toBe(true);
 		ui.nav.navigate("palette-library", { libraryKind: "palette" });
 		const result = await ui.dispatcher.dispatch("action.trash.open", stage7Context);
 		expect(result.tone).toBe("success");
 		expect(result.message).toContain("всего элементов 2");
 		expect(ui.nav.getState().destination).toBe("trash");
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(findAll(ui.root, (el) => Boolean(el.getAttribute("data-esds-trash-entry")))).toHaveLength(2);
+		expect(
+			findAll(ui.root, (el) => Boolean(el.getAttribute("data-esds-trash-entry"))),
+		).toHaveLength(2);
 	});
 
 	it("library.refresh reloads from persistence host successfully", async () => {

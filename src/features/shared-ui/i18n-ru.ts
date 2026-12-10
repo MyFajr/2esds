@@ -33,7 +33,8 @@ export const RU = {
 	backupRestorePreview: "Проверить восстановление",
 	backupRestoreConfirm: "Подтвердить восстановление",
 	backupRestoreCancel: "Отмена",
-	backupRestoreConfirmBody: "Текущая библиотека будет заменена содержимым последней резервной копии. Перед заменой будет создана точка восстановления текущих данных.",
+	backupRestoreConfirmBody:
+		"Текущая библиотека будет заменена содержимым последней резервной копии. Перед заменой будет создана точка восстановления текущих данных.",
 	libraryPreferences: "Настройки библиотек",
 	settingsLibraryKind: "Библиотека",
 	settingsDensity: "Плотность карточек",
@@ -61,7 +62,8 @@ export const RU = {
 	trashUnavailable: "Хранилище корзины недоступно в этой сессии.",
 	operationReport: "Отчёт об операции",
 	settingsHelp: "Настройки / Справка",
-	settingsHelpDesc: "Управление библиотеками, импортом, экспортом, резервными копиями и диагностикой.",
+	settingsHelpDesc:
+		"Управление библиотеками, импортом, экспортом, резервными копиями и диагностикой.",
 	copyDiagnostics: "Копировать диагностику",
 	// Catalog
 	itemsPage: (total: number, page: number, pages: number) =>
