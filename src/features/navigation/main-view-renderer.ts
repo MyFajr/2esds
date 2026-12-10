@@ -139,6 +139,7 @@ export class MainViewRenderer {
 	private readonly searchDebounce: SearchDebounceController;
 	private readonly feedbackCoalescer = new FeedbackCoalescer();
 	private lastCatalogContext: string | null = null;
+	private draggedItemIds: string[] | null = null;
 	private cursorContextKey: string | null = null;
 	private cursorByPage: Array<string | null> = [null];
 
@@ -840,6 +841,26 @@ export class MainViewRenderer {
 				});
 				this.redraw();
 			});
+			chip.addEventListener("dragover", (event) => {
+				event.preventDefault();
+			});
+			chip.addEventListener("drop", (event) => {
+				event.preventDefault();
+				const ids = this.takeDraggedIds(event);
+				if (!ids || ids.length === 0) return;
+				if (ids.length === 1 && ids[0] === cat.categoryId) return;
+				const snap = this.services.selection.getSnapshot();
+				if (snap && snap.explicitIds.size > 1 && ids.some((id) => snap.explicitIds.has(id))) {
+					void this.run("action.selection.move-category", {
+						categoryId: cat.categoryId,
+					});
+					return;
+				}
+				void this.run("action.object.move-category", {
+					id: ids[0],
+					categoryId: cat.categoryId,
+				});
+			});
 			chipRow.appendChild(chip);
 		}
 		const stripMetrics = () =>
@@ -1051,6 +1072,26 @@ export class MainViewRenderer {
 			});
 			card.tabIndex = 0;
 			card.setAttribute("data-esds-item-id", item.ref.id);
+			card.draggable = true;
+			card.addEventListener("dragstart", (event) => {
+				const snap = this.services.selection.getSnapshot();
+				const ids =
+					snap &&
+					snap.libraryKind === item.ref.libraryKind &&
+					snap.explicitIds.has(item.ref.id)
+						? [...snap.explicitIds]
+						: [item.ref.id];
+				this.draggedItemIds = ids;
+				const transfer = event.dataTransfer;
+				if (transfer) {
+					try {
+						transfer.setData("text/plain", ids.join(","));
+						transfer.effectAllowed = "move";
+					} catch {
+						// Instance field fallback keeps the drag payload available.
+					}
+				}
+			});
 			card.addEventListener("click", () => {
 				if (state.destination === "selection-mode") {
 					this.services.selection.toggle(item.ref, {
@@ -1250,6 +1291,28 @@ export class MainViewRenderer {
 			surface.appendChild(swatch);
 		}
 		return surface;
+	}
+
+	private takeDraggedIds(event: Event): string[] | null {
+		const transfer = (event as DragEvent).dataTransfer;
+		if (transfer) {
+			try {
+				const raw = transfer.getData("text/plain");
+				const ids = raw
+					.split(",")
+					.map((id) => id.trim())
+					.filter((id) => id.length > 0);
+				if (ids.length > 0) {
+					this.draggedItemIds = null;
+					return ids;
+				}
+			} catch {
+				// Fall back to the instance field captured at dragstart.
+			}
+		}
+		const fallback = this.draggedItemIds;
+		this.draggedItemIds = null;
+		return fallback;
 	}
 
 	// prettier-ignore

@@ -448,12 +448,19 @@ export function registerNavigationActions(
 			return warn("Clipboard copy failed; the ID was not copied", "READ");
 		}
 	});
-	reg("action.object.move-category", (_id, _ctx) => {
+	reg("action.object.move-category", (_id, ctx) => {
 		if (!library || !session?.hasPersistenceHost) return warn("Durable storage is unavailable; no category change was made", "EDIT");
 		const state = navigation.getState();
 		const kind = state.libraryKind;
-		const id = state.focusedItemId;
-		const categoryId = state.categoryId;
+		const inputId = ctx.input?.id;
+		const inputTarget = ctx.input?.categoryId;
+		const id = typeof inputId === "string" ? inputId : state.focusedItemId;
+		const categoryId =
+			inputTarget === null
+				? null
+				: typeof inputTarget === "string"
+					? inputTarget
+					: state.categoryId;
 		if (!kind || !id || (kind !== "palette" && kind !== "background")) {
 			return warn("Focus an object to move", "EDIT");
 		}

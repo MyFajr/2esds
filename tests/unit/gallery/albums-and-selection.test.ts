@@ -6,8 +6,9 @@ import {
 	findAll,
 	findByAttr,
 	flush,
+	itemCards,
 } from "../../helpers/ui-harness";
-import type { UiRuntime } from "../../helpers/ui-harness";
+import type { UiRuntime, FakeEl } from "../../helpers/ui-harness";
 import type { PackageFileIO } from "../../../src/features/persistence/package-file-io";
 import { MainViewRenderer } from "../../../src/features/navigation/main-view-renderer";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
@@ -210,6 +211,15 @@ async function deleteCategoryViaUi(
 	button.dispatch("click");
 	await flush();
 	await flush();
+}
+
+function chipByCategoryName(root: FakeEl, name: string): FakeEl | null {
+	return (
+		findAll(
+			root,
+			(el) => el.tagName === "BUTTON" && el.textContent.startsWith(`${name} (`),
+		)[0] ?? null
+	);
 }
 
 const stage7Context = {
@@ -3359,5 +3369,94 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(result.tone).toBe("warning");
 		expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
 		expect(buttonByLabel(ui.root, RU.deleteCategory)).not.toBeNull();
+	});
+});
+
+describe("Desktop drag and drop onto category chips (RW-02 / RQ-SPEC57-239)", () => {
+	function renderCatalog(ui: UiRuntime): void {
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+	}
+
+	function seedDropTarget(ui: UiRuntime, categoryId: string): string {
+		const anchor = ui.library.createPalette({ name: "Anchor", categoryId });
+		expect(anchor.ok).toBe(true);
+		ui.session.syncCatalogFromLibrary();
+		return anchor.value!.id;
+	}
+
+	function cardById(ui: UiRuntime, id: string): FakeEl {
+		const card = itemCards(ui.root).find((el) => el.getAttribute("data-esds-item-id") === id);
+		if (!card) throw new Error(`card for ${id} is not rendered`);
+		return card;
+	}
+
+	it("dropping a card on a category chip moves the item to that category", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		seedDropTarget(ui, seeded.targetId);
+		renderCatalog(ui);
+		const card = cardById(ui, seeded.itemId);
+		const target = chipByCategoryName(ui.root, "Target");
+		expect(target).not.toBeNull();
+		card.dispatch("dragstart");
+		target!.dispatch("drop");
+		await flush();
+		await flush();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+	});
+
+	it("dropping a card on its own category chip leaves the item in place", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		renderCatalog(ui);
+		const card = cardById(ui, seeded.itemId);
+		const source = chipByCategoryName(ui.root, "Source");
+		expect(source).not.toBeNull();
+		card.dispatch("dragstart");
+		source!.dispatch("drop");
+		await flush();
+		await flush();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+	});
+
+	it("a drop without a prior drag payload is ignored", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		seedDropTarget(ui, seeded.targetId);
+		renderCatalog(ui);
+		const target = chipByCategoryName(ui.root, "Target");
+		expect(target).not.toBeNull();
+		target!.dispatch("drop");
+		await flush();
+		await flush();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.sourceId);
+	});
+
+	it("dragging a selected card performs a bulk selection move", async () => {
+		const ui = createUiRuntime();
+		const seeded = seedLibrary(ui);
+		const second = ui.library.createPalette({ name: "P2", categoryId: seeded.sourceId });
+		expect(second.ok).toBe(true);
+		seedDropTarget(ui, seeded.targetId);
+		const state = ui.nav.getState();
+		ui.selection.toggle(
+			{ libraryKind: "palette", id: seeded.itemId },
+			{ queryText: "", queryRevision: state.queryRevision, categoryId: null },
+		);
+		ui.selection.toggle(
+			{ libraryKind: "palette", id: second.value!.id },
+			{ queryText: "", queryRevision: state.queryRevision, categoryId: null },
+		);
+		renderCatalog(ui);
+		const card = cardById(ui, seeded.itemId);
+		const target = chipByCategoryName(ui.root, "Target");
+		expect(target).not.toBeNull();
+		card.dispatch("dragstart");
+		target!.dispatch("drop");
+		await flush();
+		await flush();
+		expect(ui.library.get("palette", seeded.itemId)?.categoryId).toBe(seeded.targetId);
+		expect(ui.library.get("palette", second.value!.id)?.categoryId).toBe(seeded.targetId);
 	});
 });
