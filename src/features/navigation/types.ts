@@ -1,4 +1,4 @@
-/** Typed navigation destinations (Stage 5 IA / Stage 6.2). Stage 7 routes excluded. */
+/** Typed destinations for the plugin-owned navigation workflows, including Stage 7 Trash. */
 export type LibraryKind = "palette" | "background";
 
 export type NavigationDestination =
@@ -14,7 +14,8 @@ export type NavigationDestination =
 	| "background-editor"
 	| "selection-mode"
 	| "settings-help"
-	| "activity-history";
+	| "activity-history"
+	| "trash";
 
 export type CatalogDensity = "large" | "comfortable" | "compact";
 export type CatalogLayout = "grid" | "list";
