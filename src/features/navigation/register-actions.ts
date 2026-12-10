@@ -1613,14 +1613,20 @@ export function registerNavigationActions(
 	// G-09: action.library.open.trash is deprecatedAliasOf action.trash.open — single handler below.
 	reg("action.trash.open", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "NAV");
-		const trashed = library.listTrash();
+		const state = navigation.getState();
+		const kind = state.libraryKind === "background" ? "background" : "palette";
+		const trashed = library.listTrash().filter(
+			(entry) =>
+				entry.recordKind === kind ||
+				(entry.record.kind === "category" && entry.record.ownerKind === kind),
+		);
 		navigation.navigate("trash", {
 			libraryKind: null,
 			categoryId: null,
 			focusedItemId: null,
 			retainReturn: true,
 		});
-		return ok(`Корзина открыта · ${trashed.length}`, "NAV");
+		return ok(`Trash items (${kind}): ${trashed.length}`, "NAV");
 	});
 
 	reg("action.trash.restore", (_id, ctx) => {
