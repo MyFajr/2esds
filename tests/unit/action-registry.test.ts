@@ -68,6 +68,8 @@ describe("canonical action registry", () => {
 			stageCeiling: 6 as const,
 		};
 		expect(availabilityFor("action.import.palette", ctx, true)).toBe("hidden");
+		expect(availabilityFor("action.import.background", ctx, true)).toBe("hidden");
+		expect(availabilityFor("action.import.bundle", ctx, true)).toBe("hidden");
 		expect(availabilityFor("action.library.open.palette", ctx, true)).toBe("enabled");
 	});
 
