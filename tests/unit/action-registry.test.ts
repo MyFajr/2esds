@@ -80,17 +80,33 @@ describe("canonical action registry", () => {
 			hasDurableStorage: false,
 		};
 		expect(availabilityFor("action.object.trash", noDurableStorage, true)).toBe("disabled");
-		expect(availabilityFor("action.import.palette", noDurableStorage, true)).toBe("disabled");
-		expect(availabilityFor("action.import.background", noDurableStorage, true)).toBe(
-			"disabled",
-		);
-		expect(availabilityFor("action.import.bundle", noDurableStorage, true)).toBe("disabled");
 		expect(
 			getActionInteractionPolicy("action.object.trash", noDurableStorage)?.availability,
 		).toBe("durable-storage-required");
 		expect(
 			availabilityFor("action.object.create", { ...noDurableStorage, stageCeiling: 6 }, true),
 		).toBe("enabled");
+	});
+
+
+	it("requires durable storage for every ZIP import scope", () => {
+		const noDurableStorage = {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7 as const,
+			hasDurableStorage: false,
+		};
+		for (const action of [
+			"action.import.palette",
+			"action.import.background",
+			"action.import.bundle",
+		] as const) {
+			expect(availabilityFor(action, noDurableStorage, true)).toBe("disabled");
+			expect(
+				getActionInteractionPolicy(action, noDurableStorage)?.availability,
+			).toBe("durable-storage-required");
+		}
 	});
 
 	it("hides commands whose backing schema or persisted history does not exist", () => {
