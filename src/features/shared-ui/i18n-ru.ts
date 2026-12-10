@@ -33,6 +33,8 @@ export const RU = {
 	trashDeletePermanently: "Удалить навсегда",
 	trashDeleteCancel: "Отмена",
 	trashEmptyNow: "Очистить всё",
+	trashConfirmEmpty: "Да, очистить корзину",
+	trashConfirmDelete: "Да, удалить навсегда",
 	trashEmptyConfirm: "Безвозвратно удалить все элементы корзины? Это действие нельзя отменить.",
 	trashDeleteConfirm: (name: string) => `Безвозвратно удалить «${name}»? Это действие нельзя отменить.`,
 	trashDeletedAt: (value: string) => `Удалено: ${value}`,
