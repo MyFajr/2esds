@@ -3473,3 +3473,103 @@ describe("Desktop drag and drop onto category chips (RW-02 / RQ-SPEC57-239)", ()
 		expect(labels.some((label) => label.startsWith("cat-"))).toBe(false);
 	});
 });
+
+
+describe("Stage 7 Trash screen — end-to-end UI flows", () => {
+	async function createTrashedPalette(ui: UiRuntime, name: string): Promise<string> {
+		const created = ui.library.createPalette({ name });
+		if (!created.ok || !created.value) throw new Error("palette fixture failed");
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+			retainReturn: true,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.trash", {
+			...stage7Context,
+			input: { confirmed: true },
+		});
+		if (result.tone !== "success") throw new Error("trash fixture failed: " + result.message);
+		return created.value.id;
+	}
+
+	async function openTrashFromMenu(ui: UiRuntime): Promise<void> {
+		ui.nav.navigate("settings-help");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const open = buttonByLabel(ui.root, RU.trash);
+		if (!open) throw new Error("Trash entry point is not rendered in the menu");
+		open.dispatch("click");
+		await flush();
+		await flush();
+		expect(ui.nav.getState().destination).toBe("trash");
+	}
+
+	it("opens from the menu, lists a trashed palette and restores it through the action dispatcher", async () => {
+		const ui = createUiRuntime();
+		const id = await createTrashedPalette(ui, "Palette to restore");
+		await openTrashFromMenu(ui);
+
+		expect(ui.root.textContent ?? "").toContain("Palette to restore");
+		expect(findByAttr(ui.root, "data-esds-trash-entry", ui.library.listTrash()[0]!.id)).not.toBeNull();
+
+		const restore = buttonByLabel(ui.root, RU.trashRestore);
+		expect(restore).not.toBeNull();
+		restore!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.library.get("palette", id)?.trashedAt).toBeNull();
+		expect(ui.library.listTrash()).toHaveLength(0);
+		expect(ui.root.textContent ?? "").toContain(RU.trashEmptyState);
+	});
+
+	it("requires a separate confirmation before permanent deletion and supports cancellation", async () => {
+		const ui = createUiRuntime();
+		const id = await createTrashedPalette(ui, "Palette to permanently delete");
+		const entryId = ui.library.listTrash()[0]!.id;
+		await openTrashFromMenu(ui);
+
+		buttonByLabel(ui.root, RU.trashDeletePermanently)!.dispatch("click");
+		await flush();
+		expect(findByAttr(ui.root, "data-esds-trash-confirm", entryId)).not.toBeNull();
+		expect(ui.library.get("palette", id)?.trashedAt).not.toBeNull();
+
+		buttonByLabel(ui.root, RU.trashDeleteCancel)!.dispatch("click");
+		await flush();
+		expect(ui.library.listTrash()).toHaveLength(1);
+		expect(ui.library.get("palette", id)).not.toBeNull();
+
+		buttonByLabel(ui.root, RU.trashDeletePermanently)!.dispatch("click");
+		await flush();
+		buttonByLabel(ui.root, RU.trashConfirmDelete)!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.library.get("palette", id)).toBeNull();
+		expect(ui.library.listTrash()).toHaveLength(0);
+	});
+
+	it("requires confirmation before emptying all Trash entries", async () => {
+		const ui = createUiRuntime();
+		const firstId = await createTrashedPalette(ui, "First trash entry");
+		const secondId = await createTrashedPalette(ui, "Second trash entry");
+		await openTrashFromMenu(ui);
+		expect(ui.library.listTrash()).toHaveLength(2);
+
+		buttonByLabel(ui.root, RU.trashEmpty)!.dispatch("click");
+		await flush();
+		expect(findByAttr(ui.root, "data-esds-trash-empty-confirm", "true")).not.toBeNull();
+		buttonByLabel(ui.root, RU.trashDeleteCancel)!.dispatch("click");
+		await flush();
+		expect(ui.library.listTrash()).toHaveLength(2);
+
+		buttonByLabel(ui.root, RU.trashEmpty)!.dispatch("click");
+		await flush();
+		buttonByLabel(ui.root, RU.trashConfirmEmpty)!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.library.listTrash()).toHaveLength(0);
+		expect(ui.library.get("palette", firstId)).toBeNull();
+		expect(ui.library.get("palette", secondId)).toBeNull();
+	});
+});
