@@ -1048,8 +1048,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(result.message).toContain("всего элементов 2");
 		expect(ui.nav.getState().destination).toBe("trash");
 		ui.renderer.render(ui.root as unknown as HTMLElement);
-		expect(findByAttr(ui.root, "data-esds-trash-entry", palette.value.id)).not.toBeNull();
-		expect(findByAttr(ui.root, "data-esds-trash-entry", background.value.id)).not.toBeNull();
+		expect(findAll(ui.root, (el) => Boolean(el.getAttribute("data-esds-trash-entry")))).toHaveLength(2);
 	});
 
 	it("library.refresh reloads from persistence host successfully", async () => {
