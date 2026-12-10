@@ -4,6 +4,7 @@ on:
     push:
         branches:
             - "delivery/**"
+            - "mistral/**"
     pull_request:
         branches:
             - "delivery/**"
