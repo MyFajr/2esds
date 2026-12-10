@@ -88,7 +88,6 @@ describe("canonical action registry", () => {
 		).toBe("enabled");
 	});
 
-
 	it("requires durable storage for every ZIP import scope", () => {
 		const noDurableStorage = {
 			hasPaletteSelection: false,
@@ -103,9 +102,9 @@ describe("canonical action registry", () => {
 			"action.import.bundle",
 		] as const) {
 			expect(availabilityFor(action, noDurableStorage, true)).toBe("disabled");
-			expect(
-				getActionInteractionPolicy(action, noDurableStorage)?.availability,
-			).toBe("durable-storage-required");
+			expect(getActionInteractionPolicy(action, noDurableStorage)?.availability).toBe(
+				"durable-storage-required",
+			);
 		}
 	});
 
