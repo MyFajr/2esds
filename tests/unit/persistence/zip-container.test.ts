@@ -94,9 +94,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		},
 	);
 
-	it(
-		"round-trips Palette and Background records larger than 16 MiB",
-		async () => {
+	it("round-trips Palette and Background records larger than 16 MiB", async () => {
 			const largeNotes = "x".repeat(16 * 1024 * 1024 + 1);
 			const library = new MemoryLibraryRepository();
 			const palette = library.createPalette({
@@ -136,8 +134,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 					decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0,
 				).toBe(largeNotes.length);
 			}
-		},
-	);
+	});
 
 	it("rejects nested archive payloads above the shared 32 MiB memory budget", async () => {
 		const nestedArchives = Array.from({ length: 3 }, (_, index) => {
