@@ -12,18 +12,23 @@ import { ObsidianPackageFileIO } from "../../../src/platform/obsidian/persistenc
 describe("ObsidianPackageFileIO lifecycle", () => {
 	it("removes pending file-picker listeners and resolves cancellation when the owner unloads", async () => {
 		const listeners = new Map<string, EventListener>();
+		const addClass = vi.fn();
+		const addEventListener = vi.fn((type: string, callback: EventListener) => {
+			listeners.set(type, callback);
+		});
+		const removeEventListener = vi.fn((type: string) => {
+			listeners.delete(type);
+		});
+		const remove = vi.fn();
+		const click = vi.fn();
 		const input = {
 			type: "",
 			accept: "",
-			addClass: vi.fn(),
-			addEventListener: vi.fn((type: string, callback: EventListener) => {
-				listeners.set(type, callback);
-			}),
-			removeEventListener: vi.fn((type: string) => {
-				listeners.delete(type);
-			}),
-			remove: vi.fn(),
-			click: vi.fn(),
+			addClass,
+			addEventListener,
+			removeEventListener,
+			remove,
+			click,
 			files: null,
 		} as unknown as HTMLInputElement & { addClass: (...classes: string[]) => void };
 		const documentLike = {
@@ -44,14 +49,14 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 		const picked = fileIO.pickZipFile();
 
 		expect(listeners.size).toBe(2);
-		expect(input.click).toHaveBeenCalledOnce();
+		expect(click).toHaveBeenCalledOnce();
 		expect(ownerCleanupCallbacks).toHaveLength(1);
 
 		ownerCleanupCallbacks[0]?.();
 		await expect(picked).resolves.toBeNull();
 
 		expect(listeners.size).toBe(0);
-		expect(input.removeEventListener).toHaveBeenCalledTimes(2);
-		expect(input.remove).toHaveBeenCalledOnce();
+		expect(removeEventListener).toHaveBeenCalledTimes(2);
+		expect(remove).toHaveBeenCalledOnce();
 	});
 });

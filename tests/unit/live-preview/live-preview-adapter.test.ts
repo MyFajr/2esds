@@ -7,6 +7,10 @@ describe("Live Preview lifecycle registration", () => {
 		const eventCallbacks: Array<() => void> = [];
 		const layoutReadyCallbacks: Array<() => void> = [];
 		const cleanupCallbacks: Array<() => void> = [];
+		const registerEvent = vi.fn();
+		const register = vi.fn((callback: () => void) => {
+			cleanupCallbacks.push(callback);
+		});
 		const workspace = {
 			on: vi.fn((_event: string, callback: () => void) => {
 				eventCallbacks.push(callback);
@@ -19,16 +23,14 @@ describe("Live Preview lifecycle registration", () => {
 		};
 		const plugin = {
 			app: { workspace },
-			registerEvent: vi.fn(),
-			register: vi.fn((callback: () => void) => {
-				cleanupCallbacks.push(callback);
-			}),
+			registerEvent,
+			register,
 		} as unknown as Plugin;
 		const getSession = vi.fn(() => null);
 
 		const { applyActive } = registerLivePreviewLeafHandler(plugin, getSession);
-		expect(plugin.register).toHaveBeenCalledOnce();
-		expect(plugin.registerEvent).toHaveBeenCalledOnce();
+		expect(register).toHaveBeenCalledOnce();
+		expect(registerEvent).toHaveBeenCalledOnce();
 
 		for (const cleanup of cleanupCallbacks) cleanup();
 		for (const callback of layoutReadyCallbacks) callback();
