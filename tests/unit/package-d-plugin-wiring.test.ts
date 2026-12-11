@@ -35,7 +35,9 @@ describe("package D plugin wiring", () => {
 			const backupPreparation = source.indexOf(
 				"const prepared = await saveLibraryToPluginData(",
 			);
-			const recovery = source.indexOf("recoverInterruptedImport(this.library");
+			const recovery = source.indexOf(
+				"recoverInterruptedImport(this.library",
+			);
 			expect(backupPreparation).toBeGreaterThan(-1);
 			expect(recovery).toBeGreaterThan(-1);
 			expect(backupPreparation).toBeLessThan(recovery);
