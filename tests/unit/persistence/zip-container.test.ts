@@ -77,25 +77,83 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(false);
 	});
 
-	it("rejects a single nested archive above the 16 MiB entry budget", async () => {
-		const oversized = new Uint8Array(16 * 1024 * 1024 + 1);
+	it("allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget", async () => {
+		const nestedBytes = new Uint8Array(17 * 1024 * 1024);
 		const result = await encodeLibraryZip(packageFixture(), [
-			{ path: "packs/oversized.zip", bytes: oversized },
+			{ path: "packs/large.zip", bytes: nestedBytes },
 		]);
-		expect(result).toMatchObject({ ok: false, code: "ZIP_ENTRY_SIZE" });
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const decoded = await decodeLibraryZip(result.bytes);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
+		}
 	});
 
-	it("rejects nested archive payloads above the shared 32 MiB memory budget", async () => {
-		const nestedArchives = Array.from({ length: 3 }, (_, index) => {
-			const bytes = new Uint8Array(11 * 1024 * 1024);
-			let state = 0x12345678 + index;
-			for (let offset = 0; offset < bytes.length; offset += 1) {
-				state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-				bytes[offset] = state >>> 24;
-			}
-			return { path: `packs/archive-${index}.zip`, bytes };
+	it("round-trips Palette and Background records larger than 16 MiB", async () => {
+		const largeNotes = "x".repeat(16 * 1024 * 1024 + 1);
+		const library = new MemoryLibraryRepository();
+		const palette = library.createPalette({
+			name: "Large Palette record",
+			notes: largeNotes,
 		});
-		const result = await encodeLibraryZip(packageFixture(), nestedArchives);
+		const background = library.createBackground({
+			name: "Large Background record",
+			notes: largeNotes,
+		});
+		expect(palette.ok).toBe(true);
+		expect(background.ok).toBe(true);
+
+		const snapshot = library.exportSnapshot();
+		const pkg = buildLibraryPackage(snapshot.records, snapshot.recents, {
+			...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
+			...(snapshot.trashRecords ? { trashRecords: snapshot.trashRecords } : {}),
+			...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
+		});
+		const encoded = await encodeLibraryZip(pkg);
+		expect(encoded.ok).toBe(true);
+		if (!encoded.ok) return;
+
+		const decoded = await decodeLibraryZip(encoded.bytes);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			const decodedPalette = decoded.value.records.find(
+				(record) => record.kind === "palette" && record.name === "Large Palette record",
+			);
+			const decodedBackground = decoded.value.records.find(
+				(record) =>
+					record.kind === "background" && record.name === "Large Background record",
+			);
+			expect(decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0).toBe(
+				largeNotes.length,
+			);
+			expect(
+				decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0,
+			).toBe(largeNotes.length);
+		}
+	}, 30_000);
+
+	it("accepts nested archive payloads exactly at the shared 32 MiB memory budget", async () => {
+		const nestedBytes = new Uint8Array(32 * 1024 * 1024);
+		const encoded = await encodeLibraryZip(packageFixture(), [
+			{ path: "packs/at-limit.zip", bytes: nestedBytes },
+		]);
+		expect(encoded.ok).toBe(true);
+		if (!encoded.ok) return;
+		const decoded = await decodeLibraryZip(encoded.bytes);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			expect(decoded.budget.nestedArchiveBytes).toBe(nestedBytes.length);
+			expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
+		}
+	}, 30_000);
+
+	it("rejects nested archive payloads one byte above the shared 32 MiB memory budget", async () => {
+		const nestedBytes = new Uint8Array(32 * 1024 * 1024 + 1);
+		const result = await encodeLibraryZip(packageFixture(), [
+			{ path: "packs/over-limit.zip", bytes: nestedBytes },
+		]);
 		expect(result).toMatchObject({ ok: false, code: "ZIP_NESTED_BUDGET" });
 	});
 
@@ -171,4 +229,58 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const decoded = await decodeLibraryZip(encoded.bytes.slice(0, 12));
 		expect(decoded.ok).toBe(false);
 	});
+
+	it("writes an archive at exactly 50 MiB and rejects one byte more", async () => {
+		const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+		const createBytes = (length: number, seed: number): Uint8Array => {
+			const bytes = new Uint8Array(length);
+			let state = seed >>> 0;
+			for (let index = 0; index < length; index += 1) {
+				state ^= state << 13;
+				state ^= state >>> 17;
+				state ^= state << 5;
+				bytes[index] = state & 0xff;
+			}
+			return bytes;
+		};
+		const createNotes = (length: number): string => {
+			const chunks: string[] = [];
+			let state = 0x6d2b79f5;
+			for (let offset = 0; offset < length; offset += 64 * 1024) {
+				const count = Math.min(64 * 1024, length - offset);
+				const chars = new Array<string>(count);
+				for (let index = 0; index < count; index += 1) {
+					state ^= state << 13;
+					state ^= state >>> 17;
+					state ^= state << 5;
+					chars[index] = alphabet[state & 63] ?? "a";
+				}
+				chunks.push(chars.join(""));
+			}
+			return chunks.join("");
+		};
+		const library = new MemoryLibraryRepository();
+		const created = library.createPalette({
+			name: "50 MiB ZIP export boundary",
+			notes: createNotes(28 * 1024 * 1024),
+		});
+		expect(created.ok).toBe(true);
+		const snapshot = library.exportSnapshot();
+		const pkg = buildLibraryPackage(snapshot.records, []);
+		const initialNestedSize = 25 * 1024 * 1024;
+		const encodeWithNestedSize = (size: number) =>
+			encodeLibraryZip(pkg, [{ path: "padding.zip", bytes: createBytes(size, 0x12345678) }]);
+		const initial = await encodeWithNestedSize(initialNestedSize);
+		expect(initial.ok).toBe(true);
+		if (!initial.ok) return;
+		const targetNestedSize = initialNestedSize + (50 * 1024 * 1024 - initial.bytes.length);
+		expect(targetNestedSize).toBeGreaterThanOrEqual(initialNestedSize);
+		expect(targetNestedSize).toBeLessThanOrEqual(32 * 1024 * 1024);
+		const exact = await encodeWithNestedSize(targetNestedSize);
+		expect(exact.ok).toBe(true);
+		if (!exact.ok) return;
+		expect(exact.bytes.length).toBe(50 * 1024 * 1024);
+		const over = await encodeWithNestedSize(targetNestedSize + 1);
+		expect(over).toMatchObject({ ok: false, code: "ARCHIVE_TOO_LARGE" });
+	}, 90_000);
 });
