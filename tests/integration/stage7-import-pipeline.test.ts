@@ -1204,6 +1204,13 @@ describe("discrete import dialog failures and cancellation", () => {
 		expect(failed.tone).toBe("warning");
 		expect(failed.message).toContain("Entry selection failed: selection modal crashed");
 		expect(target.list("palette")).toHaveLength(0);
+		const blockedCommit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(blockedCommit.tone).toBe("warning");
+		expect(blockedCommit.message).toContain("Entry selection failed or was invalid");
+		expect(target.list("palette")).toHaveLength(0);
 
 		const recovered = await ui.dispatcher.dispatch("action.import.choose-entries", {
 			...ctx,
@@ -1302,6 +1309,95 @@ describe("discrete import dialog failures and cancellation", () => {
 		expect(retried.tone).toBe("success");
 		expect(target.list("palette").map((record) => record.name)).toEqual([
 			"Mode modal retry fixture",
+		]);
+	});
+
+
+
+	it("does not turn an explicit empty selection into an import-all fallback", async () => {
+		const fixture = await makeZip("Explicit empty selection");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const selected = await ui.dispatcher.dispatch("action.import.choose-entries", {
+			...ctx,
+			input: { selectedKeys: [] },
+		});
+		expect(selected.tone).toBe("success");
+		expect(selected.message).toContain("Import entries chosen: 0 of 1");
+
+		const committed = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(committed.tone).toBe("warning");
+		expect(committed.message).toContain("No package records selected");
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("treats a cancelled entry-selection modal as an empty selection, not as select all", async () => {
+		const fixture = await makeZip("Cancelled selection");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async () => null,
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const cancelled = await ui.dispatcher.dispatch("action.import.choose-entries", ctx);
+		expect(cancelled.tone).toBe("warning");
+		expect(cancelled.message).toContain("Entry selection cancelled");
+		const commit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(commit.tone).toBe("warning");
+		expect(commit.message).toContain("No package records selected");
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("blocks commit after an invalid entry key until the selection is explicitly retried", async () => {
+		const fixture = await makeZip("Invalid selection key");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const invalid = await ui.dispatcher.dispatch("action.import.choose-entries", {
+			...ctx,
+			input: { selectedKeys: ["palette:unknown-record"] },
+		});
+		expect(invalid.tone).toBe("warning");
+		const blocked = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(blocked.tone).toBe("warning");
+		expect(blocked.message).toContain("Entry selection failed or was invalid");
+		expect(target.list("palette")).toHaveLength(0);
+
+		const retry = await ui.dispatcher.dispatch("action.import.choose-entries", {
+			...ctx,
+			input: { selectedKeys: [`palette:${fixture.recordId}`] },
+		});
+		expect(retry.tone).toBe("success");
+		const committed = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(committed.tone).toBe("success");
+		expect(target.list("palette").map((record) => record.name)).toEqual([
+			"Invalid selection key",
 		]);
 	});
 
