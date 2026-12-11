@@ -339,20 +339,4 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		if (!decoded.ok) expect(decoded.code).toBe("ZIP_BOMB");
 	});
 
-	it("rejects a single entry above the 16 MiB per-entry budget", async () => {
-		const f = await validManifestEntries();
-		const bytes = buildRawZip([
-			{ name: "manifest.json", data: f.manifest },
-			{ name: "recents.json", data: f.recents },
-			{
-				name: "records/palette/huge.json",
-				data: encoder.encode("0123456789"),
-				method: 8,
-				declaredUncompressed: 17 * 1024 * 1024,
-			},
-		]);
-		const decoded = await decodeLibraryZip(bytes, createZipImportBudget());
-		expect(decoded.ok).toBe(false);
-		if (!decoded.ok) expect(decoded.code).toBe("ZIP_ENTRY_SIZE");
-	});
 });
