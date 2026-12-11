@@ -1078,6 +1078,45 @@ describe("UI-origin ZIP export through the registered action", () => {
 		);
 	});
 
+
+	it("exports selected Palette records with referenced categories through the library export wizard", async () => {
+		const fixture = createExportTarget();
+		let savedBytes: Uint8Array | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				savedBytes = bytes;
+			},
+			chooseImportMode: async () => null,
+			reviewExportEntries: async (_records, ownerKind) => ({
+				ownerKind,
+				selectedKeys: [`palette:${fixture.palette.id}`],
+			}),
+		};
+		const ui = createUiRuntime({ library: fixture.library, fileIO });
+		ui.nav.navigate("palette-library", { libraryKind: "palette" });
+
+		const result = await ui.dispatcher.dispatch("action.library.export", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+
+		expect(result.tone).toBe("success");
+		expect(savedBytes).toBeInstanceOf(Uint8Array);
+		const decoded = await decodeLibraryZip(savedBytes!);
+		expect(decoded.ok).toBe(true);
+		if (!decoded.ok) throw new Error(decoded.message);
+		expect(decoded.value.records.map((record) => `${record.kind}:${record.name}`).sort()).toEqual([
+			"category:Palette export category",
+			"palette:Exported Palette",
+		]);
+		expect(decoded.value.recents.map((event) => event.recordId)).toEqual([
+			fixture.palette.id,
+		]);
+	});
+
 	it("returns warning feedback when the ZIP download/save operation rejects", async () => {
 		const fixture = createExportTarget();
 		const fileIO: PackageFileIO = {
