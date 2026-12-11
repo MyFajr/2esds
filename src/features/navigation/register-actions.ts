@@ -1776,6 +1776,7 @@ export function registerNavigationActions(
 		selectedKeys: string[];
 		selectionConfirmed: boolean;
 		selectionFailed: boolean;
+		conflictResolutionFailed: boolean;
 		categoryDestinations: Record<string, string | null>;
 		resolutions: ImportConflictResolutions;
 	};
@@ -2102,6 +2103,7 @@ export function registerNavigationActions(
 				selectedKeys: [],
 				selectionConfirmed: false,
 				selectionFailed: false,
+				conflictResolutionFailed: false,
 				categoryDestinations: {},
 				resolutions: {},
 			};
@@ -2133,6 +2135,7 @@ export function registerNavigationActions(
 				);
 			}
 			importOperation.selectedKeys = [...new Set(inputKeys)];
+			importOperation.categoryDestinations = {};
 			importOperation.selectionConfirmed = true;
 			importOperation.selectionFailed = false;
 			return ok(
@@ -2158,11 +2161,44 @@ export function registerNavigationActions(
 					importOperation.selectionFailed = false;
 					return warn("Entry selection cancelled; no records were selected", "VIEW");
 				}
-				importOperation.selectedKeys = [...chosen.selectedKeys];
-				importOperation.categoryDestinations = { ...chosen.categoryDestinations };
+				if (
+					!chosen ||
+					!Array.isArray(chosen.selectedKeys) ||
+					!chosen.selectedKeys.every((key) => typeof key === "string")
+				) {
+					importOperation.selectionFailed = true;
+					return warn("Entry selection returned an invalid record list; nothing was committed", "VIEW");
+				}
+				const availableRecords = new Map(
+					preview.snapshot.records.map((record) => [importRecordKeyOf(record), record]),
+				);
+				const selectedKeys = [...new Set(chosen.selectedKeys)];
+				const unknownKeys = selectedKeys.filter((key) => !availableRecords.has(key));
+				const destinations =
+					chosen.categoryDestinations && typeof chosen.categoryDestinations === "object"
+						? Object.entries(chosen.categoryDestinations)
+						: null;
+				const invalidDestinations =
+					destinations === null
+						? true
+						: destinations.some(([key, destination]) => {
+							const record = availableRecords.get(key);
+							return (
+								!record ||
+								!selectedKeys.includes(key) ||
+								(record.kind !== "palette" && record.kind !== "background") ||
+								!(destination === null || typeof destination === "string")
+							);
+						});
+				if (unknownKeys.length > 0 || invalidDestinations) {
+					importOperation.selectionFailed = true;
+					return warn("Entry selection returned unknown records or invalid category destinations; nothing was committed", "VIEW");
+				}
+				importOperation.selectedKeys = selectedKeys;
+				importOperation.categoryDestinations = Object.fromEntries(destinations);
 				importOperation.selectionConfirmed = true;
 				importOperation.selectionFailed = false;
-				return ok(`Import entries chosen: ${chosen.selectedKeys.length}`, "VIEW");
+				return ok(`Import entries chosen: ${selectedKeys.length}`, "VIEW");
 			} catch (error) {
 				importOperation.selectionFailed = true;
 				return warn(
@@ -2193,6 +2229,7 @@ export function registerNavigationActions(
 				([key, action]) => !conflictKeys.has(key) || !validActions.includes(String(action)),
 			);
 			if (invalid.length > 0) {
+				importOperation.conflictResolutionFailed = true;
 				return warn(
 					"Resolutions must reference inspected conflicts with skip/replace/duplicate; nothing was changed",
 					"CONFLICT",
@@ -2201,21 +2238,43 @@ export function registerNavigationActions(
 			importOperation.resolutions = Object.fromEntries(
 				entries.map(([key, action]) => [key, String(action) as ImportConflictAction]),
 			);
+			importOperation.conflictResolutionFailed = false;
 			return ok(`Conflict resolutions recorded: ${entries.length}`, "CONFLICT");
 		}
 		if (fileIO?.reviewConflicts) {
 			try {
 				const resolved = await fileIO.reviewConflicts(conflicts);
 				if (resolved === null) return warn("Conflict resolution cancelled", "CONFLICT");
-				importOperation.resolutions = resolved;
-				return ok(`Conflict resolutions recorded: ${Object.keys(resolved).length}`, "CONFLICT");
+				if (!resolved || typeof resolved !== "object" || Array.isArray(resolved)) {
+					importOperation.conflictResolutionFailed = true;
+					return warn("Conflict resolution returned an invalid result; nothing was committed", "CONFLICT");
+				}
+				const conflictKeys = new Set(conflicts.map((conflict) => conflict.key));
+				const entries = Object.entries(resolved);
+				const validActions = ["skip", "replace", "duplicate"];
+				if (
+					entries.some(
+						([key, action]) =>
+							!conflictKeys.has(key) || !validActions.includes(String(action)),
+					)
+				) {
+					importOperation.conflictResolutionFailed = true;
+					return warn("Conflict resolution returned unknown keys or invalid actions; nothing was committed", "CONFLICT");
+				}
+				importOperation.resolutions = Object.fromEntries(
+					entries.map(([key, action]) => [key, String(action) as ImportConflictAction]),
+				);
+				importOperation.conflictResolutionFailed = false;
+				return ok(`Conflict resolutions recorded: ${entries.length}`, "CONFLICT");
 			} catch (error) {
+				importOperation.conflictResolutionFailed = true;
 				return warn(
 					`Conflict resolution failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
 					"CONFLICT",
 				);
 			}
 		}
+		importOperation.conflictResolutionFailed = true;
 		return warn("Provide resolutions input; no conflicts were resolved", "CONFLICT");
 	});
 
@@ -2230,6 +2289,9 @@ export function registerNavigationActions(
 		}
 		if (importOperation.selectionFailed) {
 			return warn("Entry selection failed or was invalid; retry selection or cancel before committing", "IMPORT");
+		}
+		if (importOperation.conflictResolutionFailed) {
+			return warn("Conflict resolution failed or was invalid; retry conflict resolution or cancel before committing", "IMPORT");
 		}
 		const selectedKeys = importOperation.selectionConfirmed
 			? importOperation.selectedKeys
