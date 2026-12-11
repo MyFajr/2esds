@@ -2347,6 +2347,7 @@ export function registerNavigationActions(
 		if (selectedKeys.length === 0) {
 			return warn("No package records selected; nothing was committed", "IMPORT");
 		}
+		operation.commitPending = true;
 		const inputMode = ctx.input?.mode;
 		let mode: "merge" | "replace" | null = null;
 		try {
@@ -2357,26 +2358,31 @@ export function registerNavigationActions(
 						? await fileIO.chooseImportMode()
 						: null;
 		} catch (error) {
+			operation.commitPending = false;
 			return warn(
 				`Import mode selection failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
 				"IMPORT",
 			);
 		}
-		if (!mode) return warn("Choose merge or replace; nothing was committed", "IMPORT");
+		if (!mode) {
+			operation.commitPending = false;
+			return warn("Choose merge or replace; nothing was committed", "IMPORT");
+		}
 		const unresolved = operation.preview.conflicts.filter(
 			(conflict) =>
 				selectedKeys.includes(conflict.key) && operation.resolutions[conflict.key] === undefined,
 		);
 		if (unresolved.length > 0) {
+			operation.commitPending = false;
 			return warn(
 				`${unresolved.length} selected conflicts are unresolved; resolve them before commit; nothing was committed`,
 				"IMPORT",
 			);
 		}
 		if (importOperation !== operation) {
+			operation.commitPending = false;
 			return warn("Import inspection changed before the durable commit; nothing was committed", "IMPORT");
 		}
-		operation.commitPending = true;
 		try {
 			const outcome = await commitPreparedImport(library, {
 				mode,
