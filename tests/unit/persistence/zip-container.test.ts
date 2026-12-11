@@ -77,7 +77,9 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(false);
 	});
 
-	it("allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget", async () => {
+	it(
+		"allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget",
+		async () => {
 		const nestedBytes = new Uint8Array(17 * 1024 * 1024);
 		const result = await encodeLibraryZip(packageFixture(), [
 			{ path: "packs/large.zip", bytes: nestedBytes },
@@ -89,12 +91,18 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		if (decoded.ok) {
 			expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
 		}
-	});
+		},
+	);
 
-	it("round-trips Palette and Background records larger than 16 MiB under the shared 150 MiB package budget", async () => {
-		const largeNotes = "x".repeat(16 * 1024 * 1024 + 1);
-		const library = new MemoryLibraryRepository();
-		const palette = library.createPalette({ name: "Large Palette record", notes: largeNotes });
+	it(
+		"round-trips Palette and Background records larger than 16 MiB under the shared 150 MiB package budget",
+		async () => {
+			const largeNotes = "x".repeat(16 * 1024 * 1024 + 1);
+			const library = new MemoryLibraryRepository();
+			const palette = library.createPalette({
+				name: "Large Palette record",
+				notes: largeNotes,
+			});
 		const background = library.createBackground({
 			name: "Large Background record",
 			notes: largeNotes,
