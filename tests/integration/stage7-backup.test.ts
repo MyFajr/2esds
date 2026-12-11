@@ -232,6 +232,62 @@ describe("Stage 7 backup actions", () => {
 	});
 
 
+	it("blocks duplicate backup restore and competing backup actions while recovery persistence is pending", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library, session } = setup(host);
+		library.createPalette({ name: "Backup baseline" });
+		expect((await dispatcher.dispatch("action.backup.create", ctx)).tone).toBe("success");
+		library.createPalette({ name: "Before restore" });
+		expect((await session.persist()).ok).toBe(true);
+
+		let enterSave!: () => void;
+		let releaseSave!: () => void;
+		const entered = new Promise<void>((resolve) => {
+			enterSave = resolve;
+		});
+		const gate = new Promise<void>((resolve) => {
+			releaseSave = resolve;
+		});
+		const originalSave = host.saveData.bind(host);
+		let holdNextSave = true;
+		host.saveData = async (data: unknown): Promise<void> => {
+			if (holdNextSave) {
+				holdNextSave = false;
+				enterSave();
+				await gate;
+			}
+			await originalSave(data);
+		};
+
+		const firstRestore = dispatcher.dispatch("action.backup.restore.commit", ctx);
+		await entered;
+
+		const duplicatePromise = dispatcher.dispatch("action.backup.restore.commit", ctx);
+		const inspectPromise = dispatcher.dispatch("action.backup.restore.inspect", ctx);
+		const createPromise = dispatcher.dispatch("action.backup.create", ctx);
+		const cancelPromise = dispatcher.dispatch("action.backup.cancel", ctx);
+
+		releaseSave();
+		const [restored, duplicate, inspect, create, cancel] = await Promise.all([
+			firstRestore,
+			duplicatePromise,
+			inspectPromise,
+			createPromise,
+			cancelPromise,
+		]);
+		expect(restored.tone).toBe("success");
+		expect(duplicate.tone).toBe("warning");
+		expect(duplicate.message).toContain("already in progress");
+		expect(inspect.tone).toBe("warning");
+		expect(inspect.message).toContain("restore is in progress");
+		expect(create.tone).toBe("warning");
+		expect(cancel.tone).toBe("warning");
+		expect(library.list("palette").map((record) => record.name)).toEqual([
+			"Backup baseline",
+		]);
+		expect(session.isHealthy).toBe(true);
+	});
+
 	it("rolls back a restored backup when the commit marker cannot be persisted", async () => {
 		const host = new BackupPluginDataHost();
 		const { dispatcher, library, session } = setup(host);
