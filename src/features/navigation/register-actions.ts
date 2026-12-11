@@ -2070,13 +2070,17 @@ export function registerNavigationActions(
 	// —— Discrete import pipeline (inspect → choose-entries → resolve-conflict → commit/cancel) ——
 	reg("action.import.inspect", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
-		const inputBytes = ctx.input?.bytes;
-		const bytes =
-			inputBytes instanceof Uint8Array ? inputBytes : fileIO ? await fileIO.pickZipFile() : null;
-		if (!bytes) {
-			return warn("No archive was provided; nothing was inspected", "IMPORT");
-		}
 		try {
+			const inputBytes = ctx.input?.bytes;
+			const bytes =
+				inputBytes instanceof Uint8Array
+					? inputBytes
+					: fileIO
+						? await fileIO.pickZipFile()
+						: null;
+			if (!bytes) {
+				return warn("No archive was provided; nothing was inspected", "IMPORT");
+			}
 			const decoded = await decodeLibraryZip(bytes);
 			if (!decoded.ok) {
 				return warn(`ZIP rejected [${decoded.code}]: ${decoded.message}`, "IMPORT");
@@ -2130,19 +2134,26 @@ export function registerNavigationActions(
 			);
 		}
 		if (fileIO?.reviewImportEntries) {
-			const chosen = await fileIO.reviewImportEntries(
-				preview.snapshot.records,
-				library
-					.list("category")
-					.filter(
-						(record): record is CategoryRecord =>
-							record.kind === "category" && record.trashedAt === null,
-					),
-			);
-			if (chosen === null) return warn("Entry selection cancelled", "VIEW");
-			importOperation.selectedKeys = [...chosen.selectedKeys];
-			importOperation.categoryDestinations = { ...chosen.categoryDestinations };
-			return ok(`Import entries chosen: ${chosen.selectedKeys.length}`, "VIEW");
+			try {
+				const chosen = await fileIO.reviewImportEntries(
+					preview.snapshot.records,
+					library
+						.list("category")
+						.filter(
+							(record): record is CategoryRecord =>
+								record.kind === "category" && record.trashedAt === null,
+						),
+				);
+				if (chosen === null) return warn("Entry selection cancelled", "VIEW");
+				importOperation.selectedKeys = [...chosen.selectedKeys];
+				importOperation.categoryDestinations = { ...chosen.categoryDestinations };
+				return ok(`Import entries chosen: ${chosen.selectedKeys.length}`, "VIEW");
+			} catch (error) {
+				return warn(
+					`Entry selection failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
+					"VIEW",
+				);
+			}
 		}
 		return warn("Provide selectedKeys input; no entries were chosen", "VIEW");
 	});
@@ -2176,10 +2187,17 @@ export function registerNavigationActions(
 			return ok(`Conflict resolutions recorded: ${entries.length}`, "CONFLICT");
 		}
 		if (fileIO?.reviewConflicts) {
-			const resolved = await fileIO.reviewConflicts(conflicts);
-			if (resolved === null) return warn("Conflict resolution cancelled", "CONFLICT");
-			importOperation.resolutions = resolved;
-			return ok(`Conflict resolutions recorded: ${Object.keys(resolved).length}`, "CONFLICT");
+			try {
+				const resolved = await fileIO.reviewConflicts(conflicts);
+				if (resolved === null) return warn("Conflict resolution cancelled", "CONFLICT");
+				importOperation.resolutions = resolved;
+				return ok(`Conflict resolutions recorded: ${Object.keys(resolved).length}`, "CONFLICT");
+			} catch (error) {
+				return warn(
+					`Conflict resolution failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
+					"CONFLICT",
+				);
+			}
 		}
 		return warn("Provide resolutions input; no conflicts were resolved", "CONFLICT");
 	});
@@ -2199,12 +2217,20 @@ export function registerNavigationActions(
 				: importOperation.preview.snapshot.records.map(importRecordKeyOf);
 		if (selectedKeys.length === 0) return warn("No package records selected", "IMPORT");
 		const inputMode = ctx.input?.mode;
-		const mode =
-			inputMode === "merge" || inputMode === "replace"
-				? inputMode
-				: fileIO
-					? await fileIO.chooseImportMode()
-					: null;
+		let mode: "merge" | "replace" | null = null;
+		try {
+			mode =
+				inputMode === "merge" || inputMode === "replace"
+					? inputMode
+					: fileIO
+						? await fileIO.chooseImportMode()
+						: null;
+		} catch (error) {
+			return warn(
+				`Import mode selection failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
+				"IMPORT",
+			);
+		}
 		if (!mode) return warn("Choose merge or replace; nothing was committed", "IMPORT");
 		const unresolved = importOperation.preview.conflicts.filter(
 			(conflict) =>
