@@ -4,10 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const SOURCE_ROOT = resolve(process.cwd(), "src");
-const PERSISTENCE_ADAPTER = resolve(
-	SOURCE_ROOT,
-	"features/persistence/plugin-data-adapter.ts",
-);
+const PERSISTENCE_ADAPTER = resolve(SOURCE_ROOT, "features/persistence/plugin-data-adapter.ts");
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx"]);
 
 function collectSourceFiles(directory: string): string[] {
