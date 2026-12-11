@@ -17,7 +17,7 @@
 import { parseColorToRgba, serializeCssColor, type RgbaColor } from "../palette/color";
 import type { SemanticClassId } from "../semantic-classes/ids";
 import type { SemanticStyleEntry } from "./types";
-import { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
+import { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily } from "./callout-families";
 import { serializeCalloutColorForHost, type CalloutColorHostDecision } from "./callout-color";
 import type {
 	CalloutBorderSide,

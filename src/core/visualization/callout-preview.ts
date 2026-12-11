@@ -8,7 +8,7 @@
  * canonical 12-family list; no palette data is interpolated into attributes).
  */
 
-import { CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
+import { CALLOUT_FAMILIES, type CalloutFamily } from "./callout-families";
 
 const SAMPLE_TITLES: Readonly<Record<CalloutFamily, string>> = {
 	note: "Note",

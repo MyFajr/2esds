@@ -16,53 +16,12 @@ import type { SemanticStyleEntry } from "./types";
 import { parseCalloutContract } from "./callout-contract";
 import { renderCalloutCss } from "./callout-render";
 
-export const CALLOUT_FAMILIES = [
-	"note",
-	"info",
-	"tip",
-	"warning",
-	"danger",
-	"success",
-	"question",
-	"example",
-	"quote",
-	"abstract",
-	"bug",
-	"todo",
-] as const;
-
-export type CalloutFamily = (typeof CALLOUT_FAMILIES)[number];
-
-/** Markdown type / alias → palette family (failure → danger is mandatory). */
-export const CALLOUT_ALIAS_TO_FAMILY: Readonly<Record<string, CalloutFamily>> = {
-	note: "note",
-	info: "info",
-	tip: "tip",
-	hint: "tip",
-	important: "tip",
-	warning: "warning",
-	caution: "warning",
-	attention: "warning",
-	danger: "danger",
-	error: "danger",
-	failure: "danger",
-	fail: "danger",
-	missing: "danger",
-	success: "success",
-	check: "success",
-	done: "success",
-	question: "question",
-	help: "question",
-	faq: "question",
-	example: "example",
-	quote: "quote",
-	cite: "quote",
-	abstract: "abstract",
-	summary: "abstract",
-	tldr: "abstract",
-	bug: "bug",
-	todo: "todo",
-};
+import {
+	CALLOUT_ALIAS_TO_FAMILY,
+	CALLOUT_FAMILIES,
+	type CalloutFamily,
+} from "./callout-families";
+export { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily };
 
 /** Semantic roles used when palette.callouts does not supply a family colour. */
 const FAMILY_ROLE_FALLBACK: Readonly<Record<CalloutFamily, SemanticClassId>> = {
