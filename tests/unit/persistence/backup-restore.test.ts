@@ -134,4 +134,76 @@ describe("backup/restore", () => {
 			validPalettePayload("payload", "P1"),
 		);
 	});
+
+	it("round-trips object-version history with a matching backup history integrity digest", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Version one" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const updated = source.update("palette", created.value.id, 1, { name: "Version two" });
+		if (!updated.ok) throw new Error("Palette update fixture failed");
+		const backup = createBackup(source);
+		expect(backup.historyIntegrity).toMatch(/^[a-f0-9]{64}$/);
+
+		const target = new MemoryLibraryRepository();
+		const restored = restoreBackup(target, backup);
+		expect(restored.ok).toBe(true);
+		expect(target.get("palette", created.value.id)?.name).toBe("Version two");
+		expect(
+			target.listObjectVersions("palette", created.value.id).map((version) => version.record.name),
+		).toEqual(["Version one"]);
+	});
+
+	it("rejects tampered object-version history even when the package payload is intact", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Original version" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const updated = source.update("palette", created.value.id, 1, { name: "Current version" });
+		if (!updated.ok) throw new Error("Palette update fixture failed");
+		const backup = createBackup(source);
+		const history = backup.snapshot?.objectVersions ?? [];
+		expect(history).toHaveLength(1);
+		const tampered = {
+			...backup,
+			snapshot: {
+				...backup.snapshot!,
+				objectVersions: history.map((version) => ({
+					...version,
+					record: { ...version.record, name: "Forged history" },
+				})),
+			},
+		};
+
+		const target = new MemoryLibraryRepository();
+		const restored = restoreBackup(target, tampered);
+		expect(restored).toMatchObject({ ok: false, code: "BACKUP_HISTORY_INTEGRITY" });
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("keeps legacy backups readable but does not restore unhashed history fields", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Legacy backup source" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const updated = source.update("palette", created.value.id, 1, { name: "Legacy current" });
+		if (!updated.ok) throw new Error("Palette update fixture failed");
+		const backup = createBackup(source);
+		const { historyIntegrity: _historyIntegrity, ...legacyBackup } = backup;
+		const history = backup.snapshot?.objectVersions ?? [];
+		const tamperedLegacy = {
+			...legacyBackup,
+			snapshot: {
+				...backup.snapshot!,
+				objectVersions: history.map((version) => ({
+					...version,
+					record: { ...version.record, name: "Unverified legacy history" },
+				})),
+			},
+		};
+
+		const target = new MemoryLibraryRepository();
+		const restored = restoreBackup(target, tamperedLegacy);
+		expect(restored.ok).toBe(true);
+		expect(target.get("palette", created.value.id)?.name).toBe("Legacy current");
+		expect(target.listObjectVersions("palette", created.value.id)).toHaveLength(0);
+	});
+
 });
