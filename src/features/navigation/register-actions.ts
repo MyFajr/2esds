@@ -2270,7 +2270,9 @@ export function registerNavigationActions(
 			categoryDestinations: importOperation.categoryDestinations,
 			resolutions: importOperation.resolutions,
 		});
-		if (outcome.feedback.tone === "warning") return outcome.feedback;
+		// Once the durable transaction has been attempted, its one-shot intent is
+		// consumed even when best-effort import returns a partial-result warning.
+		// Re-inspect to retry against the new authoritative library state.
 		importOperation.committed = true;
 		return outcome.feedback;
 	});
