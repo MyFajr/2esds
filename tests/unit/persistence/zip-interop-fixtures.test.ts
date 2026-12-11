@@ -338,4 +338,52 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		expect(decoded.ok).toBe(false);
 		if (!decoded.ok) expect(decoded.code).toBe("ZIP_BOMB");
 	});
+
+	it("accepts exactly 150 MiB of declared tree output before later content validation", async () => {
+		const entries: RawZipEntry[] = Array.from({ length: 10 }, (_, index) => ({
+			name: `objects/entry-${index}.bin`,
+			data: Uint8Array.of(index),
+			declaredUncompressed: 15 * 1024 * 1024,
+		}));
+		const decoded = await decodeLibraryZip(buildRawZip(entries));
+		expect(decoded).toMatchObject({ ok: false, code: "ZIP_MANIFEST" });
+	});
+
+	it("rejects the 150 MiB tree budget when exceeded by one byte", async () => {
+		const entries: RawZipEntry[] = Array.from({ length: 10 }, (_, index) => ({
+			name: `objects/entry-${index}.bin`,
+			data: Uint8Array.of(index),
+			declaredUncompressed: 15 * 1024 * 1024 + (index === 9 ? 1 : 0),
+		}));
+		const decoded = await decodeLibraryZip(buildRawZip(entries));
+		expect(decoded).toMatchObject({ ok: false, code: "ZIP_BOMB" });
+	});
+
+	it("accepts 10,000 entries at the ZIP tree limit", async () => {
+		const entries: RawZipEntry[] = Array.from({ length: 10_000 }, (_, index) => ({
+			name: `objects/entry-${index}.bin`,
+			data: Uint8Array.of(index & 0xff),
+		}));
+		const decoded = await decodeLibraryZip(buildRawZip(entries));
+		expect(decoded).toMatchObject({ ok: false, code: "ZIP_MANIFEST" });
+	}, 30_000);
+
+	it("rejects the 10,001st entry in the ZIP tree", async () => {
+		const entries: RawZipEntry[] = Array.from({ length: 10_001 }, (_, index) => ({
+			name: `objects/entry-${index}.bin`,
+			data: Uint8Array.of(index & 0xff),
+		}));
+		const decoded = await decodeLibraryZip(buildRawZip(entries));
+		expect(decoded).toMatchObject({ ok: false, code: "ZIP_ENTRY_LIMIT" });
+	}, 30_000);
+
+	it("accepts a 50 MiB input at the archive-size boundary and rejects 50 MiB plus one byte", async () => {
+		const atLimit = await decodeLibraryZip(new Uint8Array(50 * 1024 * 1024));
+		expect(atLimit.ok).toBe(false);
+		if (!atLimit.ok) expect(atLimit.code).not.toBe("ARCHIVE_SIZE");
+
+		const overLimit = await decodeLibraryZip(new Uint8Array(50 * 1024 * 1024 + 1));
+		expect(overLimit).toMatchObject({ ok: false, code: "ARCHIVE_SIZE" });
+	}, 30_000);
+
 });
