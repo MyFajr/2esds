@@ -2366,7 +2366,7 @@ export function registerNavigationActions(
 				"IMPORT",
 			);
 		}
-		if (!mode) {
+		if (mode !== "merge" && mode !== "replace") {
 			operation.commitPending = false;
 			return warn("Choose merge or replace; nothing was committed", "IMPORT");
 		}
