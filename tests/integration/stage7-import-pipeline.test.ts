@@ -783,3 +783,117 @@ describe("type-scoped ZIP merge selection", () => {
 		expect(ui.library.list("background")).toHaveLength(0);
 	});
 });
+
+
+describe("mixed bundle ZIP import through the registered UI action", () => {
+	it("duplicates conflicting Palette/category records, remaps their links and imports Background", async () => {
+		const target = new MemoryLibraryRepository();
+		const targetCategory = target.createCategory({
+			name: "Original palette category",
+			ownerKind: "palette",
+		});
+		if (!targetCategory.ok || !targetCategory.value) {
+			throw new Error("Target category fixture failed");
+		}
+		const targetPalette = target.createPalette({
+			name: "Original palette",
+			categoryId: targetCategory.value.id,
+		});
+		if (!targetPalette.ok || !targetPalette.value) {
+			throw new Error("Target Palette fixture failed");
+		}
+
+		const source = new MemoryLibraryRepository();
+		const copied = source.importSnapshot(target.exportSnapshot(), "replace");
+		expect(copied.ok).toBe(true);
+		const renamedCategory = source.renameCategory(
+			targetCategory.value.id,
+			"Incoming palette category",
+			targetCategory.value.revision,
+		);
+		expect(renamedCategory.ok).toBe(true);
+		const renamedPalette = source.update(
+			"palette",
+			targetPalette.value.id,
+			targetPalette.value.revision,
+			{ name: "Incoming palette" },
+		);
+		expect(renamedPalette.ok).toBe(true);
+		const incomingBackground = source.createBackground({ name: "Incoming background" });
+		if (!incomingBackground.ok) throw new Error("Background fixture failed");
+
+		const sourceSnapshot = source.exportSnapshot();
+		const pkg = buildLibraryPackage(sourceSnapshot.records, sourceSnapshot.recents);
+		const encoded = await encodeLibraryZip(pkg);
+		if (!encoded.ok) throw new Error(encoded.message);
+
+		const selectedKinds: string[] = [];
+		const reviewedConflictKeys: string[] = [];
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async (records) => {
+				selectedKinds.push(
+					...records.map((record) =>
+						record.kind === "category" ? record.ownerKind : record.kind,
+					),
+				);
+				return {
+					selectedKeys: records.map((record) => `${record.kind}:${record.id}`),
+					categoryDestinations: {},
+				};
+			},
+			reviewConflicts: async (conflicts) => {
+				reviewedConflictKeys.push(...conflicts.map((conflict) => conflict.key));
+				return Object.fromEntries(conflicts.map((conflict) => [conflict.key, "duplicate" as const]));
+			},
+			showImportReport: async () => {},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		const result = await ui.dispatcher.dispatch("action.import.bundle", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+
+		expect(result.tone).toBe("success");
+		expect(selectedKinds).toContain("palette");
+		expect(selectedKinds).toContain("background");
+		expect(reviewedConflictKeys).toEqual([
+			`category:${targetCategory.value.id}`,
+				`palette:${targetPalette.value.id}`,
+		]);
+		expect(ui.library.get("palette", targetPalette.value.id)?.name).toBe(
+			"Original palette",
+		);
+		expect(ui.library.get("category", targetCategory.value.id)?.name).toBe(
+			"Original palette category",
+		);
+		expect(ui.library.list("background").map((record) => record.name)).toEqual([
+			"Incoming background",
+		]);
+		const copiedPalette = ui.library
+			.list("palette")
+			.find((record) => record.id !== targetPalette.value!.id);
+		const copiedCategory = ui.library
+			.list("category")
+			.find((record) => record.id !== targetCategory.value!.id);
+		expect(copiedPalette?.name).toBe("Incoming palette");
+		expect(copiedCategory?.kind === "category" ? copiedCategory.name : null).toBe(
+			"Incoming palette category",
+		);
+		expect(copiedPalette?.kind === "palette" ? copiedPalette.categoryId : null).toBe(
+			copiedCategory?.id,
+		);
+		const reload = await ui.session.reloadFromHost();
+		expect(reload.ok).toBe(true);
+		expect(ui.library.get("palette", targetPalette.value.id)?.name).toBe(
+			"Original palette",
+		);
+		expect(ui.library.get("palette", copiedPalette!.id)?.categoryId).toBe(
+			copiedCategory?.id,
+		);
+	});
+});
