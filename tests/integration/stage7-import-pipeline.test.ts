@@ -1047,7 +1047,7 @@ describe("UI-origin ZIP export through the registered action", () => {
 			chooseImportMode: async () => null,
 		};
 		const ui = createUiRuntime({ library: fixture.library, fileIO });
-		ui.navigation.navigate("palette-library", {
+		ui.nav.navigate("palette-library", {
 			libraryKind: "palette",
 			focusedItemId: fixture.palette.id,
 		});
@@ -1088,7 +1088,7 @@ describe("UI-origin ZIP export through the registered action", () => {
 			chooseImportMode: async () => null,
 		};
 		const ui = createUiRuntime({ library: fixture.library, fileIO });
-		ui.navigation.navigate("palette-library", {
+		ui.nav.navigate("palette-library", {
 			libraryKind: "palette",
 			focusedItemId: fixture.palette.id,
 		});
