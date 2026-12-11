@@ -269,9 +269,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const pkg = buildLibraryPackage(snapshot.records, []);
 		const initialNestedSize = 25 * 1024 * 1024;
 		const encodeWithNestedSize = (size: number) =>
-			encodeLibraryZip(pkg, [
-				{ path: "padding.zip", bytes: createBytes(size, 0x12345678) },
-			]);
+			encodeLibraryZip(pkg, [{ path: "padding.zip", bytes: createBytes(size, 0x12345678) }]);
 		const initial = await encodeWithNestedSize(initialNestedSize);
 		expect(initial.ok).toBe(true);
 		if (!initial.ok) return;
@@ -285,5 +283,4 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const over = await encodeWithNestedSize(targetNestedSize + 1);
 		expect(over).toMatchObject({ ok: false, code: "ARCHIVE_TOO_LARGE" });
 	}, 90_000);
-
 });
