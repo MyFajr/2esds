@@ -1573,6 +1573,48 @@ describe("discrete import dialog failures and cancellation", () => {
 		expect(ui.library.exportSnapshot()).toEqual(afterPartialCommit);
 	});
 
+
+	it("invalidates an older inspected package when a newer nested-archive inspection is cancelled", async () => {
+		const first = await makeZip("Previously inspected package");
+		const second = await makeZip("New package whose nested dialog is cancelled");
+		const target = new MemoryLibraryRepository();
+		let pickerCalls = 0;
+		let nestedReviewCalls = 0;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => {
+				pickerCalls += 1;
+				return pickerCalls === 1 ? first.bytes : second.bytes;
+			},
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewNestedArchives: async (decoded) => {
+				nestedReviewCalls += 1;
+				return nestedReviewCalls === 1 ? decoded : null;
+			},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.import.choose-entries", {
+					...ctx,
+					input: { selectedKeys: [`palette:${first.recordId}`] },
+				})
+			).tone,
+		).toBe("success");
+
+		const cancelledInspection = await ui.dispatcher.dispatch("action.import.inspect", ctx);
+		expect(cancelledInspection.tone).toBe("warning");
+		expect(cancelledInspection.message).toContain("Nested archive inspection cancelled");
+		const staleCommit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(staleCommit.tone).toBe("warning");
+		expect(staleCommit.message).toContain("Run import inspect first");
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
 	it("cancels an inspected import before commit without changing durable library data", async () => {
 		const fixture = await makeZip("Cancel import fixture");
 		const target = new MemoryLibraryRepository();
