@@ -101,7 +101,57 @@ export class ESDSPlugin extends Plugin {
 		let recoveryPoint = loaded.recoveryPoint;
 		let migrationBackup = loaded.migrationBackup;
 		let storageGeneration = loaded.generation;
-		if (loaded.ok && loaded.journalEntries.length > 0) {
+		// A migration backup must be durable before interrupted-import recovery
+		// performs its first write. Otherwise a crash between recovery persistence
+		// and the migration commit can discard the only pre-migration snapshot.
+		if (
+			loaded.ok &&
+			loaded.appliedMigrations.length > 0 &&
+			migrationBackup === null &&
+			loaded.preMigrationSnapshot
+		) {
+			const candidate = createBackupFromSnapshot(loaded.preMigrationSnapshot);
+			if (!candidate) {
+				this.libraryLoadOk = false;
+				new Notice(
+					"Schema migration requires a verified pre-migration backup, but one could not be created. Stage 7 actions are disabled to protect existing data.",
+				);
+			} else {
+				const backupProbe = new MemoryLibraryRepository();
+				const backupCheck = restoreBackup(backupProbe, candidate, "replace");
+				const backupMatchesLoadedState =
+					backupCheck.ok &&
+					JSON.stringify(backupProbe.exportSnapshot()) ===
+						JSON.stringify(this.library.exportSnapshot());
+				if (!backupMatchesLoadedState) {
+					this.libraryLoadOk = false;
+					new Notice(
+						"Pre-migration backup failed integrity or snapshot-consistency verification. Stage 7 actions are disabled to protect existing data.",
+					);
+				} else {
+					const prepared = await saveLibraryToPluginData(
+						this,
+						this.library,
+						loaded.lastBackup,
+						loaded.journalEntries,
+						recoveryPoint,
+						candidate,
+						undefined,
+						storageGeneration,
+					);
+					if (!prepared.ok) {
+						this.libraryLoadOk = false;
+						new Notice(
+							`Pre-migration backup could not be persisted and verified: ${prepared.message}. Stage 7 actions are disabled to protect existing data.`,
+						);
+					} else {
+						storageGeneration = prepared.generation ?? storageGeneration;
+						migrationBackup = candidate;
+					}
+				}
+			}
+		}
+		if (this.libraryLoadOk && loaded.ok && loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
 			const recovery = recoverInterruptedImport(this.library, this.journal, recoveryPoint);
 			if (recovery.status === "recovered") {
