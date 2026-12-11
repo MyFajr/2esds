@@ -343,6 +343,7 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		const entries: RawZipEntry[] = Array.from({ length: 10 }, (_, index) => ({
 			name: `objects/entry-${index}.bin`,
 			data: Uint8Array.of(index),
+			method: 8,
 			declaredUncompressed: 15 * 1024 * 1024,
 		}));
 		const decoded = await decodeLibraryZip(buildRawZip(entries));
@@ -353,6 +354,7 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		const entries: RawZipEntry[] = Array.from({ length: 10 }, (_, index) => ({
 			name: `objects/entry-${index}.bin`,
 			data: Uint8Array.of(index),
+			method: 8,
 			declaredUncompressed: 15 * 1024 * 1024 + (index === 9 ? 1 : 0),
 		}));
 		const decoded = await decodeLibraryZip(buildRawZip(entries));
