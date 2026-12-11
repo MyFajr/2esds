@@ -379,12 +379,21 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		expect(decoded).toMatchObject({ ok: false, code: "ZIP_ENTRY_LIMIT" });
 	}, 30_000);
 
-	it("accepts a 50 MiB input at the archive-size boundary and rejects 50 MiB plus one byte", async () => {
-		const atLimit = await decodeLibraryZip(new Uint8Array(50 * 1024 * 1024));
-		expect(atLimit.ok).toBe(false);
-		if (!atLimit.ok) expect(atLimit.code).not.toBe("ARCHIVE_SIZE");
+	it("accepts a valid 50 MiB archive at the size boundary and rejects 50 MiB plus one byte", async () => {
+		const name = "boundary.bin";
+		const overhead = 30 + encoder.encode(name).length + 46 + encoder.encode(name).length + 22;
+		const atLimitBytes = buildRawZip([
+			{ name, data: new Uint8Array(50 * 1024 * 1024 - overhead) },
+		]);
+		expect(atLimitBytes.length).toBe(50 * 1024 * 1024);
+		const atLimit = await decodeLibraryZip(atLimitBytes);
+		expect(atLimit).toMatchObject({ ok: false, code: "ZIP_MANIFEST" });
 
-		const overLimit = await decodeLibraryZip(new Uint8Array(50 * 1024 * 1024 + 1));
+		const overLimitBytes = buildRawZip([
+			{ name, data: new Uint8Array(50 * 1024 * 1024 - overhead + 1) },
+		]);
+		expect(overLimitBytes.length).toBe(50 * 1024 * 1024 + 1);
+		const overLimit = await decodeLibraryZip(overLimitBytes);
 		expect(overLimit).toMatchObject({ ok: false, code: "ARCHIVE_SIZE" });
 	}, 30_000);
 });
