@@ -1518,6 +1518,94 @@ describe("discrete import dialog failures and cancellation", () => {
 		expect(ui.library.exportSnapshot()).toEqual(before);
 	});
 
+
+	it("blocks commit while entry selection is open and ignores its result after explicit cancel", async () => {
+		const fixture = await makeZip("Pending entry dialog");
+		const target = new MemoryLibraryRepository();
+		let resolveEntries: ((value: {
+			selectedKeys: readonly string[];
+			categoryDestinations: Readonly<Record<string, string | null>>;
+		} | null) => void) | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async () =>
+				new Promise((resolve) => {
+					resolveEntries = resolve;
+				}),
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const selectionPromise = ui.dispatcher.dispatch("action.import.choose-entries", ctx);
+		await Promise.resolve();
+		expect(resolveEntries).not.toBeNull();
+
+		const blockedCommit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(blockedCommit.tone).toBe("warning");
+		expect(blockedCommit.message).toContain("Finish or cancel the open import dialog");
+		const cancelled = await ui.dispatcher.dispatch("action.import.cancel", ctx);
+		expect(cancelled.tone).toBe("success");
+		resolveEntries!({
+			selectedKeys: [`palette:${fixture.recordId}`],
+			categoryDestinations: {},
+		});
+		const staleResult = await selectionPromise;
+		expect(staleResult.tone).toBe("warning");
+		expect(staleResult.message).toContain("Import inspection changed while the selection dialog was open");
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("locks inspect, cancel and duplicate commit while the import-mode dialog is pending", async () => {
+		const fixture = await makeZip("Pending mode dialog");
+		const target = new MemoryLibraryRepository();
+		let resolveMode: ((value: "merge" | "replace" | null) => void) | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () =>
+				new Promise((resolve) => {
+					resolveMode = resolve;
+				}),
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.import.choose-entries", {
+					...ctx,
+					input: { selectedKeys: [`palette:${fixture.recordId}`] },
+				})
+			).tone,
+		).toBe("success");
+		const firstCommit = ui.dispatcher.dispatch("action.import.commit", ctx);
+		await Promise.resolve();
+		expect(resolveMode).not.toBeNull();
+
+		const duplicateCommit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(duplicateCommit.tone).toBe("warning");
+		expect(duplicateCommit.message).toContain("already in progress");
+		const cancelled = await ui.dispatcher.dispatch("action.import.cancel", ctx);
+		expect(cancelled.tone).toBe("warning");
+		expect(cancelled.message).toContain("cannot be cancelled");
+		const secondInspect = await ui.dispatcher.dispatch("action.import.inspect", ctx);
+		expect(secondInspect.tone).toBe("warning");
+		expect(secondInspect.message).toContain("commit is in progress");
+
+		resolveMode!("merge");
+		const committed = await firstCommit;
+		expect(committed.tone).toBe("success");
+		expect(target.list("palette").map((record) => record.name)).toEqual([
+			"Pending mode dialog",
+		]);
+	});
+
 	it("consumes the discrete import intent after a partial durable commit and blocks duplicate commit", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
