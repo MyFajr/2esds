@@ -1,4 +1,11 @@
-import { Modal, Setting, requireApiVersion, type App, type ButtonComponent } from "obsidian";
+import {
+	Modal,
+	Setting,
+	requireApiVersion,
+	type App,
+	type ButtonComponent,
+	type Component,
+} from "obsidian";
 import type {
 	ImportConflictAction,
 	ImportConflictResolutions,
@@ -710,10 +717,20 @@ function applyDestructiveStyle(button: ButtonComponent): ButtonComponent {
 
 /** Browser-backed file handoff supported by Obsidian Desktop and Android WebViews. */
 export class ObsidianPackageFileIO implements PackageFileIO {
+	private readonly pendingInputCancels = new Set<() => void>();
+
 	constructor(
 		private readonly app: App,
 		private readonly doc: Document,
-	) {}
+		owner?: Component,
+	) {
+		owner?.register(() => this.dispose());
+	}
+
+	/** Cancel outstanding file pickers when the owning plugin unloads. */
+	dispose(): void {
+		for (const cancel of [...this.pendingInputCancels]) cancel();
+	}
 
 	pickZipFile(): Promise<Uint8Array | null> {
 		const view = this.doc.defaultView;
@@ -724,10 +741,12 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 			input.accept = ".zip,application/zip";
 			input.addClass("esds-hidden-file-input");
 			let settled = false;
+			let cancelPending: (() => void) | null = null;
 			const cleanup = () => {
 				input.removeEventListener("change", onChange);
 				input.removeEventListener("cancel", onCancel);
 				input.remove();
+				if (cancelPending) this.pendingInputCancels.delete(cancelPending);
 			};
 			const finish = (value: Uint8Array | null, error?: Error) => {
 				if (settled) return;
@@ -737,6 +756,8 @@ export class ObsidianPackageFileIO implements PackageFileIO {
 				else resolve(value);
 			};
 			const onCancel = () => finish(null);
+			cancelPending = () => finish(null);
+			this.pendingInputCancels.add(cancelPending);
 			const onChange = () => {
 				const file = input.files?.[0];
 				if (!file) {
