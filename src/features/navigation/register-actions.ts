@@ -2144,6 +2144,7 @@ export function registerNavigationActions(
 		const operation = importOperation;
 		if (operation.commitPending) return warn("Import commit is in progress; entry selection is locked", "VIEW");
 		if (operation.selectionPending) return warn("Entry selection is already open", "VIEW");
+		if (operation.conflictResolutionPending) return warn("Close conflict resolution before changing entry selection", "VIEW");
 		const preview = operation.preview;
 		const inputKeys = ctx.input?.selectedKeys;
 		if (Array.isArray(inputKeys) && inputKeys.every((key) => typeof key === "string")) {
@@ -2250,6 +2251,7 @@ export function registerNavigationActions(
 		const operation = importOperation;
 		if (operation.commitPending) return warn("Import commit is in progress; conflict resolution is locked", "CONFLICT");
 		if (operation.conflictResolutionPending) return warn("Conflict resolution is already open", "CONFLICT");
+		if (operation.selectionPending) return warn("Close entry selection before resolving conflicts", "CONFLICT");
 		const conflicts = operation.preview.conflicts;
 		if (conflicts.length === 0) {
 			return ok("No conflicts in the inspected package; nothing to resolve", "CONFLICT");
