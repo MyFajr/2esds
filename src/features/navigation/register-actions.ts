@@ -153,6 +153,7 @@ export function registerNavigationActions(
 	fileIO?: PackageFileIO,
 	styling?: NoteStylingService,
 ): void {
+	let backupRestorePending = false;
 	const reg = (id: ActionId, fn: Parameters<ActionDispatcher["register"]>[1]) => {
 		dispatcher.register(id, async (actionId, ctx) => {
 			const persistentWrite =
@@ -1498,6 +1499,7 @@ export function registerNavigationActions(
 	});
 	reg("action.backup.create", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Backup requires Stage 7", "EDIT");
+		if (backupRestorePending) return warn("A backup restore is in progress; backup creation is temporarily locked", "EDIT");
 		const journalEntry = journal?.start("backup.create");
 		const artifact = createBackup(library);
 		session?.setLastBackup(artifact);
@@ -1515,6 +1517,7 @@ export function registerNavigationActions(
 	reg("action.backup.restore.inspect", (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library || !session)
 			return warn("Backup restore requires Stage 7 and a persistence session", "RESTORE");
+		if (backupRestorePending) return warn("A backup restore is in progress; inspect again after it finishes", "RESTORE");
 		const backup = session.getLastBackup();
 		const artifact = backup ?? session.getRecoveryPoint();
 		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
@@ -1551,12 +1554,15 @@ export function registerNavigationActions(
 	reg("action.backup.restore.commit", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library || !session)
 			return warn("Backup restore requires Stage 7 and a persistence session", "RESTORE");
+		if (backupRestorePending) return warn("A backup restore is already in progress", "RESTORE");
 		if (ctx.input?.confirmed !== true || ctx.input?.strategy !== "replace") {
 			return warn("Explicit confirmation and the replace strategy are required; no restore was performed", "RESTORE");
 		}
 		let artifact = session.getLastBackup();
 		if (!artifact) artifact = session.getRecoveryPoint();
 		if (!artifact) return warn("No backup or recovery artifact stored", "RESTORE");
+		backupRestorePending = true;
+		try {
 		const journalEntry = journal?.start("backup.restore");
 		const previousRecoveryPoint = session.getRecoveryPoint();
 		const recovery = createBackup(library);
@@ -1636,9 +1642,20 @@ export function registerNavigationActions(
 		}
 
 		return ok("Backup restored (replace); commit marker and pre-restore recovery verified", "RESTORE");
+		} catch (error) {
+			const message = error instanceof Error ? error.message : "unknown error";
+			session.markUnhealthy(`Backup restore outcome is uncertain: ${message}`);
+			return warn(
+				`Backup restore failed with an uncertain persistence outcome: ${message}. The pre-restore recovery point is retained where possible; reload before editing.`,
+				"RESTORE",
+			);
+		} finally {
+			backupRestorePending = false;
+		}
 	});
 	reg("action.backup.cancel", (_id, ctx) => {
 		if (ctx.stageCeiling < 7) return warn("Backup cancel requires Stage 7", "LONG");
+		if (backupRestorePending) return warn("A backup restore is in progress and cannot be cancelled by this action", "LONG");
 		return warn(
 			"No active backup creation is running; stored backups were left unchanged",
 			"LONG",
