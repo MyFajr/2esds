@@ -5,6 +5,7 @@ import { EditorSession } from "../../src/features/editors/editor-session";
 import { NavigationController } from "../../src/features/navigation/navigation-controller";
 import { registerNavigationActions } from "../../src/features/navigation/register-actions";
 import { ActivityLog } from "../../src/features/persistence/activity-log";
+import { createBackup } from "../../src/features/persistence/backup-restore";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
 import { LibrarySession } from "../../src/features/persistence/library-session";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
@@ -54,17 +55,29 @@ function setup(host: BackupPluginDataHost) {
 }
 
 describe("Stage 7 backup actions", () => {
-	it("creates and restores a session backup", async () => {
-		const { dispatcher, library } = setup(new BackupPluginDataHost());
-		library.createPalette({ name: "Keep" });
+	it("creates and restores a session backup with verified object-version history", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library, session } = setup(host);
+		const createdPalette = library.createPalette({ name: "Keep v1" });
+		if (!createdPalette.ok || !createdPalette.value) throw new Error("Palette fixture failed");
+		const updatedPalette = library.update("palette", createdPalette.value.id, 1, {
+			name: "Keep",
+		});
+		expect(updatedPalette.ok).toBe(true);
 		const created = await dispatcher.dispatch("action.backup.create", ctx);
 		expect(created.tone).toBe("success");
+		expect(session.getLastBackup()?.historyIntegrity).toMatch(/^[a-f0-9]{64}$/);
 		library.createPalette({ name: "Later" });
 		expect(library.list("palette")).toHaveLength(2);
 		const restored = await dispatcher.dispatch("action.backup.restore.commit", ctx);
 		expect(restored.tone).toBe("success");
 		expect(library.list("palette")).toHaveLength(1);
 		expect(library.list("palette")[0]?.name).toBe("Keep");
+		expect(
+			library
+				.listObjectVersions("palette", createdPalette.value.id)
+				.map((version) => version.record.name),
+		).toEqual(["Keep v1"]);
 	});
 
 	it("previews restore changes without mutating the library", async () => {
@@ -152,4 +165,63 @@ describe("Stage 7 backup actions", () => {
 		expect(result.tone).toBe("warning");
 		expect(session.getLastBackup()).toBe(backup);
 	});
+
+	it("refuses a tampered backup history through the registered restore action without changing live data", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library, session } = setup(host);
+		const created = library.createPalette({ name: "Original version" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const updated = library.update("palette", created.value.id, 1, {
+			name: "Current version",
+		});
+		if (!updated.ok) throw new Error("Palette update fixture failed");
+		const backup = createBackup(library);
+		const history = backup.snapshot?.objectVersions ?? [];
+		const tampered = {
+			...backup,
+			snapshot: {
+				...backup.snapshot!,
+				objectVersions: history.map((version) => ({
+					...version,
+					record: { ...version.record, name: "Forged history" },
+				})),
+			},
+		};
+		session.setLastBackup(tampered);
+		expect((await session.persist()).ok).toBe(true);
+		library.createPalette({ name: "Keep live data" });
+		expect((await session.persist()).ok).toBe(true);
+		const before = library.exportSnapshot();
+
+		const restored = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+		expect(restored.tone).toBe("warning");
+		expect(restored.message).toContain("history failed its SHA-256 integrity check");
+		expect(library.exportSnapshot()).toEqual(before);
+		expect(session.getRecoveryPoint()).not.toBeNull();
+
+		const reload = await session.reloadFromHost();
+		expect(reload.ok).toBe(true);
+		expect(library.list("palette").map((record) => record.name).sort()).toEqual([
+			"Current version",
+			"Keep live data",
+		]);
+		expect(library.listObjectVersions("palette", created.value.id)).toHaveLength(1);
+	});
+
+	it("reports backup creation as failed when the persistence host cannot save it", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library, session } = setup(host);
+		library.createPalette({ name: "Unsaved backup source" });
+		host.failSave = true;
+
+		const result = await dispatcher.dispatch("action.backup.create", ctx);
+
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("storage unavailable");
+		expect(session.getLastBackup()).toBeNull();
+		expect(library.list("palette").map((record) => record.name)).toEqual([
+			"Unsaved backup source",
+		]);
+	});
+
 });
