@@ -8,6 +8,7 @@ import type {
 	ImportConflictAction,
 	ImportConflictResolutions,
 	LibraryRepository,
+	LibrarySnapshot,
 } from "../persistence/library-repository";
 import type { LibrarySession } from "../persistence/library-session";
 import { createBackup, restoreBackup } from "../persistence/backup-restore";
@@ -47,6 +48,91 @@ function ok(message: string, profile: ActionFeedback["profile"] = "READ"): Actio
 }
 function warn(message: string, profile: ActionFeedback["profile"] = "READ"): ActionFeedback {
 	return { tone: "warning", message, profile };
+}
+
+
+/**
+ * Build a type-scoped replacement snapshot. A Palette-only or Background-only
+ * replace must not pass a partial snapshot to LibraryRepository.importSnapshot
+ * in global "replace" mode, because that mode replaces the complete library.
+ */
+function buildScopedReplacementSnapshot(
+	existing: LibrarySnapshot,
+	incoming: LibrarySnapshot,
+	scope: "palette" | "background",
+): LibrarySnapshot {
+	const belongsToScope = (record: LibraryRecord): boolean =>
+		record.kind === scope || (record.kind === "category" && record.ownerKind === scope);
+	const existingScopedCategoryIds = new Set(
+		existing.records
+			.filter(
+				(record): record is CategoryRecord =>
+					record.kind === "category" && record.ownerKind === scope,
+			)
+			.map((record) => record.id),
+	);
+	const incomingScopedCategoryIds = new Set(
+		incoming.records
+			.filter(
+				(record): record is CategoryRecord =>
+					record.kind === "category" && record.ownerKind === scope,
+			)
+			.map((record) => record.id),
+	);
+	const belongsToScopedTrash = (entry: NonNullable<LibrarySnapshot["trashRecords"]>[number]) =>
+		entry.recordKind === scope ||
+		(entry.recordKind === "category" &&
+			entry.record.kind === "category" &&
+			entry.record.ownerKind === scope);
+	const belongsToScopedActivity = (
+		event: NonNullable<LibrarySnapshot["activityEvents"]>[number],
+		categoryIds: ReadonlySet<string>,
+	) =>
+		event.recordKind === scope ||
+		(event.recordKind === "category" &&
+			event.recordId !== null &&
+			categoryIds.has(event.recordId));
+	const currentPreferences = existing.preferences;
+	const incomingPreferences = incoming.preferences;
+	const preferences =
+		currentPreferences && incomingPreferences
+			? { ...currentPreferences, [scope]: incomingPreferences[scope] }
+			: (currentPreferences ?? incomingPreferences);
+
+	return {
+		schemaVersion: incoming.schemaVersion,
+		records: [
+			...existing.records.filter((record) => !belongsToScope(record)),
+			...incoming.records.filter(belongsToScope),
+		],
+		recents: [
+			...existing.recents.filter((event) => event.kind !== scope),
+			...incoming.recents.filter((event) => event.kind === scope),
+		],
+		...(preferences ? { preferences } : {}),
+		trashRecords: [
+			...(existing.trashRecords ?? []).filter((entry) => !belongsToScopedTrash(entry)),
+			...(incoming.trashRecords ?? []).filter(belongsToScopedTrash),
+		],
+		activityEvents: [
+			...(existing.activityEvents ?? []).filter(
+				(event) =>
+					!belongsToScopedActivity(
+						event,
+						existingScopedCategoryIds,
+					),
+			),
+			...(incoming.activityEvents ?? []).filter((event) =>
+				belongsToScopedActivity(event, incomingScopedCategoryIds),
+			),
+		],
+		objectVersions: [
+			...(existing.objectVersions ?? []).filter((version) => version.kind !== scope),
+			...(incoming.objectVersions ?? []).filter((version) => version.kind === scope),
+		],
+		undoEntries: (existing.undoEntries ?? []).filter((entry) => entry.kind !== scope),
+		redoEntries: (existing.redoEntries ?? []).filter((entry) => entry.kind !== scope),
+	};
 }
 
 /**
@@ -2241,9 +2327,20 @@ export function registerNavigationActions(
 			const resolutions =
 				mode === "merge" ? await fileIO.reviewConflicts(selectedConflicts) : {};
 			if (resolutions === null) return warn("Import cancelled", "IMPORT");
+			const commitPreview =
+				mode === "replace" && scope !== "bundle"
+					? {
+							...scopedPreview,
+							snapshot: buildScopedReplacementSnapshot(
+								library.exportSnapshot(),
+								scopedPreview.snapshot,
+								scope,
+							),
+						}
+					: scopedPreview;
 			const outcome = await commitPreparedImport(library, {
 				mode,
-				preview: scopedPreview,
+				preview: commitPreview,
 				selectedKeys: scopedKeys,
 				categoryDestinations: selection.categoryDestinations,
 				resolutions,
