@@ -1777,10 +1777,14 @@ export function registerNavigationActions(
 		selectionConfirmed: boolean;
 		selectionFailed: boolean;
 		conflictResolutionFailed: boolean;
+		selectionPending: boolean;
+		conflictResolutionPending: boolean;
+		commitPending: boolean;
 		categoryDestinations: Record<string, string | null>;
 		resolutions: ImportConflictResolutions;
 	};
 	let importOperation: ImportOperationState | null = null;
+	let importInspectionInProgress = false;
 	let activeExport: { cancelRequested: boolean } | null = null;
 
 	const importRecordKeyOf = (record: LibraryRecord): string => `${record.kind}:${record.id}`;
@@ -2073,6 +2077,13 @@ export function registerNavigationActions(
 	// —— Discrete import pipeline (inspect → choose-entries → resolve-conflict → commit/cancel) ——
 	reg("action.import.inspect", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+		if (importInspectionInProgress) {
+			return warn("Another import inspection is already in progress", "IMPORT");
+		}
+		if (importOperation?.commitPending) {
+			return warn("An import commit is in progress; inspect again after it finishes", "IMPORT");
+		}
+		importInspectionInProgress = true;
 		// Starting a new inspection invalidates any older uncommitted import intent,
 		// including when the new picker or nested-archive dialog is cancelled.
 		importOperation = null;
@@ -2107,6 +2118,9 @@ export function registerNavigationActions(
 				selectionConfirmed: false,
 				selectionFailed: false,
 				conflictResolutionFailed: false,
+				selectionPending: false,
+				conflictResolutionPending: false,
+				commitPending: false,
 				categoryDestinations: {},
 				resolutions: {},
 			};
@@ -2119,13 +2133,18 @@ export function registerNavigationActions(
 				`Import inspection failed: ${error instanceof Error ? error.message : "unknown error"}`,
 				"IMPORT",
 			);
+		} finally {
+			importInspectionInProgress = false;
 		}
 	});
 
 	reg("action.import.choose-entries", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "VIEW");
 		if (!importOperation) return warn("Run import inspect first; no entries were chosen", "VIEW");
-		const preview = importOperation.preview;
+		const operation = importOperation;
+		if (operation.commitPending) return warn("Import commit is in progress; entry selection is locked", "VIEW");
+		if (operation.selectionPending) return warn("Entry selection is already open", "VIEW");
+		const preview = operation.preview;
 		const inputKeys = ctx.input?.selectedKeys;
 		if (Array.isArray(inputKeys) && inputKeys.every((key) => typeof key === "string")) {
 			const recordKeys = new Set(preview.snapshot.records.map(importRecordKeyOf));
@@ -2147,6 +2166,7 @@ export function registerNavigationActions(
 			);
 		}
 		if (fileIO?.reviewImportEntries) {
+			operation.selectionPending = true;
 			try {
 				const chosen = await fileIO.reviewImportEntries(
 					preview.snapshot.records,
@@ -2157,11 +2177,14 @@ export function registerNavigationActions(
 								record.kind === "category" && record.trashedAt === null,
 						),
 				);
+				if (importOperation !== operation) {
+					return warn("Import inspection changed while the selection dialog was open; inspect the current package again", "VIEW");
+				}
 				if (chosen === null) {
-					importOperation.selectedKeys = [];
-					importOperation.categoryDestinations = {};
-					importOperation.selectionConfirmed = true;
-					importOperation.selectionFailed = false;
+					operation.selectedKeys = [];
+					operation.categoryDestinations = {};
+					operation.selectionConfirmed = true;
+					operation.selectionFailed = false;
 					return warn("Entry selection cancelled; no records were selected", "VIEW");
 				}
 				if (
@@ -2169,7 +2192,7 @@ export function registerNavigationActions(
 					!Array.isArray(chosen.selectedKeys) ||
 					!chosen.selectedKeys.every((key) => typeof key === "string")
 				) {
-					importOperation.selectionFailed = true;
+					operation.selectionFailed = true;
 					return warn("Entry selection returned an invalid record list; nothing was committed", "VIEW");
 				}
 				const availableRecords = new Map(
@@ -2194,23 +2217,28 @@ export function registerNavigationActions(
 							);
 						});
 				if (unknownKeys.length > 0 || invalidDestinations) {
-					importOperation.selectionFailed = true;
+					operation.selectionFailed = true;
 					return warn("Entry selection returned unknown records or invalid category destinations; nothing was committed", "VIEW");
 				}
-				importOperation.selectedKeys = selectedKeys;
-				importOperation.categoryDestinations = Object.fromEntries(destinations ?? []);
-				importOperation.selectionConfirmed = true;
-				importOperation.selectionFailed = false;
+				operation.selectedKeys = selectedKeys;
+				operation.categoryDestinations = Object.fromEntries(destinations ?? []);
+				operation.selectionConfirmed = true;
+				operation.selectionFailed = false;
 				return ok(`Import entries chosen: ${selectedKeys.length}`, "VIEW");
 			} catch (error) {
-				importOperation.selectionFailed = true;
+				if (importOperation !== operation) {
+					return warn("Import inspection changed while the selection dialog was open; inspect the current package again", "VIEW");
+				}
+				operation.selectionFailed = true;
 				return warn(
 					`Entry selection failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
 					"VIEW",
 				);
+			} finally {
+				operation.selectionPending = false;
 			}
 		}
-		importOperation.selectionFailed = true;
+		operation.selectionFailed = true;
 		return warn("Provide selectedKeys input; no entries were chosen", "VIEW");
 	});
 
@@ -2219,7 +2247,10 @@ export function registerNavigationActions(
 		if (!importOperation) {
 			return warn("Run import inspect first; no conflicts were resolved", "CONFLICT");
 		}
-		const conflicts = importOperation.preview.conflicts;
+		const operation = importOperation;
+		if (operation.commitPending) return warn("Import commit is in progress; conflict resolution is locked", "CONFLICT");
+		if (operation.conflictResolutionPending) return warn("Conflict resolution is already open", "CONFLICT");
+		const conflicts = operation.preview.conflicts;
 		if (conflicts.length === 0) {
 			return ok("No conflicts in the inspected package; nothing to resolve", "CONFLICT");
 		}
@@ -2245,8 +2276,12 @@ export function registerNavigationActions(
 			return ok(`Conflict resolutions recorded: ${entries.length}`, "CONFLICT");
 		}
 		if (fileIO?.reviewConflicts) {
+			operation.conflictResolutionPending = true;
 			try {
 				const resolved = await fileIO.reviewConflicts(conflicts);
+				if (importOperation !== operation) {
+					return warn("Import inspection changed while the conflict dialog was open; inspect the current package again", "CONFLICT");
+				}
 				if (resolved === null) return warn("Conflict resolution cancelled", "CONFLICT");
 				if (!resolved || typeof resolved !== "object" || Array.isArray(resolved)) {
 					importOperation.conflictResolutionFailed = true;
@@ -2270,21 +2305,31 @@ export function registerNavigationActions(
 				importOperation.conflictResolutionFailed = false;
 				return ok(`Conflict resolutions recorded: ${entries.length}`, "CONFLICT");
 			} catch (error) {
-				importOperation.conflictResolutionFailed = true;
+				if (importOperation !== operation) {
+					return warn("Import inspection changed while the conflict dialog was open; inspect the current package again", "CONFLICT");
+				}
+				operation.conflictResolutionFailed = true;
 				return warn(
 					`Conflict resolution failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
 					"CONFLICT",
 				);
+			} finally {
+				operation.conflictResolutionPending = false;
 			}
 		}
-		importOperation.conflictResolutionFailed = true;
+		operation.conflictResolutionFailed = true;
 		return warn("Provide resolutions input; no conflicts were resolved", "CONFLICT");
 	});
 
 	reg("action.import.commit", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
 		if (!importOperation) return warn("Run import inspect first; nothing was committed", "IMPORT");
-		if (importOperation.committed) {
+		const operation = importOperation;
+		if (operation.commitPending) return warn("An import commit is already in progress", "IMPORT");
+		if (operation.selectionPending || operation.conflictResolutionPending) {
+			return warn("Finish or cancel the open import dialog before committing", "IMPORT");
+		}
+		if (operation.committed) {
 			return warn(
 				"This inspected package was already committed; run import inspect again for a new import",
 				"IMPORT",
@@ -2318,9 +2363,9 @@ export function registerNavigationActions(
 			);
 		}
 		if (!mode) return warn("Choose merge or replace; nothing was committed", "IMPORT");
-		const unresolved = importOperation.preview.conflicts.filter(
+		const unresolved = operation.preview.conflicts.filter(
 			(conflict) =>
-				selectedKeys.includes(conflict.key) && importOperation?.resolutions[conflict.key] === undefined,
+				selectedKeys.includes(conflict.key) && operation.resolutions[conflict.key] === undefined,
 		);
 		if (unresolved.length > 0) {
 			return warn(
@@ -2328,23 +2373,42 @@ export function registerNavigationActions(
 				"IMPORT",
 			);
 		}
-		const outcome = await commitPreparedImport(library, {
-			mode,
-			preview: importOperation.preview,
-			selectedKeys,
-			categoryDestinations: importOperation.categoryDestinations,
-			resolutions: importOperation.resolutions,
-		});
-		// Once the durable transaction has been attempted, its one-shot intent is
-		// consumed even when best-effort import returns a partial-result warning.
-		// Re-inspect to retry against the new authoritative library state.
-		importOperation.committed = true;
-		return outcome.feedback;
+		if (importOperation !== operation) {
+			return warn("Import inspection changed before the durable commit; nothing was committed", "IMPORT");
+		}
+		operation.commitPending = true;
+		try {
+			const outcome = await commitPreparedImport(library, {
+				mode,
+				preview: operation.preview,
+				selectedKeys,
+				categoryDestinations: operation.categoryDestinations,
+				resolutions: operation.resolutions,
+			});
+			// Once the durable transaction has been attempted, its one-shot intent is
+			// consumed even when best-effort import returns a partial-result warning.
+			// Re-inspect to retry against the new authoritative library state.
+			operation.committed = true;
+			return outcome.feedback;
+		} catch (error) {
+			// Persistence completion can be uncertain after an adapter exception.
+			// Consume the old intent to prevent a duplicate replay.
+			operation.committed = true;
+			return warn(
+				`Import commit failed or became uncertain: ${error instanceof Error ? error.message : "unknown error"}; inspect the package again before retrying`,
+				"IMPORT",
+			);
+		} finally {
+			operation.commitPending = false;
+		}
 	});
 
 	reg("action.import.cancel", () => {
 		if (!importOperation) {
 			return warn("No active import operation; nothing was cancelled", "LONG");
+		}
+		if (importOperation.commitPending) {
+			return warn("An import commit is already in progress; it cannot be cancelled", "LONG");
 		}
 		importOperation = null;
 		return ok("Import cancelled before durable commit; no library data was changed", "LONG");
