@@ -77,7 +77,13 @@ export function registerLivePreviewLeafHandler(
 	plugin: Plugin,
 	getSession: SessionProvider,
 ): { applyActive: () => void } {
+	let active = true;
+	plugin.register(() => {
+		active = false;
+	});
+
 	const applyActive = (): void => {
+		if (!active) return;
 		const session = getSession();
 		const leaf = plugin.app.workspace.getMostRecentLeaf();
 		const root = resolveLivePreviewRoot(leaf);

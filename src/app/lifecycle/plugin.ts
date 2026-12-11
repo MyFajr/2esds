@@ -244,7 +244,7 @@ export class ESDSPlugin extends Plugin {
 		this.actions = new ActionDispatcher();
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
-		this.packageFileIO = new ObsidianPackageFileIO(this.app, activeDocument);
+		this.packageFileIO = new ObsidianPackageFileIO(this.app, activeDocument, this);
 		const assignmentsLoad = await loadNoteAssignmentsFromPluginData(this);
 		if (!assignmentsLoad.ok) {
 			throw new Error(
@@ -387,8 +387,32 @@ export class ESDSPlugin extends Plugin {
 		} catch {
 			// workspace/document may be unavailable in some test hosts
 		}
-		if (this.libraryLoadOk && this.librarySession) {
-			void this.librarySession.persist();
+		const sessionToPersist = this.libraryLoadOk ? this.librarySession : null;
+		if (sessionToPersist) {
+			try {
+				void sessionToPersist
+					.persist()
+					.then((result) => {
+						if (!result.ok) {
+							console.error(
+								"[2ESDS] Best-effort persistence during unload was not confirmed",
+								result.code,
+								result.message,
+							);
+						}
+					})
+					.catch((error: unknown) => {
+						console.error(
+							"[2ESDS] Best-effort persistence during unload failed unexpectedly",
+							error,
+						);
+					});
+			} catch (error) {
+				console.error(
+					"[2ESDS] Best-effort persistence during unload could not be started",
+					error,
+				);
+			}
 		}
 		this.noteStyling = null;
 		this.livePreviewRefresh = null;
@@ -398,6 +422,9 @@ export class ESDSPlugin extends Plugin {
 		this.catalogs = null;
 		this.library = null;
 		this.librarySession = null;
+		this.packageFileIO = null;
+		this.pendingImportIntent = null;
+		this.pendingImportEntryId = null;
 		this.activityLog = null;
 		this.journal = null;
 		this.actions = null;
