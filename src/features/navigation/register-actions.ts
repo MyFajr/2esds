@@ -1774,6 +1774,8 @@ export function registerNavigationActions(
 		preview: ImportPreviewOk;
 		committed: boolean;
 		selectedKeys: string[];
+		selectionConfirmed: boolean;
+		selectionFailed: boolean;
 		categoryDestinations: Record<string, string | null>;
 		resolutions: ImportConflictResolutions;
 	};
@@ -2098,6 +2100,8 @@ export function registerNavigationActions(
 				preview,
 				committed: false,
 				selectedKeys: [],
+				selectionConfirmed: false,
+				selectionFailed: false,
 				categoryDestinations: {},
 				resolutions: {},
 			};
@@ -2122,12 +2126,15 @@ export function registerNavigationActions(
 			const recordKeys = new Set(preview.snapshot.records.map(importRecordKeyOf));
 			const unknown = inputKeys.filter((key) => !recordKeys.has(key));
 			if (unknown.length > 0) {
+				importOperation.selectionFailed = true;
 				return warn(
 					`Unknown package entries: ${unknown.slice(0, 3).join(", ")}; selection was not changed`,
 					"VIEW",
 				);
 			}
 			importOperation.selectedKeys = [...new Set(inputKeys)];
+			importOperation.selectionConfirmed = true;
+			importOperation.selectionFailed = false;
 			return ok(
 				`Import entries chosen: ${importOperation.selectedKeys.length} of ${preview.snapshot.records.length}`,
 				"VIEW",
@@ -2144,17 +2151,27 @@ export function registerNavigationActions(
 								record.kind === "category" && record.trashedAt === null,
 						),
 				);
-				if (chosen === null) return warn("Entry selection cancelled", "VIEW");
+				if (chosen === null) {
+					importOperation.selectedKeys = [];
+					importOperation.categoryDestinations = {};
+					importOperation.selectionConfirmed = true;
+					importOperation.selectionFailed = false;
+					return warn("Entry selection cancelled; no records were selected", "VIEW");
+				}
 				importOperation.selectedKeys = [...chosen.selectedKeys];
 				importOperation.categoryDestinations = { ...chosen.categoryDestinations };
+				importOperation.selectionConfirmed = true;
+				importOperation.selectionFailed = false;
 				return ok(`Import entries chosen: ${chosen.selectedKeys.length}`, "VIEW");
 			} catch (error) {
+				importOperation.selectionFailed = true;
 				return warn(
 					`Entry selection failed: ${error instanceof Error ? error.message : "unknown error"}; nothing was committed`,
 					"VIEW",
 				);
 			}
 		}
+		importOperation.selectionFailed = true;
 		return warn("Provide selectedKeys input; no entries were chosen", "VIEW");
 	});
 
@@ -2211,11 +2228,15 @@ export function registerNavigationActions(
 				"IMPORT",
 			);
 		}
-		const selectedKeys =
-			importOperation.selectedKeys.length > 0
-				? importOperation.selectedKeys
-				: importOperation.preview.snapshot.records.map(importRecordKeyOf);
-		if (selectedKeys.length === 0) return warn("No package records selected", "IMPORT");
+		if (importOperation.selectionFailed) {
+			return warn("Entry selection failed or was invalid; retry selection or cancel before committing", "IMPORT");
+		}
+		const selectedKeys = importOperation.selectionConfirmed
+			? importOperation.selectedKeys
+			: importOperation.preview.snapshot.records.map(importRecordKeyOf);
+		if (selectedKeys.length === 0) {
+			return warn("No package records selected; nothing was committed", "IMPORT");
+		}
 		const inputMode = ctx.input?.mode;
 		let mode: "merge" | "replace" | null = null;
 		try {
