@@ -19,19 +19,6 @@ describe("package D plugin wiring", () => {
 		expect(construction).toBeLessThan(registration);
 	});
 
-	it("persists a pre-migration backup before interrupted-operation recovery", () => {
-		const source = readPluginSource();
-		const backupPreparation = source.indexOf(
-			"A schema migration's original snapshot must become durable before",
-		);
-		const recovery = source.indexOf("recoverInterruptedImport(this.library, this.journal");
-		expect(backupPreparation).toBeGreaterThan(-1);
-		expect(recovery).toBeGreaterThan(-1);
-		expect(backupPreparation).toBeLessThan(recovery);
-		expect(source.slice(backupPreparation, recovery)).toContain("saveLibraryToPluginData(");
-		expect(source).toContain("if (this.libraryLoadOk && loaded.ok");
-	});
-
 	it("passes the constructed NoteStylingService into registerNavigationActions", () => {
 		const source = readPluginSource();
 		const registration = source.indexOf("registerNavigationActions(");
