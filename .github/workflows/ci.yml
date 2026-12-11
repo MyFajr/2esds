@@ -42,11 +42,6 @@ jobs:
               env:
                   npm_config_registry: https://registry.npmjs.org
 
-            - name: Temporary formatter diagnostic
-              run: |
-                  npx prettier --write docs/stage-7/ZIP_DEPENDENCY_RESEARCH.md
-                  git --no-pager diff --unified=3 -- docs/stage-7/ZIP_DEPENDENCY_RESEARCH.md
-
             - name: Typecheck
               run: npm run typecheck
 
