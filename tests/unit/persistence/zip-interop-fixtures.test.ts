@@ -385,5 +385,4 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		const overLimit = await decodeLibraryZip(new Uint8Array(50 * 1024 * 1024 + 1));
 		expect(overLimit).toMatchObject({ ok: false, code: "ARCHIVE_SIZE" });
 	}, 30_000);
-
 });
