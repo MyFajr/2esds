@@ -15,11 +15,7 @@ import { resolveCalloutColorHostFormat, type CalloutColorHostDecision } from "./
 import type { SemanticStyleEntry } from "./types";
 import { parseCalloutContract } from "./callout-contract";
 import { renderCalloutCss } from "./callout-render";
-import {
-	CALLOUT_ALIAS_TO_FAMILY,
-	CALLOUT_FAMILIES,
-	type CalloutFamily,
-} from "./callout-families";
+import { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily } from "./callout-families";
 export { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily };
 
 /** Semantic roles used when palette.callouts does not supply a family colour. */
