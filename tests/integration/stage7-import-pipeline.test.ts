@@ -1146,3 +1146,186 @@ describe("UI-origin ZIP export through the registered action", () => {
 		);
 	});
 });
+
+
+describe("discrete import dialog failures and cancellation", () => {
+	const ctx = {
+		hasPaletteSelection: false,
+		hasBackgroundSelection: false,
+		canApplyPreview: false,
+		stageCeiling: 7,
+	};
+
+	async function makeZip(name: string) {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const snapshot = source.exportSnapshot();
+		const encoded = await encodeLibraryZip(buildLibraryPackage(snapshot.records, snapshot.recents));
+		if (!encoded.ok) throw new Error(encoded.message);
+		return { bytes: encoded.bytes, recordId: created.value.id };
+	}
+
+	it("returns warning when the file picker rejects during import inspect", async () => {
+		const target = new MemoryLibraryRepository();
+		target.createPalette({ name: "Keep on picker failure" });
+		const before = target.exportSnapshot();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => {
+				throw new Error("file picker unavailable");
+			},
+			saveZipFile: async () => {},
+			chooseImportMode: async () => null,
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+
+		const result = await ui.dispatcher.dispatch("action.import.inspect", ctx);
+
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("Import inspection failed: file picker unavailable");
+		expect(target.exportSnapshot()).toEqual(before);
+	});
+
+	it("keeps the inspected import available when the entry-selection modal rejects", async () => {
+		const fixture = await makeZip("Selection modal fixture");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => null,
+			reviewImportEntries: async () => {
+				throw new Error("selection modal crashed");
+			},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+
+		const failed = await ui.dispatcher.dispatch("action.import.choose-entries", ctx);
+		expect(failed.tone).toBe("warning");
+		expect(failed.message).toContain("Entry selection failed: selection modal crashed");
+		expect(target.list("palette")).toHaveLength(0);
+
+		const recovered = await ui.dispatcher.dispatch("action.import.choose-entries", {
+			...ctx,
+			input: { selectedKeys: [`palette:${fixture.recordId}`] },
+		});
+		expect(recovered.tone).toBe("success");
+		const committed = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(committed.tone).toBe("success");
+		expect(ui.library.list("palette").map((record) => record.name)).toEqual([
+			"Selection modal fixture",
+		]);
+	});
+
+	it("keeps the inspected conflict available when the conflict modal rejects", async () => {
+		const target = new MemoryLibraryRepository();
+		const original = target.createPalette({ name: "Original conflict record" });
+		if (!original.ok || !original.value) throw new Error("Target fixture failed");
+		const source = new MemoryLibraryRepository();
+		const cloned = source.importSnapshot(target.exportSnapshot(), "replace");
+		if (!cloned.ok) throw new Error("Source clone fixture failed");
+		const changed = source.update(
+			"palette",
+			original.value.id,
+			original.value.revision,
+			{ name: "Incoming conflict record" },
+		);
+		if (!changed.ok) throw new Error("Incoming conflict update failed");
+		const snapshot = source.exportSnapshot();
+		const encoded = await encodeLibraryZip(buildLibraryPackage(snapshot.records, snapshot.recents));
+		if (!encoded.ok) throw new Error(encoded.message);
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => null,
+			reviewConflicts: async () => {
+				throw new Error("conflict modal crashed");
+			},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		const before = target.exportSnapshot();
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.import.choose-entries", {
+					...ctx,
+					input: { selectedKeys: [`palette:${original.value.id}`] },
+				})
+			).tone,
+		).toBe("success");
+
+		const failed = await ui.dispatcher.dispatch("action.import.resolve-conflict", ctx);
+		expect(failed.tone).toBe("warning");
+		expect(failed.message).toContain("Conflict resolution failed: conflict modal crashed");
+		expect(target.exportSnapshot()).toEqual(before);
+
+		const recovered = await ui.dispatcher.dispatch("action.import.resolve-conflict", {
+			...ctx,
+			input: { resolutions: { [`palette:${original.value.id}`]: "skip" } },
+		});
+		expect(recovered.tone).toBe("success");
+	});
+
+	it("does not commit when the import-mode dialog rejects and permits an explicit retry", async () => {
+		const fixture = await makeZip("Mode modal retry fixture");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => {
+				throw new Error("mode modal crashed");
+			},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.import.choose-entries", {
+					...ctx,
+					input: { selectedKeys: [`palette:${fixture.recordId}`] },
+				})
+			).tone,
+		).toBe("success");
+
+		const failed = await ui.dispatcher.dispatch("action.import.commit", ctx);
+		expect(failed.tone).toBe("warning");
+		expect(failed.message).toContain("Import mode selection failed: mode modal crashed");
+		expect(target.list("palette")).toHaveLength(0);
+
+		const retried = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(retried.tone).toBe("success");
+		expect(target.list("palette").map((record) => record.name)).toEqual([
+			"Mode modal retry fixture",
+		]);
+	});
+
+	it("cancels an inspected import before commit without changing durable library data", async () => {
+		const fixture = await makeZip("Cancel import fixture");
+		const target = new MemoryLibraryRepository();
+		target.createPalette({ name: "Existing data" });
+		const before = target.exportSnapshot();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const cancelled = await ui.dispatcher.dispatch("action.import.cancel", ctx);
+		expect(cancelled.tone).toBe("success");
+		expect(target.exportSnapshot()).toEqual(before);
+		const commit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(commit.tone).toBe("warning");
+		expect(commit.message).toContain("Run import inspect first");
+		expect(target.exportSnapshot()).toEqual(before);
+	});
+});
