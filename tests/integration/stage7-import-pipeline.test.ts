@@ -7,6 +7,9 @@ import {
 	previewLibraryPackage,
 } from "../../src/features/persistence/package-import";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
+import { encodeLibraryZip } from "../../src/features/persistence/zip-container";
+import { createUiRuntime } from "../helpers/ui-harness";
+import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
 
 describe("Stage 7 host-agnostic import pipeline", () => {
 	it("imports logical package with journal bookends", () => {
@@ -588,5 +591,120 @@ describe("library preferences remain independent during merge import", () => {
 		expect(result.ok).toBe(true);
 		expect(target.getPreferences("palette").density).toBe("compact");
 		expect(target.getPreferences("background").density).toBe("list");
+	});
+});
+
+
+describe("type-scoped ZIP replace through registered UI actions", () => {
+	async function runScopedReplace(scope: "palette" | "background") {
+		const otherKind = scope === "palette" ? "background" : "palette";
+		const target = new MemoryLibraryRepository();
+		target.setPreferences("palette", { density: "compact" });
+		target.setPreferences("background", { density: "list" });
+		const retainedCategory = target.createCategory({
+			name: `Retained ${otherKind} category`,
+			ownerKind: otherKind,
+		});
+		if (!retainedCategory.ok || !retainedCategory.value) {
+			throw new Error("Retained category fixture failed");
+		}
+		const retainedItem =
+			otherKind === "palette"
+				? target.createPalette({ name: "KEEP-PALETTE", categoryId: retainedCategory.value.id })
+				: target.createBackground({ name: "KEEP-BACKGROUND", categoryId: retainedCategory.value.id });
+		if (!retainedItem.ok || !retainedItem.value) {
+			throw new Error("Retained item fixture failed");
+		}
+		target.recordRecent({
+			kind: otherKind,
+			recordId: retainedItem.value.id,
+			eventType: "open",
+			at: 100,
+		});
+		const oldScopedCategory = target.createCategory({
+			name: `Old ${scope} category`,
+			ownerKind: scope,
+		});
+		if (!oldScopedCategory.ok || !oldScopedCategory.value) {
+			throw new Error("Old scoped category fixture failed");
+		}
+		if (scope === "palette") {
+			target.createPalette({ name: "REMOVE-OLD-PALETTE", categoryId: oldScopedCategory.value.id });
+		} else {
+			target.createBackground({ name: "REMOVE-OLD-BACKGROUND", categoryId: oldScopedCategory.value.id });
+		}
+
+		const source = new MemoryLibraryRepository();
+		source.setPreferences(scope, { density: "large" });
+		const incomingCategory = source.createCategory({
+			name: `Incoming ${scope} category`,
+			ownerKind: scope,
+		});
+		if (!incomingCategory.ok || !incomingCategory.value) {
+			throw new Error("Incoming category fixture failed");
+		}
+		if (scope === "palette") {
+			source.createPalette({ name: "IMPORT-PALETTE", categoryId: incomingCategory.value.id });
+		} else {
+			source.createBackground({ name: "IMPORT-BACKGROUND", categoryId: incomingCategory.value.id });
+		}
+		const sourceSnapshot = source.exportSnapshot();
+		const pkg = buildLibraryPackage(sourceSnapshot.records, sourceSnapshot.recents, {
+			...(sourceSnapshot.preferences ? { preferences: sourceSnapshot.preferences } : {}),
+			...(sourceSnapshot.trashRecords ? { trashRecords: sourceSnapshot.trashRecords } : {}),
+			...(sourceSnapshot.activityEvents ? { activityEvents: sourceSnapshot.activityEvents } : {}),
+		});
+		const encoded = await encodeLibraryZip(pkg);
+		if (!encoded.ok) throw new Error(encoded.message);
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "replace",
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		const actionId = scope === "palette" ? "action.import.palette" : "action.import.background";
+		const result = await ui.dispatcher.dispatch(actionId, {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+		return { ui, result, retainedItem, retainedCategory, oldScopedCategory };
+	}
+
+	it("replaces Background without deleting Palette records, categories, recents or preferences", async () => {
+		const { ui, result, retainedItem, retainedCategory, oldScopedCategory } =
+			await runScopedReplace("background");
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("palette", retainedItem.value!.id)?.name).toBe("KEEP-PALETTE");
+		expect(ui.library.get("category", retainedCategory.value!.id)?.name).toBe(
+			"Retained palette category",
+		);
+		expect(ui.library.list("background").map((record) => record.name)).toEqual([
+			"IMPORT-BACKGROUND",
+		]);
+		expect(ui.library.get("category", oldScopedCategory.value!.id)).toBeNull();
+		expect(ui.library.listRecents("palette")).toHaveLength(1);
+		expect(ui.library.getPreferences("palette").density).toBe("compact");
+		expect(ui.library.getPreferences("background").density).toBe("large");
+	});
+
+	it("replaces Palette without deleting Background records, categories, recents or preferences", async () => {
+		const { ui, result, retainedItem, retainedCategory, oldScopedCategory } =
+			await runScopedReplace("palette");
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("background", retainedItem.value!.id)?.name).toBe("KEEP-BACKGROUND");
+		expect(ui.library.get("category", retainedCategory.value!.id)?.name).toBe(
+			"Retained background category",
+		);
+		expect(ui.library.list("palette").map((record) => record.name)).toEqual([
+			"IMPORT-PALETTE",
+		]);
+		expect(ui.library.get("category", oldScopedCategory.value!.id)).toBeNull();
+		expect(ui.library.listRecents("background")).toHaveLength(1);
+		expect(ui.library.getPreferences("background").density).toBe("list");
+		expect(ui.library.getPreferences("palette").density).toBe("large");
 	});
 });
