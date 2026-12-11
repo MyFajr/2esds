@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MemoryCatalogRepository } from "../../src/features/catalogs/memory-catalog-repository";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { createBackup } from "../../src/features/persistence/backup-restore";
+import { recoverInterruptedImport } from "../../src/features/persistence/startup-recovery";
+import type { ImportOperationIntent } from "../../src/features/persistence/operation-journal";
 import type { LibraryRecord } from "../../src/features/persistence/types";
 import { LibrarySession } from "../../src/features/persistence/library-session";
 import {
@@ -435,5 +438,93 @@ describe("Stage 7 success reporting order", () => {
 		expect(result.message).toBe("Tags add bulk: 1 updated");
 		expect(events).toEqual(["loadData", "saveData", "loadData", "resolved"]);
 		expect(JSON.stringify(stored.data)).toContain("durable");
+	});
+});
+
+
+describe("Stage 7 interrupted import restart round-trip", () => {
+	it("loads the persisted recovery point and journal, rolls back, and exposes explicit resume intent", async () => {
+		const stored: { data: unknown } = { data: null };
+		const host: PluginDataHost = {
+			loadData: async () => stored.data,
+			saveData: async (data) => {
+				stored.data = data;
+			},
+		};
+		const live = new MemoryLibraryRepository();
+		createFirstPalette(live, "Durable before import");
+		const journal = new OperationJournal();
+		const liveSession = new LibrarySession(
+			live,
+			new MemoryCatalogRepository([]),
+			host,
+			journal,
+		);
+		const intent: ImportOperationIntent = {
+			mode: "merge",
+			snapshot: live.exportSnapshot(),
+			resolutions: {},
+			selectedKeys: ["palette:resume-after-restart"],
+			categoryDestinations: {},
+		};
+		liveSession.setRecoveryPoint(createBackup(live));
+		const started = journal.start("package.import", "restart round-trip", intent);
+		expect((await liveSession.persist()).ok).toBe(true);
+
+		createFirstPalette(live, "Partially imported before crash");
+		journal.updateProgress(started.id, {
+			total: 2,
+			completed: 1,
+			failed: 0,
+			skipped: 0,
+			lastRecordKey: "palette:partial",
+		});
+		expect((await liveSession.persist()).ok).toBe(true);
+
+		const reloaded = new MemoryLibraryRepository();
+		const loaded = await loadLibraryFromPluginData(host, reloaded);
+		expect(loaded.ok).toBe(true);
+		expect(loaded.generation).toBe(2);
+		expect(namesOf(reloaded).sort()).toEqual([
+			"Durable before import",
+			"Partially imported before crash",
+		]);
+
+		const restartedJournal = new OperationJournal();
+		restartedJournal.hydrate(loaded.journalEntries);
+		expect(restartedJournal.incomplete()).toHaveLength(1);
+		const recovery = recoverInterruptedImport(reloaded, restartedJournal, loaded.recoveryPoint);
+		expect(recovery.status).toBe("recovered");
+		if (recovery.status !== "recovered") throw new Error("Interrupted import did not recover");
+		expect(recovery.importIntent).toEqual(intent);
+		expect(namesOf(reloaded)).toEqual(["Durable before import"]);
+
+		const recoveredSession = new LibrarySession(
+			reloaded,
+			new MemoryCatalogRepository([]),
+			host,
+			restartedJournal,
+			loaded.generation,
+		);
+		recoveredSession.hydrateEnvelopeState({
+			lastBackup: loaded.lastBackup,
+			recoveryPoint: null,
+			migrationBackup: loaded.migrationBackup,
+		});
+		expect(await recoveredSession.persist()).toMatchObject({
+			ok: true,
+			code: "SAVED",
+			generation: 3,
+		});
+
+		const finalRepo = new MemoryLibraryRepository();
+		const finalLoad = await loadLibraryFromPluginData(host, finalRepo);
+		expect(finalLoad.ok).toBe(true);
+		expect(namesOf(finalRepo)).toEqual(["Durable before import"]);
+		expect(finalLoad.recoveryPoint).toBeNull();
+		const finalJournal = new OperationJournal();
+		finalJournal.hydrate(finalLoad.journalEntries);
+		expect(finalJournal.incomplete()).toHaveLength(0);
+		expect(finalJournal.latestResumableImport()?.importIntent).toEqual(intent);
 	});
 });
