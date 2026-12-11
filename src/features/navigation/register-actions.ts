@@ -2246,10 +2246,18 @@ export function registerNavigationActions(
 			if (!preview.ok) {
 				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
 			}
+			const selectionRecords =
+				scope === "bundle"
+					? preview.snapshot.records
+					: preview.snapshot.records.filter(
+							(record) =>
+								record.kind === scope ||
+								(record.kind === "category" && record.ownerKind === scope),
+						);
 			const selection =
 				mode === "merge" && fileIO.reviewImportEntries
 					? await fileIO.reviewImportEntries(
-							preview.snapshot.records,
+							selectionRecords,
 							library
 								.list("category")
 								.filter(
@@ -2258,7 +2266,7 @@ export function registerNavigationActions(
 								),
 						)
 					: {
-							selectedKeys: preview.snapshot.records.map(importRecordKeyOf),
+							selectedKeys: selectionRecords.map(importRecordKeyOf),
 							categoryDestinations: {},
 						};
 			if (selection === null) return warn("Import cancelled", "IMPORT");
