@@ -95,7 +95,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 	);
 
 	it(
-		"round-trips Palette and Background records larger than 16 MiB under the shared 150 MiB package budget",
+		"round-trips Palette and Background records larger than 16 MiB",
 		async () => {
 			const largeNotes = "x".repeat(16 * 1024 * 1024 + 1);
 			const library = new MemoryLibraryRepository();
