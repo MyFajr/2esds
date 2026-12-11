@@ -15,7 +15,6 @@ import { resolveCalloutColorHostFormat, type CalloutColorHostDecision } from "./
 import type { SemanticStyleEntry } from "./types";
 import { parseCalloutContract } from "./callout-contract";
 import { renderCalloutCss } from "./callout-render";
-
 import {
 	CALLOUT_ALIAS_TO_FAMILY,
 	CALLOUT_FAMILIES,
