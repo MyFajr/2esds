@@ -212,6 +212,7 @@ describe("Stage 7 backup actions", () => {
 		const host = new BackupPluginDataHost();
 		const { dispatcher, library, session } = setup(host);
 		library.createPalette({ name: "Unsaved backup source" });
+		expect((await session.persist()).ok).toBe(true);
 		host.failSave = true;
 
 		const result = await dispatcher.dispatch("action.backup.create", ctx);
