@@ -897,3 +897,45 @@ describe("mixed bundle ZIP import through the registered UI action", () => {
 		);
 	});
 });
+
+
+describe("snapshot replacement preserves import provenance", () => {
+	it("keeps copied/updated provenance unchanged during authoritative storage readback", () => {
+		const source = new MemoryLibraryRepository();
+		source.createCategory({ name: "Imported category", ownerKind: "palette" });
+		source.createPalette({ name: "Copied palette" });
+		source.createBackground({ name: "Updated background" });
+		const sourceSnapshot = source.exportSnapshot();
+		const records = sourceSnapshot.records.map((record) => {
+			const result =
+				record.kind === "palette" ? "copied" : record.kind === "background" ? "updated" : "created";
+			return {
+				...record,
+				importProvenance: {
+					operationId: "op-provenance-readback",
+					packageId: "pkg-provenance-readback",
+					packageVersion: 1,
+					sourceKind: record.kind,
+					sourceId: record.id,
+					sourcePath: `${record.kind}/${record.id}.json`,
+					sourceSchemaVersion: sourceSnapshot.schemaVersion,
+					sourceSha256: "a".repeat(64),
+					importedAt: 123,
+					result,
+				},
+			};
+		});
+
+		const persistedSnapshot = { ...sourceSnapshot, records };
+		const authoritativeRepository = new MemoryLibraryRepository();
+		const loaded = authoritativeRepository.importSnapshot(persistedSnapshot, "replace");
+
+		expect(loaded.ok).toBe(true);
+		expect(
+			authoritativeRepository
+				.exportSnapshot()
+				.records.map((record) => record.importProvenance?.result),
+		).toEqual(["created", "copied", "updated"]);
+		expect(authoritativeRepository.exportSnapshot().records).toEqual(records);
+	});
+});
