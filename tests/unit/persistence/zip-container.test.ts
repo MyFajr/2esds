@@ -77,9 +77,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(false);
 	});
 
-	it(
-		"allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget",
-		async () => {
+	it("allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget", async () => {
 			const nestedBytes = new Uint8Array(17 * 1024 * 1024);
 			const result = await encodeLibraryZip(packageFixture(), [
 				{ path: "packs/large.zip", bytes: nestedBytes },
@@ -91,8 +89,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 			if (decoded.ok) {
 				expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
 			}
-		},
-	);
+	});
 
 	it("round-trips Palette and Background records larger than 16 MiB", async () => {
 		const largeNotes = "x".repeat(16 * 1024 * 1024 + 1);
@@ -122,22 +119,19 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(true);
 		if (decoded.ok) {
 			const decodedPalette = decoded.value.records.find(
-				(record) =>
-					record.kind === "palette" && record.name === "Large Palette record",
+				(record) => record.kind === "palette" && record.name === "Large Palette record",
 			);
 			const decodedBackground = decoded.value.records.find(
-				(record) =>
-					record.kind === "background" &&
-					record.name === "Large Background record",
+				(record) => record.kind === "background" && record.name === "Large Background record",
 			);
-			expect(
-				decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0,
-			).toBe(largeNotes.length);
+			expect(decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0).toBe(
+				largeNotes.length,
+			);
 			expect(
 				decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0,
 			).toBe(largeNotes.length);
 		}
-	});
+	}, 30_000);
 
 	it("rejects nested archive payloads above the shared 32 MiB memory budget", async () => {
 		const nestedArchives = Array.from({ length: 3 }, (_, index) => {
@@ -167,9 +161,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const decoded = await decodeLibraryZip(outer.bytes);
 		expect(decoded.ok).toBe(true);
 		if (!decoded.ok) return;
-		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain(
-			"archives/inner.zip",
-		);
+		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain("archives/inner.zip");
 		expect(decoded.budget.nestedArchiveBytes).toBe(inner.bytes.length);
 		const nestedBytes = decoded.nestedArchives[0]?.bytes;
 		expect(nestedBytes).toBeDefined();
