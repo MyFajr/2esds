@@ -820,7 +820,9 @@ describe("mixed bundle ZIP import through the registered UI action", () => {
 		);
 		expect(renamedPalette.ok).toBe(true);
 		const incomingBackground = source.createBackground({ name: "Incoming background" });
-		if (!incomingBackground.ok) throw new Error("Background fixture failed");
+		if (!incomingBackground.ok || !incomingBackground.value) {
+			throw new Error("Background fixture failed");
+		}
 
 		const sourceSnapshot = source.exportSnapshot();
 		const pkg = buildLibraryPackage(sourceSnapshot.records, sourceSnapshot.recents);
@@ -895,6 +897,9 @@ describe("mixed bundle ZIP import through the registered UI action", () => {
 		expect(ui.library.get("palette", copiedPalette!.id)?.categoryId).toBe(
 			copiedCategory?.id,
 		);
+		const catalogBackground = ui.catalogs.getById("background", incomingBackground.value.id);
+		expect(catalogBackground?.name).toBe("Incoming background");
+		expect(catalogBackground?.ref.id).toBe(incomingBackground.value.id);
 	});
 });
 
