@@ -2195,7 +2195,7 @@ export function registerNavigationActions(
 					return warn("Entry selection returned unknown records or invalid category destinations; nothing was committed", "VIEW");
 				}
 				importOperation.selectedKeys = selectedKeys;
-				importOperation.categoryDestinations = Object.fromEntries(destinations);
+				importOperation.categoryDestinations = Object.fromEntries(destinations ?? []);
 				importOperation.selectionConfirmed = true;
 				importOperation.selectionFailed = false;
 				return ok(`Import entries chosen: ${selectedKeys.length}`, "VIEW");
