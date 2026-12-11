@@ -1996,7 +1996,11 @@ export function registerNavigationActions(
 				failures,
 			};
 		}
-		return { feedback: ok(`Import committed: ${resultMessage}`, "IMPORT"), importedCount, skippedCount, failures };
+		const feedback =
+			failures.length > 0
+				? warn(`Import partially completed: ${resultMessage}. Review the import report.`, "IMPORT")
+				: ok(`Import committed: ${resultMessage}`, "IMPORT");
+		return { feedback, importedCount, skippedCount, failures };
 	};
 
 	const exportRecordsToZip = async (
