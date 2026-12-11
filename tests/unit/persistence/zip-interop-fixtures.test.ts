@@ -338,5 +338,4 @@ describe("P1-F: ZIP interoperability fixtures", () => {
 		expect(decoded.ok).toBe(false);
 		if (!decoded.ok) expect(decoded.code).toBe("ZIP_BOMB");
 	});
-
 });
