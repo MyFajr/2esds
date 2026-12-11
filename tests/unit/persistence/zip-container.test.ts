@@ -78,17 +78,17 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 	});
 
 	it("allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget", async () => {
-			const nestedBytes = new Uint8Array(17 * 1024 * 1024);
-			const result = await encodeLibraryZip(packageFixture(), [
-				{ path: "packs/large.zip", bytes: nestedBytes },
-			]);
-			expect(result.ok).toBe(true);
-			if (!result.ok) return;
-			const decoded = await decodeLibraryZip(result.bytes);
-			expect(decoded.ok).toBe(true);
-			if (decoded.ok) {
-				expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
-			}
+		const nestedBytes = new Uint8Array(17 * 1024 * 1024);
+		const result = await encodeLibraryZip(packageFixture(), [
+			{ path: "packs/large.zip", bytes: nestedBytes },
+		]);
+		expect(result.ok).toBe(true);
+		if (!result.ok) return;
+		const decoded = await decodeLibraryZip(result.bytes);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
+		}
 	});
 
 	it("round-trips Palette and Background records larger than 16 MiB", async () => {
@@ -122,7 +122,8 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 				(record) => record.kind === "palette" && record.name === "Large Palette record",
 			);
 			const decodedBackground = decoded.value.records.find(
-				(record) => record.kind === "background" && record.name === "Large Background record",
+				(record) =>
+					record.kind === "background" && record.name === "Large Background record",
 			);
 			expect(decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0).toBe(
 				largeNotes.length,
