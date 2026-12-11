@@ -2038,6 +2038,15 @@ export function registerNavigationActions(
 				ok: true,
 			});
 			return ok(`ZIP download requested: ${records.length} ${ownerKind} records`, "EXPORT");
+		} catch (error) {
+			const message = error instanceof Error ? error.message : "unknown error";
+			activityLog?.append({
+				actionId: "action.object.export",
+				code: "ZIP_EXPORT_FAILED",
+				message,
+				ok: false,
+			});
+			return warn(`ZIP export failed: ${message}`, "EXPORT");
 		} finally {
 			activeExport = null;
 		}
