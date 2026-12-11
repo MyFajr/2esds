@@ -15,13 +15,18 @@ class BackupPluginDataHost {
 	data: unknown = null;
 	saves: unknown[] = [];
 	failSave = false;
+	failOnSaveNumber: number | null = null;
 
 	async loadData(): Promise<unknown> {
 		return this.data;
 	}
 
 	async saveData(data: unknown): Promise<void> {
-		if (this.failSave) throw new Error("storage unavailable");
+		const nextSaveNumber = this.saves.length + 1;
+		if (this.failSave || this.failOnSaveNumber === nextSaveNumber) {
+			this.failOnSaveNumber = null;
+			throw new Error("storage unavailable");
+		}
 		this.data = data;
 		this.saves.push(data);
 	}
@@ -223,6 +228,35 @@ describe("Stage 7 backup actions", () => {
 		expect(library.list("palette").map((record) => record.name)).toEqual([
 			"Unsaved backup source",
 		]);
+	});
+
+
+	it("rolls back a restored backup when the commit marker cannot be persisted", async () => {
+		const host = new BackupPluginDataHost();
+		const { dispatcher, library, session } = setup(host);
+		library.createPalette({ name: "Original" });
+		const created = await dispatcher.dispatch("action.backup.create", ctx);
+		expect(created.tone).toBe("success");
+		library.createPalette({ name: "Extra" });
+		expect((await session.persist()).ok).toBe(true);
+		const namesBeforeRestore = library.list("palette").map((record) => record.name).sort();
+		host.failOnSaveNumber = host.saves.length + 3;
+
+		const restored = await dispatcher.dispatch("action.backup.restore.commit", ctx);
+
+		expect(restored.tone).toBe("warning");
+		expect(restored.message).toContain(
+			"Restore was rolled back to the pre-restore snapshot because its commit marker could not be verified",
+		);
+		expect(library.list("palette").map((record) => record.name).sort()).toEqual(
+			namesBeforeRestore,
+		);
+		expect(session.getRecoveryPoint()).toBeNull();
+		const reload = await session.reloadFromHost();
+		expect(reload.ok).toBe(true);
+		expect(library.list("palette").map((record) => record.name).sort()).toEqual(
+			namesBeforeRestore,
+		);
 	});
 
 });
