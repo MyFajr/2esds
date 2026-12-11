@@ -134,17 +134,26 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		}
 	}, 30_000);
 
-	it("rejects nested archive payloads above the shared 32 MiB memory budget", async () => {
-		const nestedArchives = Array.from({ length: 3 }, (_, index) => {
-			const bytes = new Uint8Array(11 * 1024 * 1024);
-			let state = 0x12345678 + index;
-			for (let offset = 0; offset < bytes.length; offset += 1) {
-				state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-				bytes[offset] = state >>> 24;
-			}
-			return { path: `packs/archive-${index}.zip`, bytes };
-		});
-		const result = await encodeLibraryZip(packageFixture(), nestedArchives);
+	it("accepts nested archive payloads exactly at the shared 32 MiB memory budget", async () => {
+		const nestedBytes = new Uint8Array(32 * 1024 * 1024);
+		const encoded = await encodeLibraryZip(packageFixture(), [
+			{ path: "packs/at-limit.zip", bytes: nestedBytes },
+		]);
+		expect(encoded.ok).toBe(true);
+		if (!encoded.ok) return;
+		const decoded = await decodeLibraryZip(encoded.bytes);
+		expect(decoded.ok).toBe(true);
+		if (decoded.ok) {
+			expect(decoded.budget.nestedArchiveBytes).toBe(nestedBytes.length);
+			expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
+		}
+	}, 30_000);
+
+	it("rejects nested archive payloads one byte above the shared 32 MiB memory budget", async () => {
+		const nestedBytes = new Uint8Array(32 * 1024 * 1024 + 1);
+		const result = await encodeLibraryZip(packageFixture(), [
+			{ path: "packs/over-limit.zip", bytes: nestedBytes },
+		]);
 		expect(result).toMatchObject({ ok: false, code: "ZIP_NESTED_BUDGET" });
 	});
 
