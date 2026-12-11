@@ -2073,6 +2073,9 @@ export function registerNavigationActions(
 	// —— Discrete import pipeline (inspect → choose-entries → resolve-conflict → commit/cancel) ——
 	reg("action.import.inspect", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Import requires Stage 7", "IMPORT");
+		// Starting a new inspection invalidates any older uncommitted import intent,
+		// including when the new picker or nested-archive dialog is cancelled.
+		importOperation = null;
 		try {
 			const inputBytes = ctx.input?.bytes;
 			const bytes =
