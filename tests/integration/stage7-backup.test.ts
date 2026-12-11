@@ -44,7 +44,8 @@ function setup(host: BackupPluginDataHost) {
 	const dispatcher = new ActionDispatcher();
 	const library = new MemoryLibraryRepository();
 	const catalogs = new MemoryCatalogRepository([]);
-	const session = new LibrarySession(library, catalogs, host);
+	const journal = new OperationJournal();
+	const session = new LibrarySession(library, catalogs, host, journal);
 	registerNavigationActions(
 		dispatcher,
 		new NavigationController(),
@@ -54,7 +55,7 @@ function setup(host: BackupPluginDataHost) {
 		library,
 		session,
 		new ActivityLog(),
-		new OperationJournal(),
+		journal,
 	);
 	return { dispatcher, library, session };
 }
