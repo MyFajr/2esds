@@ -109,7 +109,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 			});
 			expect(palette.ok).toBe(true);
 			expect(background.ok).toBe(true);
-	
+
 			const snapshot = library.exportSnapshot();
 			const pkg = buildLibraryPackage(snapshot.records, snapshot.recents, {
 				...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
@@ -119,7 +119,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 			const encoded = await encodeLibraryZip(pkg);
 			expect(encoded.ok).toBe(true);
 			if (!encoded.ok) return;
-	
+
 			const decoded = await decodeLibraryZip(encoded.bytes);
 			expect(decoded.ok).toBe(true);
 			if (decoded.ok) {
@@ -129,12 +129,12 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 				const decodedBackground = decoded.value.records.find(
 					(record) => record.kind === "background" && record.name === "Large Background record",
 				);
-				expect(decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0).toBe(
-					largeNotes.length,
-				);
-				expect(decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0).toBe(
-					largeNotes.length,
-				);
+				expect(
+					decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0,
+				).toBe(largeNotes.length);
+				expect(
+					decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0,
+				).toBe(largeNotes.length);
 			}
 		},
 	);
