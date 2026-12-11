@@ -708,3 +708,72 @@ describe("type-scoped ZIP replace through registered UI actions", () => {
 		expect(ui.library.getPreferences("palette").density).toBe("large");
 	});
 });
+
+
+describe("type-scoped ZIP merge selection", () => {
+	it("shows only the requested library type and its categories in the selection wizard", async () => {
+		const source = new MemoryLibraryRepository();
+		const paletteCategory = source.createCategory({
+			name: "Palette import category",
+			ownerKind: "palette",
+		});
+		const backgroundCategory = source.createCategory({
+			name: "Background import category",
+			ownerKind: "background",
+		});
+		if (!paletteCategory.ok || !paletteCategory.value) {
+			throw new Error("Palette category fixture failed");
+		}
+		if (!backgroundCategory.ok || !backgroundCategory.value) {
+			throw new Error("Background category fixture failed");
+		}
+		source.createPalette({
+			name: "VISIBLE-PALETTE",
+			categoryId: paletteCategory.value.id,
+		});
+		source.createBackground({
+			name: "HIDDEN-BACKGROUND",
+			categoryId: backgroundCategory.value.id,
+		});
+		const snapshot = source.exportSnapshot();
+		const pkg = buildLibraryPackage(snapshot.records, snapshot.recents);
+		const encoded = await encodeLibraryZip(pkg);
+		if (!encoded.ok) throw new Error(encoded.message);
+
+		const offeredKinds: string[] = [];
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async (records) => {
+				offeredKinds.push(
+					...records.map((record) =>
+						record.kind === "category" ? record.ownerKind : record.kind,
+					),
+				);
+				return {
+					selectedKeys: records.map((record) => `${record.kind}:${record.id}`),
+					categoryDestinations: {},
+				};
+			},
+			reviewConflicts: async () => ({}),
+			showImportReport: async () => {},
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		const result = await ui.dispatcher.dispatch("action.import.palette", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+
+		expect(result.tone).toBe("success");
+		expect(offeredKinds.length).toBeGreaterThan(0);
+		expect(offeredKinds.every((kind) => kind === "palette")).toBe(true);
+		expect(ui.library.list("palette").map((record) => record.name)).toEqual([
+			"VISIBLE-PALETTE",
+		]);
+		expect(ui.library.list("background")).toHaveLength(0);
+	});
+});
