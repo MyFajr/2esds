@@ -103,54 +103,6 @@ export class ESDSPlugin extends Plugin {
 		let storageGeneration = loaded.generation;
 		if (loaded.ok && loaded.journalEntries.length > 0) {
 			this.journal.hydrate(loaded.journalEntries);
-		}
-
-		// A schema migration's original snapshot must become durable before
-		// interrupted-operation recovery writes the migrated library. Otherwise
-		// that recovery save could erase the only copy of the pre-migration data.
-		if (
-			loaded.ok &&
-			loaded.appliedMigrations.length > 0 &&
-			migrationBackup === null &&
-			loaded.preMigrationSnapshot
-		) {
-			const candidate = createBackupFromSnapshot(loaded.preMigrationSnapshot);
-			const backupProbe = new MemoryLibraryRepository();
-			const backupCheck = candidate
-				? restoreBackup(backupProbe, candidate, "replace")
-				: { ok: false };
-			const backupMatchesLoadedState =
-				backupCheck.ok &&
-				JSON.stringify(backupProbe.exportSnapshot()) ===
-					JSON.stringify(this.library.exportSnapshot());
-			if (!candidate || !backupMatchesLoadedState) {
-				this.libraryLoadOk = false;
-				new Notice(
-					"Pre-migration backup failed integrity or snapshot-consistency verification. Stage 7 actions are disabled to protect existing data.",
-				);
-			} else {
-				const prepared = await saveLibraryToPluginData(
-					this,
-					this.library,
-					loaded.lastBackup,
-					this.journal.list(),
-					recoveryPoint,
-					candidate,
-					loaded.preMigrationSnapshot,
-					storageGeneration,
-				);
-				if (!prepared.ok) {
-					this.libraryLoadOk = false;
-					new Notice(
-						`Pre-migration backup could not be persisted and verified: ${prepared.message}. The original schema remains authoritative; Stage 7 actions are disabled.`,
-					);
-				} else {
-					storageGeneration = prepared.generation ?? storageGeneration;
-					migrationBackup = candidate;
-				}
-			}
-		}
-		if (this.libraryLoadOk && loaded.ok && loaded.journalEntries.length > 0) {
 			const recovery = recoverInterruptedImport(this.library, this.journal, recoveryPoint);
 			if (recovery.status === "recovered") {
 				const saved = await saveLibraryToPluginData(
