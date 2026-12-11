@@ -31,6 +31,7 @@ describe("package D plugin wiring", () => {
 		expect(source.slice(backupPreparation, recovery)).toContain(
 			"saveLibraryToPluginData(",
 		);
+		expect(source.slice(recovery - 80, recovery)).toContain("this.libraryLoadOk");
 	});
 
 	it("passes the constructed NoteStylingService into registerNavigationActions", () => {
