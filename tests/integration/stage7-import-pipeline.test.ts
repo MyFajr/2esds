@@ -939,3 +939,63 @@ describe("snapshot replacement preserves import provenance", () => {
 		expect(authoritativeRepository.exportSnapshot().records).toEqual(records);
 	});
 });
+
+
+describe("partial best-effort import feedback through the registered UI action", () => {
+	it("uses warning feedback when a selected item's destination category disappears", async () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({
+			name: "Package Palette category",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const palette = source.createPalette({
+			name: "Palette with destination",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const snapshot = source.exportSnapshot();
+		const pkg = buildLibraryPackage(snapshot.records, snapshot.recents);
+		const encoded = await encodeLibraryZip(pkg);
+		if (!encoded.ok) throw new Error(encoded.message);
+
+		let importReport: { imported: number; skipped: number; failed: { code: string }[] } | null =
+			null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async (records) => ({
+				selectedKeys: records.map((record) => `${record.kind}:${record.id}`),
+				categoryDestinations: {
+					[`palette:${palette.value!.id}`]: "deleted-destination-category",
+				},
+			}),
+			reviewConflicts: async () => ({}),
+			showImportReport: async (report) => {
+				importReport = report;
+			},
+		};
+		const ui = createUiRuntime({ library: new MemoryLibraryRepository(), fileIO });
+		const result = await ui.dispatcher.dispatch("action.import.palette", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("Import partially completed");
+		expect(importReport?.failed).toMatchObject([{ code: "CATEGORY_DESTINATION" }]);
+		expect(ui.library.list("palette")).toHaveLength(0);
+		expect(ui.library.list("category").map((record) => record.name)).toEqual([
+			"Package Palette category",
+		]);
+		const reload = await ui.session.reloadFromHost();
+		expect(reload.ok).toBe(true);
+		expect(ui.library.list("palette")).toHaveLength(0);
+		expect(ui.library.list("category").map((record) => record.name)).toEqual([
+			"Package Palette category",
+		]);
+	});
+});
