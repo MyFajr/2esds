@@ -1874,7 +1874,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			let next: LibraryRecord = {
 				...record,
 				id,
-				...(record.importProvenance
+				// Replace mode is also used for authoritative storage readback and
+				// backup restore. Preserve persisted provenance so reloads are idempotent.
+				...(mode === "merge" && record.importProvenance
 					? { importProvenance: { ...record.importProvenance, result: importResult } }
 					: {}),
 			};
