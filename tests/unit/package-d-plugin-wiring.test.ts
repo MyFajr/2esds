@@ -28,20 +28,13 @@ describe("package D plugin wiring", () => {
 		expect(callArgs).not.toContain("?? undefined");
 	});
 
-	it(
-		"persists the verified migration backup before interrupted-import recovery",
-		() => {
-			const source = readPluginSource();
-			const backupPreparation = source.indexOf(
-				"const prepared = await saveLibraryToPluginData(",
-			);
-			const recovery = source.indexOf(
-				"recoverInterruptedImport(this.library",
-			);
-			expect(backupPreparation).toBeGreaterThan(-1);
-			expect(recovery).toBeGreaterThan(-1);
-			expect(backupPreparation).toBeLessThan(recovery);
-			expect(source.slice(0, recovery)).toContain("migrationBackup = candidate");
-		},
-	);
+	it("persists the verified migration backup before interrupted-import recovery", () => {
+		const source = readPluginSource();
+		const backupPreparation = source.indexOf("const prepared = await saveLibraryToPluginData(");
+		const recovery = source.indexOf("recoverInterruptedImport(this.library");
+		expect(backupPreparation).toBeGreaterThan(-1);
+		expect(recovery).toBeGreaterThan(-1);
+		expect(backupPreparation).toBeLessThan(recovery);
+		expect(source.slice(0, recovery)).toContain("migrationBackup = candidate");
+	});
 });
