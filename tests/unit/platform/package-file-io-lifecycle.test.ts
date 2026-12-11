@@ -33,10 +33,10 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 				appendChild: vi.fn(),
 			},
 		} as unknown as Document;
-		let unloadOwner: (() => void) | null = null;
+		const ownerCleanupCallbacks: Array<() => void> = [];
 		const owner = {
 			register: vi.fn((callback: () => void) => {
-				unloadOwner = callback;
+				ownerCleanupCallbacks.push(callback);
 			}),
 		} as unknown as Component;
 		const fileIO = new ObsidianPackageFileIO({} as App, documentLike, owner);
@@ -45,9 +45,9 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 
 		expect(listeners.size).toBe(2);
 		expect(input.click).toHaveBeenCalledOnce();
-		expect(unloadOwner).not.toBeNull();
+		expect(ownerCleanupCallbacks).toHaveLength(1);
 
-		unloadOwner?.();
+		ownerCleanupCallbacks[0]?.();
 		await expect(picked).resolves.toBeNull();
 
 		expect(listeners.size).toBe(0);

@@ -4,16 +4,16 @@ import { registerLivePreviewLeafHandler } from "../../../src/platform/obsidian/l
 
 describe("Live Preview lifecycle registration", () => {
 	it("does not apply the deferred layout callback or active-leaf event after plugin unload", () => {
-		let eventCallback: (() => void) | null = null;
-		let layoutReadyCallback: (() => void) | null = null;
+		const eventCallbacks: Array<() => void> = [];
+		const layoutReadyCallbacks: Array<() => void> = [];
 		const cleanupCallbacks: Array<() => void> = [];
 		const workspace = {
 			on: vi.fn((_event: string, callback: () => void) => {
-				eventCallback = callback;
+				eventCallbacks.push(callback);
 				return {};
 			}),
 			onLayoutReady: vi.fn((callback: () => void) => {
-				layoutReadyCallback = callback;
+				layoutReadyCallbacks.push(callback);
 			}),
 			getMostRecentLeaf: vi.fn(() => null),
 		};
@@ -31,8 +31,8 @@ describe("Live Preview lifecycle registration", () => {
 		expect(plugin.registerEvent).toHaveBeenCalledOnce();
 
 		for (const cleanup of cleanupCallbacks) cleanup();
-		layoutReadyCallback?.();
-		eventCallback?.();
+		for (const callback of layoutReadyCallbacks) callback();
+		for (const callback of eventCallbacks) callback();
 		applyActive();
 
 		expect(getSession).not.toHaveBeenCalled();
