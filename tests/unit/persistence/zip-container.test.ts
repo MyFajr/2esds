@@ -127,7 +127,8 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 					(record) => record.kind === "palette" && record.name === "Large Palette record",
 				);
 				const decodedBackground = decoded.value.records.find(
-					(record) => record.kind === "background" && record.name === "Large Background record",
+					(record) =>
+						record.kind === "background" && record.name === "Large Background record",
 				);
 				expect(
 					decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0,
