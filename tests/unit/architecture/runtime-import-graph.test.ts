@@ -58,10 +58,10 @@ function runtimeModuleSpecifier(node: ts.Node): string | null {
 	if (
 		ts.isCallExpression(node) &&
 		node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-		node.arguments.length === 1 &&
-		ts.isStringLiteralLike(node.arguments[0])
+		node.arguments.length === 1
 	) {
-		return node.arguments[0].text;
+		const argument = node.arguments[0];
+		return argument !== undefined && ts.isStringLiteralLike(argument) ? argument.text : null;
 	}
 
 	return null;
