@@ -59,7 +59,6 @@ The decoder reads one object record at a time, but the file workflow still retai
 
 The formatting normalization is committed in `26c2b1833e886cd6f027383c49f2b7f4a0f85e41`; the temporary formatter job has been removed from the normal CI workflow.
 
-
 ## Canonical boundary regression coverage
 
 The ZIP test matrix also checks the configured ceilings at their exact value and at +1 where a direct fixture is practical: archive input size (50 MiB), declared decompressed-tree size (150 MiB), aggregate entry count (10,000), and retained nested-ZIP payload bytes (32 MiB). The 150 MiB hostile fixtures use DEFLATE method headers so they reach the decompressed-budget check rather than failing earlier on STORE size consistency. Depth coverage accepts the third archive level and rejects a fourth.
