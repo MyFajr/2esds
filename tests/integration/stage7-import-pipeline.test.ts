@@ -7,7 +7,7 @@ import {
 	previewLibraryPackage,
 } from "../../src/features/persistence/package-import";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
-import { encodeLibraryZip } from "../../src/features/persistence/zip-container";
+import { decodeLibraryZip, encodeLibraryZip } from "../../src/features/persistence/zip-container";
 import { createUiRuntime } from "../helpers/ui-harness";
 import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
 
@@ -1002,5 +1002,108 @@ describe("partial best-effort import feedback through the registered UI action",
 		expect(ui.library.list("category").map((record) => record.name)).toEqual([
 			"Package Palette category",
 		]);
+	});
+});
+
+
+describe("UI-origin ZIP export through the registered action", () => {
+	function createExportTarget() {
+		const library = new MemoryLibraryRepository();
+		const category = library.createCategory({
+			name: "Palette export category",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Palette category fixture failed");
+		const palette = library.createPalette({
+			name: "Exported Palette",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const background = library.createBackground({ name: "Do not export Background" });
+		if (!background.ok || !background.value) throw new Error("Background fixture failed");
+		library.recordRecent({
+			kind: "palette",
+			recordId: palette.value.id,
+			eventType: "open",
+			at: 100,
+		});
+		library.recordRecent({
+			kind: "background",
+			recordId: background.value.id,
+			eventType: "open",
+			at: 200,
+		});
+		return { library, category: category.value, palette: palette.value, background: background.value };
+	}
+
+	it("exports an object with its required category and only its own library type", async () => {
+		const fixture = createExportTarget();
+		let savedBytes: Uint8Array | null = null;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async (bytes) => {
+				savedBytes = bytes;
+			},
+			chooseImportMode: async () => null,
+		};
+		const ui = createUiRuntime({ library: fixture.library, fileIO });
+		ui.navigation.navigate("palette-library", {
+			libraryKind: "palette",
+			focusedItemId: fixture.palette.id,
+		});
+		const result = await ui.dispatcher.dispatch("action.object.export", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+
+		expect(result.tone).toBe("success");
+		expect(savedBytes).toBeInstanceOf(Uint8Array);
+		const decoded = await decodeLibraryZip(savedBytes!);
+		expect(decoded.ok).toBe(true);
+		if (!decoded.ok) throw new Error(decoded.message);
+		expect(decoded.value.records.map((record) => `${record.kind}:${record.name}`).sort()).toEqual([
+			"category:Palette export category",
+			"palette:Exported Palette",
+		]);
+		expect(decoded.value.recents.map((event) => event.recordId)).toEqual([
+			fixture.palette.id,
+		]);
+		expect(fixture.library.get("palette", fixture.palette.id)?.categoryId).toBe(
+			fixture.category.id,
+		);
+		expect(fixture.library.get("background", fixture.background.id)?.name).toBe(
+			"Do not export Background",
+		);
+	});
+
+	it("returns warning feedback when the ZIP download/save operation rejects", async () => {
+		const fixture = createExportTarget();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => null,
+			saveZipFile: async () => {
+				throw new Error("download permission denied");
+			},
+			chooseImportMode: async () => null,
+		};
+		const ui = createUiRuntime({ library: fixture.library, fileIO });
+		ui.navigation.navigate("palette-library", {
+			libraryKind: "palette",
+			focusedItemId: fixture.palette.id,
+		});
+
+		const result = await ui.dispatcher.dispatch("action.object.export", {
+			hasPaletteSelection: false,
+			hasBackgroundSelection: false,
+			canApplyPreview: false,
+			stageCeiling: 7,
+		});
+
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("ZIP export failed: download permission denied");
+		expect(ui.activityLog.list().some((entry) => entry.code === "ZIP_EXPORT_FAILED")).toBe(
+			true,
+		);
 	});
 });
