@@ -1401,6 +1401,123 @@ describe("discrete import dialog failures and cancellation", () => {
 		]);
 	});
 
+
+	it("rejects unknown entry IDs returned by the selection modal and blocks commit", async () => {
+		const fixture = await makeZip("Unknown modal entry");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async () => ({
+				selectedKeys: ["palette:unknown-from-modal"],
+				categoryDestinations: {},
+			}),
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const selection = await ui.dispatcher.dispatch("action.import.choose-entries", ctx);
+		expect(selection.tone).toBe("warning");
+		expect(selection.message).toContain("unknown records or invalid category destinations");
+		const commit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(commit.tone).toBe("warning");
+		expect(commit.message).toContain("Entry selection failed or was invalid");
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("rejects category destination entries that do not refer to a selected package item", async () => {
+		const fixture = await makeZip("Unknown category destination key");
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async () => ({
+				selectedKeys: [`palette:${fixture.recordId}`],
+				categoryDestinations: {
+					"palette:not-selected": "package",
+				},
+			}),
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		const selection = await ui.dispatcher.dispatch("action.import.choose-entries", ctx);
+		expect(selection.tone).toBe("warning");
+		expect(selection.message).toContain("unknown records or invalid category destinations");
+		const commit = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(commit.tone).toBe("warning");
+		expect(commit.message).toContain("Entry selection failed or was invalid");
+		expect(target.list("palette")).toHaveLength(0);
+	});
+
+	it("rejects invalid conflict actions from the conflict modal until a valid resolution is supplied", async () => {
+		const target = new MemoryLibraryRepository();
+		const original = target.createPalette({ name: "Conflict target" });
+		if (!original.ok || !original.value) throw new Error("Conflict target fixture failed");
+		const source = new MemoryLibraryRepository();
+		const cloned = source.importSnapshot(target.exportSnapshot(), "replace");
+		if (!cloned.ok) throw new Error("Conflict source clone failed");
+		const changed = source.update(
+			"palette",
+			original.value.id,
+			original.value.revision,
+			{ name: "Conflict incoming" },
+		);
+		if (!changed.ok) throw new Error("Conflict incoming update failed");
+		const snapshot = source.exportSnapshot();
+		const encoded = await encodeLibraryZip(buildLibraryPackage(snapshot.records, snapshot.recents));
+		if (!encoded.ok) throw new Error(encoded.message);
+		const conflictKey = `palette:${original.value.id}`;
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewConflicts: async () => ({
+				[conflictKey]: "erase" as never,
+			}),
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		const before = target.exportSnapshot();
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect(
+			(
+				await ui.dispatcher.dispatch("action.import.choose-entries", {
+					...ctx,
+					input: { selectedKeys: [conflictKey] },
+				})
+			).tone,
+		).toBe("success");
+
+		const invalid = await ui.dispatcher.dispatch("action.import.resolve-conflict", ctx);
+		expect(invalid.tone).toBe("warning");
+		expect(invalid.message).toContain("unknown keys or invalid actions");
+		const blocked = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(blocked.tone).toBe("warning");
+		expect(blocked.message).toContain("Conflict resolution failed or was invalid");
+		expect(ui.library.exportSnapshot()).toEqual(before);
+
+		const recovered = await ui.dispatcher.dispatch("action.import.resolve-conflict", {
+			...ctx,
+			input: { resolutions: { [conflictKey]: "skip" } },
+		});
+		expect(recovered.tone).toBe("success");
+		const committed = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(committed.tone).toBe("success");
+		expect(ui.library.exportSnapshot()).toEqual(before);
+	});
+
 	it("consumes the discrete import intent after a partial durable commit and blocks duplicate commit", async () => {
 		const source = new MemoryLibraryRepository();
 		const category = source.createCategory({
