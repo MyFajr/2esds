@@ -1401,6 +1401,61 @@ describe("discrete import dialog failures and cancellation", () => {
 		]);
 	});
 
+	it("consumes the discrete import intent after a partial durable commit and blocks duplicate commit", async () => {
+		const source = new MemoryLibraryRepository();
+		const category = source.createCategory({
+			name: "Committed category only",
+			ownerKind: "palette",
+		});
+		if (!category.ok || !category.value) throw new Error("Category fixture failed");
+		const palette = source.createPalette({
+			name: "Palette must fail",
+			categoryId: category.value.id,
+		});
+		if (!palette.ok || !palette.value) throw new Error("Palette fixture failed");
+		const snapshot = source.exportSnapshot();
+		const encoded = await encodeLibraryZip(buildLibraryPackage(snapshot.records, snapshot.recents));
+		if (!encoded.ok) throw new Error(encoded.message);
+
+		const target = new MemoryLibraryRepository();
+		const fileIO: PackageFileIO = {
+			pickZipFile: async () => encoded.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => "merge",
+			reviewImportEntries: async (records) => ({
+				selectedKeys: records.map((record) => `${record.kind}:${record.id}`),
+				categoryDestinations: {
+					[`palette:${palette.value!.id}`]: "deleted-destination-category",
+				},
+			}),
+		};
+		const ui = createUiRuntime({ library: target, fileIO });
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect((await ui.dispatcher.dispatch("action.import.choose-entries", ctx)).tone).toBe("success");
+
+		const first = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(first.tone).toBe("warning");
+		expect(first.message).toContain("Import partially completed");
+		expect(ui.library.list("category").map((record) => record.name)).toEqual([
+			"Committed category only",
+		]);
+		expect(ui.library.list("palette")).toHaveLength(0);
+		const afterPartialCommit = ui.library.exportSnapshot();
+		expect((await ui.session.reloadFromHost()).ok).toBe(true);
+		expect(ui.library.exportSnapshot()).toEqual(afterPartialCommit);
+
+		const repeated = await ui.dispatcher.dispatch("action.import.commit", {
+			...ctx,
+			input: { mode: "merge" },
+		});
+		expect(repeated.tone).toBe("warning");
+		expect(repeated.message).toContain("already committed");
+		expect(ui.library.exportSnapshot()).toEqual(afterPartialCommit);
+	});
+
 	it("cancels an inspected import before commit without changing durable library data", async () => {
 		const fixture = await makeZip("Cancel import fixture");
 		const target = new MemoryLibraryRepository();
