@@ -151,6 +151,8 @@ describe("backup/restore", () => {
 		expect(
 			target.listObjectVersions("palette", created.value.id).map((version) => version.record.name),
 		).toEqual(["Version one"]);
+		expect(target.listUndoEntries()).toHaveLength(1);
+		expect(target.listRedoEntries()).toHaveLength(0);
 	});
 
 	it("rejects tampered object-version history even when the package payload is intact", () => {
@@ -204,6 +206,34 @@ describe("backup/restore", () => {
 		expect(restored.ok).toBe(true);
 		expect(target.get("palette", created.value.id)?.name).toBe("Legacy current");
 		expect(target.listObjectVersions("palette", created.value.id)).toHaveLength(0);
+	});
+
+
+	it("rejects tampered redo history while preserving the original backup records", () => {
+		const source = new MemoryLibraryRepository();
+		const created = source.createPalette({ name: "Before undo" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const updated = source.update("palette", created.value.id, 1, { name: "After undo" });
+		if (!updated.ok) throw new Error("Palette update fixture failed");
+		const undone = source.undoLast();
+		if (!undone.ok) throw new Error("Undo fixture failed");
+		const backup = createBackup(source);
+		expect(backup.snapshot?.redoEntries).toHaveLength(1);
+		const tampered = {
+			...backup,
+			snapshot: {
+				...backup.snapshot!,
+				redoEntries: backup.snapshot!.redoEntries?.map((entry) => ({
+					...entry,
+					description: "Forged redo instruction",
+				})),
+			},
+		};
+
+		const target = new MemoryLibraryRepository();
+		const restored = restoreBackup(target, tampered);
+		expect(restored).toMatchObject({ ok: false, code: "BACKUP_HISTORY_INTEGRITY" });
+		expect(target.list("palette")).toHaveLength(0);
 	});
 
 });
