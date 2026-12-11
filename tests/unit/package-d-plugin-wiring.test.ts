@@ -27,6 +27,7 @@ describe("package D plugin wiring", () => {
 		expect(callArgs).toContain("this.noteStyling");
 		expect(callArgs).not.toContain("?? undefined");
 	});
+
 	it("persists the verified migration backup before interrupted-import recovery", () => {
 		const source = readPluginSource();
 		const backupPreparation = source.indexOf(
@@ -38,5 +39,4 @@ describe("package D plugin wiring", () => {
 		expect(backupPreparation).toBeLessThan(recovery);
 		expect(source.slice(0, recovery)).toContain("migrationBackup = candidate");
 	});
-
 });
