@@ -122,10 +122,13 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(true);
 		if (decoded.ok) {
 			const decodedPalette = decoded.value.records.find(
-				(record) => record.kind === "palette" && record.name === "Large Palette record",
+				(record) =>
+					record.kind === "palette" && record.name === "Large Palette record",
 			);
 			const decodedBackground = decoded.value.records.find(
-				(record) => record.kind === "background" && record.name === "Large Background record",
+				(record) =>
+					record.kind === "background" &&
+					record.name === "Large Background record",
 			);
 			expect(
 				decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0,
@@ -164,7 +167,9 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const decoded = await decodeLibraryZip(outer.bytes);
 		expect(decoded.ok).toBe(true);
 		if (!decoded.ok) return;
-		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain("archives/inner.zip");
+		expect(decoded.nestedArchives.map((entry) => entry.path)).toContain(
+			"archives/inner.zip",
+		);
 		expect(decoded.budget.nestedArchiveBytes).toBe(inner.bytes.length);
 		const nestedBytes = decoded.nestedArchives[0]?.bytes;
 		expect(nestedBytes).toBeDefined();
