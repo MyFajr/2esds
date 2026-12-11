@@ -42,11 +42,6 @@ jobs:
               env:
                   npm_config_registry: https://registry.npmjs.org
 
-            - name: Temporary formatter diagnostic
-              run: |
-                  npx prettier --write tests/unit/package-d-plugin-wiring.test.ts
-                  git --no-pager diff --unified=3 -- tests/unit/package-d-plugin-wiring.test.ts
-
             - name: Typecheck
               run: npm run typecheck
 
