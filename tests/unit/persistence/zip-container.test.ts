@@ -229,4 +229,61 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const decoded = await decodeLibraryZip(encoded.bytes.slice(0, 12));
 		expect(decoded.ok).toBe(false);
 	});
+
+	it("writes an archive at exactly 50 MiB and rejects one byte more", async () => {
+		const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+		const createBytes = (length: number, seed: number): Uint8Array => {
+			const bytes = new Uint8Array(length);
+			let state = seed >>> 0;
+			for (let index = 0; index < length; index += 1) {
+				state ^= state << 13;
+				state ^= state >>> 17;
+				state ^= state << 5;
+				bytes[index] = state & 0xff;
+			}
+			return bytes;
+		};
+		const createNotes = (length: number): string => {
+			const chunks: string[] = [];
+			let state = 0x6d2b79f5;
+			for (let offset = 0; offset < length; offset += 64 * 1024) {
+				const count = Math.min(64 * 1024, length - offset);
+				const chars = new Array<string>(count);
+				for (let index = 0; index < count; index += 1) {
+					state ^= state << 13;
+					state ^= state >>> 17;
+					state ^= state << 5;
+					chars[index] = alphabet[state & 63] ?? "a";
+				}
+				chunks.push(chars.join(""));
+			}
+			return chunks.join("");
+		};
+		const library = new MemoryLibraryRepository();
+		const created = library.createPalette({
+			name: "50 MiB ZIP export boundary",
+			notes: createNotes(28 * 1024 * 1024),
+		});
+		expect(created.ok).toBe(true);
+		const snapshot = library.exportSnapshot();
+		const pkg = buildLibraryPackage(snapshot.records, []);
+		const initialNestedSize = 25 * 1024 * 1024;
+		const encodeWithNestedSize = (size: number) =>
+			encodeLibraryZip(pkg, [
+				{ path: "padding.zip", bytes: createBytes(size, 0x12345678) },
+			]);
+		const initial = await encodeWithNestedSize(initialNestedSize);
+		expect(initial.ok).toBe(true);
+		if (!initial.ok) return;
+		const targetNestedSize = initialNestedSize + (50 * 1024 * 1024 - initial.bytes.length);
+		expect(targetNestedSize).toBeGreaterThanOrEqual(initialNestedSize);
+		expect(targetNestedSize).toBeLessThanOrEqual(32 * 1024 * 1024);
+		const exact = await encodeWithNestedSize(targetNestedSize);
+		expect(exact.ok).toBe(true);
+		if (!exact.ok) return;
+		expect(exact.bytes.length).toBe(50 * 1024 * 1024);
+		const over = await encodeWithNestedSize(targetNestedSize + 1);
+		expect(over).toMatchObject({ ok: false, code: "ARCHIVE_TOO_LARGE" });
+	}, 90_000);
+
 });
