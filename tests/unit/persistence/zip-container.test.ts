@@ -164,6 +164,36 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		if (!level4.ok) expect(level4.code).toBe("ZIP_DEPTH");
 	});
 
+
+	it("returns typed failures for missing or malformed nested ZIP entries and keeps valid siblings usable", async () => {
+		const pkg = packageFixture();
+		const valid = await encodeLibraryZip(pkg);
+		expect(valid.ok).toBe(true);
+		if (!valid.ok) return;
+		const outer = await encodeLibraryZip(pkg, [
+			{ path: "archives/broken.zip", bytes: new Uint8Array(32) },
+			{ path: "archives/valid.zip", bytes: valid.bytes },
+		]);
+		expect(outer.ok).toBe(true);
+		if (!outer.ok) return;
+		const decoded = await decodeLibraryZip(outer.bytes);
+		expect(decoded.ok).toBe(true);
+		if (!decoded.ok) return;
+
+		const missing = await openNestedLibraryZip(decoded, "archives/missing.zip");
+		expect(missing).toMatchObject({ ok: false, code: "ZIP_NESTED_MISSING" });
+
+		const malformed = await openNestedLibraryZip(decoded, "archives/broken.zip");
+		expect(malformed).toMatchObject({ ok: false, code: "ZIP_END" });
+
+		const stillUsable = await openNestedLibraryZip(decoded, "archives/valid.zip");
+		expect(stillUsable.ok).toBe(true);
+		if (stillUsable.ok) {
+			expect(stillUsable.depth).toBe(2);
+			expect(stillUsable.value.records).toHaveLength(pkg.records.length);
+		}
+	});
+
 	it("rejects truncated archives", async () => {
 		const encoded = await encodeLibraryZip(packageFixture());
 		expect(encoded.ok).toBe(true);

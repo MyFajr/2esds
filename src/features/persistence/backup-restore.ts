@@ -1,6 +1,7 @@
 import type { LibraryRepository, LibrarySnapshot } from "./library-repository";
 import {
 	buildLibraryPackage,
+	integrityHash,
 	parseLibraryPackage,
 	type EsdsLibraryPackage,
 } from "./package-format";
@@ -11,6 +12,32 @@ export interface BackupArtifact {
 	readonly createdAt: number;
 	readonly package: EsdsLibraryPackage;
 	readonly snapshot?: LibrarySnapshot;
+	/** SHA-256 integrity for history fields stored beside (not inside) the package payload. */
+	readonly historyIntegrity?: string;
+}
+
+type BackupHistory = Pick<LibrarySnapshot, "objectVersions" | "undoEntries" | "redoEntries">;
+
+function getBackupHistory(snapshot: LibrarySnapshot): BackupHistory {
+	return {
+		...(snapshot.objectVersions !== undefined ? { objectVersions: snapshot.objectVersions } : {}),
+		...(snapshot.undoEntries !== undefined ? { undoEntries: snapshot.undoEntries } : {}),
+		...(snapshot.redoEntries !== undefined ? { redoEntries: snapshot.redoEntries } : {}),
+	};
+}
+
+function getBackupHistoryIntegrity(snapshot: LibrarySnapshot): string {
+	return integrityHash(JSON.stringify(getBackupHistory(snapshot)) ?? "{}");
+}
+
+function stripBackupHistory(snapshot: LibrarySnapshot): LibrarySnapshot {
+	const {
+		objectVersions: _objectVersions,
+		undoEntries: _undoEntries,
+		redoEntries: _redoEntries,
+		...rest
+	} = snapshot;
+	return rest;
 }
 
 export function createBackup(library: LibraryRepository): BackupArtifact {
@@ -24,6 +51,7 @@ export function createBackup(library: LibraryRepository): BackupArtifact {
 			...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
 		}),
 		snapshot,
+		historyIntegrity: getBackupHistoryIntegrity(snapshot),
 	};
 }
 
@@ -41,6 +69,7 @@ export function createBackupFromSnapshot(snapshot: LibrarySnapshot): BackupArtif
 			...(current.activityEvents ? { activityEvents: current.activityEvents } : {}),
 		}),
 		snapshot,
+		historyIntegrity: getBackupHistoryIntegrity(snapshot),
 	};
 }
 
@@ -87,18 +116,9 @@ export function restoreBackup(
 		};
 	}
 	if (root.snapshot) {
-		const stripHistory = (snapshot: LibrarySnapshot): LibrarySnapshot => {
-			const {
-				objectVersions: _objectVersions,
-				undoEntries: _undoEntries,
-				redoEntries: _redoEntries,
-				...rest
-			} = snapshot;
-			return rest;
-		};
 		if (
-			JSON.stringify(stripHistory(migrated.value)) !==
-			JSON.stringify(stripHistory(migratedPackage.value))
+			JSON.stringify(stripBackupHistory(migrated.value)) !==
+			JSON.stringify(stripBackupHistory(migratedPackage.value))
 		) {
 			return {
 				ok: false,
@@ -107,7 +127,27 @@ export function restoreBackup(
 			};
 		}
 	}
-	const imported = library.importSnapshot(migrated.value, mode);
+
+	// Older backup artifacts stored history only in the unhashed snapshot.
+	// Keep those backups readable, but never restore unverified history state.
+	let restorableSnapshot = stripBackupHistory(migrated.value);
+	if (Object.prototype.hasOwnProperty.call(root, "historyIntegrity")) {
+		if (
+			typeof root.historyIntegrity !== "string" ||
+			root.historyIntegrity !== getBackupHistoryIntegrity(sourceSnapshot)
+		) {
+			return {
+				ok: false,
+				code: "BACKUP_HISTORY_INTEGRITY",
+				message: "Backup object-version or undo/redo history failed its SHA-256 integrity check",
+			};
+		}
+		restorableSnapshot = {
+			...restorableSnapshot,
+			...getBackupHistory(migrated.value),
+		};
+	}
+	const imported = library.importSnapshot(restorableSnapshot, mode);
 	return {
 		ok: imported.ok,
 		code: imported.code,
