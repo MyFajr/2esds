@@ -678,6 +678,8 @@ describe("type-scoped ZIP replace through registered UI actions", () => {
 		const { ui, result, retainedItem, retainedCategory, oldScopedCategory } =
 			await runScopedReplace("background");
 		expect(result.tone).toBe("success");
+		const reload = await ui.session.reloadFromHost();
+		expect(reload.ok).toBe(true);
 		expect(ui.library.get("palette", retainedItem.value!.id)?.name).toBe("KEEP-PALETTE");
 		expect(ui.library.get("category", retainedCategory.value!.id)?.name).toBe(
 			"Retained palette category",
@@ -695,6 +697,8 @@ describe("type-scoped ZIP replace through registered UI actions", () => {
 		const { ui, result, retainedItem, retainedCategory, oldScopedCategory } =
 			await runScopedReplace("palette");
 		expect(result.tone).toBe("success");
+		const reload = await ui.session.reloadFromHost();
+		expect(reload.ok).toBe(true);
 		expect(ui.library.get("background", retainedItem.value!.id)?.name).toBe("KEEP-BACKGROUND");
 		expect(ui.library.get("category", retainedCategory.value!.id)?.name).toBe(
 			"Retained background category",
@@ -769,6 +773,8 @@ describe("type-scoped ZIP merge selection", () => {
 		});
 
 		expect(result.tone).toBe("success");
+		const reload = await ui.session.reloadFromHost();
+		expect(reload.ok).toBe(true);
 		expect(offeredKinds.length).toBeGreaterThan(0);
 		expect(offeredKinds.every((kind) => kind === "palette")).toBe(true);
 		expect(ui.library.list("palette").map((record) => record.name)).toEqual([
