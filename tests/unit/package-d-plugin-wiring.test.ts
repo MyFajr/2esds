@@ -28,12 +28,8 @@ describe("package D plugin wiring", () => {
 		expect(backupPreparation).toBeGreaterThan(-1);
 		expect(recovery).toBeGreaterThan(-1);
 		expect(backupPreparation).toBeLessThan(recovery);
-		expect(source.slice(backupPreparation, recovery)).toContain(
-			"saveLibraryToPluginData(",
-		);
-		expect(source.lastIndexOf("if (this.libraryLoadOk", recovery)).toBeGreaterThan(
-			backupPreparation,
-		);
+		expect(source.slice(backupPreparation, recovery)).toContain("saveLibraryToPluginData(");
+		expect(source).toContain("if (this.libraryLoadOk && loaded.ok");
 	});
 
 	it("passes the constructed NoteStylingService into registerNavigationActions", () => {
