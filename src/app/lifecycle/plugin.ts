@@ -150,7 +150,7 @@ export class ESDSPlugin extends Plugin {
 				}
 			}
 		}
-		if (loaded.ok && loaded.journalEntries.length > 0) {
+		if (this.libraryLoadOk && loaded.ok && loaded.journalEntries.length > 0) {
 			const recovery = recoverInterruptedImport(this.library, this.journal, recoveryPoint);
 			if (recovery.status === "recovered") {
 				const saved = await saveLibraryToPluginData(
