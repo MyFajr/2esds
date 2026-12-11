@@ -154,6 +154,6 @@ describe("production runtime import graph", () => {
 		const files = collectSourceFiles(SOURCE_ROOT);
 		const cycle = findRuntimeImportCycle(files);
 		const readableCycle = cycle?.map((file) => file.slice(SOURCE_ROOT.length + 1));
-		expect(readableCycle, readableCycle?.join(" -> ")).toBeNull();
+		expect(readableCycle ?? null, readableCycle?.join(" -> ")).toBeNull();
 	});
 });
