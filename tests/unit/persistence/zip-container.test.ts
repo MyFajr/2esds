@@ -80,17 +80,17 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 	it(
 		"allows a nested archive above 16 MiB while respecting the shared 32 MiB nested budget",
 		async () => {
-		const nestedBytes = new Uint8Array(17 * 1024 * 1024);
-		const result = await encodeLibraryZip(packageFixture(), [
-			{ path: "packs/large.zip", bytes: nestedBytes },
-		]);
-		expect(result.ok).toBe(true);
-		if (!result.ok) return;
-		const decoded = await decodeLibraryZip(result.bytes);
-		expect(decoded.ok).toBe(true);
-		if (decoded.ok) {
-			expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
-		}
+			const nestedBytes = new Uint8Array(17 * 1024 * 1024);
+			const result = await encodeLibraryZip(packageFixture(), [
+				{ path: "packs/large.zip", bytes: nestedBytes },
+			]);
+			expect(result.ok).toBe(true);
+			if (!result.ok) return;
+			const decoded = await decodeLibraryZip(result.bytes);
+			expect(decoded.ok).toBe(true);
+			if (decoded.ok) {
+				expect(decoded.nestedArchives[0]?.bytes.length).toBe(nestedBytes.length);
+			}
 		},
 	);
 
@@ -103,40 +103,41 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 				name: "Large Palette record",
 				notes: largeNotes,
 			});
-		const background = library.createBackground({
-			name: "Large Background record",
-			notes: largeNotes,
-		});
-		expect(palette.ok).toBe(true);
-		expect(background.ok).toBe(true);
-
-		const snapshot = library.exportSnapshot();
-		const pkg = buildLibraryPackage(snapshot.records, snapshot.recents, {
-			...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
-			...(snapshot.trashRecords ? { trashRecords: snapshot.trashRecords } : {}),
-			...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
-		});
-		const encoded = await encodeLibraryZip(pkg);
-		expect(encoded.ok).toBe(true);
-		if (!encoded.ok) return;
-
-		const decoded = await decodeLibraryZip(encoded.bytes);
-		expect(decoded.ok).toBe(true);
-		if (decoded.ok) {
-			const decodedPalette = decoded.value.records.find(
-				(record) => record.kind === "palette" && record.name === "Large Palette record",
-			);
-			const decodedBackground = decoded.value.records.find(
-				(record) => record.kind === "background" && record.name === "Large Background record",
-			);
-			expect(decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0).toBe(
-				largeNotes.length,
-			);
-			expect(decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0).toBe(
-				largeNotes.length,
-			);
-		}
-	});
+			const background = library.createBackground({
+				name: "Large Background record",
+				notes: largeNotes,
+			});
+			expect(palette.ok).toBe(true);
+			expect(background.ok).toBe(true);
+	
+			const snapshot = library.exportSnapshot();
+			const pkg = buildLibraryPackage(snapshot.records, snapshot.recents, {
+				...(snapshot.preferences ? { preferences: snapshot.preferences } : {}),
+				...(snapshot.trashRecords ? { trashRecords: snapshot.trashRecords } : {}),
+				...(snapshot.activityEvents ? { activityEvents: snapshot.activityEvents } : {}),
+			});
+			const encoded = await encodeLibraryZip(pkg);
+			expect(encoded.ok).toBe(true);
+			if (!encoded.ok) return;
+	
+			const decoded = await decodeLibraryZip(encoded.bytes);
+			expect(decoded.ok).toBe(true);
+			if (decoded.ok) {
+				const decodedPalette = decoded.value.records.find(
+					(record) => record.kind === "palette" && record.name === "Large Palette record",
+				);
+				const decodedBackground = decoded.value.records.find(
+					(record) => record.kind === "background" && record.name === "Large Background record",
+				);
+				expect(decodedPalette?.kind === "palette" ? decodedPalette.notes.length : 0).toBe(
+					largeNotes.length,
+				);
+				expect(decodedBackground?.kind === "background" ? decodedBackground.notes.length : 0).toBe(
+					largeNotes.length,
+				);
+			}
+		},
+	);
 
 	it("rejects nested archive payloads above the shared 32 MiB memory budget", async () => {
 		const nestedArchives = Array.from({ length: 3 }, (_, index) => {
