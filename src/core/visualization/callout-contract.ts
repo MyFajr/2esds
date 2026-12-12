@@ -15,7 +15,7 @@
 
 import type { ValidationIssue } from "../palette/types";
 import { parseColorToRgba } from "../palette/color";
-import { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily } from "./callout-styles";
+import { CALLOUT_ALIAS_TO_FAMILY, CALLOUT_FAMILIES, type CalloutFamily } from "./callout-families";
 import { isSupportedLucideIconId } from "./callout-icons";
 
 export type CalloutSurface =
