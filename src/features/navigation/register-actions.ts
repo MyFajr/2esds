@@ -1,5 +1,5 @@
-import { setImportActive, setExportActive } from "./import-export-activity";
 import { filterSnapshotBySelectedKeys } from "../persistence/package-import";
+import { setImportActive, setExportActive } from "./import-export-activity";
 import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS, PERSISTENT_WRITE_ACTION_IDS } from "../actions/canonical-registry";
@@ -1947,9 +1947,6 @@ export function registerNavigationActions(
 					: "IMPORT_COMMITTED";
 			resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
 		} else {
-			// Keep records already present in the live library when selectedKeys is a
-			// scope subset (one-shot #48 buildScopedReplacementSnapshot). Discrete
-			// wizard snapshots are package-only, so unselected package rows drop.
 			const selected = new Set(selectedKeys);
 			const preserveKeys = preview.snapshot.records
 				.filter((record) => {
