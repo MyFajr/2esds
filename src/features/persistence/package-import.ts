@@ -748,7 +748,6 @@ export function importRecordKey(record: Pick<LibraryRecord, "kind" | "id">): str
 	return `${record.kind}:${record.id}`;
 }
 
-
 /** Discrete replace: honor selectedKeys before full snapshot replace. */
 export function filterSnapshotBySelectedKeys(
 	snapshot: LibrarySnapshot,

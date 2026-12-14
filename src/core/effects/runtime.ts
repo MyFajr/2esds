@@ -117,7 +117,6 @@ export function isUnsafeLayerDescriptor(layer: LayerDescriptor): boolean {
 	return false;
 }
 
-
 export function budgetForDevice(device: "desktop" | "android"): EffectBudget {
 	return DEVICE_EFFECT_BUDGETS[device];
 }
