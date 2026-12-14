@@ -747,3 +747,54 @@ export function importLibraryPackage(
 export function importRecordKey(record: Pick<LibraryRecord, "kind" | "id">): string {
 	return `${record.kind}:${record.id}`;
 }
+
+
+/** Discrete replace: honor selectedKeys before full snapshot replace. */
+export function filterSnapshotBySelectedKeys(
+	snapshot: LibrarySnapshot,
+	selectedKeys: readonly string[],
+): LibrarySnapshot {
+	const selected = new Set(selectedKeys);
+	const selectedRecords = snapshot.records.filter((record) =>
+		selected.has(importRecordKey(record)),
+	);
+	const neededCategoryIds = new Set(
+		selectedRecords
+			.filter(
+				(record) =>
+					(record.kind === "palette" || record.kind === "background") &&
+					record.categoryId !== null,
+			)
+			.map((record) => record.categoryId as string),
+	);
+	const records = snapshot.records.filter(
+		(record) =>
+			selected.has(importRecordKey(record)) ||
+			(record.kind === "category" && neededCategoryIds.has(record.id)),
+	);
+	const recordIds = new Set(records.map((record) => record.id));
+	return {
+		...snapshot,
+		records,
+		recents: snapshot.recents.filter((event) => recordIds.has(event.recordId)),
+		...(snapshot.trashRecords
+			? { trashRecords: snapshot.trashRecords.filter((e) => recordIds.has(e.recordId)) }
+			: {}),
+		...(snapshot.activityEvents
+			? {
+					activityEvents: snapshot.activityEvents.filter(
+						(event) => event.recordId === null || recordIds.has(event.recordId),
+					),
+				}
+			: {}),
+		...(snapshot.objectVersions
+			? {
+					objectVersions: snapshot.objectVersions.filter((v) =>
+						recordIds.has(v.recordId),
+					),
+				}
+			: {}),
+		undoEntries: [],
+		redoEntries: [],
+	};
+}

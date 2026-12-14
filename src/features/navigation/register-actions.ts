@@ -1,3 +1,5 @@
+import { setImportActive, setExportActive } from "./import-export-activity";
+import { filterSnapshotBySelectedKeys } from "../persistence/package-import";
 import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS, PERSISTENT_WRITE_ACTION_IDS } from "../actions/canonical-registry";
@@ -1774,7 +1776,15 @@ export function registerNavigationActions(
 			if (!current) return warn("Record not found", "DESTRUCTIVE");
 			result = library.permanentDelete(kind, id, current.revision);
 		}
-		if (result.ok) void session?.afterMutation();
+		if (result.ok) {
+			const st = navigation.getState();
+			const k = st.libraryKind;
+			const id = st.focusedItemId;
+			if (styling && (k === "palette" || k === "background") && id) {
+				void styling.removeRecordReferences(k, id);
+			}
+			void session?.afterMutation();
+		}
 		activityLog?.append({
 			actionId: "action.trash.delete-permanently",
 			code: result.code,
@@ -1937,9 +1947,13 @@ export function registerNavigationActions(
 					: "IMPORT_COMMITTED";
 			resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
 		} else {
+			const replaceSnapshot = filterSnapshotBySelectedKeys(
+				preview.snapshot,
+				selectedKeys,
+			);
 			const result = importPreparedLibraryPackage(
 				lib,
-				preview.snapshot,
+				replaceSnapshot,
 				mode,
 				resolutions,
 			);
@@ -2033,6 +2047,7 @@ export function registerNavigationActions(
 	): Promise<ActionFeedback> => {
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
 		activeExport = { cancelRequested: false };
+		setExportActive(true);
 		try {
 			if (activeExport.cancelRequested) {
 				return warn("Export cancelled before save; no file was written", "EXPORT");
@@ -2072,6 +2087,7 @@ export function registerNavigationActions(
 			return warn(`ZIP export failed: ${message}`, "EXPORT");
 		} finally {
 			activeExport = null;
+			setExportActive(false);
 		}
 	};
 
@@ -2103,6 +2119,7 @@ export function registerNavigationActions(
 		// Starting a new inspection invalidates any older uncommitted import intent,
 		// including when the new picker or nested-archive dialog is cancelled.
 		importOperation = null;
+		setImportActive(false);
 		try {
 			const inputBytes = ctx.input?.bytes;
 			const bytes =
@@ -2128,6 +2145,7 @@ export function registerNavigationActions(
 				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
 			}
 			importOperation = {
+		setImportActive(true);
 				preview,
 				committed: false,
 				selectedKeys: [],
@@ -2435,6 +2453,7 @@ export function registerNavigationActions(
 			return warn("An import commit is already in progress; it cannot be cancelled", "LONG");
 		}
 		importOperation = null;
+		setImportActive(false);
 		return ok("Import cancelled before durable commit; no library data was changed", "LONG");
 	});
 
@@ -2837,6 +2856,7 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
 		activeExport = { cancelRequested: false };
+		setExportActive(true);
 		try {
 			if (activeExport.cancelRequested) {
 				return warn("Export cancelled before save; no file was written", "EXPORT");
@@ -2903,6 +2923,7 @@ export function registerNavigationActions(
 			);
 		} finally {
 			activeExport = null;
+			setExportActive(false);
 		}
 	});
 	// —— Durable Activity History (AUD-008) — distinct from the volatile diagnostics ActivityLog ——

@@ -1,3 +1,4 @@
+import { isImportActive, isExportActive } from "../../features/navigation/import-export-activity";
 /**
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
@@ -495,6 +496,8 @@ export class ESDSPlugin extends Plugin {
 	private buildActionContext(input?: Readonly<Record<string, unknown>>): ActionContext {
 		const snap = this.selection?.getSnapshot();
 		return {
+			activeImport: this.pendingImportIntent !== null || isImportActive(),
+			activeExport: isExportActive(),
 			hasPaletteSelection:
 				snap?.libraryKind === "palette" && (snap?.explicitIds.size ?? 0) > 0,
 			hasBackgroundSelection:
