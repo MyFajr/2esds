@@ -37,4 +37,11 @@ describe("package D plugin wiring", () => {
 		expect(backupPreparation).toBeLessThan(recovery);
 		expect(source.slice(0, recovery)).toContain("migrationBackup = candidate");
 	});
+	it("reveals the existing or newly created library leaf and reports open failures", () => {
+		const source = readPluginSource();
+		expect(source).toContain("workspace.getLeavesOfType(ESDS_VIEW_TYPE)");
+		expect(source).toContain("workspace.revealLeaf(leaf)");
+		expect(source).toContain("2ESDS could not open its library view");
+		expect(source).toContain('id: "esds-open-main"');
+	});
 });
