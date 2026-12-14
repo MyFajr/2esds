@@ -752,8 +752,9 @@ export function importRecordKey(record: Pick<LibraryRecord, "kind" | "id">): str
 export function filterSnapshotBySelectedKeys(
 	snapshot: LibrarySnapshot,
 	selectedKeys: readonly string[],
+	preserveKeys: readonly string[] = [],
 ): LibrarySnapshot {
-	const selected = new Set(selectedKeys);
+	const selected = new Set([...selectedKeys, ...preserveKeys]);
 	const selectedRecords = snapshot.records.filter((record) =>
 		selected.has(importRecordKey(record)),
 	);

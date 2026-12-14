@@ -1947,9 +1947,21 @@ export function registerNavigationActions(
 					: "IMPORT_COMMITTED";
 			resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
 		} else {
+			// Keep records already present in the live library when selectedKeys is a
+			// scope subset (one-shot #48 buildScopedReplacementSnapshot). Discrete
+			// wizard snapshots are package-only, so unselected package rows drop.
+			const selected = new Set(selectedKeys);
+			const preserveKeys = preview.snapshot.records
+				.filter((record) => {
+					const key = `${record.kind}:${record.id}`;
+					if (selected.has(key)) return false;
+					return Boolean(lib.get(record.kind, record.id));
+				})
+				.map((record) => `${record.kind}:${record.id}`);
 			const replaceSnapshot = filterSnapshotBySelectedKeys(
 				preview.snapshot,
 				selectedKeys,
+				preserveKeys,
 			);
 			const result = importPreparedLibraryPackage(
 				lib,
@@ -3132,4 +3144,4 @@ export function registerNavigationActions(
 			reg(id, () => warn(`Handler scaffold for ${id}`, "READ"));
 		}
 	}
-};
+}
