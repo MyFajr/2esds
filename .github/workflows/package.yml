@@ -52,6 +52,7 @@ jobs:
             # Run branch-tip validation after generated outputs have been refreshed.
             # Recheck lifecycle ownership and final installable package on the rebased branch.
             # Re-run CI and Package on the generated branch-tip commit.
+            # Validate the final generated lifecycle branch head.
             - name: Refresh generated package outputs on the authorized product PR branch
               if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feature/android-gallery-ux' || github.event.pull_request.head.ref == 'mistral/stage-1-7-completion' || github.event.pull_request.head.ref == 'fix/stage17-import-guard-navigation-context' || github.event.pull_request.head.ref == 'fix/stage7-migration-backup-before-recovery-2026-12-11' || github.event.pull_request.head.ref == 'fix/stage1-note-assignment-adapter-rebased-2026-12-12' || github.event.pull_request.head.ref == 'fix/stage7-scoped-replace-rebased-2026-12-12' || github.event.pull_request.head.ref == 'delivery/stage1-unload-lifecycle-2026-12-11')) || (github.event_name == 'push' && (github.ref == 'refs/heads/mistral/stage-1-7-completion' || github.ref == 'refs/heads/fix/stage17-import-guard-navigation-context' || github.ref == 'refs/heads/delivery/stage1-unload-lifecycle-2026-12-11'))
               env:
