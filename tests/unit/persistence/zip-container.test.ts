@@ -259,7 +259,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		expect(decoded.ok).toBe(false);
 	});
 
-	it("accepts archives up to the 50 MiB limit and rejects anything larger", async () => {
+	it("accepts the full 32 MiB nested archive budget and rejects one byte above it", async () => {
 		const createBytes = (length: number, seed: number): Uint8Array => {
 			const bytes = new Uint8Array(length);
 			let state = seed >>> 0;
@@ -275,7 +275,7 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const library = new MemoryLibraryRepository();
 		const created = library.createPalette({
 			name: "50 MiB ZIP export boundary",
-			notes: "x".repeat(8 * 1024 * 1024),
+			notes: "nested archive budget boundary",
 		});
 		expect(created.ok).toBe(true);
 		const snapshot = library.exportSnapshot();
@@ -284,35 +284,20 @@ describe("Stage 7 zero-dependency ZIP container", () => {
 		const encodeWithNestedSize = (size: number) =>
 			encodeLibraryZip(pkg, [{ path: "padding.zip", bytes: createBytes(size, 0x12345678) }]);
 
-		// Binary-search the largest nested size that still produces a successful archive ≤ 50 MiB
-		const MAX = 50 * 1024 * 1024;
+		// The outer 50 MiB archive limit is covered by zip-interop-fixtures.test.ts.
+		// This test isolates the 32 MiB nested-archive memory budget; binary-searching
+		// it repeatedly re-encodes tens of MiB and makes the suite needlessly flaky.
 		const NESTED_BUDGET = 32 * 1024 * 1024;
-		let lo = 0;
-		let hi = NESTED_BUDGET;
-		let best: { size: number; bytes: Uint8Array } | null = null;
+		const atLimit = await encodeWithNestedSize(NESTED_BUDGET);
+		expect(atLimit.ok).toBe(true);
+		if (!atLimit.ok) return;
 
-		while (lo <= hi) {
-			const mid = (lo + hi) >>> 1;
-			const result = await encodeWithNestedSize(mid);
-			if (result.ok && result.bytes.length <= MAX) {
-				best = { size: mid, bytes: result.bytes };
-				lo = mid + 1;
-			} else {
-				hi = mid - 1;
-			}
-		}
+		// The exact nested budget fits in a ZIP below the outer 50 MiB cap.
+		expect(atLimit.bytes.length).toBeGreaterThan(1024 * 1024);
+		expect(atLimit.bytes.length).toBeLessThanOrEqual(50 * 1024 * 1024);
 
-		expect(best).not.toBeNull();
-		if (!best) return;
-
-		// We must produce a non-trivial successful archive under the 50 MiB limit.
-		// (Nested 32 MiB budget + payload overhead often keeps us well below 50 MiB;
-		// the hard archive limit is still enforced by the encoder.)
-		expect(best.bytes.length).toBeGreaterThan(1024 * 1024);
-		expect(best.bytes.length).toBeLessThanOrEqual(MAX);
-
-		// One extra byte of nested payload must hit a hard limit
-		const over = await encodeWithNestedSize(best.size + 1);
+		// One extra byte must hit the nested-memory budget before compression.
+		const over = await encodeWithNestedSize(NESTED_BUDGET + 1);
 		expect(over.ok).toBe(false);
 		if (!over.ok) {
 			expect(["ARCHIVE_TOO_LARGE", "ZIP_NESTED_BUDGET"]).toContain(over.code);
