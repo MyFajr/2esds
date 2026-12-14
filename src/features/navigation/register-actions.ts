@@ -2145,7 +2145,6 @@ export function registerNavigationActions(
 				return warn(`Package rejected [${preview.code}]: ${preview.message}`, "IMPORT");
 			}
 			importOperation = {
-		setImportActive(true);
 				preview,
 				committed: false,
 				selectedKeys: [],
@@ -2158,6 +2157,7 @@ export function registerNavigationActions(
 				categoryDestinations: {},
 				resolutions: {},
 			};
+			setImportActive(true);
 			return ok(
 				`Import inspected: ${preview.snapshot.records.length} records, ${preview.conflicts.length} conflicts; nothing was imported yet`,
 				"IMPORT",
