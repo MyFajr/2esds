@@ -354,7 +354,7 @@ export class ESDSPlugin extends Plugin {
 				loadSaved: () => this.noteStyling?.getSavedData() ?? { version: 1, notes: {} },
 				save: (data) => saveNoteAssignmentsToPluginData(this, data).then((r) => r.ok),
 			},
-			normalizedAssignments.ok ? normalizedAssignments.value : { version: 1, notes: {} },
+			normalizedAssignments,
 		);
 		registerNavigationActions(
 			this.actions,
