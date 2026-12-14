@@ -37,7 +37,7 @@ import { SelectionModel } from "../../features/selection/selection-model";
 import { StylingController } from "../../features/styling/styling-controller";
 import { NoteStylingService } from "../../features/styling/note-styling-service";
 import {
-	extractNoteAssignments,
+	loadNoteAssignmentsFromPluginData,
 	saveNoteAssignmentsToPluginData,
 } from "../../features/persistence/plugin-data-adapter";
 import { TFile } from "obsidian";
@@ -46,7 +46,6 @@ import {
 	createLivePreviewExtensions,
 	registerLivePreviewLeafHandler,
 } from "../../platform/obsidian/live-preview/live-preview-adapter";
-import { normalizeNoteAssignments } from "../../features/styling/note-assignments";
 import {
 	clearAllEsdsRoots,
 	registerReadingViewProcessor,
@@ -298,8 +297,13 @@ export class ESDSPlugin extends Plugin {
 		this.editors = new EditorSession();
 		this.selection = new SelectionModel();
 		this.packageFileIO = new ObsidianPackageFileIO(this.app, activeDocument);
-		const storedAssignments = extractNoteAssignments(await this.loadData());
-		const normalizedAssignments = normalizeNoteAssignments(storedAssignments);
+		const assignmentsLoad = await loadNoteAssignmentsFromPluginData(this);
+		if (!assignmentsLoad.ok) {
+			throw new Error(
+				`2ESDS note assignments could not be loaded: ${assignmentsLoad.message}`,
+			);
+		}
+		const normalizedAssignments = assignmentsLoad.value;
 		this.noteStyling = new NoteStylingService(
 			{
 				getActiveNotePath: () => {
@@ -350,7 +354,7 @@ export class ESDSPlugin extends Plugin {
 				loadSaved: () => this.noteStyling?.getSavedData() ?? { version: 1, notes: {} },
 				save: (data) => saveNoteAssignmentsToPluginData(this, data).then((r) => r.ok),
 			},
-			normalizedAssignments.ok ? normalizedAssignments.value : { version: 1, notes: {} },
+			normalizedAssignments,
 		);
 		registerNavigationActions(
 			this.actions,

@@ -591,6 +591,52 @@ export function extractNoteAssignments(raw: unknown): NoteAssignmentsData | null
 	return normalized.ok ? normalized.value : null;
 }
 
+export type LoadNoteAssignmentsResult =
+	| {
+			readonly ok: true;
+			readonly code: "LOADED";
+			readonly value: NoteAssignmentsData;
+	  }
+	| {
+			readonly ok: false;
+			readonly code: "LOAD_FAILED" | "INVALID_NOTE_ASSIGNMENTS";
+			readonly message: string;
+	  };
+
+/**
+ * Read per-note style assignments through the persistence boundary.
+ * Missing or malformed legacy payloads retain the existing empty-state fallback;
+ * a host read failure is returned explicitly so callers cannot overwrite unread data.
+ */
+export async function loadNoteAssignmentsFromPluginData(
+	host: PluginDataHost,
+): Promise<LoadNoteAssignmentsResult> {
+	let raw: unknown;
+	try {
+		raw = await host.loadData();
+	} catch (error) {
+		return {
+			ok: false,
+			code: "LOAD_FAILED",
+			message: error instanceof Error ? error.message : "Plugin data could not be read",
+		};
+	}
+
+	const normalized = normalizeNoteAssignments(extractNoteAssignments(raw));
+	if (!normalized.ok) {
+		return {
+			ok: false,
+			code: "INVALID_NOTE_ASSIGNMENTS",
+			message: normalized.message,
+		};
+	}
+	return {
+		ok: true,
+		code: "LOADED",
+		value: normalized.value,
+	};
+}
+
 /**
  * Persist per-note style assignments into plugin data without touching the
  * library envelope. The generation counter and integrity hash are preserved

@@ -3,6 +3,7 @@ import { MemoryLibraryRepository } from "../../../src/features/persistence/libra
 import { createBackupFromSnapshot } from "../../../src/features/persistence/backup-restore";
 import {
 	loadLibraryFromPluginData,
+	loadNoteAssignmentsFromPluginData,
 	saveLibraryToPluginData,
 	type PluginDataHost,
 } from "../../../src/features/persistence/plugin-data-adapter";
@@ -148,6 +149,56 @@ describe("plugin data recoveryPoint", () => {
 				? (load.recoveryPoint.package.records[0] as { name: string }).name
 				: "",
 		).toBe("Before");
+	});
+});
+
+describe("plugin data note-assignment loading", () => {
+	it("loads and normalizes legacy per-note assignments through the adapter", async () => {
+		const host = new FakeHost();
+		host.data = {
+			noteAssignments: {
+				notes: {
+					"folder/note.md": { paletteId: "palette-1", backgroundId: null },
+				},
+			},
+		};
+
+		const result = await loadNoteAssignmentsFromPluginData(host);
+		expect(result).toMatchObject({
+			ok: true,
+			code: "LOADED",
+			value: {
+				version: 1,
+				notes: {
+					"folder/note.md": { paletteId: "palette-1", backgroundId: null },
+				},
+			},
+		});
+	});
+
+	it("preserves the existing empty-state fallback for absent or unsupported payloads", async () => {
+		const host = new FakeHost();
+		host.data = { noteAssignments: { version: 99, notes: {} } };
+
+		const result = await loadNoteAssignmentsFromPluginData(host);
+		expect(result).toMatchObject({
+			ok: true,
+			code: "LOADED",
+			value: { version: 1, notes: {} },
+		});
+	});
+
+	it("returns a typed error when note-assignment storage cannot be read", async () => {
+		const host: PluginDataHost = {
+			loadData: async () => {
+				throw new Error("storage unavailable");
+			},
+			saveData: async () => {},
+		};
+
+		const result = await loadNoteAssignmentsFromPluginData(host);
+		expect(result).toMatchObject({ ok: false, code: "LOAD_FAILED" });
+		if (!result.ok) expect(result.message).toContain("storage unavailable");
 	});
 });
 
