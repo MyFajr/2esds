@@ -245,6 +245,7 @@ export class MemoryLibraryRepository implements LibraryRepository {
 		const next = { ...this.preferences[kind], ...patch };
 		if (
 			!["large", "medium", "compact", "list"].includes(next.density) ||
+			(next.layout !== undefined && !["grid", "list"].includes(next.layout)) ||
 			!isLibraryItemSort(next.itemSort) ||
 			!["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
 				next.categorySort,
@@ -1669,7 +1670,10 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			const validView = (view: unknown) => {
 				if (!view || typeof view !== "object") return false;
 				const item = view as Record<string, unknown>;
+				const validLayout =
+					item.layout === undefined || item.layout === "grid" || item.layout === "list";
 				return (
+					validLayout &&
 					["large", "medium", "compact", "list"].includes(String(item.density)) &&
 					isLibraryItemSort(item.itemSort) &&
 					["manual", "name-asc", "name-desc", "item-count", "updated-desc"].includes(
