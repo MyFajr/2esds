@@ -1874,7 +1874,9 @@ export class MemoryLibraryRepository implements LibraryRepository {
 			let next: LibraryRecord = {
 				...record,
 				id,
-				...(record.importProvenance
+				// Replace mode is also used for authoritative storage readback and
+				// backup restore. Preserve persisted provenance so reloads are idempotent.
+				...(mode === "merge" && record.importProvenance
 					? { importProvenance: { ...record.importProvenance, result: importResult } }
 					: {}),
 			};
@@ -1909,7 +1911,12 @@ export class MemoryLibraryRepository implements LibraryRepository {
 					updatedAt: now(),
 				};
 			}
-			next = { ...next, contentHash: contentHash(next) };
+			// Categories are allowed to have no persisted contentHash. Keep that
+			// shape stable across authoritative readback; when a hash was supplied,
+			// refresh it after ID/reference remapping as usual.
+			if (record.kind !== "category" || record.contentHash !== undefined) {
+				next = { ...next, contentHash: contentHash(next) };
+			}
 			stagedRecords.set(targetKey, next);
 			importedRecords.push(next);
 			imported += 1;
