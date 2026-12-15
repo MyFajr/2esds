@@ -29,19 +29,31 @@ vi.mock("obsidian", () => ({
 		onClose(): void {}
 	},
 	Setting: class {
-		setName(): this { return this; }
-		setDesc(): this { return this; }
-		addButton(callback: (button: {
-			setButtonText: (value: string) => any;
-			setDisabled: (value: boolean) => any;
-			setCta: () => any;
-			onClick: (handler: () => void) => any;
-		}) => void): this {
+		setName(): this {
+			return this;
+		}
+		setDesc(): this {
+			return this;
+		}
+		addButton(
+			callback: (button: {
+				setButtonText: (value: string) => unknown;
+				setDisabled: (value: boolean) => unknown;
+				setCta: () => unknown;
+				onClick: (handler: () => void) => unknown;
+			}) => void,
+		): this {
 			const button = {
 				setButtonText: () => button,
-				setDisabled: (value: boolean) => { modalHarness.buttonDisabled.push(value); return button; },
+				setDisabled: (value: boolean) => {
+					modalHarness.buttonDisabled.push(value);
+					return button;
+				},
 				setCta: () => button,
-				onClick: (handler: () => void) => { modalHarness.buttonHandlers.push(handler); return button; },
+				onClick: (handler: () => void) => {
+					modalHarness.buttonHandlers.push(handler);
+					return button;
+				},
 			};
 			callback(button);
 			return this;
@@ -65,7 +77,7 @@ import { ObsidianPackageFileIO } from "../../../src/platform/obsidian/persistenc
 
 describe("Obsidian package modal cancellation contract", () => {
 	const resetHarness = () => {
-		resetHarness();
+		modalHarness.instances.length = 0;
 		modalHarness.buttonHandlers.length = 0;
 		modalHarness.buttonDisabled.length = 0;
 		vi.mocked(openNestedLibraryZip).mockReset();
