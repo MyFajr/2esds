@@ -99,8 +99,8 @@ class NestedZipBrowserModal extends Modal {
 									this.opening = false;
 									this.errorMessage =
 										error instanceof Error
-										? `Could not open nested archive: ${error.message}`
-										: "Could not open nested archive.";
+											? `Could not open nested archive: ${error.message}`
+											: "Could not open nested archive.";
 									this.render();
 								});
 						}),
