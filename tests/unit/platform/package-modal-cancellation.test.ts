@@ -161,7 +161,7 @@ describe("Obsidian package modal cancellation contract", () => {
 		modalHarness.buttonHandlers[0]?.();
 		const rendersBeforeClose = modal?.contentEl.createEl.mock.calls.length ?? 0;
 		modal?.onClose?.();
-		resolveOpen?.({ ok: true, depth: 1, diagnostics: [], nestedArchives: [] });
+		resolveOpen?.({ ok: true, depth: 1, diagnostics: [], nestedArchives: [], value: {}, budget: {} } as Awaited<ReturnType<typeof openNestedLibraryZip>>);
 		await Promise.resolve();
 		await Promise.resolve();
 
