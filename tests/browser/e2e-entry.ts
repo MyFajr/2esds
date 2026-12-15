@@ -12,7 +12,11 @@ import type { PluginDataHost } from "../../src/features/persistence/plugin-data-
 import { SelectionModel } from "../../src/features/selection/selection-model";
 import type { UiLifecycleOwner } from "../../src/features/shared-ui/contracts";
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
-import type { ImportReport, PackageFileIO, ExportSelection } from "../../src/features/persistence/package-file-io";
+import type {
+	ImportReport,
+	PackageFileIO,
+	ExportSelection,
+} from "../../src/features/persistence/package-file-io";
 import type { ImportConflictResolutions } from "../../src/features/persistence/library-repository";
 import { decodeLibraryZip, encodeLibraryZip } from "../../src/features/persistence/zip-container";
 
@@ -94,8 +98,14 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const importSource = new MemoryLibraryRepository();
 	const importSelected = importSource.createPalette({ name: "Chromium ZIP selected palette" });
 	const importOmitted = importSource.createPalette({ name: "Chromium ZIP omitted palette" });
-	assert(importSelected.ok && importSelected.value, "ZIP import selection fixture could not be created");
-	assert(importOmitted.ok && importOmitted.value, "ZIP import omission fixture could not be created");
+	assert(
+		importSelected.ok && importSelected.value,
+		"ZIP import selection fixture could not be created",
+	);
+	assert(
+		importOmitted.ok && importOmitted.value,
+		"ZIP import omission fixture could not be created",
+	);
 	const conflictingIncoming = {
 		...created.value,
 		name: "Incoming conflict must be skipped",
@@ -135,13 +145,16 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			entryReviewCalls += 1;
 			if (cancelEntrySelection) return null;
 			return {
-				selectedKeys: selectedImportKeys ?? records.map((record) => record.kind + ":" + record.id),
+				selectedKeys:
+					selectedImportKeys ?? records.map((record) => record.kind + ":" + record.id),
 				categoryDestinations: {},
 			};
 		},
 		reviewExportEntries: async (_records, ownerKind) => {
 			exportReviewCalls += 1;
-			return exportSelection && exportSelection.ownerKind === ownerKind ? exportSelection : null;
+			return exportSelection && exportSelection.ownerKind === ownerKind
+				? exportSelection
+				: null;
 		},
 		reviewConflicts: async () => {
 			conflictReviewCalls += 1;
@@ -668,7 +681,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		() => pickerCalls === pickerCountBefore + 1 && statusText().includes("Import cancelled"),
 		"ZIP picker cancellation was not reported",
 	);
-	assert(library.list("palette").length === importCountBefore, "Picker cancellation mutated the library");
+	assert(
+		library.list("palette").length === importCountBefore,
+		"Picker cancellation mutated the library",
+	);
 	checks.zipImportPickerCancelIsNonMutating = true;
 
 	nextPickedBytes = importArchive.bytes;
@@ -677,8 +693,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	findButton("Импорт палитр (ZIP)").click();
 	await waitFor(
 		() =>
-			entryReviewCalls === entryCallsBefore + 1 &&
-			statusText().includes("Import cancelled"),
+			entryReviewCalls === entryCallsBefore + 1 && statusText().includes("Import cancelled"),
 		"ZIP entry-selection cancellation was not reported",
 	);
 	assert(
@@ -690,10 +705,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 
 	nextPickedBytes = importArchive.bytes;
 	cancelEntrySelection = false;
-	selectedImportKeys = [
-		"palette:" + recordId,
-		"palette:" + importSelected.value.id,
-	];
+	selectedImportKeys = ["palette:" + recordId, "palette:" + importSelected.value.id];
 	conflictResolutions = { ["palette:" + recordId]: "skip" };
 	const conflictsBefore = conflictReviewCalls;
 	const reportsBefore = importReportCalls;
@@ -707,15 +719,25 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	assert(
 		library.get("palette", recordId)?.name === "Chromium browser E2E palette" &&
-			library.get("palette", importSelected.value.id)?.name === "Chromium ZIP selected palette" &&
+			library.get("palette", importSelected.value.id)?.name ===
+				"Chromium ZIP selected palette" &&
 			library.get("palette", importOmitted.value.id) === null,
 		"ZIP import did not honor conflict skip and explicit entry selection",
 	);
-	assert(lastImportReport !== null && lastImportReport.imported === 1, "ZIP import report has an unexpected imported count");
-	assert(lastImportReport !== null && lastImportReport.skipped >= 1, "ZIP import report did not record the skipped conflict");
+	assert(
+		lastImportReport !== null && lastImportReport.imported === 1,
+		"ZIP import report has an unexpected imported count",
+	);
+	assert(
+		lastImportReport !== null && lastImportReport.skipped >= 1,
+		"ZIP import report did not record the skipped conflict",
+	);
 	checks.zipImportSelectionAndConflictResolution = true;
 	const importReadback = await session.reloadFromHost();
-	assert(importReadback.ok, "ZIP import authoritative readback failed: " + importReadback.message);
+	assert(
+		importReadback.ok,
+		"ZIP import authoritative readback failed: " + importReadback.message,
+	);
 	assert(
 		library.get("palette", importSelected.value.id)?.name === "Chromium ZIP selected palette" &&
 			library.get("palette", importOmitted.value.id) === null &&
@@ -757,7 +779,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const exportedArchive = await decodeLibraryZip(savedArchive);
 	assert(exportedArchive.ok, "Saved ZIP export could not be decoded");
 	assert(
-		exportedArchive.value.records.some((record) => record.kind === "palette" && record.id === recordId) &&
+		exportedArchive.value.records.some(
+			(record) => record.kind === "palette" && record.id === recordId,
+		) &&
 			!exportedArchive.value.records.some(
 				(record) => record.kind === "palette" && record.id === importSelected.value.id,
 			),
@@ -840,7 +864,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const feedbackBeforeRestore = statusText();
 	confirmBackupRestore.click();
 	try {
-		await waitFor(() => storage.savePending, "Backup restore did not start its recovery-point save");
+		await waitFor(
+			() => storage.savePending,
+			"Backup restore did not start its recovery-point save",
+		);
 		assert(
 			statusText() === feedbackBeforeRestore,
 			"Backup restore announced completion before durable persistence",
