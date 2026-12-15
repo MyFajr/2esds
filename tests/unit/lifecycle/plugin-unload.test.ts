@@ -124,6 +124,10 @@ describe("ESDSPlugin.onunload lifecycle", () => {
 		).buildActionContext();
 		expect(context.activeImport).toBe(false);
 		expect(context.activeExport).toBe(false);
+
+		plugin.onunload();
+		expect(isImportActive()).toBe(false);
+		expect(isExportActive()).toBe(false);
 	});
 
 	it("does not persist a library whose startup load was already marked unhealthy", () => {
