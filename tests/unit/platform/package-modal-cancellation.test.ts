@@ -142,8 +142,7 @@ describe("Obsidian package modal cancellation contract", () => {
 	it("does not render a nested-archive result after the modal has closed", async () => {
 		resetHarness();
 		let resolveOpen:
-			| ((value: Awaited<ReturnType<typeof openNestedLibraryZip>>) => void)
-			| undefined;
+			((value: Awaited<ReturnType<typeof openNestedLibraryZip>>) => void) | undefined;
 		vi.mocked(openNestedLibraryZip).mockReturnValue(
 			new Promise<Awaited<ReturnType<typeof openNestedLibraryZip>>>((resolve) => {
 				resolveOpen = resolve;
