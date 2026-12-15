@@ -2,14 +2,14 @@
 
 ## Test levels and evidence boundaries
 
-| Level            | What is tested                                                               | Tooling                                   | What a pass proves                                     |
-| ---------------- | ---------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------ |
-| Unit             | Pure domain rules, feature use cases, schemas and serializers                | Vitest                                    | Only the exercised code paths                          |
-| Integration      | Sessions, persistence, ZIP import/export, backup/restore and fault recovery  | Vitest with controlled fixtures/fakes     | Integration behavior against synthetic dependencies    |
-| DOM/UI contract  | Rendered UI, action wiring, navigation, feedback and accessibility structure | DOM harness and Chromium                  | Browser/DOM behavior, not native Obsidian behavior     |
+| Level             | What is tested                                                               | Tooling                                   | What a pass proves                                      |
+| ----------------- | ---------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------- |
+| Unit              | Pure domain rules, feature use cases, schemas and serializers                | Vitest                                    | Only the exercised code paths                           |
+| Integration       | Sessions, persistence, ZIP import/export, backup/restore and fault recovery  | Vitest with controlled fixtures/fakes     | Integration behavior against synthetic dependencies     |
+| DOM/UI contract   | Rendered UI, action wiring, navigation, feedback and accessibility structure | DOM harness and Chromium                  | Browser/DOM behavior, not native Obsidian behavior      |
 | Host API contract | Obsidian workspace/plugin API call sequences and failure handling            | Vitest with explicit host doubles         | The tested adapter contract, not the real Obsidian host |
-| Host integration | Plugin lifecycle, workspace, vault, commands, events and native UI           | Disposable Obsidian Desktop profile/vault | Only the exact installed build and recorded host setup |
-| Device smoke     | Android installation, touch, safe areas and lifecycle                        | Disposable vault and physical device      | Only the tested device/app/build combination           |
+| Host integration  | Plugin lifecycle, workspace, vault, commands, events and native UI           | Disposable Obsidian Desktop profile/vault | Only the exact installed build and recorded host setup  |
+| Device smoke      | Android installation, touch, safe areas and lifecycle                        | Disposable vault and physical device      | Only the tested device/app/build combination            |
 
 ## Automated suite
 
