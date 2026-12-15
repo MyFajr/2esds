@@ -44,7 +44,7 @@ function createPickerHarness(file: File | null = null) {
 }
 
 describe("ObsidianPackageFileIO lifecycle", () => {
-	it("removes pending file-picker listeners and resolves cancellation when the owner unloads", async () => {
+	it("cleans up pending file-picker listeners when the owner unloads", async () => {
 		const listeners = new Map<string, EventListener>();
 		const addClass = vi.fn();
 		const addEventListener = vi.fn((type: string, callback: EventListener) => {
@@ -93,6 +93,7 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 		expect(removeEventListener).toHaveBeenCalledTimes(2);
 		expect(remove).toHaveBeenCalledOnce();
 	});
+
 	it("resolves the browser cancel event and removes both listeners", async () => {
 		const harness = createPickerHarness();
 		const pending = harness.fileIO.pickZipFile();
@@ -176,5 +177,4 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 		expect(harness.listeners.size).toBe(0);
 		expect(harness.remove).toHaveBeenCalledOnce();
 	});
-
 });
