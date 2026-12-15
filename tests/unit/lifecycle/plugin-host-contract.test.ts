@@ -133,9 +133,11 @@ describe("ESDS Obsidian host API contract", () => {
 
 	it("marks the library unhealthy after an external plugin-data change", () => {
 		const plugin = createPlugin({});
-		const session = (plugin as unknown as {
-			librarySession: { markUnhealthy: ReturnType<typeof vi.fn> };
-		}).librarySession;
+		const session = (
+			plugin as unknown as {
+				librarySession: { markUnhealthy: ReturnType<typeof vi.fn> };
+			}
+		).librarySession;
 
 		plugin.onExternalSettingsChange();
 
@@ -153,9 +155,11 @@ describe("ESDS Obsidian host API contract", () => {
 
 		plugin.onExternalSettingsChange();
 
-		const session = (plugin as unknown as {
-			librarySession: { markUnhealthy: ReturnType<typeof vi.fn> };
-		}).librarySession;
+		const session = (
+			plugin as unknown as {
+				librarySession: { markUnhealthy: ReturnType<typeof vi.fn> };
+			}
+		).librarySession;
 		expect(session.markUnhealthy).not.toHaveBeenCalled();
 		expect(Notice).not.toHaveBeenCalled();
 	});
