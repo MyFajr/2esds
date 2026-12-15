@@ -19,7 +19,7 @@ vi.mock("obsidian", () => ({
 		close(): void {
 			this.onClose?.();
 		}
-		onClose?(): void {}
+		onClose = (): void => {};
 	},
 	Setting: class {},
 	requireApiVersion: vi.fn(() => false),
