@@ -1,4 +1,4 @@
-import { isImportActive, isExportActive } from "../../features/navigation/import-export-activity";
+import { isImportActive, isExportActive, setImportActive, setExportActive } from "../../features/navigation/import-export-activity";
 /**
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
@@ -430,6 +430,8 @@ export class ESDSPlugin extends Plugin {
 	}
 
 	override onunload(): void {
+		setImportActive(false);
+		setExportActive(false);
 		try {
 			const docs = new Set<Document>([document, activeDocument]);
 			this.app.workspace.iterateAllLeaves((leaf) => {

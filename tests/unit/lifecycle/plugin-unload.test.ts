@@ -14,6 +14,12 @@ vi.mock("obsidian", () => ({
 }));
 
 import { ESDSPlugin } from "../../../src/app/lifecycle/plugin";
+import {
+	isExportActive,
+	isImportActive,
+	setExportActive,
+	setImportActive,
+} from "../../../src/features/navigation/import-export-activity";
 
 interface TestPersistenceResult {
 	ok: boolean;
@@ -47,6 +53,8 @@ function createPluginHarness(
 
 describe("ESDSPlugin.onunload lifecycle", () => {
 	afterEach(() => {
+		setImportActive(false);
+		setExportActive(false);
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
 	});
@@ -93,6 +101,23 @@ describe("ESDSPlugin.onunload lifecycle", () => {
 			"SAVE_FAILED",
 			"storage unavailable",
 		);
+	});
+
+
+	it("clears transient import and export activity flags when the plugin unloads", () => {
+		setImportActive(true);
+		setExportActive(true);
+		const persist = vi.fn(async () => ({
+			ok: true,
+			code: "SAVED",
+			message: "saved",
+		}));
+		const plugin = createPluginHarness({ persist }, { deactivate: vi.fn() });
+
+		plugin.onunload();
+
+		expect(isImportActive()).toBe(false);
+		expect(isExportActive()).toBe(false);
 	});
 
 	it("does not persist a library whose startup load was already marked unhealthy", () => {
