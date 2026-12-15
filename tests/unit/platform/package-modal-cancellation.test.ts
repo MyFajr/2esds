@@ -103,7 +103,7 @@ describe("Obsidian package modal cancellation contract", () => {
 		const archive = {
 			nestedArchives: [{ path: "nested.zip" }],
 		} as unknown as ParsedZipPackage;
-		const pending = fileIO.reviewNestedArchives(archive);
+		const pending = void fileIO.reviewNestedArchives(archive);
 		const modal = modalHarness.instances.at(-1);
 
 		modal?.onClose?.();
@@ -122,7 +122,7 @@ describe("Obsidian package modal cancellation contract", () => {
 			diagnostics: [],
 			nestedArchives: [{ path: "nested.zip" }],
 		} as unknown as ParsedZipPackage;
-		fileIO.reviewNestedArchives(archive);
+		void fileIO.reviewNestedArchives(archive);
 		const modal = modalHarness.instances.at(-1);
 		modal?.onOpen?.();
 		const openButton = modalHarness.buttonHandlers[0];
@@ -154,7 +154,7 @@ describe("Obsidian package modal cancellation contract", () => {
 			diagnostics: [],
 			nestedArchives: [{ path: "nested.zip" }],
 		} as unknown as ParsedZipPackage;
-		fileIO.reviewNestedArchives(archive);
+		void fileIO.reviewNestedArchives(archive);
 		const modal = modalHarness.instances.at(-1);
 		modal?.onOpen?.();
 		modalHarness.buttonHandlers[0]?.();
