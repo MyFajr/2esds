@@ -127,8 +127,14 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			name: `${prefix} Background category`,
 			ownerKind: "background",
 		});
-		assert(paletteCategory.ok && paletteCategory.value, `${prefix}: Palette category fixture failed`);
-		assert(backgroundCategory.ok && backgroundCategory.value, `${prefix}: Background category fixture failed`);
+		assert(
+			paletteCategory.ok && paletteCategory.value,
+			`${prefix}: Palette category fixture failed`,
+		);
+		assert(
+			backgroundCategory.ok && backgroundCategory.value,
+			`${prefix}: Background category fixture failed`,
+		);
 		const palette = source.createPalette({
 			name: `${prefix} Palette`,
 			categoryId: paletteCategory.value.id,
@@ -829,7 +835,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 
 	// Background-scoped import receives a mixed archive but must select and commit only Background rows.
 	const scopedBackgroundFixture = await createMixedImportFixture("Chromium Scoped Background");
-	const paletteIdsBeforeBackgroundImport = new Set(library.list("palette").map((record) => record.id));
+	const paletteIdsBeforeBackgroundImport = new Set(
+		library.list("palette").map((record) => record.id),
+	);
 	nextPickedBytes = scopedBackgroundFixture.bytes;
 	nextImportMode = "merge";
 	selectedImportKeys = null;
@@ -846,7 +854,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	assert(
 		lastEntryReviewKeys.includes("background:" + scopedBackgroundFixture.backgroundId) &&
-			lastEntryReviewKeys.includes("category:" + scopedBackgroundFixture.backgroundCategoryId) &&
+			lastEntryReviewKeys.includes(
+				"category:" + scopedBackgroundFixture.backgroundCategoryId,
+			) &&
 			!lastEntryReviewKeys.includes("palette:" + scopedBackgroundFixture.paletteId) &&
 			!lastEntryReviewKeys.includes("category:" + scopedBackgroundFixture.paletteCategoryId),
 		"Background import selection exposed Palette records or omitted Background dependencies",
@@ -854,13 +864,17 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	assert(
 		library.get("background", scopedBackgroundFixture.backgroundId)?.categoryId ===
 			scopedBackgroundFixture.backgroundCategoryId &&
-			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.kind === "category" &&
-			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.ownerKind === "background",
+			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.kind ===
+				"category" &&
+			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.ownerKind ===
+				"background",
 		"Background-scoped import did not preserve its typed category relationship",
 	);
 	assert(
 		library.get("palette", scopedBackgroundFixture.paletteId) === null &&
-			[...paletteIdsBeforeBackgroundImport].every((id) => library.get("palette", id) !== null),
+			[...paletteIdsBeforeBackgroundImport].every(
+				(id) => library.get("palette", id) !== null,
+			),
 		"Background-scoped import changed Palette inventory",
 	);
 	checks.zipBackgroundScopedImportIgnoresPalette = true;
@@ -870,7 +884,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		library.get("background", scopedBackgroundFixture.backgroundId)?.categoryId ===
 			scopedBackgroundFixture.backgroundCategoryId &&
 			library.get("palette", scopedBackgroundFixture.paletteId) === null &&
-			[...paletteIdsBeforeBackgroundImport].every((id) => library.get("palette", id) !== null),
+			[...paletteIdsBeforeBackgroundImport].every(
+				(id) => library.get("palette", id) !== null,
+			),
 		"Background-scoped import isolation did not survive authoritative readback",
 	);
 	checks.zipBackgroundScopedImportSurvivesReadback = true;
@@ -899,7 +915,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Full Bundle selection omitted one record family or its typed categories",
 	);
 	assert(
-		library.get("palette", bundleFixture.paletteId)?.categoryId === bundleFixture.paletteCategoryId &&
+		library.get("palette", bundleFixture.paletteId)?.categoryId ===
+			bundleFixture.paletteCategoryId &&
 			library.get("background", bundleFixture.backgroundId)?.categoryId ===
 				bundleFixture.backgroundCategoryId &&
 			library.get("category", bundleFixture.paletteCategoryId)?.ownerKind === "palette" &&
@@ -910,7 +927,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const bundleImportReadback = await session.reloadFromHost();
 	assert(bundleImportReadback.ok, "Full Bundle ZIP readback failed");
 	assert(
-		library.get("palette", bundleFixture.paletteId)?.categoryId === bundleFixture.paletteCategoryId &&
+		library.get("palette", bundleFixture.paletteId)?.categoryId ===
+			bundleFixture.paletteCategoryId &&
 			library.get("background", bundleFixture.backgroundId)?.categoryId ===
 				bundleFixture.backgroundCategoryId,
 		"Full Bundle result did not survive authoritative reload/readback",
@@ -922,7 +940,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		name: "Chromium Replace stale Background category",
 		ownerKind: "background",
 	});
-	assert(staleBackgroundCategory.ok && staleBackgroundCategory.value, "Stale Background category fixture failed");
+	assert(
+		staleBackgroundCategory.ok && staleBackgroundCategory.value,
+		"Stale Background category fixture failed",
+	);
 	const staleBackground = library.createBackground({
 		name: "Chromium Replace stale Background",
 		categoryId: staleBackgroundCategory.value.id,
@@ -930,8 +951,13 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	});
 	assert(staleBackground.ok && staleBackground.value, "Stale Background fixture failed");
 	const staleBackgroundSave = await session.afterMutation();
-	assert(staleBackgroundSave.ok, `Stale Background fixture save failed: ${staleBackgroundSave.message}`);
-	const paletteIdsBeforeBackgroundReplace = new Set(library.list("palette").map((record) => record.id));
+	assert(
+		staleBackgroundSave.ok,
+		`Stale Background fixture save failed: ${staleBackgroundSave.message}`,
+	);
+	const paletteIdsBeforeBackgroundReplace = new Set(
+		library.list("palette").map((record) => record.id),
+	);
 	const replacementFixture = await createMixedImportFixture("Chromium Scoped Background Replace");
 	nextPickedBytes = replacementFixture.bytes;
 	nextImportMode = "replace";
@@ -940,7 +966,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const replaceReportsBefore = importReportCalls;
 	findButton("Импорт фонов (ZIP)").click();
 	await waitFor(
-		() => importReportCalls === replaceReportsBefore + 1 && statusText().includes("Import committed"),
+		() =>
+			importReportCalls === replaceReportsBefore + 1 &&
+			statusText().includes("Import committed"),
 		"Background Replace ZIP import did not complete",
 	);
 	assert(
@@ -952,7 +980,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			library.get("background", replacementFixture.backgroundId)?.categoryId ===
 				replacementFixture.backgroundCategoryId &&
 			library.get("palette", replacementFixture.paletteId) === null &&
-			[...paletteIdsBeforeBackgroundReplace].every((id) => library.get("palette", id) !== null),
+			[...paletteIdsBeforeBackgroundReplace].every(
+				(id) => library.get("palette", id) !== null,
+			),
 		"Background Replace did not replace only Background records and preserve Palette inventory",
 	);
 	checks.zipBackgroundReplaceIsScoped = true;
@@ -962,7 +992,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		library.get("background", staleBackground.value.id) === null &&
 			library.get("background", replacementFixture.backgroundId)?.categoryId ===
 				replacementFixture.backgroundCategoryId &&
-			[...paletteIdsBeforeBackgroundReplace].every((id) => library.get("palette", id) !== null),
+			[...paletteIdsBeforeBackgroundReplace].every(
+				(id) => library.get("palette", id) !== null,
+			),
 		"Background Replace isolation did not survive authoritative readback",
 	);
 	checks.zipBackgroundReplaceSurvivesReadback = true;
