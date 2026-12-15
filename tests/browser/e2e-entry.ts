@@ -861,13 +861,15 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			!lastEntryReviewKeys.includes("category:" + scopedBackgroundFixture.paletteCategoryId),
 		"Background import selection exposed Palette records or omitted Background dependencies",
 	);
+	const scopedBackgroundCategory = library.get(
+		"category",
+		scopedBackgroundFixture.backgroundCategoryId,
+	);
 	assert(
 		library.get("background", scopedBackgroundFixture.backgroundId)?.categoryId ===
 			scopedBackgroundFixture.backgroundCategoryId &&
-			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.kind ===
-				"category" &&
-			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.ownerKind ===
-				"background",
+			scopedBackgroundCategory?.kind === "category" &&
+			scopedBackgroundCategory.ownerKind === "background",
 		"Background-scoped import did not preserve its typed category relationship",
 	);
 	assert(
@@ -914,13 +916,17 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			lastEntryReviewKeys.includes("category:" + bundleFixture.backgroundCategoryId),
 		"Full Bundle selection omitted one record family or its typed categories",
 	);
+	const bundlePaletteCategory = library.get("category", bundleFixture.paletteCategoryId);
+	const bundleBackgroundCategory = library.get("category", bundleFixture.backgroundCategoryId);
 	assert(
 		library.get("palette", bundleFixture.paletteId)?.categoryId ===
 			bundleFixture.paletteCategoryId &&
 			library.get("background", bundleFixture.backgroundId)?.categoryId ===
 				bundleFixture.backgroundCategoryId &&
-			library.get("category", bundleFixture.paletteCategoryId)?.ownerKind === "palette" &&
-			library.get("category", bundleFixture.backgroundCategoryId)?.ownerKind === "background",
+			bundlePaletteCategory?.kind === "category" &&
+			bundlePaletteCategory.ownerKind === "palette" &&
+			bundleBackgroundCategory?.kind === "category" &&
+			bundleBackgroundCategory.ownerKind === "background",
 		"Full Bundle import did not preserve Palette/Background category ownership",
 	);
 	checks.zipBundleImportIncludesPaletteAndBackground = true;
