@@ -155,12 +155,14 @@ describe("P1-E: deterministic progressive simplification (ADR-009 §3)", () => {
 	it("drops the last layer when that layer alone exceeds the effect cost ceiling", () => {
 		const result = applyEffectBudget(
 			[
-				layer({
-					id: "only",
-					effectType: "mesh",
+				{
+					...layer({
+						id: "only",
+						effectType: "mesh",
+						blendMode: "overlay",
+					}),
 					stopCount: 10,
-					blendMode: "overlay",
-				}),
+				},
 			],
 			{ maxLayers: 8, minPriority: 0, maxCostUnits: 6 },
 		);
