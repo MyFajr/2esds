@@ -118,6 +118,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	assert(importArchive.ok, "Synthetic import ZIP could not be encoded");
 	let nextPickedBytes: Uint8Array | null = null;
+	let nextImportMode: "merge" | "replace" | null = "merge";
+	let importModeCalls = 0;
+	let nestedArchiveReviewCalls = 0;
 	let cancelEntrySelection = false;
 	let selectedImportKeys: readonly string[] | null = null;
 	let conflictResolutions: ImportConflictResolutions = {};
@@ -137,12 +140,18 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			nextPickedBytes = null;
 			return picked;
 		},
-		reviewNestedArchives: async (archive) => archive,
+		reviewNestedArchives: async (archive) => {
+			nestedArchiveReviewCalls += 1;
+			return archive;
+		},
 		saveZipFile: async (bytes, filename) => {
 			savedArchive = bytes.slice();
 			savedFilename = filename;
 		},
-		chooseImportMode: async () => "merge",
+		chooseImportMode: async () => {
+			importModeCalls += 1;
+			return nextImportMode;
+		},
 		reviewImportEntries: async (records) => {
 			entryReviewCalls += 1;
 			if (cancelEntrySelection) return null;
@@ -688,6 +697,40 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Picker cancellation mutated the library",
 	);
 	checks.zipImportPickerCancelIsNonMutating = true;
+
+	// Cancelling the merge/replace decision must stop before selection, conflicts or persistence.
+	nextPickedBytes = importArchive.bytes;
+	nextImportMode = null;
+	const modeCallsBeforeCancel = importModeCalls;
+	const entryCallsBeforeModeCancel = entryReviewCalls;
+	const conflictCallsBeforeModeCancel = conflictReviewCalls;
+	const importCountBeforeModeCancel = library.list("palette").length;
+	findButton("Импорт палитр (ZIP)").click();
+	await waitFor(
+		() =>
+			importModeCalls === modeCallsBeforeCancel + 1 &&
+			statusText().includes("Import cancelled"),
+		"Import-mode cancellation was not reported",
+	);
+	assert(
+		entryReviewCalls === entryCallsBeforeModeCancel &&
+			conflictReviewCalls === conflictCallsBeforeModeCancel,
+		"Import continued into selection or conflict review after mode cancellation",
+	);
+	assert(
+		library.list("palette").length === importCountBeforeModeCancel &&
+			library.get("palette", importSelectedId) === null &&
+			library.get("palette", importOmittedId) === null,
+		"Import-mode cancellation mutated the library",
+	);
+	checks.zipImportModeCancelStopsBeforeSelectionAndPreservesData = true;
+	checks.zipImportAlwaysReviewsNestedArchiveContainer =
+		nestedArchiveReviewCalls > 0;
+	assert(
+		checks.zipImportAlwaysReviewsNestedArchiveContainer === true,
+		"ZIP import bypassed nested-archive inspection",
+	);
+	nextImportMode = "merge";
 
 	nextPickedBytes = importArchive.bytes;
 	cancelEntrySelection = true;
