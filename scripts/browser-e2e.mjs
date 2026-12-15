@@ -427,7 +427,7 @@ try {
 	result.checks.desktopKeyboardNavigation = true;
 	await writeFile(
 		join(evidenceDir, "browser-e2e-result.json"),
-		JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2) + "\n",
+		JSON.stringify({ ...result, desktopEvidence, devToolsEvents: devTools.events }, null, 2) + "\n",
 	);
 
 	process.stdout.write(
