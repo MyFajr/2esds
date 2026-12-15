@@ -138,8 +138,14 @@ async function dispatchKey(client, key, keyCode, modifiers = 0, textValue = "") 
 		params.unmodifiedText = textValue;
 	}
 	await client.command("Input.dispatchKeyEvent", { type: "keyDown", ...params });
-	const { text: _text, unmodifiedText: _unmodifiedText, ...keyUpParams } = params;
-	await client.command("Input.dispatchKeyEvent", { type: "keyUp", ...keyUpParams });
+	await client.command("Input.dispatchKeyEvent", {
+		type: "keyUp",
+		key,
+		code: key,
+		windowsVirtualKeyCode: keyCode,
+		nativeVirtualKeyCode: keyCode,
+		modifiers,
+	});
 }
 
 await build({
