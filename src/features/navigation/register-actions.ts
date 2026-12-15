@@ -1728,7 +1728,7 @@ export function registerNavigationActions(
 		return ok(`Корзина открыта: всего элементов ${total}`, "NAV");
 	});
 
-	reg("action.trash.restore", (_id, ctx) => {
+	reg("action.trash.restore", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Restore requires Stage 7", "DESTRUCTIVE");
 		const state = navigation.getState();
@@ -1745,16 +1745,25 @@ export function registerNavigationActions(
 			if (!current) return warn("Record not found", "DESTRUCTIVE");
 			result = library.restoreFromTrash(kind, id, current.revision);
 		}
-		if (result.ok) void session?.afterMutation();
+		let persistenceMessage: string | null = null;
+		if (result.ok) {
+			const persistence = await session?.afterMutation();
+			if (!persistence || !persistence.ok) {
+				persistenceMessage =
+					persistence?.message ?? "Persistent storage session is unavailable";
+			}
+		}
 		activityLog?.append({
 			actionId: "action.trash.restore",
-			code: result.code,
-			message: result.message,
-			ok: result.ok,
+			code: persistenceMessage ? "RESTORE_PERSISTENCE_FAILED" : result.code,
+			message: persistenceMessage ?? result.message,
+			ok: result.ok && persistenceMessage === null,
 		});
-		return result.ok
-			? ok("Restored from trash", "DESTRUCTIVE")
-			: warn(result.message, "DESTRUCTIVE");
+		if (!result.ok) return warn(result.message, "DESTRUCTIVE");
+		if (persistenceMessage) {
+			return warn(`The restore could not be confirmed in persistent storage: ${persistenceMessage}`, "DESTRUCTIVE");
+		}
+		return ok("Restored from trash", "DESTRUCTIVE");
 	});
 	reg("action.trash.delete-permanently", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
@@ -2690,7 +2699,7 @@ export function registerNavigationActions(
 		return exportRecordsToZip(library, exportWithCategories(library, items), kind);
 	});
 
-	reg("action.trash.empty", (_id, ctx) => {
+	reg("action.trash.empty", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
 		if (ctx.input?.confirmed !== true) {
 			return warn("Explicit confirmation is required; the Trash was not emptied", "DESTRUCTIVE");
@@ -2706,7 +2715,11 @@ export function registerNavigationActions(
 			if (outcome.ok) deleted += 1;
 			else failed += 1;
 		}
-		void session?.afterMutation();
+		const persistence = await session?.afterMutation();
+		if (!persistence || !persistence.ok) {
+			const reason = persistence?.message ?? "Persistent storage session is unavailable";
+			return warn(`Trash could not be committed to persistent storage: ${reason}`, "DESTRUCTIVE");
+		}
 		const remaining = library.listTrash().length;
 		if (remaining === 0 && failed === 0) {
 			return ok(`Trash emptied: ${deleted} records permanently deleted`, "DESTRUCTIVE");
