@@ -20,9 +20,12 @@ function getCoreFiles(root: string): string[] {
 }
 
 function inspectCoreFile(file: string, root: string): string[] {
+	return inspectCoreSource(file, readFileSync(path.resolve(root, file), "utf8"), root);
+}
+
+function inspectCoreSource(file: string, source: string, root: string): string[] {
 	const absoluteFile = path.resolve(root, file);
 	const coreRoot = path.resolve(root, "src/core");
-	const source = readFileSync(absoluteFile, "utf8");
 	const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
 	const violations: string[] = [];
 	const report = (message: string) => violations.push(`${file}: ${message}`);
@@ -65,6 +68,39 @@ function inspectCoreFile(file: string, root: string): string[] {
 	visit(sourceFile);
 	return violations;
 }
+
+describe("core boundary scanner", () => {
+	const root = process.cwd();
+	const fixture = "src/core/__boundary_fixture__.ts";
+
+	it("rejects package imports and imports that escape src/core", () => {
+		expect(inspectCoreSource(fixture, 'import value from "obsidian";', root)).toContain(
+			`${fixture}: external import: obsidian`,
+		);
+		expect(inspectCoreSource(fixture, 'import value from "../../outside";', root)).toContain(
+			`${fixture}: import escapes src/core: ../../outside`,
+		);
+	});
+
+	it("rejects dynamic imports, import types and require", () => {
+		const source = [
+			'const lazy = import("./lazy");',
+			'type NodeApi = import("node:fs").Stats;',
+			'const nodeApi = require("node:fs");',
+		].join("\\n");
+		const violations = inspectCoreSource(fixture, source, root);
+		expect(violations).toContain(`${fixture}: dynamic import is not allowed`);
+		expect(violations).toContain(`${fixture}: import() type is not allowed`);
+		expect(violations).toContain(`${fixture}: require() is not allowed`);
+	});
+
+	it("rejects host globals but permits relative imports inside src/core", () => {
+		expect(inspectCoreSource(fixture, "const title = document.title;", root)).toContain(
+			`${fixture}: forbidden host/runtime identifier: document`,
+		);
+		expect(inspectCoreSource(fixture, 'import { value } from "./value";', root)).toEqual([]);
+	});
+});
 
 describe("core architecture boundary", () => {
 	it("keeps every tracked core module pure and independent of host, UI, storage and Node APIs", () => {
