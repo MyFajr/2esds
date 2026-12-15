@@ -215,7 +215,11 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	backgroundTab.click();
 	await waitFor(
-		() => navigation.getState().destination === "background-library",
+		() =>
+		navigation.getState().destination === "background-library" &&
+		root.querySelector(
+			'nav[aria-label="Основная навигация"] [data-esds-nav-tab="backgrounds"][aria-current="page"]',
+		) !== null,
 		"Background tab did not open Background Library",
 	);
 	checks.backgroundTabOpensBackgroundLibrary = true;
