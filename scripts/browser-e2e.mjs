@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,22 +9,23 @@ import { build } from "esbuild";
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const browserEntry = join(projectRoot, "tests/browser/e2e-entry.ts");
 const stylesheetPath = join(projectRoot, "styles.css");
+const evidenceDir = join(projectRoot, "artifacts", "browser-e2e");
 const tempDir = await mkdtemp(join(tmpdir(), "2esds-browser-e2e-"));
+const profileDir = join(tempDir, "chrome-profile");
 const bundlePath = join(tempDir, "browser-e2e.js");
-const html = `<!doctype html>
-<html lang="ru">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-	<title>2ESDS Chromium Browser E2E</title>
-	<link rel="stylesheet" href="/styles.css">
-</head>
-<body>
-	<div id="root"></div>
-	<pre id="browser-e2e-result">{"status":"running"}</pre>
-	<script src="/browser-e2e.js"></script>
-</body>
-</html>`;
+const html = [
+	"<!doctype html>",
+	'<html lang="ru"><head>',
+	'<meta charset="utf-8">',
+	'<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+	'<title>2ESDS Chromium Browser E2E</title>',
+	'<link rel="stylesheet" href="/styles.css">',
+	'</head><body>',
+	'<div id="root"></div>',
+	'<pre id="browser-e2e-result">{"status":"running"}</pre>',
+	'<script src="/browser-e2e.js"></script>',
+	'</body></html>',
+].join("\n");
 
 function findChrome() {
 	const candidates = [
@@ -39,6 +40,78 @@ function findChrome() {
 		if (version.status === 0) return candidate;
 	}
 	throw new Error("Chromium/Chrome is not installed. Set CHROME_BIN to the browser executable.");
+}
+
+async function waitForFile(path, timeoutMs = 10000) {
+	const started = Date.now();
+	while (Date.now() - started < timeoutMs) {
+		try {
+			const content = await readFile(path, "utf8");
+			if (content.trim()) return content.trim();
+		} catch {
+			// Chrome creates DevToolsActivePort after the debugging endpoint starts.
+		}
+		await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+	}
+	throw new Error("Timed out waiting for Chromium DevTools endpoint file: " + path);
+}
+
+class DevToolsClient {
+	constructor(url) {
+		this.socket = new WebSocket(url);
+		this.nextId = 0;
+		this.pending = new Map();
+		this.events = [];
+		this.opened = new Promise((resolveOpen, rejectOpen) => {
+			this.socket.addEventListener("open", resolveOpen, { once: true });
+			this.socket.addEventListener("error", () => rejectOpen(new Error("Chromium DevTools WebSocket failed")), { once: true });
+		});
+		this.socket.addEventListener("message", (event) => {
+			const message = JSON.parse(String(event.data));
+			if (message.id !== undefined) {
+				const pending = this.pending.get(message.id);
+				if (!pending) return;
+				this.pending.delete(message.id);
+				if (message.error) pending.reject(new Error(message.error.message));
+				else pending.resolve(message.result ?? {});
+				return;
+			}
+			if (message.method === "Runtime.exceptionThrown") {
+				this.events.push({
+					type: "exception",
+					text: message.params.exceptionDetails?.text ?? "Runtime exception",
+					description: message.params.exceptionDetails?.exception?.description ?? "",
+				});
+			} else if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
+				this.events.push({
+					type: "console.error",
+					text: message.params.args?.map((arg) => arg.value ?? arg.description ?? "").join(" "),
+				});
+			}
+		});
+	}
+	async command(method, params = {}) {
+		await this.opened;
+		const id = ++this.nextId;
+		return new Promise((resolveCommand, rejectCommand) => {
+			this.pending.set(id, { resolve: resolveCommand, reject: rejectCommand });
+			this.socket.send(JSON.stringify({ id, method, params }));
+		});
+	}
+	async evaluate(expression) {
+		const response = await this.command("Runtime.evaluate", {
+			expression,
+			returnByValue: true,
+			awaitPromise: true,
+		});
+		if (response.exceptionDetails) {
+			throw new Error(response.exceptionDetails.exception?.description ?? "Chromium evaluation failed");
+		}
+		return response.result?.value;
+	}
+	close() {
+		this.socket.close();
+	}
 }
 
 await build({
@@ -73,58 +146,107 @@ const server = createServer((request, response) => {
 	response.end("Not found");
 });
 
+let browser;
+let devTools;
+let serverStarted = false;
+let result = null;
+
 try {
+	await mkdir(evidenceDir, { recursive: true });
 	await new Promise((resolveListen, rejectListen) => {
 		server.once("error", rejectListen);
 		server.listen(0, "127.0.0.1", resolveListen);
 	});
+	serverStarted = true;
 	const address = server.address();
-	if (!address || typeof address === "string")
-		throw new Error("Could not bind browser E2E HTTP server");
-	const url = `http://127.0.0.1:${address.port}/`;
-	const browser = spawnSync(
-		findChrome(),
-		[
-			"--headless=new",
-			"--no-sandbox",
-			"--disable-gpu",
-			"--disable-dev-shm-usage",
-			"--disable-background-networking",
-			"--no-first-run",
-			"--no-default-browser-check",
-			"--hide-scrollbars",
-			"--window-size=390,844",
-			"--virtual-time-budget=10000",
-			"--timeout=15000",
-			"--dump-dom",
-			url,
-		],
-		{ encoding: "utf8", timeout: 60000, maxBuffer: 12 * 1024 * 1024 },
-	);
-	if (browser.error) {
-		throw new Error(
-			`Chromium process failed: ${browser.error.message}\\nstdout:\\n${browser.stdout ?? ""}\\nstderr:\\n${browser.stderr ?? ""}`,
-		);
+	if (!address || typeof address === "string") throw new Error("Could not bind browser E2E HTTP server");
+	const pageUrl = "http://127.0.0.1:" + address.port + "/";
+
+	browser = spawn(findChrome(), [
+		"--headless=new",
+		"--no-sandbox",
+		"--disable-gpu",
+		"--disable-dev-shm-usage",
+		"--disable-background-networking",
+		"--disable-extensions",
+		"--no-first-run",
+		"--no-default-browser-check",
+		"--remote-debugging-address=127.0.0.1",
+		"--remote-debugging-port=0",
+		"--user-data-dir=" + profileDir,
+		"--window-size=390,844",
+		"about:blank",
+	], { stdio: "ignore" });
+
+	const activePort = await waitForFile(join(profileDir, "DevToolsActivePort"));
+	const port = Number(activePort.split("\n")[0]);
+	if (!Number.isInteger(port) || port <= 0) throw new Error("Invalid Chromium DevTools port file: " + activePort);
+	const targetResponse = await fetch("http://127.0.0.1:" + port + "/json/list");
+	if (!targetResponse.ok) throw new Error("Chromium target listing failed: HTTP " + targetResponse.status);
+	const targets = await targetResponse.json();
+	const page = targets.find((target) => target.type === "page" && target.webSocketDebuggerUrl);
+	if (!page) throw new Error("Chromium did not expose a page target");
+
+	devTools = new DevToolsClient(page.webSocketDebuggerUrl);
+	await devTools.opened;
+	await devTools.command("Page.enable");
+	await devTools.command("Runtime.enable");
+	await devTools.command("Emulation.setDeviceMetricsOverride", {
+		width: 390,
+		height: 844,
+		deviceScaleFactor: 1,
+		mobile: true,
+	});
+	await devTools.command("Page.navigate", { url: pageUrl });
+
+	const started = Date.now();
+	let lastSnapshot = null;
+	while (Date.now() - started < 25000) {
+		lastSnapshot = await devTools.evaluate("JSON.stringify({result:document.querySelector('#browser-e2e-result')?.textContent ?? null,title:document.title,body:document.body?.innerText?.slice(0,2500) ?? '',href:location.href,readyState:document.readyState})");
+		let snapshot;
+		try {
+			snapshot = JSON.parse(lastSnapshot ?? "null");
+		} catch {
+			snapshot = null;
+		}
+		if (snapshot?.result && snapshot.result !== '{"status":"running"}') {
+			result = JSON.parse(snapshot.result);
+			break;
+		}
+		if (browser.exitCode !== null || browser.signalCode !== null) {
+			throw new Error("Chromium exited early (code=" + browser.exitCode + ", signal=" + browser.signalCode + "); snapshot=" + lastSnapshot);
+		}
+		await new Promise((resolveWait) => setTimeout(resolveWait, 100));
 	}
-	if (browser.status !== 0) {
-		throw new Error(
-			`Chromium exited with status ${browser.status}:\n${browser.stderr.slice(-5000)}`,
-		);
+	if (!result) {
+		const diagnostics = await devTools.evaluate("JSON.stringify({title:document.title,href:location.href,body:document.body?.innerHTML?.slice(0,6000) ?? '',readyState:document.readyState})");
+		throw new Error("Timed out waiting for browser E2E result. Snapshot=" + lastSnapshot + "; diagnostics=" + diagnostics);
 	}
-	const match = browser.stdout.match(/<pre id="browser-e2e-result">([\s\S]*?)<\/pre>/);
-	if (!match) {
-		throw new Error(
-			`Browser E2E result was not written. DOM tail:\n${browser.stdout.slice(-6000)}`,
-		);
-	}
-	const result = JSON.parse(match[1]);
+
+	const screenshot = await devTools.command("Page.captureScreenshot", {
+		format: "png",
+		captureBeyondViewport: true,
+		fromSurface: true,
+	});
+	await writeFile(join(evidenceDir, "browser-e2e.png"), Buffer.from(screenshot.data, "base64"));
+	await writeFile(join(evidenceDir, "browser-e2e-result.json"), JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2) + "\n");
+
 	if (result.status !== "passed") {
-		throw new Error(`Chromium browser UI E2E failed:\n${JSON.stringify(result, null, 2)}`);
+		throw new Error("Chromium browser UI E2E failed: " + JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2));
 	}
-	process.stdout.write(
-		`Chromium browser UI E2E PASS\n${JSON.stringify(result.checks, null, 2)}\n`,
-	);
+	process.stdout.write("Chromium browser UI E2E PASS\n" + JSON.stringify(result.checks, null, 2) + "\nEvidence: artifacts/browser-e2e/\n");
+} catch (error) {
+	await mkdir(evidenceDir, { recursive: true });
+	const diagnostic = {
+		status: "failed",
+		error: error instanceof Error ? error.stack ?? error.message : String(error),
+		devToolsEvents: devTools?.events ?? [],
+	};
+	await writeFile(join(evidenceDir, "browser-e2e-result.json"), JSON.stringify(diagnostic, null, 2) + "\n");
+	throw error;
 } finally {
-	await new Promise((resolveClose) => server.close(resolveClose));
+	devTools?.close();
+	if (browser && browser.exitCode === null && browser.signalCode === null) browser.kill("SIGTERM");
+	if (serverStarted) await new Promise((resolveClose) => server.close(resolveClose));
 	await rm(tempDir, { recursive: true, force: true });
 }
