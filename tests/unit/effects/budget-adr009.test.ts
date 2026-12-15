@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyEffectBudget,
 	DEVICE_EFFECT_BUDGETS,
+	budgetForDevice,
 	estimateLayerCost,
 } from "../../../src/core/effects/runtime";
 import { createDefaultEffectRegistry } from "../../../src/core/effects";
@@ -136,8 +137,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 		const layers = Array.from({ length: 7 }, (_, i) =>
 			layer({ id: `l${i}`, priority: 10 - i, order: i + 1 }),
 		);
-		const desktop = applyEffectBudget(layers, DEVICE_EFFECT_BUDGETS.desktop);
-		const android = applyEffectBudget(layers, DEVICE_EFFECT_BUDGETS.android);
+		const desktop = applyEffectBudget(layers, budgetForDevice("desktop"));
+		const android = applyEffectBudget(layers, budgetForDevice("android"));
 		expect(desktop.kept).toHaveLength(7);
 		expect(android.kept.length).toBeLessThan(desktop.kept.length);
 		expect(android.kept.length).toBe(DEVICE_EFFECT_BUDGETS.android.maxLayers);
@@ -158,7 +159,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 				background: composition,
 				capabilities: {
 					...DEFAULT_CAPABILITIES,
-					maxBackgroundLayers: DEVICE_EFFECT_BUDGETS.desktop.maxLayers,
+					maxBackgroundLayers: budgetForDevice("desktop").maxLayers,
+					maxEffectCostUnits: budgetForDevice("desktop").maxCostUnits,
 				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
@@ -169,7 +171,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 				background: composition,
 				capabilities: {
 					...DEFAULT_CAPABILITIES,
-					maxBackgroundLayers: DEVICE_EFFECT_BUDGETS.android.maxLayers,
+					maxBackgroundLayers: budgetForDevice("android").maxLayers,
+					maxEffectCostUnits: budgetForDevice("android").maxCostUnits,
 				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
@@ -180,4 +183,54 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 		);
 		expect(composition.composition.layers).toHaveLength(6);
 	});
+	it("applies the Android cost ceiling in the actual render-plan path", () => {
+		const costly = (id: string, priority: number, order: number) =>
+			layer({
+				id,
+				effectType: "mesh",
+				priority,
+				order,
+				blendMode: "overlay",
+				params: { stops: Array.from({ length: 10 }, (_, index) => index) },
+			});
+		const composition = background([
+			costly("highest", 30, 1),
+			costly("middle", 20, 2),
+			costly("lowest", 10, 3),
+		]);
+		const registry = createDefaultEffectRegistry();
+		const desktopBudget = budgetForDevice("desktop");
+		const androidBudget = budgetForDevice("android");
+		const desktopPlan = buildRenderPlan({
+			background: composition,
+			capabilities: {
+				...DEFAULT_CAPABILITIES,
+				maxBackgroundLayers: desktopBudget.maxLayers,
+				maxEffectCostUnits: desktopBudget.maxCostUnits,
+			},
+			policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: desktopBudget.minPriority },
+		}, registry);
+		const androidPlan = buildRenderPlan({
+			background: composition,
+			capabilities: {
+				...DEFAULT_CAPABILITIES,
+				maxBackgroundLayers: androidBudget.maxLayers,
+				maxEffectCostUnits: androidBudget.maxCostUnits,
+			},
+			policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: androidBudget.minPriority },
+		}, registry);
+
+		expect(desktopPlan.backgroundLayers.map((entry) => entry.id)).toEqual([
+			"highest",
+			"middle",
+			"lowest",
+		]);
+		expect(androidPlan.backgroundLayers.map((entry) => entry.id)).toEqual([
+			"highest",
+			"middle",
+		]);
+		expect(androidPlan.degraded).toContain("layer:lowest");
+		expect(composition.composition.layers).toHaveLength(3);
+	});
+
 });

@@ -37,6 +37,15 @@ describe("package D plugin wiring", () => {
 		expect(backupPreparation).toBeLessThan(recovery);
 		expect(source.slice(0, recovery)).toContain("migrationBackup = candidate");
 	});
+
+	it("wires device-class effect budgets into the actual Obsidian styling controller", () => {
+		const source = readPluginSource();
+		expect(source).toContain("Platform.isAndroidApp");
+		expect(source).toContain('budgetForDevice(Platform.isAndroidApp ? "android" : "desktop")');
+		expect(source).toContain("maxBackgroundLayers: deviceEffectBudget.maxLayers");
+		expect(source).toContain("maxEffectCostUnits: deviceEffectBudget.maxCostUnits");
+	});
+
 	it("reveals the existing or newly created library leaf and reports open failures", () => {
 		const source = readPluginSource();
 		expect(source).toContain("workspace.getLeavesOfType(ESDS_VIEW_TYPE)");
