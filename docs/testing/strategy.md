@@ -19,7 +19,7 @@ The suite covers semantic catalog and parsing, Palette/Background validation, ef
 
 The test `tests/unit/core-import-boundaries.test.ts` statically inspects tracked TypeScript files under `src/core`. It guards the pure-core boundary against external imports, relative imports escaping `src/core`, dynamic imports, `require`, and host/UI/storage/Node globals. It is an architectural regression guard, not a proof of all runtime behavior. Fixture-based negative tests also verify that representative violations are actually rejected.
 
-The lifecycle suite includes `tests/unit/lifecycle/plugin-host-contract.test.ts`, which verifies the workspace-leaf selection sequence, view activation/reveal/focus calls, fallback behavior, activation error reporting and external plugin-data-change handling against explicit test doubles. These tests are host API contract tests only: they do not instantiate Obsidian, verify native modal behavior, or certify Desktop integration.
+The lifecycle suite includes `tests/unit/lifecycle/plugin-host-contract.test.ts`, which verifies the workspace-leaf selection sequence, view activation/reveal/focus calls, fallback behavior, activation error reporting and external plugin-data-change handling against explicit test doubles. `tests/unit/lifecycle/esds-main-view-lifecycle.test.ts` separately verifies that the ItemView releases its navigation subscription and root reference on close, including repeated close calls. These tests are host API contract tests only: they do not instantiate Obsidian, verify native modal behavior, or certify Desktop integration.
 
 Coverage reporting is configured, but no coverage threshold is enforced. A passing test count is not evidence of complete requirement coverage.
 
