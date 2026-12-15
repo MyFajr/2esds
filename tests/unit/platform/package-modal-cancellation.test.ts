@@ -28,6 +28,7 @@ vi.mock("obsidian", () => ({
 import type { App } from "obsidian";
 import type { ParsedZipPackage } from "../../../src/features/persistence/zip-container";
 import type { ImportReport } from "../../../src/features/persistence/package-file-io";
+import type { ImportConflict } from "../../../src/features/persistence/package-import";
 import { ObsidianPackageFileIO } from "../../../src/platform/obsidian/persistence/package-file-io";
 
 describe("Obsidian package modal cancellation contract", () => {
