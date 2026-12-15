@@ -117,9 +117,11 @@ describe("ESDSPlugin.onunload lifecycle", () => {
 
 		expect(isImportActive()).toBe(false);
 		expect(isExportActive()).toBe(false);
-		const context = (plugin as unknown as {
-			buildActionContext: () => { activeImport: boolean; activeExport: boolean };
-		}).buildActionContext();
+		const context = (
+			plugin as unknown as {
+				buildActionContext: () => { activeImport: boolean; activeExport: boolean };
+			}
+		).buildActionContext();
 		expect(context.activeImport).toBe(false);
 		expect(context.activeExport).toBe(false);
 	});
