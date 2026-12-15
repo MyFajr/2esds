@@ -125,7 +125,7 @@ class DevToolsClient {
 	}
 }
 
-async function dispatchKey(client, key, keyCode, modifiers = 0, textValue = undefined) {
+async function dispatchKey(client, key, keyCode, modifiers = 0) {
 	const params = {
 		key,
 		code: key,
@@ -133,7 +133,6 @@ async function dispatchKey(client, key, keyCode, modifiers = 0, textValue = unde
 		nativeVirtualKeyCode: keyCode,
 		modifiers,
 	};
-	if (textValue !== undefined) params.text = textValue;
 	await client.command("Input.dispatchKeyEvent", { type: "keyDown", ...params });
 	await client.command("Input.dispatchKeyEvent", { type: "keyUp", ...params });
 }
@@ -277,6 +276,12 @@ try {
 		fromSurface: true,
 	});
 	await writeFile(join(evidenceDir, "browser-e2e.png"), Buffer.from(screenshot.data, "base64"));
+	if (result.status !== "passed") {
+		throw new Error(
+			"Chromium browser UI E2E failed: " +
+				JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2),
+		);
+	}
 	// Exercise the production renderer at desktop/tablet sizes after the mobile journey.
 	desktopEvidence = { status: "running", viewports: [], keyboard: {} };
 	const desktopViewports = [
@@ -340,7 +345,7 @@ try {
 		);
 	}
 
-	await devTools.evaluate(
+	const firstFocused = await devTools.evaluate(
 		`(() => {
 				const first = document.querySelector('.esds-bottom-nav-item[data-esds-nav-tab="palettes"]');
 				if (!first) throw new Error("Palette navigation control is missing");
@@ -348,6 +353,7 @@ try {
 				return document.activeElement === first;
 			})()`,
 	);
+	if (!firstFocused) throw new Error("Palette navigation control did not accept focus");
 	await dispatchKey(devTools, "Tab", 9);
 	const tabForward = await devTools.evaluate(
 		`(() => {
@@ -395,12 +401,6 @@ try {
 		JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2) + "\n",
 	);
 
-	if (result.status !== "passed") {
-		throw new Error(
-			"Chromium browser UI E2E failed: " +
-				JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2),
-		);
-	}
 	process.stdout.write(
 		"Chromium browser UI E2E PASS\n" +
 			JSON.stringify(result.checks, null, 2) +
