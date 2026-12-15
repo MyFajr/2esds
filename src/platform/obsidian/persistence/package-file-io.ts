@@ -83,8 +83,9 @@ class NestedZipBrowserModal extends Modal {
 							this.opening = true;
 							this.errorMessage = null;
 							this.render();
-							void openNestedLibraryZip(current.archive, nested.path).then(
-								(opened) => {
+							void openNestedLibraryZip(current.archive, nested.path)
+								.then((opened) => {
+									if (this.settled) return;
 									this.opening = false;
 									if (!opened.ok) {
 										this.errorMessage = `[${opened.code}] ${opened.message}`;
@@ -92,8 +93,16 @@ class NestedZipBrowserModal extends Modal {
 										this.stack.push({ path: nested.path, archive: opened });
 									}
 									this.render();
-								},
-							);
+								})
+								.catch((error: unknown) => {
+									if (this.settled) return;
+									this.opening = false;
+									this.errorMessage =
+										error instanceof Error
+										? `Could not open nested archive: ${error.message}`
+										: "Could not open nested archive.";
+									this.render();
+								});
 						}),
 				);
 		}
