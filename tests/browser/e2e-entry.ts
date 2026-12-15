@@ -42,10 +42,29 @@ async function waitFor(predicate: () => boolean, message: string, timeoutMs = 40
 async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const checks: BrowserE2EResult["checks"] = {};
 	const errors: string[] = [];
-	const storage: { data: unknown } = { data: null };
+	const storage: {
+		data: unknown;
+		holdNextSave: boolean;
+		savePending: boolean;
+		releasePendingSave: (() => void) | null;
+	} = {
+		data: null,
+		holdNextSave: false,
+		savePending: false,
+		releasePendingSave: null,
+	};
 	const host: PluginDataHost = {
 		loadData: async () => storage.data,
 		saveData: async (data) => {
+			if (storage.holdNextSave) {
+				storage.holdNextSave = false;
+				storage.savePending = true;
+				await new Promise<void>((resolve) => {
+					storage.releasePendingSave = resolve;
+				});
+				storage.savePending = false;
+				storage.releasePendingSave = null;
+			}
 			storage.data = data;
 		},
 	};
@@ -348,6 +367,206 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Deleted Palette reappeared after authoritative readback",
 	);
 	checks.permanentDeleteSurvivesAuthoritativeReadback = true;
+
+	const openTrashFromMenu = async (): Promise<void> => {
+		const menu = root.querySelector<HTMLButtonElement>('[data-esds-nav-tab="menu"]');
+		assert(menu, "Menu tab is missing while opening Trash");
+		menu.click();
+		await waitFor(
+			() =>
+				navigation.getState().destination === "settings-help" &&
+				Array.from(root.querySelectorAll<HTMLButtonElement>("button")).some((button) =>
+					button.textContent?.toLowerCase().includes("корзина"),
+				),
+			"Menu tab did not render the Trash action",
+		);
+		const openTrash = Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(
+			(button) => button.textContent?.toLowerCase().includes("корзина"),
+		);
+		assert(openTrash, "Trash menu action is missing");
+		openTrash.click();
+		const expectedEntryIds = library.listTrash().map((entry) => entry.id);
+		await waitFor(
+			() =>
+				navigation.getState().destination === "trash" &&
+				expectedEntryIds.every(
+					(id) => root.querySelector(`[data-esds-trash-entry="${id}"]`) !== null,
+				),
+			"Trash screen did not render its current entries",
+		);
+	};
+
+	// Restore must finish durable persistence before the UI reports success.
+	const restoreFixture = library.createPalette({ name: "Chromium Trash restore fixture" });
+	assert(restoreFixture.ok && restoreFixture.value, "Trash restore fixture could not be created");
+	const restoreId = restoreFixture.value.id;
+	const movedRestoreFixture = library.trash("palette", restoreId, restoreFixture.value.revision);
+	assert(movedRestoreFixture.ok, "Trash restore fixture could not be trashed");
+	const restoreFixtureSave = await session.afterMutation();
+	assert(
+		restoreFixtureSave.ok,
+		`Trash restore fixture save failed: ${restoreFixtureSave.message}`,
+	);
+	await openTrashFromMenu();
+	const restoreEntry = library.listTrash().find((entry) => entry.recordId === restoreId);
+	assert(restoreEntry, "Trash restore entry is missing");
+	const restoreButton = root.querySelector<HTMLButtonElement>(
+		`#esds-trash-restore-${restoreEntry.id}`,
+	);
+	assert(restoreButton, "Restore button is missing");
+	storage.holdNextSave = true;
+	const feedbackBeforeRestoreCommit =
+		root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
+	restoreButton.click();
+	try {
+		await waitFor(() => storage.savePending, "Trash Restore did not start its persistent save");
+		await new Promise<void>((resolve) => window.setTimeout(resolve, 60));
+		const feedbackDuringRestoreSave =
+			root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
+		assert(
+			feedbackDuringRestoreSave === feedbackBeforeRestoreCommit,
+			"Trash Restore reported success before persistent storage finished",
+		);
+		checks.trashRestoreWaitsForDurableCommit = true;
+	} finally {
+		storage.releasePendingSave?.();
+	}
+	await waitFor(
+		() =>
+			!library.listTrash().some((entry) => entry.recordId === restoreId) &&
+			library.get("palette", restoreId) !== null &&
+			root
+				.querySelector<HTMLElement>('[role="status"]')
+				?.textContent?.includes("Restored from trash") === true,
+		"Restore button did not complete and announce the committed restore",
+	);
+	checks.trashRestoreUpdatesRepository = true;
+	const restoreFeedback = root.querySelector<HTMLElement>('[role="status"]');
+	assert(
+		restoreFeedback?.textContent?.includes("Restored from trash"),
+		"Restore success feedback was not shown",
+	);
+	checks.trashRestoreFeedbackAnnounced = true;
+	const restoreReadback = await session.reloadFromHost();
+	assert(restoreReadback.ok, `Trash restore readback failed: ${restoreReadback.message}`);
+	assert(
+		library.get("palette", restoreId) !== null &&
+			!library.listTrash().some((entry) => entry.recordId === restoreId),
+		"Restored item did not survive authoritative readback",
+	);
+	checks.trashRestoreSurvivesAuthoritativeReadback = true;
+
+	// Empty Trash: Cancel is non-mutating and restores focus to its trigger.
+	const emptyPalette = library.createPalette({ name: "Chromium Empty Trash Palette fixture" });
+	const emptyBackground = library.createBackground({
+		name: "Chromium Empty Trash Background fixture",
+		baseColor: "#ffffff",
+	});
+	assert(
+		emptyPalette.ok && emptyPalette.value,
+		"Empty Trash Palette fixture could not be created",
+	);
+	assert(
+		emptyBackground.ok && emptyBackground.value,
+		"Empty Trash Background fixture could not be created",
+	);
+	const emptyPaletteTrash = library.trash(
+		"palette",
+		emptyPalette.value.id,
+		emptyPalette.value.revision,
+	);
+	const emptyBackgroundTrash = library.trash(
+		"background",
+		emptyBackground.value.id,
+		emptyBackground.value.revision,
+	);
+	assert(
+		emptyPaletteTrash.ok && emptyBackgroundTrash.ok,
+		"Empty Trash fixtures could not be trashed",
+	);
+	const emptyFixturesSave = await session.afterMutation();
+	assert(emptyFixturesSave.ok, `Empty Trash fixture save failed: ${emptyFixturesSave.message}`);
+	await openTrashFromMenu();
+	const emptyTrigger = root.querySelector<HTMLButtonElement>("#esds-trash-empty");
+	assert(emptyTrigger, "Empty Trash trigger is missing");
+	emptyTrigger.click();
+	const emptyConfirmSelector = '[data-esds-trash-empty-confirm="true"]';
+	await waitFor(
+		() => root.querySelector(emptyConfirmSelector) !== null,
+		"Empty Trash confirmation panel did not render",
+	);
+	assert(
+		library.listTrash().length === 2,
+		"Opening Empty Trash confirmation mutated the repository",
+	);
+	checks.emptyTrashRequiresVisibleConfirmation = true;
+	const cancelEmpty = root.querySelector<HTMLButtonElement>("#esds-trash-empty-cancel");
+	assert(cancelEmpty, "Empty Trash Cancel button is missing");
+	cancelEmpty.click();
+	await waitFor(
+		() => root.querySelector(emptyConfirmSelector) === null,
+		"Empty Trash Cancel did not close the confirmation",
+	);
+	assert(library.listTrash().length === 2, "Empty Trash Cancel unexpectedly removed records");
+	assert(
+		document.activeElement?.id === "esds-trash-empty",
+		"Empty Trash Cancel did not restore focus to the original trigger",
+	);
+	checks.emptyTrashCancelPreservesDataAndRestoresFocus = true;
+
+	const reopenEmptyTrigger = root.querySelector<HTMLButtonElement>("#esds-trash-empty");
+	assert(reopenEmptyTrigger, "Empty Trash trigger disappeared after Cancel");
+	reopenEmptyTrigger.click();
+	await waitFor(
+		() => root.querySelector(emptyConfirmSelector) !== null,
+		"Empty Trash confirmation did not reopen",
+	);
+	const confirmEmpty = root.querySelector<HTMLButtonElement>("#esds-trash-confirm-empty");
+	assert(confirmEmpty, "Empty Trash Confirm button is missing");
+	storage.holdNextSave = true;
+	const feedbackBeforeEmptyCommit =
+		root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
+	confirmEmpty.click();
+	try {
+		await waitFor(() => storage.savePending, "Empty Trash did not start its persistent save");
+		await new Promise<void>((resolve) => window.setTimeout(resolve, 60));
+		const feedbackDuringSave =
+			root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
+		assert(
+			feedbackDuringSave === feedbackBeforeEmptyCommit,
+			"Empty Trash reported completion before persistent storage finished",
+		);
+		assert(
+			storage.data !== null,
+			"Previous durable storage snapshot disappeared before the Empty Trash commit",
+		);
+		checks.emptyTrashWaitsForDurableCommit = true;
+	} finally {
+		storage.releasePendingSave?.();
+	}
+	await waitFor(
+		() =>
+			library.listTrash().length === 0 &&
+			root
+				.querySelector<HTMLElement>('[role="status"]')
+				?.textContent?.includes("Trash emptied") === true,
+		"Empty Trash did not finish and announce its committed result",
+	);
+	checks.emptyTrashFeedbackAnnouncedAfterCommit = true;
+	assert(
+		library.get("palette", emptyPalette.value.id) === null &&
+			library.get("background", emptyBackground.value.id) === null,
+		"Empty Trash did not permanently remove all selected fixtures",
+	);
+	const emptyTrashReadback = await session.reloadFromHost();
+	assert(emptyTrashReadback.ok, `Empty Trash readback failed: ${emptyTrashReadback.message}`);
+	assert(
+		library.listTrash().length === 0 &&
+			library.get("palette", emptyPalette.value.id) === null &&
+			library.get("background", emptyBackground.value.id) === null,
+		"Empty Trash result did not survive authoritative readback",
+	);
+	checks.emptyTrashSurvivesAuthoritativeReadback = true;
 
 	checks.viewportWidth = window.innerWidth;
 	assert(
