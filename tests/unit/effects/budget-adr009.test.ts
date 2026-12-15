@@ -124,22 +124,49 @@ describe("P1-E: deterministic progressive simplification (ADR-009 §3)", () => {
 		expect(result.dropped).toEqual(["low-later"]);
 	});
 
-	it("collapse to fallback keeps the background renderable", () => {
+	it("collapse to fallback keeps the background renderable when cost exceeds the ceiling", () => {
 		const registry = createDefaultEffectRegistry();
 		const plan = buildRenderPlan(
 			{
 				background: background([
-					layer({ id: "a", priority: 1, order: 1 }),
-					layer({ id: "b", priority: 1, order: 2 }),
+					layer({
+						id: "over-budget",
+						effectType: "mesh",
+						priority: 1,
+						order: 1,
+						blendMode: "overlay",
+						params: { stops: Array.from({ length: 10 }, (_, index) => index) },
+					}),
 				]),
-				capabilities: { ...DEFAULT_CAPABILITIES, maxBackgroundLayers: 1 },
+				capabilities: {
+					...DEFAULT_CAPABILITIES,
+					maxBackgroundLayers: 8,
+					maxEffectCostUnits: 6,
+				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
 			registry,
 		);
+		expect(plan.backgroundLayers).toHaveLength(0);
 		const vars = buildBackgroundCssVariables(plan);
 		expect(vars["--esds-bg-fallback"]).toBe("#202020");
 		expect(vars["--esds-bg-images"]).toContain("linear-gradient(#202020");
+	});
+	it("drops the last layer when that layer alone exceeds the effect cost ceiling", () => {
+		const result = applyEffectBudget(
+			[
+				layer({
+					id: "only",
+					effectType: "mesh",
+					stopCount: 10,
+					blendMode: "overlay",
+				}),
+			],
+			{ maxLayers: 8, minPriority: 0, maxCostUnits: 6 },
+		);
+
+		expect(result.kept).toEqual([]);
+		expect(result.dropped).toEqual(["only"]);
 	});
 });
 
