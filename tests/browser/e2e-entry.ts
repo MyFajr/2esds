@@ -106,6 +106,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		importOmitted.ok && importOmitted.value,
 		"ZIP import omission fixture could not be created",
 	);
+	const importSelectedId = importSelectedId;
+	const importOmittedId = importOmittedId;
 	const conflictingIncoming = {
 		...created.value,
 		name: "Incoming conflict must be skipped",
@@ -697,15 +699,15 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"ZIP entry-selection cancellation was not reported",
 	);
 	assert(
-		library.get("palette", importSelected.value.id) === null &&
-			library.get("palette", importOmitted.value.id) === null,
+		library.get("palette", importSelectedId) === null &&
+			library.get("palette", importOmittedId) === null,
 		"Cancelled ZIP entry selection changed library data",
 	);
 	checks.zipImportEntrySelectionCancelIsNonMutating = true;
 
 	nextPickedBytes = importArchive.bytes;
 	cancelEntrySelection = false;
-	selectedImportKeys = ["palette:" + recordId, "palette:" + importSelected.value.id];
+	selectedImportKeys = ["palette:" + recordId, "palette:" + importSelectedId];
 	conflictResolutions = { ["palette:" + recordId]: "skip" };
 	const conflictsBefore = conflictReviewCalls;
 	const reportsBefore = importReportCalls;
@@ -719,19 +721,15 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	assert(
 		library.get("palette", recordId)?.name === "Chromium browser E2E palette" &&
-			library.get("palette", importSelected.value.id)?.name ===
+			library.get("palette", importSelectedId)?.name ===
 				"Chromium ZIP selected palette" &&
-			library.get("palette", importOmitted.value.id) === null,
+			library.get("palette", importOmittedId) === null,
 		"ZIP import did not honor conflict skip and explicit entry selection",
 	);
-	assert(
-		lastImportReport !== null && lastImportReport.imported === 1,
-		"ZIP import report has an unexpected imported count",
-	);
-	assert(
-		lastImportReport !== null && lastImportReport.skipped >= 1,
-		"ZIP import report did not record the skipped conflict",
-	);
+	const completedImportReport = lastImportReport as ImportReport | null;
+	assert(completedImportReport !== null, "ZIP import report was not captured");
+	assert(completedImportReport.imported === 1, "ZIP import report has an unexpected imported count");
+	assert(completedImportReport.skipped >= 1, "ZIP import report did not record the skipped conflict");
 	checks.zipImportSelectionAndConflictResolution = true;
 	const importReadback = await session.reloadFromHost();
 	assert(
@@ -739,8 +737,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"ZIP import authoritative readback failed: " + importReadback.message,
 	);
 	assert(
-		library.get("palette", importSelected.value.id)?.name === "Chromium ZIP selected palette" &&
-			library.get("palette", importOmitted.value.id) === null &&
+		library.get("palette", importSelectedId)?.name === "Chromium ZIP selected palette" &&
+			library.get("palette", importOmittedId) === null &&
 			library.get("palette", recordId)?.name === "Chromium browser E2E palette",
 		"ZIP import selection/conflict result did not survive authoritative readback",
 	);
@@ -774,16 +772,18 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		() => savedArchive !== null && statusText().includes("ZIP download requested"),
 		"Reviewed ZIP export did not produce a save result",
 	);
-	assert(savedArchive !== null, "ZIP export reported success without bytes");
-	assert(savedFilename?.endsWith(".zip") === true, "ZIP export filename is invalid");
-	const exportedArchive = await decodeLibraryZip(savedArchive);
+	const exportBytes = savedArchive as Uint8Array | null;
+	assert(exportBytes !== null, "ZIP export reported success without bytes");
+	const exportName = savedFilename as string | null;
+	assert(exportName !== null && exportName.endsWith(".zip"), "ZIP export filename is invalid");
+	const exportedArchive = await decodeLibraryZip(exportBytes);
 	assert(exportedArchive.ok, "Saved ZIP export could not be decoded");
 	assert(
 		exportedArchive.value.records.some(
 			(record) => record.kind === "palette" && record.id === recordId,
 		) &&
 			!exportedArchive.value.records.some(
-				(record) => record.kind === "palette" && record.id === importSelected.value.id,
+				(record) => record.kind === "palette" && record.id === importSelectedId,
 			),
 		"ZIP export did not honor the reviewed selection",
 	);
@@ -883,7 +883,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	assert(
 		library.get("palette", afterBackup.value.id) === null &&
 			library.get("palette", recordId) !== null &&
-			library.get("palette", importSelected.value.id) !== null,
+			library.get("palette", importSelectedId) !== null,
 		"Confirmed backup restore did not restore the expected snapshot",
 	);
 	checks.backupRestoreReplacesExpectedRecords = true;
@@ -891,7 +891,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	assert(restoredBackupReadback.ok, "Backup restore authoritative readback failed");
 	assert(
 		library.get("palette", afterBackup.value.id) === null &&
-			library.get("palette", importSelected.value.id) !== null,
+			library.get("palette", importSelectedId) !== null,
 		"Backup restore result did not survive authoritative readback",
 	);
 	checks.backupRestoreSurvivesAuthoritativeReadback = true;
