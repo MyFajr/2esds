@@ -279,7 +279,11 @@ try {
 	if (result.status !== "passed") {
 		throw new Error(
 			"Chromium browser UI E2E failed: " +
-				JSON.stringify({ ...result, desktopEvidence, devToolsEvents: devTools.events }, null, 2),
+				JSON.stringify(
+					{ ...result, desktopEvidence, devToolsEvents: devTools.events },
+					null,
+					2,
+				),
 		);
 	}
 	// Exercise the production renderer at desktop/tablet sizes after the mobile journey.
@@ -363,7 +367,8 @@ try {
 		if (paletteActive) break;
 		await new Promise((resolveWait) => setTimeout(resolveWait, 50));
 	}
-	if (!paletteActive) throw new Error("Could not establish the Palette tab as the keyboard-test starting state");
+	if (!paletteActive)
+		throw new Error("Could not establish the Palette tab as the keyboard-test starting state");
 	const firstFocused = await devTools.evaluate(
 		`(() => {
 				const first = document.querySelector('.esds-bottom-nav-item[data-esds-nav-tab="palettes"]');
@@ -386,13 +391,17 @@ try {
 			})()`,
 	);
 	if (!tabForward.backgroundsFocused || !tabForward.focusVisible) {
-		throw new Error("Keyboard Tab did not move focus with a visible focus ring: " + JSON.stringify(tabForward));
+		throw new Error(
+			"Keyboard Tab did not move focus with a visible focus ring: " +
+				JSON.stringify(tabForward),
+		);
 	}
 	await dispatchKey(devTools, "Tab", 9, 8);
 	const tabBackward = await devTools.evaluate(
 		`document.activeElement === document.querySelector('.esds-bottom-nav-item[data-esds-nav-tab="palettes"]')`,
 	);
-	if (!tabBackward) throw new Error("Shift+Tab did not return focus to the Palette navigation control");
+	if (!tabBackward)
+		throw new Error("Shift+Tab did not return focus to the Palette navigation control");
 	await dispatchKey(devTools, "Tab", 9);
 	await dispatchKey(devTools, "Enter", 13);
 	let activatedBackgrounds = false;
@@ -404,7 +413,8 @@ try {
 		if (activatedBackgrounds) break;
 		await new Promise((resolveWait) => setTimeout(resolveWait, 50));
 	}
-	if (!activatedBackgrounds) throw new Error("Enter did not activate the Backgrounds navigation control");
+	if (!activatedBackgrounds)
+		throw new Error("Enter did not activate the Backgrounds navigation control");
 	desktopEvidence.keyboard = {
 		tabReachedBackgrounds: tabForward.backgroundsFocused,
 		focusVisible: tabForward.focusVisible,
