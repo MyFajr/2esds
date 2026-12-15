@@ -11,6 +11,14 @@ import { OperationJournal } from "../../src/features/persistence/operation-journ
 import type { PluginDataHost } from "../../src/features/persistence/plugin-data-adapter";
 import { SelectionModel } from "../../src/features/selection/selection-model";
 import type { UiLifecycleOwner } from "../../src/features/shared-ui/contracts";
+import { buildLibraryPackage } from "../../src/features/persistence/package-format";
+import type {
+	ImportReport,
+	PackageFileIO,
+	ExportSelection,
+} from "../../src/features/persistence/package-file-io";
+import type { ImportConflictResolutions } from "../../src/features/persistence/library-repository";
+import { decodeLibraryZip, encodeLibraryZip } from "../../src/features/persistence/zip-container";
 
 type BrowserE2EResult = {
 	status: "passed" | "failed";
@@ -87,6 +95,79 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const selection = new SelectionModel();
 	const editors = new EditorSession();
 	const activityLog = new ActivityLog();
+	const importSource = new MemoryLibraryRepository();
+	const importSelected = importSource.createPalette({ name: "Chromium ZIP selected palette" });
+	const importOmitted = importSource.createPalette({ name: "Chromium ZIP omitted palette" });
+	assert(
+		importSelected.ok && importSelected.value,
+		"ZIP import selection fixture could not be created",
+	);
+	assert(
+		importOmitted.ok && importOmitted.value,
+		"ZIP import omission fixture could not be created",
+	);
+	const importSelectedId = importSelected.value.id;
+	const importOmittedId = importOmitted.value.id;
+	const conflictingIncoming = {
+		...created.value,
+		name: "Incoming conflict must be skipped",
+		notes: "Synthetic conflict fixture",
+	};
+	const importArchive = await encodeLibraryZip(
+		buildLibraryPackage([conflictingIncoming, importSelected.value, importOmitted.value], []),
+	);
+	assert(importArchive.ok, "Synthetic import ZIP could not be encoded");
+	let nextPickedBytes: Uint8Array | null = null;
+	let cancelEntrySelection = false;
+	let selectedImportKeys: readonly string[] | null = null;
+	let conflictResolutions: ImportConflictResolutions = {};
+	let exportSelection: ExportSelection | null = null;
+	let savedArchive: Uint8Array | null = null;
+	let savedFilename: string | null = null;
+	let lastImportReport: ImportReport | null = null;
+	let pickerCalls = 0;
+	let entryReviewCalls = 0;
+	let conflictReviewCalls = 0;
+	let exportReviewCalls = 0;
+	let importReportCalls = 0;
+	const fileIO: PackageFileIO = {
+		pickZipFile: async () => {
+			pickerCalls += 1;
+			const picked = nextPickedBytes;
+			nextPickedBytes = null;
+			return picked;
+		},
+		reviewNestedArchives: async (archive) => archive,
+		saveZipFile: async (bytes, filename) => {
+			savedArchive = bytes.slice();
+			savedFilename = filename;
+		},
+		chooseImportMode: async () => "merge",
+		reviewImportEntries: async (records) => {
+			entryReviewCalls += 1;
+			if (cancelEntrySelection) return null;
+			return {
+				selectedKeys:
+					selectedImportKeys ?? records.map((record) => record.kind + ":" + record.id),
+				categoryDestinations: {},
+			};
+		},
+		reviewExportEntries: async (_records, ownerKind) => {
+			exportReviewCalls += 1;
+			return exportSelection && exportSelection.ownerKind === ownerKind
+				? exportSelection
+				: null;
+		},
+		reviewConflicts: async () => {
+			conflictReviewCalls += 1;
+			return conflictResolutions;
+		},
+		showImportReport: async (report) => {
+			lastImportReport = report;
+			importReportCalls += 1;
+		},
+	};
+
 	registerNavigationActions(
 		dispatcher,
 		navigation,
@@ -96,7 +177,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		library,
 		session,
 		activityLog,
+
 		journal,
+		fileIO,
 	);
 
 	const cleanups: Array<() => void> = [];
@@ -567,6 +650,256 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Empty Trash result did not survive authoritative readback",
 	);
 	checks.emptyTrashSurvivesAuthoritativeReadback = true;
+
+	// ZIP Import is exercised through visible Settings actions and the real dispatcher.
+	const statusText = (): string =>
+		root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
+	const findButton = (label: string): HTMLButtonElement => {
+		const button = Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find((item) =>
+			item.textContent?.trim().includes(label),
+		);
+		assert(button, "Visible button is missing: " + label);
+		return button;
+	};
+	const openSettingsMenu = async (): Promise<void> => {
+		const menu = root.querySelector<HTMLButtonElement>('[data-esds-nav-tab="menu"]');
+		assert(menu, "Settings menu tab is missing");
+		menu.click();
+		await waitFor(
+			() =>
+				navigation.getState().destination === "settings-help" &&
+				Array.from(root.querySelectorAll<HTMLButtonElement>("button")).some((button) =>
+					button.textContent?.includes("Импорт палитр (ZIP)"),
+				),
+			"Settings menu did not render ZIP actions",
+		);
+	};
+	const importCountBefore = library.list("palette").length;
+	await openSettingsMenu();
+	nextPickedBytes = null;
+	const pickerCountBefore = pickerCalls;
+	findButton("Импорт палитр (ZIP)").click();
+	await waitFor(
+		() => pickerCalls === pickerCountBefore + 1 && statusText().includes("Import cancelled"),
+		"ZIP picker cancellation was not reported",
+	);
+	assert(
+		library.list("palette").length === importCountBefore,
+		"Picker cancellation mutated the library",
+	);
+	checks.zipImportPickerCancelIsNonMutating = true;
+
+	nextPickedBytes = importArchive.bytes;
+	cancelEntrySelection = true;
+	const entryCallsBefore = entryReviewCalls;
+	findButton("Импорт палитр (ZIP)").click();
+	await waitFor(
+		() =>
+			entryReviewCalls === entryCallsBefore + 1 && statusText().includes("Import cancelled"),
+		"ZIP entry-selection cancellation was not reported",
+	);
+	assert(
+		library.get("palette", importSelectedId) === null &&
+			library.get("palette", importOmittedId) === null,
+		"Cancelled ZIP entry selection changed library data",
+	);
+	checks.zipImportEntrySelectionCancelIsNonMutating = true;
+
+	nextPickedBytes = importArchive.bytes;
+	cancelEntrySelection = false;
+	selectedImportKeys = ["palette:" + recordId, "palette:" + importSelectedId];
+	conflictResolutions = { ["palette:" + recordId]: "skip" };
+	const conflictsBefore = conflictReviewCalls;
+	const reportsBefore = importReportCalls;
+	findButton("Импорт палитр (ZIP)").click();
+	await waitFor(
+		() =>
+			conflictReviewCalls === conflictsBefore + 1 &&
+			importReportCalls === reportsBefore + 1 &&
+			statusText().includes("Import committed"),
+		"ZIP import did not resolve conflicts, commit and report its result",
+	);
+	assert(
+		library.get("palette", recordId)?.name === "Chromium browser E2E palette" &&
+			library.get("palette", importSelectedId)?.name === "Chromium ZIP selected palette" &&
+			library.get("palette", importOmittedId) === null,
+		"ZIP import did not honor conflict skip and explicit entry selection",
+	);
+	const completedImportReport = lastImportReport as ImportReport | null;
+	assert(completedImportReport !== null, "ZIP import report was not captured");
+	assert(
+		completedImportReport.imported === 1,
+		"ZIP import report has an unexpected imported count",
+	);
+	assert(
+		completedImportReport.skipped >= 1,
+		"ZIP import report did not record the skipped conflict",
+	);
+	checks.zipImportSelectionAndConflictResolution = true;
+	const importReadback = await session.reloadFromHost();
+	assert(
+		importReadback.ok,
+		"ZIP import authoritative readback failed: " + importReadback.message,
+	);
+	assert(
+		library.get("palette", importSelectedId)?.name === "Chromium ZIP selected palette" &&
+			library.get("palette", importOmittedId) === null &&
+			library.get("palette", recordId)?.name === "Chromium browser E2E palette",
+		"ZIP import selection/conflict result did not survive authoritative readback",
+	);
+	checks.zipImportSurvivesAuthoritativeReadback = true;
+
+	// Export selection Cancel must not save a file; a reviewed selection must produce a valid ZIP.
+	const paletteNav = root.querySelector<HTMLButtonElement>('[data-esds-nav-tab="palettes"]');
+	assert(paletteNav, "Palette tab is missing before export");
+	paletteNav.click();
+	await waitFor(
+		() => navigation.getState().destination === "palette-library",
+		"Palette library did not reopen before export",
+	);
+	await openSettingsMenu();
+	savedArchive = null;
+	exportSelection = null;
+	const exportReviewsBeforeCancel = exportReviewCalls;
+	findButton("Экспорт ZIP").click();
+	await waitFor(
+		() =>
+			exportReviewCalls === exportReviewsBeforeCancel + 1 &&
+			statusText().includes("Export cancelled"),
+		"Export selection cancellation was not reported",
+	);
+	assert(savedArchive === null, "Cancelled ZIP export unexpectedly saved a file");
+	checks.zipExportCancelDoesNotSave = true;
+
+	exportSelection = { ownerKind: "palette", selectedKeys: ["palette:" + recordId] };
+	findButton("Экспорт ZIP").click();
+	await waitFor(
+		() => savedArchive !== null && statusText().includes("ZIP download requested"),
+		"Reviewed ZIP export did not produce a save result",
+	);
+	const exportBytes = savedArchive as Uint8Array | null;
+	assert(exportBytes !== null, "ZIP export reported success without bytes");
+	const exportName = savedFilename as string | null;
+	assert(exportName !== null && exportName.endsWith(".zip"), "ZIP export filename is invalid");
+	const exportedArchive = await decodeLibraryZip(exportBytes);
+	assert(exportedArchive.ok, "Saved ZIP export could not be decoded");
+	assert(
+		exportedArchive.value.records.some(
+			(record) => record.kind === "palette" && record.id === recordId,
+		) &&
+			!exportedArchive.value.records.some(
+				(record) => record.kind === "palette" && record.id === importSelectedId,
+			),
+		"ZIP export did not honor the reviewed selection",
+	);
+	checks.zipExportSaveContainsReviewedRecords = true;
+
+	// Backup creation must wait for its durable write before success feedback.
+	await openSettingsMenu();
+	const backupButton = findButton("Создать резервную копию");
+	storage.holdNextSave = true;
+	const feedbackBeforeBackup = statusText();
+	backupButton.click();
+	try {
+		await waitFor(() => storage.savePending, "Backup creation did not start a durable save");
+		assert(
+			statusText() === feedbackBeforeBackup,
+			"Backup creation announced success before its durable write completed",
+		);
+		checks.backupCreateWaitsForDurableCommit = true;
+	} finally {
+		storage.releasePendingSave?.();
+	}
+	await waitFor(
+		() => statusText().includes("Backup created"),
+		"Backup creation did not announce its committed result",
+	);
+	assert(session.getLastBackup() !== null, "Created backup was not retained in the session");
+	const backupReadback = await session.reloadFromHost();
+	assert(
+		backupReadback.ok && session.getLastBackup() !== null,
+		"Created backup did not survive authoritative readback",
+	);
+	checks.backupCreateSurvivesAuthoritativeReadback = true;
+
+	const afterBackup = library.createPalette({ name: "Chromium post-backup palette" });
+	assert(afterBackup.ok && afterBackup.value, "Post-backup fixture could not be created");
+	const afterBackupSave = await session.afterMutation();
+	assert(afterBackupSave.ok, "Post-backup fixture could not be durably stored");
+	await openSettingsMenu();
+	findButton("Проверить восстановление").click();
+	const backupConfirmSelector = '[data-esds-backup-restore-confirm="true"]';
+	await waitFor(
+		() => root.querySelector(backupConfirmSelector) !== null,
+		"Backup restore preview did not open its confirmation panel",
+	);
+	assert(
+		library.get("palette", afterBackup.value.id) !== null,
+		"Backup restore preview mutated live library data",
+	);
+	const backupCancel = root.querySelector(backupConfirmSelector);
+	assert(backupCancel, "Backup restore confirmation panel is missing");
+	const backupCancelButton = Array.from(
+		backupCancel.querySelectorAll<HTMLButtonElement>("button"),
+	).find((button) => button.textContent?.includes("Отмена"));
+	assert(backupCancelButton, "Backup restore Cancel control is missing");
+	backupCancelButton.click();
+	await waitFor(
+		() => root.querySelector(backupConfirmSelector) === null,
+		"Backup restore Cancel did not close the confirmation",
+	);
+	assert(
+		library.get("palette", afterBackup.value.id) !== null,
+		"Cancelling backup restore changed live library data",
+	);
+	checks.backupRestoreCancelPreservesCurrentLibrary = true;
+
+	findButton("Проверить восстановление").click();
+	await waitFor(
+		() => root.querySelector(backupConfirmSelector) !== null,
+		"Backup restore confirmation did not reopen",
+	);
+	const confirmPanel = root.querySelector(backupConfirmSelector);
+	assert(confirmPanel, "Backup restore confirmation panel disappeared");
+	const confirmBackupRestore = Array.from(
+		confirmPanel.querySelectorAll<HTMLButtonElement>("button"),
+	).find((button) => button.textContent?.includes("Подтвердить восстановление"));
+	assert(confirmBackupRestore, "Backup restore Confirm control is missing");
+	storage.holdNextSave = true;
+	const feedbackBeforeRestore = statusText();
+	confirmBackupRestore.click();
+	try {
+		await waitFor(
+			() => storage.savePending,
+			"Backup restore did not start its recovery-point save",
+		);
+		assert(
+			statusText() === feedbackBeforeRestore,
+			"Backup restore announced completion before durable persistence",
+		);
+		checks.backupRestoreWaitsForDurableCommit = true;
+	} finally {
+		storage.releasePendingSave?.();
+	}
+	await waitFor(
+		() => statusText().includes("Backup restored"),
+		"Confirmed backup restore did not announce its committed result",
+	);
+	assert(
+		library.get("palette", afterBackup.value.id) === null &&
+			library.get("palette", recordId) !== null &&
+			library.get("palette", importSelectedId) !== null,
+		"Confirmed backup restore did not restore the expected snapshot",
+	);
+	checks.backupRestoreReplacesExpectedRecords = true;
+	const restoredBackupReadback = await session.reloadFromHost();
+	assert(restoredBackupReadback.ok, "Backup restore authoritative readback failed");
+	assert(
+		library.get("palette", afterBackup.value.id) === null &&
+			library.get("palette", importSelectedId) !== null,
+		"Backup restore result did not survive authoritative readback",
+	);
+	checks.backupRestoreSurvivesAuthoritativeReadback = true;
 
 	checks.viewportWidth = window.innerWidth;
 	assert(
