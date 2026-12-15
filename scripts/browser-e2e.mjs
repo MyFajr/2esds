@@ -191,7 +191,7 @@ try {
 			"--window-size=390,844",
 			"about:blank",
 		],
-		{ stdio: "ignore" },
+		{ stdio: "ignore", detached: process.platform !== "win32" },
 	);
 
 	const activePort = await waitForFile(join(profileDir, "DevToolsActivePort"));
@@ -293,8 +293,29 @@ try {
 	throw error;
 } finally {
 	devTools?.close();
-	if (browser && browser.exitCode === null && browser.signalCode === null)
-		browser.kill("SIGTERM");
+	if (browser?.pid) {
+		const processTarget = process.platform === "win32" ? browser.pid : -browser.pid;
+		try {
+			process.kill(processTarget, "SIGTERM");
+		} catch {
+			// The browser process group may already have exited.
+		}
+		if (browser.exitCode === null && browser.signalCode === null) {
+			await new Promise((resolveStop) => {
+				const timer = setTimeout(resolveStop, 1500);
+				browser.once("exit", () => {
+					clearTimeout(timer);
+					resolveStop();
+				});
+			});
+		}
+		try {
+			process.kill(processTarget, "SIGKILL");
+		} catch {
+			// The process group is already gone after graceful shutdown.
+		}
+		await new Promise((resolveStop) => setTimeout(resolveStop, 250));
+	}
 	if (serverStarted) await new Promise((resolveClose) => server.close(resolveClose));
-	await rm(tempDir, { recursive: true, force: true });
+	await rm(tempDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 250 });
 }
