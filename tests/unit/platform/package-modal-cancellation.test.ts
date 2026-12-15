@@ -81,4 +81,31 @@ describe("Obsidian package modal cancellation contract", () => {
 		await expect(pending).resolves.toBeUndefined();
 		expect(modal?.contentEl.empty).toHaveBeenCalled();
 	});
+	it("resolves import-entry selection as cancelled when dismissed", async () => {
+		modalHarness.instances.length = 0;
+		const fileIO = new ObsidianPackageFileIO({} as App, {} as Document);
+		const pending = fileIO.reviewImportEntries([], []);
+		const modal = modalHarness.instances.at(-1);
+		modal?.onClose?.();
+		await expect(pending).resolves.toBeNull();
+	});
+
+	it("resolves export-entry selection as cancelled when dismissed", async () => {
+		modalHarness.instances.length = 0;
+		const fileIO = new ObsidianPackageFileIO({} as App, {} as Document);
+		const pending = fileIO.reviewExportEntries([], "palette", []);
+		const modal = modalHarness.instances.at(-1);
+		modal?.onClose?.();
+		await expect(pending).resolves.toBeNull();
+	});
+
+	it("resolves conflict review as cancelled when dismissed", async () => {
+		modalHarness.instances.length = 0;
+		const fileIO = new ObsidianPackageFileIO({} as App, {} as Document);
+		const pending = fileIO.reviewConflicts([{} as ImportConflict]);
+		const modal = modalHarness.instances.at(-1);
+		modal?.onClose?.();
+		await expect(pending).resolves.toBeNull();
+	});
+
 });
