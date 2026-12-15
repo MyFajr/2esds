@@ -88,7 +88,7 @@ export class ESDSPlugin extends Plugin {
 				kind: "reading-view",
 				effectProviders: ["esds.core"],
 				maxBackgroundLayers: deviceEffectBudget.maxLayers,
-				maxEffectCostUnits: deviceEffectBudget.maxCostUnits,
+				maxEffectCostUnits: deviceEffectBudget.maxCostUnits ?? 24,
 				cssVariables: true,
 			},
 			policy: {

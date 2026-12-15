@@ -160,7 +160,7 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 				capabilities: {
 					...DEFAULT_CAPABILITIES,
 					maxBackgroundLayers: budgetForDevice("desktop").maxLayers,
-					maxEffectCostUnits: budgetForDevice("desktop").maxCostUnits,
+					maxEffectCostUnits: budgetForDevice("desktop").maxCostUnits ?? 24,
 				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
@@ -172,7 +172,7 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 				capabilities: {
 					...DEFAULT_CAPABILITIES,
 					maxBackgroundLayers: budgetForDevice("android").maxLayers,
-					maxEffectCostUnits: budgetForDevice("android").maxCostUnits,
+					maxEffectCostUnits: budgetForDevice("android").maxCostUnits ?? 16,
 				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
@@ -206,7 +206,7 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 			capabilities: {
 				...DEFAULT_CAPABILITIES,
 				maxBackgroundLayers: desktopBudget.maxLayers,
-				maxEffectCostUnits: desktopBudget.maxCostUnits,
+				maxEffectCostUnits: desktopBudget.maxCostUnits ?? 24,
 			},
 			policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: desktopBudget.minPriority },
 		}, registry);
@@ -215,7 +215,7 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 			capabilities: {
 				...DEFAULT_CAPABILITIES,
 				maxBackgroundLayers: androidBudget.maxLayers,
-				maxEffectCostUnits: androidBudget.maxCostUnits,
+				maxEffectCostUnits: androidBudget.maxCostUnits ?? 16,
 			},
 			policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: androidBudget.minPriority },
 		}, registry);
