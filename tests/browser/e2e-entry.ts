@@ -120,19 +120,19 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			root.querySelector(`[data-esds-item-id="${recordId}"]`) !== null,
 		"Palette tab did not render the seeded record",
 	);
-		checks.paletteTabOpensRealCatalog = true;
-		const paletteRenderedNav = root.querySelector<HTMLElement>(
-			'nav[aria-label="Основная навигация"]',
-		);
-		assert(paletteRenderedNav, "Palette navigation was not re-rendered");
-		const activePaletteTab = paletteRenderedNav.querySelector<HTMLButtonElement>(
-			'[data-esds-nav-tab="palettes"]',
-		);
-		assert(
-			activePaletteTab?.getAttribute("aria-current") === "page",
-			"Rendered Palette tab is missing aria-current=page",
-		);
-		checks.paletteTabHasAriaCurrent = true;
+	checks.paletteTabOpensRealCatalog = true;
+	const paletteRenderedNav = root.querySelector<HTMLElement>(
+		'nav[aria-label="Основная навигация"]',
+	);
+	assert(paletteRenderedNav, "Palette navigation was not re-rendered");
+	const activePaletteTab = paletteRenderedNav.querySelector<HTMLButtonElement>(
+		'[data-esds-nav-tab="palettes"]',
+	);
+	assert(
+		activePaletteTab?.getAttribute("aria-current") === "page",
+		"Rendered Palette tab is missing aria-current=page",
+	);
+	checks.paletteTabHasAriaCurrent = true;
 
 	const card = root.querySelector<HTMLElement>(`[data-esds-item-id="${recordId}"]`);
 	assert(card, "Rendered Palette card is missing");
