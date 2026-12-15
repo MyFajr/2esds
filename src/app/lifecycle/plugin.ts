@@ -82,9 +82,7 @@ export class ESDSPlugin extends Plugin {
 	private selection: SelectionModel | null = null;
 
 	override async onload(): Promise<void> {
-		const deviceEffectBudget = budgetForDevice(
-			Platform.isAndroidApp ? "android" : "desktop",
-		);
+		const deviceEffectBudget = budgetForDevice(Platform.isAndroidApp ? "android" : "desktop");
 		this.controller = new StylingController({
 			capabilities: {
 				kind: "reading-view",
