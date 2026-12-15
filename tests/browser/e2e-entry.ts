@@ -724,8 +724,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Import-mode cancellation mutated the library",
 	);
 	checks.zipImportModeCancelStopsBeforeSelectionAndPreservesData = true;
-	checks.zipImportAlwaysReviewsNestedArchiveContainer =
-		nestedArchiveReviewCalls > 0;
+	checks.zipImportAlwaysReviewsNestedArchiveContainer = nestedArchiveReviewCalls > 0;
 	assert(
 		checks.zipImportAlwaysReviewsNestedArchiveContainer === true,
 		"ZIP import bypassed nested-archive inspection",
