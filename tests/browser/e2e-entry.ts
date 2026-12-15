@@ -22,6 +22,14 @@ function assert(condition: unknown, message: string): asserts condition {
 	if (!condition) throw new Error(message);
 }
 
+function assertSingleCurrentNavigationItem(root: HTMLElement): number {
+	const activeItems = root.querySelectorAll(
+		'nav[aria-label="Основная навигация"] [aria-current="page"]',
+	);
+	assert(activeItems.length === 1, "Exactly one bottom-navigation item must be marked current");
+	return activeItems.length;
+}
+
 async function waitFor(predicate: () => boolean, message: string, timeoutMs = 4000): Promise<void> {
 	const started = Date.now();
 	while (Date.now() - started < timeoutMs) {
@@ -133,6 +141,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Rendered Palette tab is missing aria-current=page",
 	);
 	checks.paletteTabHasAriaCurrent = true;
+	checks.paletteCurrentItemCount = assertSingleCurrentNavigationItem(root);
 
 	const card = root.querySelector<HTMLElement>(`[data-esds-item-id="${recordId}"]`);
 	assert(card, "Rendered Palette card is missing");
@@ -199,6 +208,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Rendered Favorites tab is missing aria-current=page",
 	);
 	checks.activeNavigationTab = activeFavoritesTab.getAttribute("aria-current") ?? "missing";
+	checks.favoritesCurrentItemCount = assertSingleCurrentNavigationItem(root);
 
 	const favoritesBottomNav = root.querySelector<HTMLElement>(
 		'nav[aria-label="Основная навигация"]',
@@ -235,14 +245,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Rendered Background tab is missing aria-current=page",
 	);
 	checks.backgroundTabHasAriaCurrent = true;
-	const activeNavigationItems = root.querySelectorAll(
-		'nav[aria-label="Основная навигация"] [aria-current="page"]',
-	);
-	assert(
-		activeNavigationItems.length === 1,
-		"Exactly one bottom-navigation item must be marked current",
-	);
-	checks.uniqueActiveNavigationItem = activeNavigationItems.length;
+	checks.backgroundCurrentItemCount = assertSingleCurrentNavigationItem(root);
 	checks.viewportWidth = window.innerWidth;
 	assert(
 		window.innerWidth >= 320 && window.innerWidth <= 420,
