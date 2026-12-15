@@ -175,18 +175,18 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"Favorite record was not projected into the Favorites view",
 	);
 	checks.favoritesTabShowsPersistedRecord = true;
-				const favoritesRenderedNav = root.querySelector<HTMLElement>(
-					'nav[aria-label="Основная навигация"]',
-				);
-				assert(favoritesRenderedNav, "Favorites navigation was not re-rendered");
-				const activeFavoritesTab = favoritesRenderedNav.querySelector<HTMLButtonElement>(
-					'[data-esds-nav-tab="favorites"]',
-				);
-				assert(
-					activeFavoritesTab?.getAttribute("aria-current") === "page",
-					"Rendered Favorites tab is missing aria-current=page",
-				);
-				checks.activeNavigationTab = activeFavoritesTab.getAttribute("aria-current") ?? "missing";
+	const favoritesRenderedNav = root.querySelector<HTMLElement>(
+		'nav[aria-label="Основная навигация"]',
+	);
+	assert(favoritesRenderedNav, "Favorites navigation was not re-rendered");
+	const activeFavoritesTab = favoritesRenderedNav.querySelector<HTMLButtonElement>(
+		'[data-esds-nav-tab="favorites"]',
+	);
+	assert(
+		activeFavoritesTab?.getAttribute("aria-current") === "page",
+		"Rendered Favorites tab is missing aria-current=page",
+	);
+	checks.activeNavigationTab = activeFavoritesTab.getAttribute("aria-current") ?? "missing";
 
 	const favoritesBottomNav = root.querySelector<HTMLElement>(
 		'nav[aria-label="Основная навигация"]',
