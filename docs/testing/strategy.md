@@ -16,7 +16,7 @@ Vitest includes `tests/**/*.test.ts` and runs in Node. A zero-test run is a fail
 
 The suite covers semantic catalog and parsing, Palette/Background validation, effect contracts and budgets, Gallery/navigation, action dispatch, persistence, migrations, backup/restore, ZIP import/export, lifecycle wiring and browser E2E support. The exact test-file and test counts belong to the CI run for the commit being reported; they must not be copied forward as timeless facts.
 
-The test `tests/unit/core-import-boundaries.test.ts` statically inspects tracked TypeScript files under `src/core`. It guards the pure-core boundary against external imports, relative imports escaping `src/core`, dynamic imports, `require`, and host/UI/storage/Node globals. It is an architectural regression guard, not a proof of all runtime behavior.
+The test `tests/unit/core-import-boundaries.test.ts` statically inspects tracked TypeScript files under `src/core`. It guards the pure-core boundary against external imports, relative imports escaping `src/core`, dynamic imports, `require`, and host/UI/storage/Node globals. It is an architectural regression guard, not a proof of all runtime behavior. Fixture-based negative tests also verify that representative violations are actually rejected.
 
 Coverage reporting is configured, but no coverage threshold is enforced. A passing test count is not evidence of complete requirement coverage.
 
