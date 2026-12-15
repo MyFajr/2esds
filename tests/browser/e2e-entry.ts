@@ -91,15 +91,6 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const selection = new SelectionModel();
 	const editors = new EditorSession();
 	const activityLog = new ActivityLog();
-	registerNavigationActions(
-		dispatcher,
-		navigation,
-		catalogs,
-		selection,
-		editors,
-		library,
-		session,
-		activityLog,
 	const importSource = new MemoryLibraryRepository();
 	const importSelected = importSource.createPalette({ name: "Chromium ZIP selected palette" });
 	const importOmitted = importSource.createPalette({ name: "Chromium ZIP omitted palette" });
@@ -161,6 +152,16 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			importReportCalls += 1;
 		},
 	};
+
+	registerNavigationActions(
+		dispatcher,
+		navigation,
+		catalogs,
+		selection,
+		editors,
+		library,
+		session,
+		activityLog,
 
 		journal,
 		fileIO,
@@ -710,8 +711,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			library.get("palette", importOmitted.value.id) === null,
 		"ZIP import did not honor conflict skip and explicit entry selection",
 	);
-	assert(lastImportReport?.imported === 1, "ZIP import report has an unexpected imported count");
-	assert(lastImportReport?.skipped >= 1, "ZIP import report did not record the skipped conflict");
+	assert(lastImportReport !== null && lastImportReport.imported === 1, "ZIP import report has an unexpected imported count");
+	assert(lastImportReport !== null && lastImportReport.skipped >= 1, "ZIP import report did not record the skipped conflict");
 	checks.zipImportSelectionAndConflictResolution = true;
 	const importReadback = await session.reloadFromHost();
 	assert(importReadback.ok, "ZIP import authoritative readback failed: " + importReadback.message);
@@ -751,6 +752,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		() => savedArchive !== null && statusText().includes("ZIP download requested"),
 		"Reviewed ZIP export did not produce a save result",
 	);
+	assert(savedArchive !== null, "ZIP export reported success without bytes");
 	assert(savedFilename?.endsWith(".zip") === true, "ZIP export filename is invalid");
 	const exportedArchive = await decodeLibraryZip(savedArchive);
 	assert(exportedArchive.ok, "Saved ZIP export could not be decoded");
