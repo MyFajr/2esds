@@ -79,7 +79,8 @@ try {
 		server.listen(0, "127.0.0.1", resolveListen);
 	});
 	const address = server.address();
-	if (!address || typeof address === "string") throw new Error("Could not bind browser E2E HTTP server");
+	if (!address || typeof address === "string")
+		throw new Error("Could not bind browser E2E HTTP server");
 	const url = `http://127.0.0.1:${address.port}/`;
 	const browser = spawnSync(
 		findChrome(),
@@ -106,11 +107,15 @@ try {
 		);
 	}
 	if (browser.status !== 0) {
-		throw new Error(`Chromium exited with status ${browser.status}:\n${browser.stderr.slice(-5000)}`);
+		throw new Error(
+			`Chromium exited with status ${browser.status}:\n${browser.stderr.slice(-5000)}`,
+		);
 	}
 	const match = browser.stdout.match(/<pre id="browser-e2e-result">([\s\S]*?)<\/pre>/);
 	if (!match) {
-		throw new Error(`Browser E2E result was not written. DOM tail:\n${browser.stdout.slice(-6000)}`);
+		throw new Error(
+			`Browser E2E result was not written. DOM tail:\n${browser.stdout.slice(-6000)}`,
+		);
 	}
 	const result = JSON.parse(match[1]);
 	if (result.status !== "passed") {

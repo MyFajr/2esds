@@ -22,11 +22,7 @@ function assert(condition: unknown, message: string): asserts condition {
 	if (!condition) throw new Error(message);
 }
 
-async function waitFor(
-	predicate: () => boolean,
-	message: string,
-	timeoutMs = 4000,
-): Promise<void> {
+async function waitFor(predicate: () => boolean, message: string, timeoutMs = 4000): Promise<void> {
 	const started = Date.now();
 	while (Date.now() - started < timeoutMs) {
 		if (predicate()) return;
@@ -113,9 +109,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	checks.bottomNavigationHasAccessibleNames = true;
 
-	const paletteTab = bottomNav.querySelector<HTMLButtonElement>(
-		'[data-esds-nav-tab="palettes"]',
-	);
+	const paletteTab = bottomNav.querySelector<HTMLButtonElement>('[data-esds-nav-tab="palettes"]');
 	assert(paletteTab, "Palette tab is missing");
 	paletteTab.focus();
 	assert(document.activeElement === paletteTab, "Palette tab cannot receive keyboard focus");
@@ -147,7 +141,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	assert(favoriteButton, "Favorite action button is missing");
 	favoriteButton.click();
 	await waitFor(
-		() => library.get("palette", recordId)?.kind === "palette" && library.get("palette", recordId)?.favorite === true,
+		() =>
+			library.get("palette", recordId)?.kind === "palette" &&
+			library.get("palette", recordId)?.favorite === true,
 		"Favorite action did not update the in-memory library",
 	);
 	checks.favoriteActionUpdatesRepository = true;
@@ -155,7 +151,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const durableReadback = await session.reloadFromHost();
 	assert(durableReadback.ok, `Authoritative reload failed: ${durableReadback.message}`);
 	const reloaded = library.get("palette", recordId);
-	assert(reloaded?.kind === "palette" && reloaded.favorite, "Favorite flag did not survive durable readback");
+	assert(
+		reloaded?.kind === "palette" && reloaded.favorite,
+		"Favorite flag did not survive durable readback",
+	);
 	checks.favoriteSurvivesAuthoritativeReadback = true;
 
 	const favoritesTab = bottomNav.querySelector<HTMLButtonElement>(
@@ -185,7 +184,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	checks.backgroundTabOpensBackgroundLibrary = true;
 	checks.viewportWidth = window.innerWidth;
-	assert(window.innerWidth >= 320 && window.innerWidth <= 420, "Browser viewport is not a mobile-sized viewport");
+	assert(
+		window.innerWidth >= 320 && window.innerWidth <= 420,
+		"Browser viewport is not a mobile-sized viewport",
+	);
 
 	dispose();
 	if (errors.length > 0) throw new Error(errors.join("; "));
@@ -194,7 +196,12 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 
 window.addEventListener("error", (event) => {
 	const output = document.querySelector<HTMLElement>("#browser-e2e-result");
-	if (output) output.textContent = JSON.stringify({ status: "failed", checks: {}, errors: [event.message] });
+	if (output)
+		output.textContent = JSON.stringify({
+			status: "failed",
+			checks: {},
+			errors: [event.message],
+		});
 });
 window.addEventListener("unhandledrejection", (event) => {
 	const output = document.querySelector<HTMLElement>("#browser-e2e-result");
@@ -218,7 +225,7 @@ if (output) {
 			const result: BrowserE2EResult = {
 				status: "failed",
 				checks: {},
-				errors: [error instanceof Error ? error.stack ?? error.message : String(error)],
+				errors: [error instanceof Error ? (error.stack ?? error.message) : String(error)],
 			};
 			output.textContent = JSON.stringify(result);
 			document.documentElement.setAttribute("data-browser-e2e", "failed");
