@@ -87,7 +87,7 @@ describe("core boundary scanner", () => {
 			'const lazy = import("./lazy");',
 			'type NodeApi = import("node:fs").Stats;',
 			'const nodeApi = require("node:fs");',
-		].join("\\n");
+		].join("\n");
 		const violations = inspectCoreSource(fixture, source, root);
 		expect(violations).toContain(`${fixture}: dynamic import is not allowed`);
 		expect(violations).toContain(`${fixture}: import() type is not allowed`);
