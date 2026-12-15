@@ -117,22 +117,24 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 	});
 
 	it("rejects a selected file whose extension is not ZIP", async () => {
-		const file = { name: "notes.txt", size: 12, arrayBuffer: vi.fn() } as unknown as File;
+		const arrayBuffer = vi.fn();
+		const file = { name: "notes.txt", size: 12, arrayBuffer } as unknown as File;
 		const harness = createPickerHarness(file);
 		const pending = harness.fileIO.pickZipFile();
 
 		harness.dispatch("change");
 
 		await expect(pending).rejects.toThrow("Choose an ESDS .zip package");
-		expect(file.arrayBuffer).not.toHaveBeenCalled();
+		expect(arrayBuffer).not.toHaveBeenCalled();
 		expect(harness.listeners.size).toBe(0);
 	});
 
 	it("rejects a ZIP larger than the import limit and cleans up", async () => {
+		const arrayBuffer = vi.fn();
 		const file = {
 			name: "large.zip",
 			size: 50 * 1024 * 1024 + 1,
-			arrayBuffer: vi.fn(),
+			arrayBuffer,
 		} as unknown as File;
 		const harness = createPickerHarness(file);
 		const pending = harness.fileIO.pickZipFile();
@@ -140,7 +142,7 @@ describe("ObsidianPackageFileIO lifecycle", () => {
 		harness.dispatch("change");
 
 		await expect(pending).rejects.toThrow("ZIP exceeds the 50 MiB import limit");
-		expect(file.arrayBuffer).not.toHaveBeenCalled();
+		expect(arrayBuffer).not.toHaveBeenCalled();
 		expect(harness.listeners.size).toBe(0);
 	});
 
