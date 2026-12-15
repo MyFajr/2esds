@@ -103,7 +103,6 @@ describe("ESDSPlugin.onunload lifecycle", () => {
 		);
 	});
 
-
 	it("clears transient import and export activity flags when the plugin unloads", () => {
 		setImportActive(true);
 		setExportActive(true);

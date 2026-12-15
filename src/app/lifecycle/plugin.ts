@@ -1,4 +1,9 @@
-import { isImportActive, isExportActive, setImportActive, setExportActive } from "../../features/navigation/import-export-activity";
+import {
+	isImportActive,
+	isExportActive,
+	setImportActive,
+	setExportActive,
+} from "../../features/navigation/import-export-activity";
 /**
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
