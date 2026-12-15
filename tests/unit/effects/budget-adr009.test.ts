@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
 	applyEffectBudget,
 	DEVICE_EFFECT_BUDGETS,
-	budgetForDevice,
 	estimateLayerCost,
 } from "../../../src/core/effects/runtime";
-import { createDefaultEffectRegistry } from "../../../src/core/effects";
+import {
+	budgetForDevice as publicBudgetForDevice,
+	createDefaultEffectRegistry,
+} from "../../../src/core/effects";
 import { buildRenderPlan } from "../../../src/core/visualization/build-render-plan";
 import { buildBackgroundCssVariables } from "../../../src/core/background/engine";
 import type { BackgroundV1, LayerDescriptor } from "../../../src/core/background/types";
@@ -98,6 +100,15 @@ describe("P1-E: budget measurable units (ADR-009 §2)", () => {
 		);
 		expect(blended.dropped).toEqual(["flat"]);
 		expect(blended.kept.map((l) => l.id)).toEqual(["heavy", "mid"]);
+	});
+});
+
+
+describe("P1-E: public device budget API", () => {
+	it("re-exports the same device budgets through the core effects barrel", () => {
+		expect(publicBudgetForDevice).toBe(budgetForDevice);
+		expect(publicBudgetForDevice("desktop")).toEqual(DEVICE_EFFECT_BUDGETS.desktop);
+		expect(publicBudgetForDevice("android")).toEqual(DEVICE_EFFECT_BUDGETS.android);
 	});
 });
 
