@@ -81,6 +81,7 @@ describe("Obsidian package modal cancellation contract", () => {
 		await expect(pending).resolves.toBeUndefined();
 		expect(modal?.contentEl.empty).toHaveBeenCalled();
 	});
+
 	it("resolves import-entry selection as cancelled when dismissed", async () => {
 		modalHarness.instances.length = 0;
 		const fileIO = new ObsidianPackageFileIO({} as App, {} as Document);
