@@ -19,6 +19,7 @@ import type {
 } from "../../src/features/persistence/package-file-io";
 import type { ImportConflictResolutions } from "../../src/features/persistence/library-repository";
 import { decodeLibraryZip, encodeLibraryZip } from "../../src/features/persistence/zip-container";
+import { UI_ROOT_CLASS } from "../../src/features/shared-ui/tokens";
 
 type BrowserE2EResult = {
 	status: "passed" | "failed";
@@ -242,6 +243,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	};
 	const root = document.querySelector<HTMLElement>("#root");
 	assert(root, "Browser E2E root element is missing");
+	root.classList.add(UI_ROOT_CLASS);
+	root.setAttribute("data-esds-ui", "true");
 	const renderer = new MainViewRenderer(document, owner, {
 		navigation,
 		catalogs,
