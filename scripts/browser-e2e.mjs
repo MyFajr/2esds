@@ -93,13 +93,18 @@ try {
 			"--no-default-browser-check",
 			"--hide-scrollbars",
 			"--window-size=390,844",
-			"--virtual-time-budget=12000",
+			"--virtual-time-budget=10000",
+			"--timeout=15000",
 			"--dump-dom",
 			url,
 		],
 		{ encoding: "utf8", timeout: 60000, maxBuffer: 12 * 1024 * 1024 },
 	);
-	if (browser.error) throw browser.error;
+	if (browser.error) {
+		throw new Error(
+			`Chromium process failed: ${browser.error.message}\\nstdout:\\n${browser.stdout ?? ""}\\nstderr:\\n${browser.stderr ?? ""}`,
+		);
+	}
 	if (browser.status !== 0) {
 		throw new Error(`Chromium exited with status ${browser.status}:\n${browser.stderr.slice(-5000)}`);
 	}
