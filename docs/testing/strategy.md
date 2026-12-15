@@ -7,6 +7,7 @@
 | Unit             | Pure domain rules, feature use cases, schemas and serializers                | Vitest                                    | Only the exercised code paths                          |
 | Integration      | Sessions, persistence, ZIP import/export, backup/restore and fault recovery  | Vitest with controlled fixtures/fakes     | Integration behavior against synthetic dependencies    |
 | DOM/UI contract  | Rendered UI, action wiring, navigation, feedback and accessibility structure | DOM harness and Chromium                  | Browser/DOM behavior, not native Obsidian behavior     |
+| Host API contract | Obsidian workspace/plugin API call sequences and failure handling            | Vitest with explicit host doubles         | The tested adapter contract, not the real Obsidian host |
 | Host integration | Plugin lifecycle, workspace, vault, commands, events and native UI           | Disposable Obsidian Desktop profile/vault | Only the exact installed build and recorded host setup |
 | Device smoke     | Android installation, touch, safe areas and lifecycle                        | Disposable vault and physical device      | Only the tested device/app/build combination           |
 
@@ -17,6 +18,8 @@ Vitest includes `tests/**/*.test.ts` and runs in Node. A zero-test run is a fail
 The suite covers semantic catalog and parsing, Palette/Background validation, effect contracts and budgets, Gallery/navigation, action dispatch, persistence, migrations, backup/restore, ZIP import/export, lifecycle wiring and browser E2E support. The exact test-file and test counts belong to the CI run for the commit being reported; they must not be copied forward as timeless facts.
 
 The test `tests/unit/core-import-boundaries.test.ts` statically inspects tracked TypeScript files under `src/core`. It guards the pure-core boundary against external imports, relative imports escaping `src/core`, dynamic imports, `require`, and host/UI/storage/Node globals. It is an architectural regression guard, not a proof of all runtime behavior. Fixture-based negative tests also verify that representative violations are actually rejected.
+
+The lifecycle suite includes `tests/unit/lifecycle/plugin-host-contract.test.ts`, which verifies the workspace-leaf selection sequence, view activation/reveal/focus calls, fallback behavior, activation error reporting and external plugin-data-change handling against explicit test doubles. These tests are host API contract tests only: they do not instantiate Obsidian, verify native modal behavior, or certify Desktop integration.
 
 Coverage reporting is configured, but no coverage threshold is enforced. A passing test count is not evidence of complete requirement coverage.
 
@@ -46,4 +49,4 @@ The following remain **NOT VERIFIED** until a dedicated evidence record exists:
 4. Install and smoke-test on a physical Android device, including touch targets and safe-area behavior.
 5. Record any claimed real-host performance or rendering measurements.
 
-CI, synthetic adapters and Chromium browser E2E must never be described as native Obsidian Desktop or physical Android verification.
+CI, synthetic adapters, host API contract tests and Chromium browser E2E must never be described as native Obsidian Desktop or physical Android verification.
