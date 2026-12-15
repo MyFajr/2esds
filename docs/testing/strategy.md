@@ -1,38 +1,49 @@
 # Testing strategy
 
-## Levels
+## Test levels and evidence boundaries
 
-| Level       | What is tested                                  | Tooling        | When     |
-| ----------- | ----------------------------------------------- | -------------- | -------- |
-| Unit        | Pure logic in `core` and feature use-cases      | Vitest         | Stage 2+ |
-| Integration | Adapters + controlled fixtures                  | Vitest + fakes | Later    |
-| Manual      | Plugin load/unload, UI, real Obsidian behaviour | Test vault     | Always   |
+| Level | What is tested | Tooling | What a pass proves |
+|---|---|---|---|
+| Unit | Pure domain rules, feature use cases, schemas and serializers | Vitest | Only the exercised code paths |
+| Integration | Sessions, persistence, ZIP import/export, backup/restore and fault recovery | Vitest with controlled fixtures/fakes | Integration behavior against synthetic dependencies |
+| DOM/UI contract | Rendered UI, action wiring, navigation, feedback and accessibility structure | DOM harness and Chromium | Browser/DOM behavior, not native Obsidian behavior |
+| Host integration | Plugin lifecycle, workspace, vault, commands, events and native UI | Disposable Obisidian Desktop profile/vault | Only the exact installed build and recorded host setup |
+| Device smoke | Android installation, touch, safe areas and lifecycle | Disposable vault and physical device | Only the tested device/app/build combination |
 
-## Current state (Stage 2)
+## Automated suite
 
-- Vitest runs the semantic domain unit tests in a plain Node environment, without Obsidian or a browser:
-    - `tests/unit/semantic-classes/catalog.test.ts` — the golden contract: exactly 30 IDs, five groups 6/8/4/5/7, no forbidden IDs, required fields, no visual data, undecided scopes.
-    - `tests/unit/semantic-classes/api.test.ts` — public API behaviour: immutable data, safe lookups, stable order, symmetric combination lookups.
-    - `tests/unit/semantic-classes/validation.test.ts` — validator behaviour: unknown and duplicate IDs, undecided pairs, determinism, no input mutation, registry self-check.
-- The Phase 1 plugin class is still verified by CI (typecheck, lint, production build).
-- Markup format fixtures do not exist yet: ADR-002 is PROPOSED, and fake parser tests are not allowed until the syntax contract is accepted.
+Vitest includes `tests/**/*.test.ts` and runs in Node. A zero-test run is a failure; do not enable `passWithNoTests`.
+
+The suite covers semantic catalog and parsing, Palette/Background validation, effect contracts and budgets, Gallery/navigation, action dispatch, persistence, migrations, backup/restore, ZIP import/export, lifecycle wiring and browser E2E support. The exact test-file and test counts belong to the CI run for the commit being reported; they must not be copied forward as timeless facts.
+
+The test `tests/unit/core-import-boundaries.test.ts` statically inspects tracked TypeScript files under `src/core`. It guards the pure-core boundary against external imports, relative imports escaping `src/core`, dynamic imports, `require`, and host/UI/storage/Node globals. It is an architectural regression guard, not a proof of all runtime behavior.
+
+Coverage reporting is configured, but no coverage threshold is enforced. A passing test count is not evidence of complete requirement coverage.
 
 ## Guidelines
 
-- Keep domain rules and pure functions in `core` (or feature application layers) so they can be tested without Obsidian.
-- Prefer small, focused tests that document behaviour.
-- Integration tests will use in-memory or file-system fixtures; never the user's real vault.
-- Manual checklist for every release candidate:
-    1.  Production build succeeds.
-    2.  Plugin installs in a clean test vault.
-    3.  Enable → no console errors.
-    4.  Disable → no leftover handlers or resources.
-    5.  Re-enable → no duplicate registrations.
-    6.  (When applicable) basic smoke on Android.
+- Keep domain rules and pure functions in `src/core`; use feature/application layers and platform adapters for host integration.
+- Prefer small, focused tests that document observable behavior.
+- Use in-memory or disposable file-system fixtures. Never test against the owner's real vault, notes, settings or plugin data.
+- Convert exploratory UI/agent actions into repeatable committed tests.
+- A handler-presence test does not prove a complete user journey. Trace visible entry point → capability/input → handler/use case → repository/persistence → authoritative reload → truthful feedback → accessibility.
+- Synthetic DOM events are not equivalent to real trusted input or native Obsidian interactions.
 
-## Pending manual verification (Phase 1 + Stage 2)
+## Exact-SHA rule
 
-- Install the production build in a dedicated test vault and run manual checklist items 2–5 above (Desktop). Status: **NOT VERIFIED**.
-- Repeat the basic smoke check on an Android device. Status: **NOT VERIFIED**.
-- Obsidian verification of the markup format candidates (ADR-002, Reading View, Live Preview, Desktop, Android). Status: **NOT VERIFIED**.
-- These checks have not been performed and must not be described as done until recorded.
+- Every CI and Package claim must identify the immutable source SHA and the real workflow run.
+- For pull requests, CI and Package check out `github.event.pull_request.head.sha`; artifact names use the same source SHA.
+- A green run applies only to the commit it actually checked. Any subsequent source or generated-package change requires fresh checks on the final exact HEAD.
+- Package PASS proves only the build, inventory, reproducibility, checksums and ZIP structure actually checked by that workflow.
+
+## Required host/device verification
+
+The following remain **NOT VERIFIED** until a dedicated evidence record exists:
+
+1. Install in a disposable Obsidian Desktop profile/vault, enable the plugin, exercise actual UI and inspect console errors.
+2. Disable/unload, verify cleanup, then re-enable without duplicate listeners.
+3. Verify persistence and reload behavior in the disposable host.
+4. Install and smoke-test on a physical Android device, including touch targets and safe-area behavior.
+5. Record any claimed real-host performance or rendering measurements.
+
+CI, synthetic adapters and Chromium browser E2E must never be described as native Obsidian Desktop or physical Android verification.
