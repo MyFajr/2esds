@@ -125,7 +125,7 @@ class DevToolsClient {
 	}
 }
 
-async function dispatchKey(client, key, keyCode, modifiers = 0) {
+async function dispatchKey(client, key, keyCode, modifiers = 0, textValue = "") {
 	const params = {
 		key,
 		code: key,
@@ -133,8 +133,13 @@ async function dispatchKey(client, key, keyCode, modifiers = 0) {
 		nativeVirtualKeyCode: keyCode,
 		modifiers,
 	};
+	if (textValue) {
+		params.text = textValue;
+		params.unmodifiedText = textValue;
+	}
 	await client.command("Input.dispatchKeyEvent", { type: "keyDown", ...params });
-	await client.command("Input.dispatchKeyEvent", { type: "keyUp", ...params });
+	const { text: _text, unmodifiedText: _unmodifiedText, ...keyUpParams } = params;
+	await client.command("Input.dispatchKeyEvent", { type: "keyUp", ...keyUpParams });
 }
 
 await build({
@@ -403,7 +408,7 @@ try {
 	if (!tabBackward)
 		throw new Error("Shift+Tab did not return focus to the Palette navigation control");
 	await dispatchKey(devTools, "Tab", 9);
-	await dispatchKey(devTools, "Enter", 13);
+	await dispatchKey(devTools, "Enter", 13, 0, String.fromCharCode(13));
 	let activatedBackgrounds = false;
 	const keyboardStarted = Date.now();
 	while (Date.now() - keyboardStarted < 2000) {
