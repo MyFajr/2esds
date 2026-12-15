@@ -345,6 +345,25 @@ try {
 		);
 	}
 
+	const paletteReset = await devTools.evaluate(
+		`(() => {
+				const palette = document.querySelector('.esds-bottom-nav-item[data-esds-nav-tab="palettes"]');
+				if (!palette) return false;
+				palette.click();
+				return true;
+			})()`,
+	);
+	if (!paletteReset) throw new Error("Cannot reset the keyboard scenario to the Palette tab");
+	let paletteActive = false;
+	const paletteResetStarted = Date.now();
+	while (Date.now() - paletteResetStarted < 2000) {
+		paletteActive = await devTools.evaluate(
+			`document.querySelector('.esds-bottom-nav-item[data-esds-nav-tab="palettes"]')?.getAttribute('aria-current') === 'page'`,
+		);
+		if (paletteActive) break;
+		await new Promise((resolveWait) => setTimeout(resolveWait, 50));
+	}
+	if (!paletteActive) throw new Error("Could not establish the Palette tab as the keyboard-test starting state");
 	const firstFocused = await devTools.evaluate(
 		`(() => {
 				const first = document.querySelector('.esds-bottom-nav-item[data-esds-nav-tab="palettes"]');
