@@ -92,7 +92,7 @@ describe("ESDS Obsidian host API contract", () => {
 
 		expect(workspace.getRightLeaf).toHaveBeenCalledWith(false);
 		expect(workspace.getLeaf).not.toHaveBeenCalled();
-		expect(leaf.setViewState).toHaveBeenCalledOnce();
+		expect(leaf.setViewState).toHaveBeenCalledWith({ type: ESDS_VIEW_TYPE, active: true });
 		expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
 		expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
 	});
