@@ -373,17 +373,26 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		assert(menu, "Menu tab is missing while opening Trash");
 		menu.click();
 		await waitFor(
-			() => navigation.getState().destination === "settings-help",
-			"Menu tab did not open settings/help",
+			() =>
+				navigation.getState().destination === "settings-help" &&
+				Array.from(root.querySelectorAll<HTMLButtonElement>("button")).some((button) =>
+					button.textContent?.toLowerCase().includes("корзина"),
+				),
+			"Menu tab did not render the Trash action",
 		);
 		const openTrash = Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(
 			(button) => button.textContent?.toLowerCase().includes("корзина"),
 		);
 		assert(openTrash, "Trash menu action is missing");
 		openTrash.click();
+		const expectedEntryIds = library.listTrash().map((entry) => entry.id);
 		await waitFor(
-			() => navigation.getState().destination === "trash",
-			"Trash screen did not open from the menu",
+			() =>
+				navigation.getState().destination === "trash" &&
+				expectedEntryIds.every(
+					(id) => root.querySelector(`[data-esds-trash-entry="${id}"]`) !== null,
+				),
+			"Trash screen did not render its current entries",
 		);
 	};
 
@@ -405,7 +414,23 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		`#esds-trash-restore-${restoreEntry.id}`,
 	);
 	assert(restoreButton, "Restore button is missing");
+	storage.holdNextSave = true;
+	const feedbackBeforeRestoreCommit =
+		root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
 	restoreButton.click();
+	try {
+		await waitFor(() => storage.savePending, "Trash Restore did not start its persistent save");
+		await new Promise<void>((resolve) => window.setTimeout(resolve, 60));
+		const feedbackDuringRestoreSave =
+			root.querySelector<HTMLElement>('[role="status"]')?.textContent?.trim() ?? "";
+		assert(
+			feedbackDuringRestoreSave === feedbackBeforeRestoreCommit,
+			"Trash Restore reported success before persistent storage finished",
+		);
+		checks.trashRestoreWaitsForDurableCommit = true;
+	} finally {
+		storage.releasePendingSave?.();
+	}
 	await waitFor(
 		() =>
 			!library.listTrash().some((entry) => entry.recordId === restoreId) &&
