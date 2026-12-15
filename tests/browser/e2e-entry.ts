@@ -106,8 +106,8 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		importOmitted.ok && importOmitted.value,
 		"ZIP import omission fixture could not be created",
 	);
-	const importSelectedId = importSelectedId;
-	const importOmittedId = importOmittedId;
+	const importSelectedId = importSelected.value.id;
+	const importOmittedId = importOmitted.value.id;
 	const conflictingIncoming = {
 		...created.value,
 		name: "Incoming conflict must be skipped",
