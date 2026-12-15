@@ -5,10 +5,22 @@ import * as ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const FORBIDDEN_GLOBALS = new Set([
-	"document", "window", "HTMLElement", "MutationObserver",
-	"localStorage", "sessionStorage", "fetch", "XMLHttpRequest",
-	"WebSocket", "process", "Buffer", "globalThis", "global",
-	"Deno", "Bun", "require",
+	"document",
+	"window",
+	"HTMLElement",
+	"MutationObserver",
+	"localStorage",
+	"sessionStorage",
+	"fetch",
+	"XMLHttpRequest",
+	"WebSocket",
+	"process",
+	"Buffer",
+	"globalThis",
+	"global",
+	"Deno",
+	"Bun",
+	"require",
 ]);
 
 function getCoreFiles(root: string): string[] {
@@ -42,19 +54,27 @@ function inspectCoreSource(file: string, source: string, root: string): string[]
 		}
 		const resolved = path.resolve(path.dirname(absoluteFile), moduleName);
 		const relative = path.relative(coreRoot, resolved);
-		if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+		if (
+			relative === ".." ||
+			relative.startsWith(`..${path.sep}`) ||
+			path.isAbsolute(relative)
+		) {
 			report(`import escapes src/core: ${moduleName}`);
 		}
 	};
 
 	const visit = (node: ts.Node) => {
-		if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+		if (
+			(ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+			node.moduleSpecifier
+		) {
 			inspectModule(node.moduleSpecifier);
 		}
 		if (ts.isImportEqualsDeclaration(node)) report("import-equals is not allowed");
 		if (ts.isImportTypeNode(node)) report("import() type is not allowed");
 		if (ts.isCallExpression(node)) {
-			if (node.expression.kind === ts.SyntaxKind.ImportKeyword) report("dynamic import is not allowed");
+			if (node.expression.kind === ts.SyntaxKind.ImportKeyword)
+				report("dynamic import is not allowed");
 			if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
 				report("require() is not allowed");
 			}
@@ -108,7 +128,9 @@ describe("core architecture boundary", () => {
 		const coreFiles = getCoreFiles(repositoryRoot);
 		const violations = coreFiles.flatMap((file) => inspectCoreFile(file, repositoryRoot));
 
-		expect(coreFiles.length, "src/core must contain tracked TypeScript files").toBeGreaterThan(0);
+		expect(coreFiles.length, "src/core must contain tracked TypeScript files").toBeGreaterThan(
+			0,
+		);
 		expect(violations).toEqual([]);
 	});
 });
