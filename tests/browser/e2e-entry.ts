@@ -246,6 +246,106 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	checks.backgroundTabHasAriaCurrent = true;
 	checks.backgroundCurrentItemCount = assertSingleCurrentNavigationItem(root);
+
+	// Real browser confirmation flow: cancellation must be non-mutating and restore focus.
+	const trashFixture = library.createPalette({ name: "Chromium trash confirmation fixture" });
+	assert(trashFixture.ok && trashFixture.value, "Trash fixture could not be created");
+	const trashId = trashFixture.value.id;
+	const movedToTrash = library.trash("palette", trashId, trashFixture.value.revision);
+	assert(movedToTrash.ok, `Trash fixture could not be moved to Trash: ${movedToTrash.message}`);
+	const trashFixtureSave = await session.afterMutation();
+	assert(trashFixtureSave.ok, `Trash fixture persistence failed: ${trashFixtureSave.message}`);
+	checks.trashFixtureDurablyStored = true;
+
+	const menuTab = root.querySelector<HTMLButtonElement>('[data-esds-nav-tab="menu"]');
+	assert(menuTab, "Menu navigation tab is missing");
+	menuTab.click();
+	await waitFor(
+		() => navigation.getState().destination === "settings-help",
+		"Menu tab did not open settings/help",
+	);
+	const openTrashButton = Array.from(root.querySelectorAll<HTMLButtonElement>("button")).find(
+		(button) => button.textContent?.toLowerCase().includes("корзина"),
+	);
+	assert(openTrashButton, "Trash menu action is missing");
+	openTrashButton.click();
+	const trashEntry = library.listTrash().find((entry) => entry.recordId === trashId);
+	assert(trashEntry, "Trashed fixture is missing from the repository");
+	const trashEntrySelector = `[data-esds-trash-entry="${trashEntry.id}"]`;
+	await waitFor(
+		() =>
+			navigation.getState().destination === "trash" &&
+			root.querySelector(trashEntrySelector) !== null,
+		"Trash screen did not render the trashed fixture",
+	);
+	checks.trashEntryRenderedInRealDom = true;
+
+	const deleteButtonId = `esds-trash-delete-${trashEntry.id}`;
+	const deleteButton = root.querySelector<HTMLButtonElement>(`#${deleteButtonId}`);
+	assert(deleteButton, "Permanent-delete trigger is missing");
+	deleteButton.click();
+	const confirmationSelector = `[data-esds-trash-confirm="${trashEntry.id}"]`;
+	await waitFor(
+		() => root.querySelector(confirmationSelector) !== null,
+		"Permanent-delete confirmation did not render",
+	);
+	assert(
+		library.listTrash().some((entry) => entry.id === trashEntry.id),
+		"Opening the confirmation unexpectedly mutated Trash",
+	);
+	checks.deleteRequiresVisibleConfirmation = true;
+	const confirmDeleteId = `esds-trash-confirm-delete-${trashEntry.id}`;
+	assert(
+		document.activeElement?.id === confirmDeleteId,
+		"Opening confirmation did not move keyboard focus to the confirm control",
+	);
+	checks.deleteConfirmationReceivesFocus = true;
+
+	const cancelDelete = root.querySelector<HTMLButtonElement>(
+		`#esds-trash-cancel-delete-${trashEntry.id}`,
+	);
+	assert(cancelDelete, "Permanent-delete cancel control is missing");
+	cancelDelete.click();
+	await waitFor(
+		() => root.querySelector(confirmationSelector) === null,
+		"Cancel did not close the permanent-delete confirmation",
+	);
+	assert(
+		library.listTrash().some((entry) => entry.id === trashEntry.id),
+		"Cancel unexpectedly deleted the trashed record",
+	);
+	assert(
+		document.activeElement?.id === deleteButtonId,
+		"Cancel did not restore focus to the original delete trigger",
+	);
+	checks.deleteCancelPreservesDataAndRestoresFocus = true;
+
+	const reopenedDeleteButton = root.querySelector<HTMLButtonElement>(`#${deleteButtonId}`);
+	assert(reopenedDeleteButton, "Delete trigger disappeared after cancellation");
+	reopenedDeleteButton.click();
+	await waitFor(
+		() => root.querySelector(confirmationSelector) !== null,
+		"Permanent-delete confirmation did not reopen",
+	);
+	const confirmDelete = root.querySelector<HTMLButtonElement>(`#${confirmDeleteId}`);
+	assert(confirmDelete, "Permanent-delete confirm control is missing");
+	confirmDelete.click();
+	await waitFor(
+		() => !library.listTrash().some((entry) => entry.id === trashEntry.id),
+		"Confirmed permanent delete did not remove the Trash entry",
+	);
+	checks.confirmedDeleteMutatesRepository = true;
+	const deleteFeedback = root.querySelector<HTMLElement>('[role="status"]');
+	assert(
+		deleteFeedback?.textContent?.trim().length,
+		"Confirmed delete did not render an announced status message",
+	);
+	checks.deleteFeedbackAnnounced = true;
+	const deleteReadback = await session.reloadFromHost();
+	assert(deleteReadback.ok, `Permanent-delete readback failed: ${deleteReadback.message}`);
+	assert(library.get("palette", trashId) === null, "Deleted Palette reappeared after authoritative readback");
+	checks.permanentDeleteSurvivesAuthoritativeReadback = true;
+
 	checks.viewportWidth = window.innerWidth;
 	assert(
 		window.innerWidth >= 320 && window.innerWidth <= 420,
