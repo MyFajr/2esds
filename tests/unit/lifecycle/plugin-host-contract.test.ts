@@ -91,6 +91,8 @@ describe("ESDS Obsidian host API contract", () => {
 		expect(workspace.getRightLeaf).toHaveBeenCalledWith(false);
 		expect(workspace.getLeaf).not.toHaveBeenCalled();
 		expect(leaf.setViewState).toHaveBeenCalledOnce();
+		expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
+		expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
 	});
 
 	it("falls back to a new leaf when the right leaf is unavailable", async () => {
@@ -108,6 +110,8 @@ describe("ESDS Obsidian host API contract", () => {
 
 		expect(workspace.getLeaf).toHaveBeenCalledWith(true);
 		expect(leaf.setViewState).toHaveBeenCalledWith({ type: ESDS_VIEW_TYPE, active: true });
+		expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
+		expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
 	});
 
 	it("reports host activation failures instead of leaking an unhandled rejection", async () => {
