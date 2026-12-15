@@ -3141,4 +3141,4 @@ export function registerNavigationActions(
 			reg(id, () => warn(`Handler scaffold for ${id}`, "READ"));
 		}
 	}
-}
+};
