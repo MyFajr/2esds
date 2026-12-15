@@ -394,7 +394,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	const movedRestoreFixture = library.trash("palette", restoreId, restoreFixture.value.revision);
 	assert(movedRestoreFixture.ok, "Trash restore fixture could not be trashed");
 	const restoreFixtureSave = await session.afterMutation();
-	assert(restoreFixtureSave.ok, `Trash restore fixture save failed: ${restoreFixtureSave.message}`);
+	assert(
+		restoreFixtureSave.ok,
+		`Trash restore fixture save failed: ${restoreFixtureSave.message}`,
+	);
 	await openTrashFromMenu();
 	const restoreEntry = library.listTrash().find((entry) => entry.recordId === restoreId);
 	assert(restoreEntry, "Trash restore entry is missing");
@@ -431,8 +434,14 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		name: "Chromium Empty Trash Background fixture",
 		baseColor: "#ffffff",
 	});
-	assert(emptyPalette.ok && emptyPalette.value, "Empty Trash Palette fixture could not be created");
-	assert(emptyBackground.ok && emptyBackground.value, "Empty Trash Background fixture could not be created");
+	assert(
+		emptyPalette.ok && emptyPalette.value,
+		"Empty Trash Palette fixture could not be created",
+	);
+	assert(
+		emptyBackground.ok && emptyBackground.value,
+		"Empty Trash Background fixture could not be created",
+	);
 	const emptyPaletteTrash = library.trash(
 		"palette",
 		emptyPalette.value.id,
@@ -443,7 +452,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		emptyBackground.value.id,
 		emptyBackground.value.revision,
 	);
-	assert(emptyPaletteTrash.ok && emptyBackgroundTrash.ok, "Empty Trash fixtures could not be trashed");
+	assert(
+		emptyPaletteTrash.ok && emptyBackgroundTrash.ok,
+		"Empty Trash fixtures could not be trashed",
+	);
 	const emptyFixturesSave = await session.afterMutation();
 	assert(emptyFixturesSave.ok, `Empty Trash fixture save failed: ${emptyFixturesSave.message}`);
 	await openTrashFromMenu();
@@ -455,7 +467,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		() => root.querySelector(emptyConfirmSelector) !== null,
 		"Empty Trash confirmation panel did not render",
 	);
-	assert(library.listTrash().length === 2, "Opening Empty Trash confirmation mutated the repository");
+	assert(
+		library.listTrash().length === 2,
+		"Opening Empty Trash confirmation mutated the repository",
+	);
 	checks.emptyTrashRequiresVisibleConfirmation = true;
 	const cancelEmpty = root.querySelector<HTMLButtonElement>("#esds-trash-empty-cancel");
 	assert(cancelEmpty, "Empty Trash Cancel button is missing");
@@ -504,7 +519,9 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	await waitFor(
 		() =>
 			library.listTrash().length === 0 &&
-			root.querySelector<HTMLElement>('[role="status"]')?.textContent?.includes("Trash emptied") === true,
+			root
+				.querySelector<HTMLElement>('[role="status"]')
+				?.textContent?.includes("Trash emptied") === true,
 		"Empty Trash did not finish and announce its committed result",
 	);
 	checks.emptyTrashFeedbackAnnouncedAfterCommit = true;
