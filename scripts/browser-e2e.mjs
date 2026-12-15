@@ -279,7 +279,7 @@ try {
 	if (result.status !== "passed") {
 		throw new Error(
 			"Chromium browser UI E2E failed: " +
-				JSON.stringify({ ...result, devToolsEvents: devTools.events }, null, 2),
+				JSON.stringify({ ...result, desktopEvidence, devToolsEvents: devTools.events }, null, 2),
 		);
 	}
 	// Exercise the production renderer at desktop/tablet sizes after the mobile journey.
@@ -375,7 +375,7 @@ try {
 	);
 	if (!tabBackward) throw new Error("Shift+Tab did not return focus to the Palette navigation control");
 	await dispatchKey(devTools, "Tab", 9);
-	await dispatchKey(devTools, "Enter", 13, 0, "\\r");
+	await dispatchKey(devTools, "Enter", 13);
 	let activatedBackgrounds = false;
 	const keyboardStarted = Date.now();
 	while (Date.now() - keyboardStarted < 2000) {
