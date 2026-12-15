@@ -117,6 +117,41 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		buildLibraryPackage([conflictingIncoming, importSelected.value, importOmitted.value], []),
 	);
 	assert(importArchive.ok, "Synthetic import ZIP could not be encoded");
+	const createMixedImportFixture = async (prefix: string) => {
+		const source = new MemoryLibraryRepository();
+		const paletteCategory = source.createCategory({
+			name: `${prefix} Palette category`,
+			ownerKind: "palette",
+		});
+		const backgroundCategory = source.createCategory({
+			name: `${prefix} Background category`,
+			ownerKind: "background",
+		});
+		assert(paletteCategory.ok && paletteCategory.value, `${prefix}: Palette category fixture failed`);
+		assert(backgroundCategory.ok && backgroundCategory.value, `${prefix}: Background category fixture failed`);
+		const palette = source.createPalette({
+			name: `${prefix} Palette`,
+			categoryId: paletteCategory.value.id,
+		});
+		const background = source.createBackground({
+			name: `${prefix} Background`,
+			categoryId: backgroundCategory.value.id,
+			baseColor: "#123456",
+		});
+		assert(palette.ok && palette.value, `${prefix}: Palette fixture failed`);
+		assert(background.ok && background.value, `${prefix}: Background fixture failed`);
+		const encoded = await encodeLibraryZip(
+			buildLibraryPackage(source.exportSnapshot().records, []),
+		);
+		assert(encoded.ok, `${prefix}: mixed ZIP fixture could not be encoded`);
+		return {
+			bytes: encoded.bytes,
+			paletteId: palette.value.id,
+			paletteCategoryId: paletteCategory.value.id,
+			backgroundId: background.value.id,
+			backgroundCategoryId: backgroundCategory.value.id,
+		};
+	};
 	let nextPickedBytes: Uint8Array | null = null;
 	let nextImportMode: "merge" | "replace" | null = "merge";
 	let importModeCalls = 0;
@@ -130,6 +165,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	let lastImportReport: ImportReport | null = null;
 	let pickerCalls = 0;
 	let entryReviewCalls = 0;
+	let lastEntryReviewKeys: string[] = [];
 	let conflictReviewCalls = 0;
 	let exportReviewCalls = 0;
 	let importReportCalls = 0;
@@ -154,6 +190,7 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		},
 		reviewImportEntries: async (records) => {
 			entryReviewCalls += 1;
+			lastEntryReviewKeys = records.map((record) => record.kind + ":" + record.id);
 			if (cancelEntrySelection) return null;
 			return {
 				selectedKeys:
@@ -789,6 +826,147 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		"ZIP import selection/conflict result did not survive authoritative readback",
 	);
 	checks.zipImportSurvivesAuthoritativeReadback = true;
+
+	// Background-scoped import receives a mixed archive but must select and commit only Background rows.
+	const scopedBackgroundFixture = await createMixedImportFixture("Chromium Scoped Background");
+	const paletteIdsBeforeBackgroundImport = new Set(library.list("palette").map((record) => record.id));
+	nextPickedBytes = scopedBackgroundFixture.bytes;
+	nextImportMode = "merge";
+	selectedImportKeys = null;
+	conflictResolutions = {};
+	const backgroundEntryCallsBefore = entryReviewCalls;
+	const backgroundReportsBefore = importReportCalls;
+	findButton("Импорт фонов (ZIP)").click();
+	await waitFor(
+		() =>
+			entryReviewCalls === backgroundEntryCallsBefore + 1 &&
+			importReportCalls === backgroundReportsBefore + 1 &&
+			statusText().includes("Import committed"),
+		"Background-scoped ZIP import did not complete through the visible Settings action",
+	);
+	assert(
+		lastEntryReviewKeys.includes("background:" + scopedBackgroundFixture.backgroundId) &&
+			lastEntryReviewKeys.includes("category:" + scopedBackgroundFixture.backgroundCategoryId) &&
+			!lastEntryReviewKeys.includes("palette:" + scopedBackgroundFixture.paletteId) &&
+			!lastEntryReviewKeys.includes("category:" + scopedBackgroundFixture.paletteCategoryId),
+		"Background import selection exposed Palette records or omitted Background dependencies",
+	);
+	assert(
+		library.get("background", scopedBackgroundFixture.backgroundId)?.categoryId ===
+			scopedBackgroundFixture.backgroundCategoryId &&
+			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.kind === "category" &&
+			library.get("category", scopedBackgroundFixture.backgroundCategoryId)?.ownerKind === "background",
+		"Background-scoped import did not preserve its typed category relationship",
+	);
+	assert(
+		library.get("palette", scopedBackgroundFixture.paletteId) === null &&
+			[...paletteIdsBeforeBackgroundImport].every((id) => library.get("palette", id) !== null),
+		"Background-scoped import changed Palette inventory",
+	);
+	checks.zipBackgroundScopedImportIgnoresPalette = true;
+	const backgroundImportReadback = await session.reloadFromHost();
+	assert(backgroundImportReadback.ok, "Background-scoped ZIP readback failed");
+	assert(
+		library.get("background", scopedBackgroundFixture.backgroundId)?.categoryId ===
+			scopedBackgroundFixture.backgroundCategoryId &&
+			library.get("palette", scopedBackgroundFixture.paletteId) === null &&
+			[...paletteIdsBeforeBackgroundImport].every((id) => library.get("palette", id) !== null),
+		"Background-scoped import isolation did not survive authoritative readback",
+	);
+	checks.zipBackgroundScopedImportSurvivesReadback = true;
+
+	// A mixed Bundle action must import both record families and their separately typed categories.
+	const bundleFixture = await createMixedImportFixture("Chromium Full Bundle");
+	nextPickedBytes = bundleFixture.bytes;
+	nextImportMode = "merge";
+	selectedImportKeys = null;
+	conflictResolutions = {};
+	const bundleEntryCallsBefore = entryReviewCalls;
+	const bundleReportsBefore = importReportCalls;
+	findButton("Импорт полного пакета (ZIP)").click();
+	await waitFor(
+		() =>
+			entryReviewCalls === bundleEntryCallsBefore + 1 &&
+			importReportCalls === bundleReportsBefore + 1 &&
+			statusText().includes("Import committed"),
+		"Full Bundle ZIP import did not complete through the visible Settings action",
+	);
+	assert(
+		lastEntryReviewKeys.includes("palette:" + bundleFixture.paletteId) &&
+			lastEntryReviewKeys.includes("background:" + bundleFixture.backgroundId) &&
+			lastEntryReviewKeys.includes("category:" + bundleFixture.paletteCategoryId) &&
+			lastEntryReviewKeys.includes("category:" + bundleFixture.backgroundCategoryId),
+		"Full Bundle selection omitted one record family or its typed categories",
+	);
+	assert(
+		library.get("palette", bundleFixture.paletteId)?.categoryId === bundleFixture.paletteCategoryId &&
+			library.get("background", bundleFixture.backgroundId)?.categoryId ===
+				bundleFixture.backgroundCategoryId &&
+			library.get("category", bundleFixture.paletteCategoryId)?.ownerKind === "palette" &&
+			library.get("category", bundleFixture.backgroundCategoryId)?.ownerKind === "background",
+		"Full Bundle import did not preserve Palette/Background category ownership",
+	);
+	checks.zipBundleImportIncludesPaletteAndBackground = true;
+	const bundleImportReadback = await session.reloadFromHost();
+	assert(bundleImportReadback.ok, "Full Bundle ZIP readback failed");
+	assert(
+		library.get("palette", bundleFixture.paletteId)?.categoryId === bundleFixture.paletteCategoryId &&
+			library.get("background", bundleFixture.backgroundId)?.categoryId ===
+				bundleFixture.backgroundCategoryId,
+		"Full Bundle result did not survive authoritative reload/readback",
+	);
+	checks.zipBundleImportSurvivesReadback = true;
+
+	// Background Replace must replace only Background inventory, preserving every Palette record.
+	const staleBackgroundCategory = library.createCategory({
+		name: "Chromium Replace stale Background category",
+		ownerKind: "background",
+	});
+	assert(staleBackgroundCategory.ok && staleBackgroundCategory.value, "Stale Background category fixture failed");
+	const staleBackground = library.createBackground({
+		name: "Chromium Replace stale Background",
+		categoryId: staleBackgroundCategory.value.id,
+		baseColor: "#654321",
+	});
+	assert(staleBackground.ok && staleBackground.value, "Stale Background fixture failed");
+	const staleBackgroundSave = await session.afterMutation();
+	assert(staleBackgroundSave.ok, `Stale Background fixture save failed: ${staleBackgroundSave.message}`);
+	const paletteIdsBeforeBackgroundReplace = new Set(library.list("palette").map((record) => record.id));
+	const replacementFixture = await createMixedImportFixture("Chromium Scoped Background Replace");
+	nextPickedBytes = replacementFixture.bytes;
+	nextImportMode = "replace";
+	selectedImportKeys = null;
+	const replaceEntryCallsBefore = entryReviewCalls;
+	const replaceReportsBefore = importReportCalls;
+	findButton("Импорт фонов (ZIP)").click();
+	await waitFor(
+		() => importReportCalls === replaceReportsBefore + 1 && statusText().includes("Import committed"),
+		"Background Replace ZIP import did not complete",
+	);
+	assert(
+		entryReviewCalls === replaceEntryCallsBefore,
+		"Background Replace unexpectedly opened Merge-only entry selection",
+	);
+	assert(
+		library.get("background", staleBackground.value.id) === null &&
+			library.get("background", replacementFixture.backgroundId)?.categoryId ===
+				replacementFixture.backgroundCategoryId &&
+			library.get("palette", replacementFixture.paletteId) === null &&
+			[...paletteIdsBeforeBackgroundReplace].every((id) => library.get("palette", id) !== null),
+		"Background Replace did not replace only Background records and preserve Palette inventory",
+	);
+	checks.zipBackgroundReplaceIsScoped = true;
+	const backgroundReplaceReadback = await session.reloadFromHost();
+	assert(backgroundReplaceReadback.ok, "Background Replace authoritative readback failed");
+	assert(
+		library.get("background", staleBackground.value.id) === null &&
+			library.get("background", replacementFixture.backgroundId)?.categoryId ===
+				replacementFixture.backgroundCategoryId &&
+			[...paletteIdsBeforeBackgroundReplace].every((id) => library.get("palette", id) !== null),
+		"Background Replace isolation did not survive authoritative readback",
+	);
+	checks.zipBackgroundReplaceSurvivesReadback = true;
+	nextImportMode = "merge";
 
 	// Export selection Cancel must not save a file; a reviewed selection must produce a valid ZIP.
 	const paletteNav = root.querySelector<HTMLButtonElement>('[data-esds-nav-tab="palettes"]');
