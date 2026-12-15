@@ -1306,6 +1306,7 @@ export class MainViewRenderer {
 					retainReturn: true,
 					focusedItemId: item.ref.id,
 				});
+				this.redraw();
 			});
 			catalogItems.appendChild(card);
 		}

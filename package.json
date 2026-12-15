@@ -15,7 +15,8 @@
 		"test:watch": "vitest",
 		"check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build",
 		"validate": "node scripts/validate-package.mjs",
-		"check:full": "npm run check && npm run validate"
+		"check:full": "npm run check && npm run validate",
+		"test:browser": "node scripts/browser-e2e.mjs"
 	},
 	"keywords": [
 		"obsidian",
