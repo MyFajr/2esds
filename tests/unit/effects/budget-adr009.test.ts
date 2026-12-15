@@ -104,7 +104,6 @@ describe("P1-E: budget measurable units (ADR-009 §2)", () => {
 	});
 });
 
-
 describe("P1-E: public device budget API", () => {
 	it("re-exports the same device budgets through the core effects barrel", () => {
 		expect(publicBudgetForDevice).toBe(runtimeBudgetForDevice);
@@ -213,24 +212,30 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 		const registry = createDefaultEffectRegistry();
 		const desktopBudget = publicBudgetForDevice("desktop");
 		const androidBudget = publicBudgetForDevice("android");
-		const desktopPlan = buildRenderPlan({
-			background: composition,
-			capabilities: {
-				...DEFAULT_CAPABILITIES,
-				maxBackgroundLayers: desktopBudget.maxLayers,
-				maxEffectCostUnits: desktopBudget.maxCostUnits ?? 24,
+		const desktopPlan = buildRenderPlan(
+			{
+				background: composition,
+				capabilities: {
+					...DEFAULT_CAPABILITIES,
+					maxBackgroundLayers: desktopBudget.maxLayers,
+					maxEffectCostUnits: desktopBudget.maxCostUnits ?? 24,
+				},
+				policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: desktopBudget.minPriority },
 			},
-			policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: desktopBudget.minPriority },
-		}, registry);
-		const androidPlan = buildRenderPlan({
-			background: composition,
-			capabilities: {
-				...DEFAULT_CAPABILITIES,
-				maxBackgroundLayers: androidBudget.maxLayers,
-				maxEffectCostUnits: androidBudget.maxCostUnits ?? 16,
+			registry,
+		);
+		const androidPlan = buildRenderPlan(
+			{
+				background: composition,
+				capabilities: {
+					...DEFAULT_CAPABILITIES,
+					maxBackgroundLayers: androidBudget.maxLayers,
+					maxEffectCostUnits: androidBudget.maxCostUnits ?? 16,
+				},
+				policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: androidBudget.minPriority },
 			},
-			policy: { ...DEFAULT_RUNTIME_POLICY, minLayerPriority: androidBudget.minPriority },
-		}, registry);
+			registry,
+		);
 
 		expect(desktopPlan.backgroundLayers.map((entry) => entry.id)).toEqual([
 			"highest",
@@ -244,5 +249,4 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 		expect(androidPlan.degraded).toContain("layer:lowest");
 		expect(composition.composition.layers).toHaveLength(3);
 	});
-
 });
