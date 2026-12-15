@@ -120,7 +120,19 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 			root.querySelector(`[data-esds-item-id="${recordId}"]`) !== null,
 		"Palette tab did not render the seeded record",
 	);
-	checks.paletteTabOpensRealCatalog = true;
+		checks.paletteTabOpensRealCatalog = true;
+		const paletteRenderedNav = root.querySelector<HTMLElement>(
+			'nav[aria-label="Основная навигация"]',
+		);
+		assert(paletteRenderedNav, "Palette navigation was not re-rendered");
+		const activePaletteTab = paletteRenderedNav.querySelector<HTMLButtonElement>(
+			'[data-esds-nav-tab="palettes"]',
+		);
+		assert(
+			activePaletteTab?.getAttribute("aria-current") === "page",
+			"Rendered Palette tab is missing aria-current=page",
+		);
+		checks.paletteTabHasAriaCurrent = true;
 
 	const card = root.querySelector<HTMLElement>(`[data-esds-item-id="${recordId}"]`);
 	assert(card, "Rendered Palette card is missing");
@@ -196,12 +208,29 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		'[data-esds-nav-tab="backgrounds"]',
 	);
 	assert(backgroundTab, "Background tab is missing");
+	backgroundTab.focus();
+	assert(
+		document.activeElement === backgroundTab,
+		"Background tab cannot receive keyboard focus",
+	);
 	backgroundTab.click();
 	await waitFor(
 		() => navigation.getState().destination === "background-library",
 		"Background tab did not open Background Library",
 	);
 	checks.backgroundTabOpensBackgroundLibrary = true;
+	const backgroundsRenderedNav = root.querySelector<HTMLElement>(
+		'nav[aria-label="Основная навигация"]',
+	);
+	assert(backgroundsRenderedNav, "Background navigation was not re-rendered");
+	const activeBackgroundTab = backgroundsRenderedNav.querySelector<HTMLButtonElement>(
+		'[data-esds-nav-tab="backgrounds"]',
+	);
+	assert(
+		activeBackgroundTab?.getAttribute("aria-current") === "page",
+		"Rendered Background tab is missing aria-current=page",
+	);
+	checks.backgroundTabHasAriaCurrent = true;
 	checks.viewportWidth = window.innerWidth;
 	assert(
 		window.innerWidth >= 320 && window.innerWidth <= 420,
