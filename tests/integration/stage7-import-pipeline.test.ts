@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { isImportActive } from "../../src/features/navigation/import-export-activity";
 import { buildLibraryPackage, integrityHash } from "../../src/features/persistence/package-format";
 import {
 	importLibraryPackage,
@@ -1185,6 +1186,41 @@ describe("discrete import dialog failures and cancellation", () => {
 		return { bytes: encoded.bytes, recordId: created.value.id };
 	}
 
+	it("keeps import activity during mode cancellation and clears it after the durable attempt", async () => {
+		const fixture = await makeZip("Import activity lifecycle");
+		const target = new MemoryLibraryRepository();
+		let modeCalls = 0;
+		const fileIO = createPackageFileIO({
+			pickZipFile: async () => fixture.bytes,
+			saveZipFile: async () => {},
+			chooseImportMode: async () => {
+				modeCalls += 1;
+				return modeCalls === 1 ? null : "merge";
+			},
+		});
+		const ui = createUiRuntime({ library: target, fileIO });
+
+		expect((await ui.dispatcher.dispatch("action.import.inspect", ctx)).tone).toBe("success");
+		expect(isImportActive()).toBe(true);
+		const selected = await ui.dispatcher.dispatch("action.import.choose-entries", {
+			...ctx,
+			input: { selectedKeys: [`palette:${fixture.recordId}`] },
+		});
+		expect(selected.tone).toBe("success");
+
+		const cancelledMode = await ui.dispatcher.dispatch("action.import.commit", ctx);
+		expect(cancelledMode.tone).toBe("warning");
+		expect(cancelledMode.message).toContain("Choose merge or replace");
+		expect(isImportActive()).toBe(true);
+
+		const committed = await ui.dispatcher.dispatch("action.import.commit", ctx);
+		expect(committed.tone).toBe("success");
+		expect(isImportActive()).toBe(false);
+		expect(ui.library.get("palette", fixture.recordId)?.name).toBe("Import activity lifecycle");
+		expect((await ui.session.reloadFromHost()).ok).toBe(true);
+		expect(ui.library.get("palette", fixture.recordId)?.name).toBe("Import activity lifecycle");
+	});
+
 	it("returns warning when the file picker rejects during import inspect", async () => {
 		const target = new MemoryLibraryRepository();
 		target.createPalette({ name: "Keep on picker failure" });
@@ -1666,6 +1702,7 @@ describe("discrete import dialog failures and cancellation", () => {
 			input: { mode: "merge" },
 		});
 		expect(first.tone).toBe("warning");
+		expect(isImportActive()).toBe(false);
 		expect(first.message).toContain("Import partially completed");
 		expect(ui.library.list("category").map((record) => record.name)).toEqual([
 			"Committed category only",

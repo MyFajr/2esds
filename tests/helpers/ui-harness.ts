@@ -11,6 +11,7 @@ import { LibrarySession } from "../../src/features/persistence/library-session";
 import type { PluginDataHost } from "../../src/features/persistence/plugin-data-adapter";
 import type { OperationJournal } from "../../src/features/persistence/operation-journal";
 import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
+import type { NoteStylingService } from "../../src/features/styling/note-styling-service";
 import { SelectionModel } from "../../src/features/selection/selection-model";
 import { createDemoCatalogSeed } from "../../src/features/catalogs/memory-catalog-repository";
 import type { CatalogItem } from "../../src/features/catalogs/types";
@@ -239,6 +240,7 @@ export interface UiRuntimeOptions {
 	host?: PluginDataHost;
 	journal?: OperationJournal;
 	fileIO?: PackageFileIO;
+	styling?: NoteStylingService;
 	searchDebounceScheduler?: DebounceScheduler;
 }
 
@@ -293,6 +295,7 @@ export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
 		activityLog,
 		options.journal,
 		options.fileIO,
+		options.styling,
 	);
 	const renderer = new MainViewRenderer(doc as unknown as Document, owner, {
 		navigation: nav,

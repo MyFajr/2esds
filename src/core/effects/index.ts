@@ -7,5 +7,6 @@ export {
 	DEFAULT_EFFECT_BUDGET,
 	DEVICE_EFFECT_BUDGETS,
 	estimateLayerCost,
+	budgetForDevice,
 } from "./runtime";
 export type { EffectBudget } from "./runtime";

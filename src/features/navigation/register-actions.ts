@@ -1,3 +1,5 @@
+import { filterSnapshotBySelectedKeys } from "../persistence/package-import";
+import { setImportActive, setExportActive } from "./import-export-activity";
 import type { ActionDispatcher } from "../actions/dispatcher";
 import type { ActionContext, ActionFeedback, ActionId } from "../actions/types";
 import { ACTION_RECORDS, PERSISTENT_WRITE_ACTION_IDS } from "../actions/canonical-registry";
@@ -1754,7 +1756,7 @@ export function registerNavigationActions(
 			? ok("Restored from trash", "DESTRUCTIVE")
 			: warn(result.message, "DESTRUCTIVE");
 	});
-	reg("action.trash.delete-permanently", (_id, ctx) => {
+	reg("action.trash.delete-permanently", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
 		if (ctx.input?.confirmed !== true) {
@@ -1764,6 +1766,7 @@ export function registerNavigationActions(
 		const categoryId = state.categoryId;
 		const category = categoryId ? library.get("category", categoryId) : null;
 		let result: ReturnType<LibraryRepository["permanentDeleteCategory"]>;
+		let deletedRecord: { kind: "palette" | "background"; id: string } | null = null;
 		if (category?.kind === "category" && category.trashedAt !== null) {
 			result = library.permanentDeleteCategory(category.id, category.revision);
 		} else {
@@ -1772,18 +1775,41 @@ export function registerNavigationActions(
 			if (!kind || !id || (kind !== "palette" && kind !== "background")) return warn("Focus a trashed object", "DESTRUCTIVE");
 			const current = library.get(kind, id);
 			if (!current) return warn("Record not found", "DESTRUCTIVE");
+			deletedRecord = { kind, id };
 			result = library.permanentDelete(kind, id, current.revision);
 		}
-		if (result.ok) void session?.afterMutation();
+
+		let failureMessage: string | null = null;
+		let failureCode: string | null = null;
+		if (result.ok) {
+			const persistence = await session?.afterMutation();
+			if (persistence && !persistence.ok) {
+				failureCode = "DELETE_PERSISTENCE_FAILED";
+				failureMessage = `The deletion could not be confirmed in plugin storage: ${persistence.message}`;
+			} else if (deletedRecord && styling) {
+				try {
+					const cleaned = await styling.removeRecordReferences(deletedRecord.kind, deletedRecord.id);
+					if (!cleaned) {
+						failureCode = "NOTE_ASSIGNMENT_CLEANUP_FAILED";
+						failureMessage = "The record was permanently deleted, but saved note assignments could not be updated. Reopen affected notes after storage is available to retry cleanup.";
+					}
+				} catch (error) {
+					const reason = error instanceof Error ? error.message : "unknown error";
+					failureCode = "NOTE_ASSIGNMENT_CLEANUP_FAILED";
+					failureMessage = `The record was permanently deleted, but note-assignment cleanup failed: ${reason}. Reopen affected notes after storage is available to retry cleanup.`;
+				}
+			}
+		}
+
 		activityLog?.append({
 			actionId: "action.trash.delete-permanently",
-			code: result.code,
-			message: result.message,
-			ok: result.ok,
+			code: failureCode ?? result.code,
+			message: failureMessage ?? result.message,
+			ok: result.ok && failureMessage === null,
 		});
-		return result.ok
-			? ok("Permanently deleted", "DESTRUCTIVE")
-			: warn(result.message, "DESTRUCTIVE");
+		if (!result.ok) return warn(result.message, "DESTRUCTIVE");
+		if (failureMessage) return warn(failureMessage, "DESTRUCTIVE");
+		return ok("Permanently deleted", "DESTRUCTIVE");
 	});
 	type ImportPreviewOk = Extract<ReturnType<typeof previewLibraryPackage>, { ok: true }>;
 	type ImportOperationState = {
@@ -1937,9 +1963,22 @@ export function registerNavigationActions(
 					: "IMPORT_COMMITTED";
 			resultMessage = `imported=${importedCount}; skipped=${skippedCount}; failed=${failures.length}`;
 		} else {
+			const selected = new Set(selectedKeys);
+			const preserveKeys = preview.snapshot.records
+				.filter((record) => {
+					const key = `${record.kind}:${record.id}`;
+					if (selected.has(key)) return false;
+					return Boolean(lib.get(record.kind, record.id));
+				})
+				.map((record) => `${record.kind}:${record.id}`);
+			const replaceSnapshot = filterSnapshotBySelectedKeys(
+				preview.snapshot,
+				selectedKeys,
+				preserveKeys,
+			);
 			const result = importPreparedLibraryPackage(
 				lib,
-				preview.snapshot,
+				replaceSnapshot,
 				mode,
 				resolutions,
 			);
@@ -2033,6 +2072,7 @@ export function registerNavigationActions(
 	): Promise<ActionFeedback> => {
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
 		activeExport = { cancelRequested: false };
+		setExportActive(true);
 		try {
 			if (activeExport.cancelRequested) {
 				return warn("Export cancelled before save; no file was written", "EXPORT");
@@ -2072,6 +2112,7 @@ export function registerNavigationActions(
 			return warn(`ZIP export failed: ${message}`, "EXPORT");
 		} finally {
 			activeExport = null;
+			setExportActive(false);
 		}
 	};
 
@@ -2103,6 +2144,7 @@ export function registerNavigationActions(
 		// Starting a new inspection invalidates any older uncommitted import intent,
 		// including when the new picker or nested-archive dialog is cancelled.
 		importOperation = null;
+		setImportActive(false);
 		try {
 			const inputBytes = ctx.input?.bytes;
 			const bytes =
@@ -2140,6 +2182,7 @@ export function registerNavigationActions(
 				categoryDestinations: {},
 				resolutions: {},
 			};
+			setImportActive(true);
 			return ok(
 				`Import inspected: ${preview.snapshot.records.length} records, ${preview.conflicts.length} conflicts; nothing was imported yet`,
 				"IMPORT",
@@ -2424,6 +2467,7 @@ export function registerNavigationActions(
 			);
 		} finally {
 			operation.commitPending = false;
+			setImportActive(false);
 		}
 	});
 
@@ -2435,6 +2479,7 @@ export function registerNavigationActions(
 			return warn("An import commit is already in progress; it cannot be cancelled", "LONG");
 		}
 		importOperation = null;
+		setImportActive(false);
 		return ok("Import cancelled before durable commit; no library data was changed", "LONG");
 	});
 
@@ -2837,6 +2882,7 @@ export function registerNavigationActions(
 		if (ctx.stageCeiling < 7 || !library) return warn("Export requires Stage 7", "EXPORT");
 		if (!fileIO) return warn("Obsidian file-picker integration is unavailable", "EXPORT");
 		activeExport = { cancelRequested: false };
+		setExportActive(true);
 		try {
 			if (activeExport.cancelRequested) {
 				return warn("Export cancelled before save; no file was written", "EXPORT");
@@ -2903,6 +2949,7 @@ export function registerNavigationActions(
 			);
 		} finally {
 			activeExport = null;
+			setExportActive(false);
 		}
 	});
 	// —— Durable Activity History (AUD-008) — distinct from the volatile diagnostics ActivityLog ——

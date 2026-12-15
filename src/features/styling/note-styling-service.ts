@@ -12,6 +12,7 @@ import {
 	renameNotePath,
 	withNoteBackground,
 	withNotePalette,
+	removeRecordReferences,
 	type NoteAssignmentsData,
 	type NoteAssignmentKind,
 } from "./note-assignments";
@@ -273,6 +274,24 @@ export class NoteStylingService {
 			this.saved = prev.saved;
 			this.pending = prev.pending;
 		}
+	}
+
+
+	async removeRecordReferences(
+		kind: StylingRecordKind,
+		recordId: string,
+	): Promise<boolean> {
+		const next = removeRecordReferences(this.saved, kind, recordId);
+		if (next === this.saved) return true;
+		const prev = { saved: this.saved, pending: this.pending };
+		this.saved = next;
+		const persisted = await this.ports.save(this.saved);
+		if (!persisted) {
+			this.saved = prev.saved;
+			this.pending = prev.pending;
+			return false;
+		}
+		return true;
 	}
 
 	async handleDelete(path: string): Promise<void> {

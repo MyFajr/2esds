@@ -17,6 +17,8 @@ export interface AdapterCapabilities {
 	readonly effectProviders: readonly string[];
 	/** Max background layers the adapter will attempt to paint (budget). */
 	readonly maxBackgroundLayers: number;
+	/** Max total effect cost units; absent values use the desktop-compatible default. */
+	readonly maxEffectCostUnits?: number;
 	/** Whether CSS custom properties are supported. */
 	readonly cssVariables: boolean;
 }

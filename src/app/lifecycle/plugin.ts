@@ -1,8 +1,15 @@
+import {
+	isImportActive,
+	isExportActive,
+	setImportActive,
+	setExportActive,
+} from "../../features/navigation/import-export-activity";
 /**
  * 2ESDS plugin entry — Stage 4 rendering + Stage 6 shell + Stage 7 library foundation.
  */
 
-import { apiVersion, Notice, Plugin } from "obsidian";
+import { apiVersion, Notice, Platform, Plugin } from "obsidian";
+import { budgetForDevice } from "../../core/effects";
 import { ActionDispatcher } from "../../features/actions/dispatcher";
 import type { ActionContext } from "../../features/actions/types";
 import { MemoryCatalogRepository } from "../../features/catalogs/memory-catalog-repository";
@@ -75,12 +82,18 @@ export class ESDSPlugin extends Plugin {
 	private selection: SelectionModel | null = null;
 
 	override async onload(): Promise<void> {
+		const deviceEffectBudget = budgetForDevice(Platform.isAndroidApp ? "android" : "desktop");
 		this.controller = new StylingController({
 			capabilities: {
 				kind: "reading-view",
 				effectProviders: ["esds.core"],
-				maxBackgroundLayers: 8,
+				maxBackgroundLayers: deviceEffectBudget.maxLayers,
+				maxEffectCostUnits: deviceEffectBudget.maxCostUnits ?? 24,
 				cssVariables: true,
+			},
+			policy: {
+				minLayerPriority: deviceEffectBudget.minPriority,
+				softUnknownProviders: true,
 			},
 			hostApiVersion: apiVersion,
 		});
@@ -429,6 +442,8 @@ export class ESDSPlugin extends Plugin {
 	}
 
 	override onunload(): void {
+		setImportActive(false);
+		setExportActive(false);
 		try {
 			const docs = new Set<Document>([document, activeDocument]);
 			this.app.workspace.iterateAllLeaves((leaf) => {
@@ -495,6 +510,8 @@ export class ESDSPlugin extends Plugin {
 	private buildActionContext(input?: Readonly<Record<string, unknown>>): ActionContext {
 		const snap = this.selection?.getSnapshot();
 		return {
+			activeImport: this.pendingImportIntent !== null || isImportActive(),
+			activeExport: isExportActive(),
 			hasPaletteSelection:
 				snap?.libraryKind === "palette" && (snap?.explicitIds.size ?? 0) > 0,
 			hasBackgroundSelection:

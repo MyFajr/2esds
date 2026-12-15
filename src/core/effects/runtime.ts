@@ -86,7 +86,7 @@ export function applyEffectBudget<T extends BudgetableLayer>(
 		// Progressive simplification: drop lowest priority until under cost
 		let working = [...kept].sort((a, b) => a.priority - b.priority || b.order - a.order);
 		let cost = working.reduce((s, l) => s + estimateLayerCost(l), 0);
-		while (cost > maxCost && working.length > 1) {
+		while (cost > maxCost && working.length > 0) {
 			const victim = working.shift();
 			if (!victim) break;
 			droppedCost.push(victim.id);
@@ -115,4 +115,8 @@ export function isUnsafeLayerDescriptor(layer: LayerDescriptor): boolean {
 		return true;
 	}
 	return false;
+}
+
+export function budgetForDevice(device: "desktop" | "android"): EffectBudget {
+	return DEVICE_EFFECT_BUDGETS[device];
 }

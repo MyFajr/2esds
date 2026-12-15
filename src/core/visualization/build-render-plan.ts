@@ -249,6 +249,8 @@ export function buildRenderPlan(
 			{
 				...DEFAULT_EFFECT_BUDGET,
 				maxLayers,
+				maxCostUnits:
+					capabilities.maxEffectCostUnits ?? DEFAULT_EFFECT_BUDGET.maxCostUnits ?? 24,
 				minPriority:
 					typeof policy.minLayerPriority === "number" ? policy.minLayerPriority : 0,
 			},
