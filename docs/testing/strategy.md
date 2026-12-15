@@ -23,6 +23,12 @@ The lifecycle suite includes `tests/unit/lifecycle/plugin-host-contract.test.ts`
 
 Coverage reporting is configured, but no coverage threshold is enforced. A passing test count is not evidence of complete requirement coverage.
 
+## Desktop browser UI matrix
+
+The Chromium runner executes the production `MainViewRenderer` after the mobile scenario at 768×1024, 1024×768 and 1440×900. Each viewport records the plugin-root and bottom-navigation widths, five visible navigation controls, minimum control height, horizontal overflow and viewport bounds. It also sends keyboard Tab, Shift+Tab and Enter through the Chrome DevTools input channel, verifies a visible focus indicator, and checks that Enter activates the Backgrounds tab. Screenshots and a JSON evidence record are uploaded by the existing CI browser-E2E artifact step.
+
+This is desktop-sized Chromium UI evidence only. It is not an Obsidian Desktop launch, native modal/file-picker verification, a trusted physical keyboard test, or a substitute for host integration. Those statuses remain separate and must not be promoted by this job.
+
 ## Guidelines
 
 - Keep domain rules and pure functions in `src/core`; use feature/application layers and platform adapters for host integration.
