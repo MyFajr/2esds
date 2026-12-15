@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	applyEffectBudget,
 	DEVICE_EFFECT_BUDGETS,
+	budgetForDevice as runtimeBudgetForDevice,
 	estimateLayerCost,
 } from "../../../src/core/effects/runtime";
 import {
@@ -106,7 +107,7 @@ describe("P1-E: budget measurable units (ADR-009 §2)", () => {
 
 describe("P1-E: public device budget API", () => {
 	it("re-exports the same device budgets through the core effects barrel", () => {
-		expect(publicBudgetForDevice).toBe(budgetForDevice);
+		expect(publicBudgetForDevice).toBe(runtimeBudgetForDevice);
 		expect(publicBudgetForDevice("desktop")).toEqual(DEVICE_EFFECT_BUDGETS.desktop);
 		expect(publicBudgetForDevice("android")).toEqual(DEVICE_EFFECT_BUDGETS.android);
 	});
