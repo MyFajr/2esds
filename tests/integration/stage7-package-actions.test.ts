@@ -361,7 +361,9 @@ describe("Stage 7 ZIP host actions", () => {
 		expect(result.message).toContain("saved note assignments could not be updated");
 		expect(ui.library.get("palette", created.value.id)).toBeNull();
 		expect(styling.getSavedData().notes["notes/linked.md"]?.paletteId).toBe(created.value.id);
-		expect(ui.activityLog.list().some((event) => event.code === "NOTE_ASSIGNMENT_CLEANUP_FAILED")).toBe(true);
+		expect(
+			ui.activityLog.list().some((event) => event.code === "NOTE_ASSIGNMENT_CLEANUP_FAILED"),
+		).toBe(true);
 		expect((await ui.session.reloadFromHost()).ok).toBe(true);
 		expect(ui.library.get("palette", created.value.id)).toBeNull();
 	});
@@ -408,5 +410,4 @@ describe("Stage 7 ZIP host actions", () => {
 		expect((await ui.session.reloadFromHost()).ok).toBe(true);
 		expect(ui.library.get("background", created.value.id)).toBeNull();
 	});
-
 });
