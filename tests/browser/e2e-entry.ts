@@ -186,7 +186,6 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		library,
 		session,
 		activityLog,
-
 		journal,
 		fileIO,
 	);
