@@ -1702,6 +1702,7 @@ describe("discrete import dialog failures and cancellation", () => {
 			input: { mode: "merge" },
 		});
 		expect(first.tone).toBe("warning");
+		expect(isImportActive()).toBe(false);
 		expect(first.message).toContain("Import partially completed");
 		expect(ui.library.list("category").map((record) => record.name)).toEqual([
 			"Committed category only",
