@@ -148,8 +148,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 		const layers = Array.from({ length: 7 }, (_, i) =>
 			layer({ id: `l${i}`, priority: 10 - i, order: i + 1 }),
 		);
-		const desktop = applyEffectBudget(layers, budgetForDevice("desktop"));
-		const android = applyEffectBudget(layers, budgetForDevice("android"));
+		const desktop = applyEffectBudget(layers, publicBudgetForDevice("desktop"));
+		const android = applyEffectBudget(layers, publicBudgetForDevice("android"));
 		expect(desktop.kept).toHaveLength(7);
 		expect(android.kept.length).toBeLessThan(desktop.kept.length);
 		expect(android.kept.length).toBe(DEVICE_EFFECT_BUDGETS.android.maxLayers);
@@ -170,8 +170,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 				background: composition,
 				capabilities: {
 					...DEFAULT_CAPABILITIES,
-					maxBackgroundLayers: budgetForDevice("desktop").maxLayers,
-					maxEffectCostUnits: budgetForDevice("desktop").maxCostUnits ?? 24,
+					maxBackgroundLayers: publicBudgetForDevice("desktop").maxLayers,
+					maxEffectCostUnits: publicBudgetForDevice("desktop").maxCostUnits ?? 24,
 				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
@@ -182,8 +182,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 				background: composition,
 				capabilities: {
 					...DEFAULT_CAPABILITIES,
-					maxBackgroundLayers: budgetForDevice("android").maxLayers,
-					maxEffectCostUnits: budgetForDevice("android").maxCostUnits ?? 16,
+					maxBackgroundLayers: publicBudgetForDevice("android").maxLayers,
+					maxEffectCostUnits: publicBudgetForDevice("android").maxCostUnits ?? 16,
 				},
 				policy: DEFAULT_RUNTIME_POLICY,
 			},
@@ -210,8 +210,8 @@ describe("P1-E: device-class budgets (ADR-009 §4)", () => {
 			costly("lowest", 10, 3),
 		]);
 		const registry = createDefaultEffectRegistry();
-		const desktopBudget = budgetForDevice("desktop");
-		const androidBudget = budgetForDevice("android");
+		const desktopBudget = publicBudgetForDevice("desktop");
+		const androidBudget = publicBudgetForDevice("android");
 		const desktopPlan = buildRenderPlan({
 			background: composition,
 			capabilities: {
