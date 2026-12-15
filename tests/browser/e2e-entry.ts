@@ -234,15 +234,15 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 		activeBackgroundTab?.getAttribute("aria-current") === "page",
 		"Rendered Background tab is missing aria-current=page",
 	);
-		checks.backgroundTabHasAriaCurrent = true;
-		const activeNavigationItems = root.querySelectorAll(
-			'nav[aria-label="Основная навигация"] [aria-current="page"]',
-		);
-		assert(
-			activeNavigationItems.length === 1,
-			"Exactly one bottom-navigation item must be marked current",
-		);
-		checks.uniqueActiveNavigationItem = activeNavigationItems.length;
+	checks.backgroundTabHasAriaCurrent = true;
+	const activeNavigationItems = root.querySelectorAll(
+		'nav[aria-label="Основная навигация"] [aria-current="page"]',
+	);
+	assert(
+		activeNavigationItems.length === 1,
+		"Exactly one bottom-navigation item must be marked current",
+	);
+	checks.uniqueActiveNavigationItem = activeNavigationItems.length;
 	checks.viewportWidth = window.innerWidth;
 	assert(
 		window.innerWidth >= 320 && window.innerWidth <= 420,
