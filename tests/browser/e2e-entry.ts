@@ -434,8 +434,11 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	await waitFor(
 		() =>
 			!library.listTrash().some((entry) => entry.recordId === restoreId) &&
-			library.get("palette", restoreId) !== null,
-		"Restore button did not restore the item",
+			library.get("palette", restoreId) !== null &&
+			root
+				.querySelector<HTMLElement>('[role="status"]')
+				?.textContent?.includes("Restored from trash") === true,
+		"Restore button did not complete and announce the committed restore",
 	);
 	checks.trashRestoreUpdatesRepository = true;
 	const restoreFeedback = root.querySelector<HTMLElement>('[role="status"]');
