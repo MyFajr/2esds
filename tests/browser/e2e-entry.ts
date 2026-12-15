@@ -343,7 +343,10 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	checks.deleteFeedbackAnnounced = true;
 	const deleteReadback = await session.reloadFromHost();
 	assert(deleteReadback.ok, `Permanent-delete readback failed: ${deleteReadback.message}`);
-	assert(library.get("palette", trashId) === null, "Deleted Palette reappeared after authoritative readback");
+	assert(
+		library.get("palette", trashId) === null,
+		"Deleted Palette reappeared after authoritative readback",
+	);
 	checks.permanentDeleteSurvivesAuthoritativeReadback = true;
 
 	checks.viewportWidth = window.innerWidth;
