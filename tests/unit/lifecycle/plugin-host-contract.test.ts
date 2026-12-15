@@ -46,7 +46,7 @@ function createPlugin(workspace: Partial<WorkspaceHarness>): ESDSPlugin {
 }
 
 function hostActivation(plugin: ESDSPlugin): () => Promise<void> {
-	return (plugin as unknown as { activateMainView: () => Promise<void> }).activateMainView;
+	return (plugin as unknown as { activateMainView: () => Promise<void> }).activateMainView.bind(plugin);
 }
 
 describe("ESDS Obsidian host API contract", () => {
