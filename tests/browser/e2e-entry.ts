@@ -157,7 +157,11 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	checks.favoriteSurvivesAuthoritativeReadback = true;
 
-	const favoritesTab = bottomNav.querySelector<HTMLButtonElement>(
+	const currentBottomNav = root.querySelector<HTMLElement>(
+		'nav[aria-label="Основная навигация"]',
+	);
+	assert(currentBottomNav, "Bottom navigation disappeared after Details Preview");
+	const favoritesTab = currentBottomNav.querySelector<HTMLButtonElement>(
 		'[data-esds-nav-tab="favorites"]',
 	);
 	assert(favoritesTab, "Favorites tab is missing");
@@ -173,7 +177,11 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	checks.favoritesTabShowsPersistedRecord = true;
 	checks.activeNavigationTab = favoritesTab.getAttribute("aria-current") ?? "missing";
 
-	const backgroundTab = bottomNav.querySelector<HTMLButtonElement>(
+	const favoritesBottomNav = root.querySelector<HTMLElement>(
+		'nav[aria-label="Основная навигация"]',
+	);
+	assert(favoritesBottomNav, "Bottom navigation disappeared after Favorites");
+	const backgroundTab = favoritesBottomNav.querySelector<HTMLButtonElement>(
 		'[data-esds-nav-tab="backgrounds"]',
 	);
 	assert(backgroundTab, "Background tab is missing");
