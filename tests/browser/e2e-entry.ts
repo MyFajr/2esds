@@ -721,15 +721,20 @@ async function runBrowserE2E(): Promise<BrowserE2EResult> {
 	);
 	assert(
 		library.get("palette", recordId)?.name === "Chromium browser E2E palette" &&
-			library.get("palette", importSelectedId)?.name ===
-				"Chromium ZIP selected palette" &&
+			library.get("palette", importSelectedId)?.name === "Chromium ZIP selected palette" &&
 			library.get("palette", importOmittedId) === null,
 		"ZIP import did not honor conflict skip and explicit entry selection",
 	);
 	const completedImportReport = lastImportReport as ImportReport | null;
 	assert(completedImportReport !== null, "ZIP import report was not captured");
-	assert(completedImportReport.imported === 1, "ZIP import report has an unexpected imported count");
-	assert(completedImportReport.skipped >= 1, "ZIP import report did not record the skipped conflict");
+	assert(
+		completedImportReport.imported === 1,
+		"ZIP import report has an unexpected imported count",
+	);
+	assert(
+		completedImportReport.skipped >= 1,
+		"ZIP import report did not record the skipped conflict",
+	);
 	checks.zipImportSelectionAndConflictResolution = true;
 	const importReadback = await session.reloadFromHost();
 	assert(
