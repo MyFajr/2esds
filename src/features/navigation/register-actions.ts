@@ -1756,7 +1756,7 @@ export function registerNavigationActions(
 			? ok("Restored from trash", "DESTRUCTIVE")
 			: warn(result.message, "DESTRUCTIVE");
 	});
-	reg("action.trash.delete-permanently", (_id, ctx) => {
+	reg("action.trash.delete-permanently", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library)
 			return warn("Permanent delete requires Stage 7", "DESTRUCTIVE");
 		if (ctx.input?.confirmed !== true) {
@@ -1766,6 +1766,7 @@ export function registerNavigationActions(
 		const categoryId = state.categoryId;
 		const category = categoryId ? library.get("category", categoryId) : null;
 		let result: ReturnType<LibraryRepository["permanentDeleteCategory"]>;
+		let deletedRecord: { kind: "palette" | "background"; id: string } | null = null;
 		if (category?.kind === "category" && category.trashedAt !== null) {
 			result = library.permanentDeleteCategory(category.id, category.revision);
 		} else {
@@ -1774,26 +1775,41 @@ export function registerNavigationActions(
 			if (!kind || !id || (kind !== "palette" && kind !== "background")) return warn("Focus a trashed object", "DESTRUCTIVE");
 			const current = library.get(kind, id);
 			if (!current) return warn("Record not found", "DESTRUCTIVE");
+			deletedRecord = { kind, id };
 			result = library.permanentDelete(kind, id, current.revision);
 		}
+
+		let failureMessage: string | null = null;
+		let failureCode: string | null = null;
 		if (result.ok) {
-			const st = navigation.getState();
-			const k = st.libraryKind;
-			const id = st.focusedItemId;
-			if (styling && (k === "palette" || k === "background") && id) {
-				void styling.removeRecordReferences(k, id);
+			const persistence = await session?.afterMutation();
+			if (persistence && !persistence.ok) {
+				failureCode = "DELETE_PERSISTENCE_FAILED";
+				failureMessage = `The deletion could not be confirmed in plugin storage: ${persistence.message}`;
+			} else if (deletedRecord && styling) {
+				try {
+					const cleaned = await styling.removeRecordReferences(deletedRecord.kind, deletedRecord.id);
+					if (!cleaned) {
+						failureCode = "NOTE_ASSIGNMENT_CLEANUP_FAILED";
+						failureMessage = "The record was permanently deleted, but saved note assignments could not be updated. Reopen affected notes after storage is available to retry cleanup.";
+					}
+				} catch (error) {
+					const reason = error instanceof Error ? error.message : "unknown error";
+					failureCode = "NOTE_ASSIGNMENT_CLEANUP_FAILED";
+					failureMessage = `The record was permanently deleted, but note-assignment cleanup failed: ${reason}. Reopen affected notes after storage is available to retry cleanup.`;
+				}
 			}
-			void session?.afterMutation();
 		}
+
 		activityLog?.append({
 			actionId: "action.trash.delete-permanently",
-			code: result.code,
-			message: result.message,
-			ok: result.ok,
+			code: failureCode ?? result.code,
+			message: failureMessage ?? result.message,
+			ok: result.ok && failureMessage === null,
 		});
-		return result.ok
-			? ok("Permanently deleted", "DESTRUCTIVE")
-			: warn(result.message, "DESTRUCTIVE");
+		if (!result.ok) return warn(result.message, "DESTRUCTIVE");
+		if (failureMessage) return warn(failureMessage, "DESTRUCTIVE");
+		return ok("Permanently deleted", "DESTRUCTIVE");
 	});
 	type ImportPreviewOk = Extract<ReturnType<typeof previewLibraryPackage>, { ok: true }>;
 	type ImportOperationState = {
@@ -2451,6 +2467,7 @@ export function registerNavigationActions(
 			);
 		} finally {
 			operation.commitPending = false;
+			setImportActive(false);
 		}
 	});
 

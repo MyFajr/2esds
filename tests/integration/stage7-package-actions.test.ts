@@ -7,6 +7,7 @@ import { registerNavigationActions } from "../../src/features/navigation/registe
 import { ActivityLog } from "../../src/features/persistence/activity-log";
 import { createBackup } from "../../src/features/persistence/backup-restore";
 import { MemoryLibraryRepository } from "../../src/features/persistence/library-repository";
+import { createUiRuntime } from "../helpers/ui-harness";
 import { LibrarySession } from "../../src/features/persistence/library-session";
 import { buildLibraryPackage } from "../../src/features/persistence/package-format";
 import { OperationJournal } from "../../src/features/persistence/operation-journal";
@@ -17,6 +18,9 @@ import {
 } from "../../src/features/persistence/zip-container";
 import type { PackageFileIO } from "../../src/features/persistence/package-file-io";
 import { SelectionModel } from "../../src/features/selection/selection-model";
+import { NoteStylingService } from "../../src/features/styling/note-styling-service";
+import { StylingController } from "../../src/features/styling/styling-controller";
+import type { NoteAssignmentsData } from "../../src/features/styling/note-assignments";
 
 const context = {
 	hasPaletteSelection: false,
@@ -320,4 +324,89 @@ describe("Stage 7 ZIP host actions", () => {
 		expect(result.tone).toBe("warning");
 		expect(target.list("palette").map((record) => record.name)).toEqual(["Keep"]);
 	});
+	it("reports permanent deletion separately when note-assignment cleanup cannot persist", async () => {
+		const library = new MemoryLibraryRepository();
+		const created = library.createPalette({ name: "Assigned palette" });
+		if (!created.ok || !created.value) throw new Error("Palette fixture failed");
+		const trashed = library.trash("palette", created.value.id, created.value.revision);
+		if (!trashed.ok) throw new Error("Trash fixture failed");
+
+		const assignments: NoteAssignmentsData = {
+			version: 1,
+			notes: {
+				"notes/linked.md": { paletteId: created.value.id, backgroundId: null },
+			},
+		};
+		const styling = new NoteStylingService(
+			{
+				getActiveNotePath: () => null,
+				getRecordData: () => null,
+				controller: new StylingController(),
+				onSessionChanged: () => {},
+				loadSaved: () => assignments,
+				save: async () => false,
+			},
+			assignments,
+		);
+		const ui = createUiRuntime({ library, styling });
+		ui.nav.navigate("trash", { libraryKind: "palette", focusedItemId: created.value.id });
+
+		const result = await ui.dispatcher.dispatch("action.trash.delete-permanently", {
+			...context,
+			input: { confirmed: true },
+		});
+
+		expect(result.tone).toBe("warning");
+		expect(result.message).toContain("record was permanently deleted");
+		expect(result.message).toContain("saved note assignments could not be updated");
+		expect(ui.library.get("palette", created.value.id)).toBeNull();
+		expect(styling.getSavedData().notes["notes/linked.md"]?.paletteId).toBe(created.value.id);
+		expect(ui.activityLog.list().some((event) => event.code === "NOTE_ASSIGNMENT_CLEANUP_FAILED")).toBe(true);
+		expect((await ui.session.reloadFromHost()).ok).toBe(true);
+		expect(ui.library.get("palette", created.value.id)).toBeNull();
+	});
+
+	it("clears saved note references after a confirmed permanent deletion", async () => {
+		const library = new MemoryLibraryRepository();
+		const created = library.createBackground({ name: "Assigned background" });
+		if (!created.ok || !created.value) throw new Error("Background fixture failed");
+		const trashed = library.trash("background", created.value.id, created.value.revision);
+		if (!trashed.ok) throw new Error("Trash fixture failed");
+
+		let assignments: NoteAssignmentsData = {
+			version: 1,
+			notes: {
+				"notes/linked.md": { paletteId: null, backgroundId: created.value.id },
+			},
+		};
+		const styling = new NoteStylingService(
+			{
+				getActiveNotePath: () => null,
+				getRecordData: () => null,
+				controller: new StylingController(),
+				onSessionChanged: () => {},
+				loadSaved: () => assignments,
+				save: async (data) => {
+					assignments = data;
+					return true;
+				},
+			},
+			assignments,
+		);
+		const ui = createUiRuntime({ library, styling });
+		ui.nav.navigate("trash", { libraryKind: "background", focusedItemId: created.value.id });
+
+		const result = await ui.dispatcher.dispatch("action.trash.delete-permanently", {
+			...context,
+			input: { confirmed: true },
+		});
+
+		expect(result.tone).toBe("success");
+		expect(ui.library.get("background", created.value.id)).toBeNull();
+		expect(styling.getSavedData().notes["notes/linked.md"]).toBeUndefined();
+		expect(assignments.notes["notes/linked.md"]).toBeUndefined();
+		expect((await ui.session.reloadFromHost()).ok).toBe(true);
+		expect(ui.library.get("background", created.value.id)).toBeNull();
+	});
+
 });
