@@ -930,11 +930,18 @@ export function registerNavigationActions(
 			return warn("Styling is unavailable; nothing was applied", "READ");
 		}
 		const draft = editors.getDraft();
-		const recordId = navigation.getState().focusedItemId;
-		// Prefer saved library object when focused and draft is not the active applicable draft
+		const navigationState = navigation.getState();
+		const recordId = navigationState.focusedItemId;
+		// Details Preview always applies the focused saved record. A dirty editor draft
+		// from an earlier screen must never silently override the object being previewed.
+		const applyingSavedPreview = navigationState.destination === "details-preview";
 		if (
 			recordId &&
-			(!draft || draft.kind !== kind || draft.errors.length > 0 || draft.status === "pristine")
+			(applyingSavedPreview ||
+				!draft ||
+				draft.kind !== kind ||
+				draft.errors.length > 0 ||
+				draft.status === "pristine")
 		) {
 			if (typeof styling.applySaved === "function") {
 				const result = await styling.applySaved(kind, recordId);
