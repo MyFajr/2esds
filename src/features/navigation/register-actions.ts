@@ -718,10 +718,13 @@ export function registerNavigationActions(
 		});
 		return ok(`JSON ${current.kind}/${current.id}: ${snippet}`, "READ");
 	});
-	reg("action.object.trash", (_id, ctx) => {
+	reg("action.object.trash", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
 		if (ctx.input?.confirmed !== true) {
 			return warn("Explicit confirmation is required; the object was not moved to trash", "DESTRUCTIVE");
+		}
+		if (!session) {
+			return warn("Persistent storage session is unavailable; the object was not moved to trash", "DESTRUCTIVE");
 		}
 		const state = navigation.getState();
 		const kind = state.libraryKind;
@@ -732,9 +735,15 @@ export function registerNavigationActions(
 		const current = library.get(kind, id);
 		if (!current) return warn("Record not found", "DESTRUCTIVE");
 		const result = library.trash(kind, id, current.revision);
-		return result.ok
-			? ok("Moved to trash", "DESTRUCTIVE")
-			: warn(result.message, "DESTRUCTIVE");
+		if (!result.ok) return warn(result.message, "DESTRUCTIVE");
+		const persisted = await session.afterMutation();
+		if (!persisted.ok) {
+			return warn(
+				"Trash operation was not committed to durable storage: " + persisted.message,
+				"DESTRUCTIVE",
+			);
+		}
+		return ok("Moved to trash; durable storage verified", "DESTRUCTIVE");
 	});
 
 	// —— Editors ——
