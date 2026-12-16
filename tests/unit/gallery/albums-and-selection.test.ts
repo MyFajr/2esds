@@ -11,6 +11,7 @@ import {
 import type { UiRuntime, FakeEl } from "../../helpers/ui-harness";
 import type { PackageFileIO } from "../../../src/features/persistence/package-file-io";
 import { MainViewRenderer } from "../../../src/features/navigation/main-view-renderer";
+import type { CatalogItem } from "../../../src/features/catalogs/types";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
 import type { PluginDataHost } from "../../../src/features/persistence/plugin-data-adapter";
@@ -99,6 +100,83 @@ describe("Recently added catalog route", () => {
 		expect(
 			findByAttr(ui.root, "data-esds-catalog-destination", "recently-added"),
 		).not.toBeNull();
+	});
+});
+
+describe("Favorites and Recents type filters", () => {
+	function catalogItem(
+		libraryKind: "palette" | "background",
+		id: string,
+		name: string,
+		favorite: boolean,
+		lastOpenedAt: number | null,
+	): CatalogItem {
+		return {
+			ref: { libraryKind, id },
+			name,
+			categoryId: "uncategorized",
+			updatedAt: 10,
+			createdAt: 5,
+			favorite,
+			lastOpenedAt,
+			lastUsedAt: null,
+		};
+	}
+
+	it("shows both typed groups in Favorites All mode and filters each type independently", () => {
+		const ui = createUiRuntime();
+		ui.catalogs.replaceAll([
+			catalogItem("palette", "fav-palette", "Favorite palette", true, null),
+			catalogItem("background", "fav-background", "Favorite background", true, null),
+		]);
+		ui.nav.navigate("favorites", { libraryKind: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		expect(findByAttr(ui.root, "data-esds-kind-section", "palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-kind-section", "background")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-type-filter", "all")?.getAttribute("aria-pressed")).toBe("true");
+
+		findByAttr(ui.root, "data-esds-type-filter", "background")!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().libraryKind).toBe("background");
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).toBeNull();
+
+		findByAttr(ui.root, "data-esds-type-filter", "palette")!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().libraryKind).toBe("palette");
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).toBeNull();
+
+		findByAttr(ui.root, "data-esds-type-filter", "all")!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().libraryKind).toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
+	});
+
+	it("shows both record types in Recents and preserves a type-scoped Select All snapshot", async () => {
+		const ui = createUiRuntime();
+		ui.catalogs.replaceAll([
+			catalogItem("palette", "recent-palette", "Recent palette", false, 200),
+			catalogItem("background", "recent-background", "Recent background", false, 100),
+		]);
+		ui.nav.navigate("recents", { libraryKind: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		expect(findByAttr(ui.root, "data-esds-item-id", "recent-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "recent-background")).not.toBeNull();
+		const paletteSection = findByAttr(ui.root, "data-esds-kind-section", "palette");
+		expect(paletteSection).not.toBeNull();
+		const selectAll = buttonByLabel(paletteSection!, RU.selectAllQuery);
+		expect(selectAll).not.toBeNull();
+		selectAll!.dispatch("click");
+		await flush();
+		await flush();
+		expect(ui.selection.getSnapshot()?.libraryKind).toBe("palette");
+		expect([...ui.selection.getSnapshot()!.explicitIds]).toEqual(["recent-palette"]);
 	});
 });
 

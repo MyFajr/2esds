@@ -242,11 +242,11 @@ export function registerNavigationActions(
 		return ok("Background Library", "NAV");
 	});
 	reg("action.library.open.favorites", () => {
-		navigation.navigate("favorites", { retainReturn: true });
+		navigation.navigate("favorites", { libraryKind: null, retainReturn: true });
 		return ok("Favorites", "NAV");
 	});
 	reg("action.library.open.recents", () => {
-		navigation.navigate("recents", { retainReturn: true });
+		navigation.navigate("recents", { libraryKind: null, retainReturn: true });
 		return ok("Recents", "NAV");
 	});
 	reg("action.library.open.categories", () => {
@@ -1001,10 +1001,22 @@ export function registerNavigationActions(
 		selection.clear();
 		return ok("Selection cleared", "BULK");
 	});
-	reg("action.selection.select-all-results", () => {
+	reg("action.selection.select-all-results", (_id, ctx) => {
 		const state = navigation.getState();
-		const kind = state.libraryKind;
+		const inputKind = ctx.input?.libraryKind;
+		const kind =
+			inputKind === "palette" || inputKind === "background" ? inputKind : state.libraryKind;
 		if (!kind) return warn("Open a library first", "BULK");
+		const favoritesInput = ctx.input?.favoritesOnly;
+		const recentsInput = ctx.input?.recentsOnly;
+		const favoritesOnly =
+			typeof favoritesInput === "boolean"
+				? favoritesInput
+				: state.destination === "favorites" || state.filterFavoritesOnly;
+		const recentsOnly =
+			typeof recentsInput === "boolean"
+				? recentsInput
+				: state.destination === "recents" || state.filterRecentsOnly;
 		const snapshot = catalogs.queryAll({
 			libraryKind: kind,
 			queryText: state.queryText,
@@ -1012,6 +1024,17 @@ export function registerNavigationActions(
 			sortKey: state.sortKey,
 			pageIndex: 0,
 			pageSize: 50,
+			favoritesOnly,
+			recentsOnly,
+			...(state.filterModifiedWithinDays
+				? { modifiedWithinDays: state.filterModifiedWithinDays }
+				: {}),
+			...(state.filterModifiedFromMs !== null
+				? { modifiedFromMs: state.filterModifiedFromMs }
+				: {}),
+			...(state.filterModifiedToMs !== null
+				? { modifiedToMs: state.filterModifiedToMs }
+				: {}),
 		});
 		if (!snapshot.complete) {
 			return warn("Catalog changed during Select All; no selection was created", "BULK");

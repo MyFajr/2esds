@@ -145,10 +145,10 @@ export class MainViewRenderer {
 	private prefsHydratedKind: "palette" | "background" | null = null;
 	private readonly searchDebounce: SearchDebounceController;
 	private readonly feedbackCoalescer = new FeedbackCoalescer();
-	private lastCatalogContext: string | null = null;
+	private readonly lastCatalogContextByKind = new Map<LibraryKind, string>();
 	private draggedItemIds: string[] | null = null;
-	private cursorContextKey: string | null = null;
-	private cursorByPage: Array<string | null> = [null];
+	private readonly cursorPagesByContext = new Map<string, Array<string | null>>();
+	private readonly pageIndexByContext = new Map<string, number>();
 
 	constructor(doc: Document, owner: UiLifecycleOwner, services: MainViewRendererServices) {
 		this.doc = doc;
@@ -318,7 +318,11 @@ export class MainViewRenderer {
 				iconKey: "star",
 				active: state.destination === "favorites",
 				onActivate: () => {
-					this.services.navigation.navigate("favorites", { retainReturn: true });
+					if (state.destination === "favorites") return;
+					this.services.navigation.navigate("favorites", {
+						libraryKind: null,
+						retainReturn: true,
+					});
 					this.redraw();
 				},
 			},
@@ -328,7 +332,11 @@ export class MainViewRenderer {
 				iconKey: "clock",
 				active: state.destination === "recents",
 				onActivate: () => {
-					this.services.navigation.navigate("recents", { retainReturn: true });
+					if (state.destination === "recents") return;
+					this.services.navigation.navigate("recents", {
+						libraryKind: null,
+						retainReturn: true,
+					});
 					this.redraw();
 				},
 			},
@@ -697,62 +705,131 @@ export class MainViewRenderer {
 
 	// prettier-ignore
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
+		if (state.destination !== "favorites" && state.destination !== "recents") {
+			this.renderCatalogForKind(parent, state);
+			return;
+		}
+		const destination = state.destination;
+		const selectedKind = state.libraryKind;
 		const doc = this.doc;
-		const kind = state.libraryKind ?? "palette";
-		this.hydrateViewPreferences(kind);
-		state = this.services.navigation.getState();
-		this.renderChrome(parent, state);
-		const catalogNavigation = div(doc, "esds-catalog-navigation");
-		catalogNavigation.setAttribute("aria-label", "Разделы каталога");
-		const allButton = createButton(doc, this.owner, {
-			label: "Все",
-			className: "esds-catalog-navigation-action",
-			disabled:
-				state.destination === (kind === "palette" ? "palette-library" : "background-library") &&
-				state.categoryId === null,
-			onActivate: () => {
-				this.services.navigation.navigate(
-					kind === "palette" ? "palette-library" : "background-library",
-					{ libraryKind: kind, categoryId: null },
-				);
-				this.redraw();
-			},
-		});
-		allButton.setAttribute("data-esds-catalog-destination", "all");
-		catalogNavigation.appendChild(allButton);
-		const categoriesButton = createButton(doc, this.owner, {
-			label: "Категории",
-			className: "esds-catalog-navigation-action",
-			onActivate: () => {
-				void this.run("action.library.open.categories");
-			},
-		});
-		categoriesButton.setAttribute("data-esds-catalog-destination", "categories");
-		catalogNavigation.appendChild(categoriesButton);
-		const recentlyAddedButton = createButton(doc, this.owner, {
-			label: "Недавно добавленные",
-			className: "esds-catalog-navigation-action",
-			disabled: state.destination === "recently-added",
-			onActivate: () => {
-				this.services.navigation.navigate("recently-added", {
-					libraryKind: kind,
+		const typeFilter = div(doc, "esds-catalog-type-filter");
+		typeFilter.setAttribute("role", "group");
+		typeFilter.setAttribute("aria-label", "Тип записей");
+		for (const option of [
+			{ value: null, key: "all", label: "Все" },
+			{ value: "palette" as const, key: "palette", label: RU.navPalettes },
+			{ value: "background" as const, key: "background", label: RU.navBackgrounds },
+		]) {
+			const button = doc.createElement("button");
+			button.type = "button";
+			button.className =
+				"esds-catalog-type-filter-item" +
+				(selectedKind === option.value ? " is-active" : "");
+			button.textContent = option.label;
+			button.setAttribute("data-esds-type-filter", option.key);
+			button.setAttribute("aria-pressed", String(selectedKind === option.value));
+			button.addEventListener("click", () => {
+				this.services.navigation.navigate(destination, {
+					libraryKind: option.value,
 					categoryId: null,
-					retainReturn: true,
 				});
 				this.redraw();
-			},
-		});
-		recentlyAddedButton.setAttribute("data-esds-catalog-destination", "recently-added");
-		catalogNavigation.appendChild(recentlyAddedButton);
-		parent.appendChild(catalogNavigation);
+			});
+			typeFilter.appendChild(button);
+		}
+		parent.appendChild(typeFilter);
+		if (selectedKind !== null) {
+			this.renderCatalogForKind(parent, state);
+			return;
+		}
+		for (const kind of ["palette", "background"] as const) {
+			const section = div(doc, "esds-catalog-kind-section");
+			section.setAttribute("data-esds-kind-section", kind);
+			section.setAttribute("role", "region");
+			section.setAttribute(
+				"aria-label",
+				kind === "palette" ? RU.navPalettes : RU.navBackgrounds,
+			);
+			const sectionTitle = doc.createElement("h2");
+			sectionTitle.className = "esds-catalog-kind-heading";
+			sectionTitle.textContent = kind === "palette" ? RU.navPalettes : RU.navBackgrounds;
+			section.appendChild(sectionTitle);
+			this.renderCatalogForKind(
+				section,
+				{ ...state, libraryKind: kind, categoryId: null },
+				true,
+			);
+			parent.appendChild(section);
+		}
+	}
+
+	private renderCatalogForKind(
+		parent: HTMLElement,
+		state: NavigationState,
+		allTypeView = false,
+	): void {
+		const doc = this.doc;
+		const kind = state.libraryKind ?? "palette";
+		// The combined Favorites/Recents view must not alternate global preferences
+		// while two typed sections are rendered in one pass.
+		if (!allTypeView) this.hydrateViewPreferences(kind);
+		state = this.services.navigation.getState();
+		this.renderChrome(parent, state);
+		if (state.destination !== "favorites" && state.destination !== "recents") {
+			const catalogNavigation = div(doc, "esds-catalog-navigation");
+			catalogNavigation.setAttribute("aria-label", "Разделы каталога");
+			const allButton = createButton(doc, this.owner, {
+				label: "Все",
+				className: "esds-catalog-navigation-action",
+				disabled:
+					state.destination === (kind === "palette" ? "palette-library" : "background-library") &&
+					state.categoryId === null,
+				onActivate: () => {
+					this.services.navigation.navigate(
+						kind === "palette" ? "palette-library" : "background-library",
+						{ libraryKind: kind, categoryId: null },
+					);
+					this.redraw();
+				},
+			});
+			allButton.setAttribute("data-esds-catalog-destination", "all");
+			catalogNavigation.appendChild(allButton);
+			const categoriesButton = createButton(doc, this.owner, {
+				label: "Категории",
+				className: "esds-catalog-navigation-action",
+				onActivate: () => {
+					void this.run("action.library.open.categories");
+				},
+			});
+			categoriesButton.setAttribute("data-esds-catalog-destination", "categories");
+			catalogNavigation.appendChild(categoriesButton);
+			const recentlyAddedButton = createButton(doc, this.owner, {
+				label: "Недавно добавленные",
+				className: "esds-catalog-navigation-action",
+				disabled: state.destination === "recently-added",
+				onActivate: () => {
+					this.services.navigation.navigate("recently-added", {
+						libraryKind: kind,
+						categoryId: null,
+						retainReturn: true,
+					});
+					this.redraw();
+				},
+			});
+			recentlyAddedButton.setAttribute("data-esds-catalog-destination", "recently-added");
+			catalogNavigation.appendChild(recentlyAddedButton);
+			parent.appendChild(catalogNavigation);
+		}
+
 		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
 		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
 		const catalogSortKey = state.destination === "recently-added" ? "createdAt" : state.sortKey;
 		const catalogContext = `${state.destination}:${kind}:${state.categoryId ?? ""}`;
-		if (this.lastCatalogContext !== null && this.lastCatalogContext !== catalogContext) {
+		const previousCatalogContext = this.lastCatalogContextByKind.get(kind);
+		if (previousCatalogContext !== undefined && previousCatalogContext !== catalogContext) {
 			this.searchDebounce.cancel();
 		}
-		this.lastCatalogContext = catalogContext;
+		this.lastCatalogContextByKind.set(kind, catalogContext);
 		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
 		const effectiveCategoryId =
 			state.queryText.trim().length > 0 && searchScope === "library"
@@ -761,27 +838,32 @@ export class MainViewRenderer {
 		const cursorContextKey = JSON.stringify({
 			destination: state.destination,
 			libraryKind: kind,
-				queryText: state.queryText,
-				categoryId: effectiveCategoryId,
-				sortKey: catalogSortKey,
-				favoritesOnly,
-				recentsOnly,
-				modifiedWithinDays: state.filterModifiedWithinDays,
-				modifiedFromMs: state.filterModifiedFromMs,
-				modifiedToMs: state.filterModifiedToMs,
-			});
-		if (this.cursorContextKey !== cursorContextKey) {
-			this.cursorContextKey = cursorContextKey;
-			this.cursorByPage = [null];
-			if (state.pageIndex !== 0) {
+			queryText: state.queryText,
+			categoryId: effectiveCategoryId,
+			sortKey: catalogSortKey,
+			favoritesOnly,
+			recentsOnly,
+			modifiedWithinDays: state.filterModifiedWithinDays,
+			modifiedFromMs: state.filterModifiedFromMs,
+			modifiedToMs: state.filterModifiedToMs,
+		});
+		let pageIndex = allTypeView
+			? (this.pageIndexByContext.get(cursorContextKey) ?? 0)
+			: state.pageIndex;
+		let cursorPages = this.cursorPagesByContext.get(cursorContextKey);
+		if (!cursorPages) {
+			cursorPages = [null];
+			this.cursorPagesByContext.set(cursorContextKey, cursorPages);
+		}
+		if (cursorPages[pageIndex] === undefined) {
+			cursorPages = [null];
+			this.cursorPagesByContext.set(cursorContextKey, cursorPages);
+			pageIndex = 0;
+			this.pageIndexByContext.set(cursorContextKey, 0);
+			if (!allTypeView && state.pageIndex !== 0) {
 				this.services.navigation.setPageIndex(0);
 				state = this.services.navigation.getState();
 			}
-		}
-		if (this.cursorByPage[state.pageIndex] === undefined) {
-			this.cursorByPage = [null];
-			this.services.navigation.setPageIndex(0);
-			state = this.services.navigation.getState();
 		}
 		const query = {
 			libraryKind: kind,
@@ -799,15 +881,20 @@ export class MainViewRenderer {
 		};
 		let page = this.services.catalogs.queryWithCursor({
 			...query,
-			cursor: this.cursorByPage[state.pageIndex] ?? null,
+			cursor: cursorPages[pageIndex] ?? null,
 		});
 		if (
-			state.pageIndex > 0 &&
+			pageIndex > 0 &&
 			(page.status === "out-of-range" || (page.items.length === 0 && page.totalCount > 0))
 		) {
-			this.cursorByPage = [null];
-			this.services.navigation.setPageIndex(0);
-			state = this.services.navigation.getState();
+			cursorPages = [null];
+			this.cursorPagesByContext.set(cursorContextKey, cursorPages);
+			pageIndex = 0;
+			this.pageIndexByContext.set(cursorContextKey, 0);
+			if (!allTypeView) {
+				this.services.navigation.setPageIndex(0);
+				state = this.services.navigation.getState();
+			}
 			page = this.services.catalogs.queryWithCursor({ ...query, cursor: null });
 		}
 		parent.appendChild(
@@ -828,7 +915,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
-					id: "esds-filter-favorites",
+					id: `esds-filter-favorites-${kind}`,
 					label: RU.favoritesOnly,
 					checked: state.filterFavoritesOnly,
 					onCheckedChange: (checked) => {
@@ -838,7 +925,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
-					id: "esds-filter-recents",
+					id: `esds-filter-recents-${kind}`,
 					label: RU.recentsOnly,
 					checked: state.filterRecentsOnly,
 					onCheckedChange: (checked) => {
@@ -847,7 +934,7 @@ export class MainViewRenderer {
 				}),
 			);
 			const modSelect = createSelect(doc, this.owner, {
-				id: "esds-filter-modified",
+				id: `esds-filter-modified-${kind}`,
 				label: RU.filterModified,
 				value:
 					state.filterModifiedFromMs !== null || state.filterModifiedToMs !== null
@@ -907,7 +994,7 @@ export class MainViewRenderer {
 			let customToRaw = formatDateInput(state.filterModifiedToMs);
 			panel.appendChild(
 				createTextInput(doc, this.owner, {
-					id: "esds-filter-modified-from",
+					id: `esds-filter-modified-from-${kind}`,
 					label: RU.filterFrom,
 					value: customFromRaw,
 					onValueChange: (value) => {
@@ -917,7 +1004,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createTextInput(doc, this.owner, {
-					id: "esds-filter-modified-to",
+					id: `esds-filter-modified-to-${kind}`,
 					label: RU.filterTo,
 					value: customToRaw,
 					onValueChange: (value) => {
@@ -1214,7 +1301,7 @@ export class MainViewRenderer {
 				title: kind === "palette" ? RU.paletteLibrary : RU.backgroundLibrary,
 				description: RU.itemsPage(
 					page.totalCount,
-					state.pageIndex + 1,
+					pageIndex + 1,
 					Math.max(Math.ceil(page.totalCount / DEFAULT_CATALOG_PAGE_SIZE), 1),
 				),
 			}),
@@ -1244,7 +1331,11 @@ export class MainViewRenderer {
 			createButton(doc, this.owner, {
 				label: RU.selectAllQuery,
 				onActivate: () => {
-					void this.run("action.selection.select-all-results");
+					void this.run("action.selection.select-all-results", {
+						libraryKind: kind,
+						favoritesOnly,
+					recentsOnly,
+					});
 				},
 			}),
 		);
@@ -1259,9 +1350,13 @@ export class MainViewRenderer {
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: RU.prevPage,
-				disabled: state.pageIndex <= 0,
+				disabled: pageIndex <= 0,
 				onActivate: () => {
-					this.services.navigation.setPageIndex(state.pageIndex - 1);
+					if (allTypeView) {
+						this.pageIndexByContext.set(cursorContextKey, Math.max(0, pageIndex - 1));
+					} else {
+						this.services.navigation.setPageIndex(pageIndex - 1);
+					}
 					this.redraw();
 				},
 			}),
@@ -1272,20 +1367,26 @@ export class MainViewRenderer {
 				disabled: page.nextCursor === null,
 				onActivate: () => {
 					if (page.nextCursor === null) return;
-					this.cursorByPage[state.pageIndex + 1] = page.nextCursor;
-					this.services.navigation.setPageIndex(state.pageIndex + 1);
+					cursorPages[pageIndex + 1] = page.nextCursor;
+					if (allTypeView) {
+						this.pageIndexByContext.set(cursorContextKey, pageIndex + 1);
+					} else {
+						this.services.navigation.setPageIndex(pageIndex + 1);
+					}
 					this.redraw();
 				},
 			}),
 		);
-		parent.appendChild(
-			createButton(doc, this.owner, {
-				label: kind === "palette" ? RU.newPalette : RU.newBackground,
-				onActivate: () => {
-					void this.run("action.object.create");
-				},
-			}),
-		);
+		if (state.destination !== "favorites" && state.destination !== "recents") {
+			parent.appendChild(
+				createButton(doc, this.owner, {
+					label: kind === "palette" ? RU.newPalette : RU.newBackground,
+					onActivate: () => {
+						void this.run("action.object.create");
+					},
+				}),
+			);
+		}
 		const selected = this.services.selection.count();
 		parent.appendChild(
 			createInlineMessage(doc, {
