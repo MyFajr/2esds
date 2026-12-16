@@ -1350,6 +1350,7 @@ export class MainViewRenderer {
 			const overflowMenu = div(doc, "esds-item-overflow-menu");
 			overflowMenu.setAttribute("role", "menu");
 			overflowMenu.setAttribute("aria-label", `Действия: ${item.name}`);
+			overflowMenu.setAttribute("data-esds-item-overflow-menu", item.ref.id);
 			
 			const focusAndRun = (
 				actionId: Parameters<ActionDispatcher["dispatch"]>[0],
