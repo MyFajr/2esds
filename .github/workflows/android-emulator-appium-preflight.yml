@@ -76,59 +76,7 @@ jobs:
                   profile: pixel_2
                   emulator-options: -no-window -no-audio -no-boot-anim -camera-back none -camera-front none
                   disable-animations: true
-                  script: |
-                      set -euo pipefail
-                      mkdir -p artifacts/android-appium-preflight
-                      adb devices -l | tee artifacts/android-appium-preflight/adb-devices.txt
-                      adb shell getprop ro.build.version.release | tee artifacts/android-appium-preflight/android-version.txt
-                      adb shell getprop ro.product.model | tee artifacts/android-appium-preflight/android-model.txt
-
-                      appium --address 127.0.0.1 --port 4723 > artifacts/android-appium-preflight/appium-server.log 2>&1 &
-                      APPIUM_PID=$!
-                      echo "$APPIUM_PID" > artifacts/android-appium-preflight/appium.pid
-
-                      ready=0
-                      for attempt in $(seq 1 60); do
-                        if curl --silent --fail http://127.0.0.1:4723/status > artifacts/android-appium-preflight/appium-status.json; then
-                          ready=1
-                          break
-                        fi
-                        sleep 2
-                      done
-                      if [ "$ready" -ne 1 ]; then
-                        cat artifacts/android-appium-preflight/appium-server.log
-                        exit 1
-                      fi
-
-                      curl --silent --show-error --fail \
-                        -X POST http://127.0.0.1:4723/session \
-                        -H 'Content-Type: application/json' \
-                        -d '{
-                          "capabilities": {
-                            "alwaysMatch": {
-                              "platformName": "Android",
-                              "appium:automationName": "UiAutomator2",
-                              "appium:deviceName": "emulator-5554",
-                              "appium:appPackage": "com.android.settings",
-                              "appium:appActivity": ".Settings",
-                              "appium:noReset": true,
-                              "appium:newCommandTimeout": 60
-                            },
-                            "firstMatch": [{}]
-                          }
-                        }' > artifacts/android-appium-preflight/session-create.json
-
-                      SESSION_ID=$(node -e "const r=require('./artifacts/android-appium-preflight/session-create.json'); process.stdout.write(r.value?.sessionId || r.sessionId || '')")
-                      test -n "$SESSION_ID"
-                      echo "$SESSION_ID" > artifacts/android-appium-preflight/session-id.txt
-
-                      curl --silent --show-error --fail \
-                        -X DELETE "http://127.0.0.1:4723/session/$SESSION_ID" \
-                        > artifacts/android-appium-preflight/session-delete.json
-
-                      echo "ANDROID_EMULATOR_READY=1" | tee artifacts/android-appium-preflight/result.txt
-                      echo "APPIUM_SERVER_READY=1" | tee -a artifacts/android-appium-preflight/result.txt
-                      echo "UIAUTOMATOR2_SESSION_CREATED_AND_CLOSED=1" | tee -a artifacts/android-appium-preflight/result.txt
+                  script: bash scripts/android-appium-preflight.sh
 
             - name: Upload preflight evidence
               if: always()
