@@ -1103,6 +1103,23 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().queryText).toBe("");
 	});
 
+	it("catalog item checkboxes select typed refs without opening Preview", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const card = itemCards(ui.root)[0];
+		expect(card).toBeDefined();
+		const checkbox = findByAttr(card!, "data-esds-item-checkbox", card!.getAttribute("data-esds-item-id") ?? "");
+		expect(checkbox).not.toBeNull();
+		const input = findAll(checkbox!, (el) => el.tagName === "INPUT")[0];
+		expect(input).toBeDefined();
+		input!.checked = true;
+		input!.dispatch("change");
+		expect(ui.selection.count()).toBe(1);
+		expect(ui.nav.getState().destination).toBe("palette-library");
+		expect(ui.selection.getSnapshot()?.libraryKind).toBe("palette");
+	});
+
 	it("view.set-list and view.set-grid switch layout", async () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
