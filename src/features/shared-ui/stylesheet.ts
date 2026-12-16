@@ -45,6 +45,11 @@ export function buildUiStylesheet(): string {
 		`${ROOT} .esds-ui-dialog-footer{display:flex;justify-content:flex-end;gap:var(--esds-ui-space-3);padding:var(--esds-ui-space-3) var(--esds-ui-space-5) var(--esds-ui-space-5);}`,
 		`${ROOT} .esds-ui-responsive-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:var(--esds-ui-space-4);}`,
 		`${ROOT} .esds-catalog-items{min-width:0;}`,
+		`${ROOT} .esds-catalog-items .esds-ui-card[data-esds-item-id]{position:relative;padding-inline-end:3.25rem;}`,
+		`${ROOT} .esds-catalog-items .esds-item-select{position:absolute;inset-block-start:0.5rem;inset-inline-end:0.5rem;z-index:2;display:flex;align-items:center;justify-content:center;min-width:2.75rem;min-height:2.75rem;padding:0.25rem;border:1px solid var(--esds-ui-outline-accessible);border-radius:var(--esds-ui-radius-medium);background:var(--esds-ui-surface-2);}`,
+		`${ROOT} .esds-catalog-items .esds-item-select span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}`,
+		`${ROOT} .esds-catalog-items .esds-item-select input{width:1.25rem;height:1.25rem;margin:0;accent-color:var(--esds-ui-accent-violet);}`,
+
 		`${ROOT} .esds-catalog-items[data-layout="grid"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-items:stretch;gap:var(--esds-ui-space-4);}`,
 		`${ROOT} .esds-catalog-items[data-layout="list"]{display:flex;flex-direction:column;gap:var(--esds-ui-space-3);}`,
 		`${ROOT} .esds-catalog-items .esds-group-header{grid-column:1/-1;}`,
