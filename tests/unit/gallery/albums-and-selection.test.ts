@@ -131,7 +131,7 @@ describe("Catalog item overflow menu", () => {
 			el.classList.contains("esds-item-overflow-menu"),
 		).find((el) => el.getAttribute("aria-label") === `Действия: ${item!.name}`);
 		expect(menu).toBeDefined();
-		expect(menu!.getAttribute("hidden")).toBeNull();
+		expect(menu!.parent!.classList.contains("is-open")).toBe(true);
 		const favorite = findAll(
 			menu!,
 			(el) => el.tagName === "BUTTON" && el.textContent === "В избранное",
@@ -196,9 +196,7 @@ describe("Gallery Albums and selection bulk bar", () => {
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(findByAttr(ui.root, "data-esds-large-preview", "palette")).not.toBeNull();
-		const actionBar = findAll(ui.root, (el) =>
-			el.classList.contains("esds-preview-action-bar"),
-		)[0];
+		const actionBar = findByAttr(ui.root, "data-esds-preview-action-bar", "true");
 		expect(actionBar).toBeDefined();
 		const actionLabels = findAll(actionBar!, (el) => el.tagName === "BUTTON").map(
 			(el) => el.textContent,
