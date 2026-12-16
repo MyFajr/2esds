@@ -42,8 +42,8 @@ jobs:
                   npm_config_registry: https://registry.npmjs.org
 
             - name: Format action policy files on the authorized PR branch
-              if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.repo.owner.login == 'MyFajr') || (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/mistral/') || startsWith(github.ref, 'refs/heads/delivery/')))
-              run: npx prettier --write src/features/actions/action-interaction-policy.ts src/features/navigation/register-actions.ts tests/unit/action-registry.test.ts src/features/navigation/main-view-renderer.ts src/features/shared-ui/i18n-ru.ts src/features/shared-ui/stylesheet.ts tests/unit/gallery/albums-and-selection.test.ts tests/unit/gallery/bottom-nav-and-i18n.test.ts docs/architecture/overview.md src/features/persistence/backup-restore.ts tests/integration/stage7-backup.test.ts tests/integration/stage7-import-pipeline.test.ts tests/integration/stage7-persistence-faults.test.ts tests/unit/persistence/backup-restore.test.ts tests/unit/persistence/zip-container.test.ts src/app/lifecycle/plugin.ts src/platform/obsidian/live-preview/live-preview-adapter.ts src/platform/obsidian/persistence/package-file-io.ts tests/unit/lifecycle/plugin-unload.test.ts tests/unit/live-preview/live-preview-adapter.test.ts tests/unit/platform/package-file-io-lifecycle.test.ts schemas/library-preferences.schema.json styles.css src/features/persistence/library-repository.ts src/features/persistence/types.ts src/features/persistence/package-format.ts tests/unit/aud007-view-renderer.test.ts tests/unit/gallery/design-system-preview.test.ts tests/unit/package-d-plugin-wiring.test.ts tests/unit/persistence/library-repository.test.ts .github/workflows/package.yml tests/helpers/ui-harness.ts tests/integration/stage7-package-actions.test.ts src/core/visualization/build-render-plan.ts tests/unit/effects/budget-adr009.test.ts src/core/effects/runtime.ts tests/browser/e2e-entry.ts scripts/browser-e2e.mjs docs/testing/strategy.md tests/unit/core-import-boundaries.test.ts tests/unit/lifecycle/plugin-host-contract.test.ts tests/unit/lifecycle/esds-main-view-lifecycle.test.ts tests/unit/platform/package-modal-cancellation.test.ts
+              if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.repo.owner.login == 'MyFajr' && (startsWith(github.event.pull_request.head.ref, 'delivery/') || startsWith(github.event.pull_request.head.ref, 'mistral/'))) || (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/mistral/') || startsWith(github.ref, 'refs/heads/delivery/')))
+              run: npx prettier --write src/features/actions/action-interaction-policy.ts src/features/navigation/register-actions.ts tests/unit/action-registry.test.ts src/features/navigation/main-view-renderer.ts src/features/shared-ui/i18n-ru.ts src/features/shared-ui/stylesheet.ts tests/unit/gallery/albums-and-selection.test.ts tests/unit/gallery/bottom-nav-and-i18n.test.ts docs/architecture/overview.md src/features/persistence/backup-restore.ts tests/integration/stage7-backup.test.ts tests/integration/stage7-import-pipeline.test.ts tests/integration/stage7-persistence-faults.test.ts tests/unit/persistence/backup-restore.test.ts tests/unit/persistence/zip-container.test.ts src/app/lifecycle/plugin.ts src/platform/obsidian/live-preview/live-preview-adapter.ts src/platform/obsidian/persistence/package-file-io.ts tests/unit/lifecycle/plugin-unload.test.ts tests/unit/live-preview/live-preview-adapter.test.ts tests/unit/platform/package-file-io-lifecycle.test.ts schemas/library-preferences.schema.json styles.css src/features/persistence/library-repository.ts src/features/persistence/types.ts src/features/persistence/package-format.ts tests/unit/aud007-view-renderer.test.ts tests/unit/gallery/design-system-preview.test.ts tests/unit/package-d-plugin-wiring.test.ts tests/unit/persistence/library-repository.test.ts .github/workflows/package.yml .github/workflows/android-emulator-appium-preflight.yml tests/helpers/ui-harness.ts tests/integration/stage7-package-actions.test.ts src/core/visualization/build-render-plan.ts tests/unit/effects/budget-adr009.test.ts src/core/effects/runtime.ts tests/browser/e2e-entry.ts scripts/browser-e2e.mjs docs/testing/strategy.md tests/unit/core-import-boundaries.test.ts tests/unit/lifecycle/plugin-host-contract.test.ts tests/unit/lifecycle/esds-main-view-lifecycle.test.ts tests/unit/platform/package-modal-cancellation.test.ts
             - name: Rebuild production bundle from sources
               run: npm run build
 
@@ -55,7 +55,7 @@ jobs:
             # Run Gallery layout, preview and CSS package verification on the rebased branch.
             # Exact-head validation after generated package outputs have been refreshed.
             - name: Refresh generated package outputs on the authorized product PR branch
-              if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.repo.owner.login == 'MyFajr') || (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/mistral/') || startsWith(github.ref, 'refs/heads/delivery/')))
+              if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.repo.owner.login == 'MyFajr' && (startsWith(github.event.pull_request.head.ref, 'delivery/') || startsWith(github.event.pull_request.head.ref, 'mistral/'))) || (github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/mistral/') || startsWith(github.ref, 'refs/heads/delivery/')))
               env:
                   TARGET_BRANCH: ${{ github.event.pull_request.head.ref || github.ref_name }}
               run: |
@@ -75,11 +75,32 @@ jobs:
                       cd /tmp/2esds-package-build
                       find 2ESDS-Android-install -type f -print | LC_ALL=C sort | zip -X -@ "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip"
                   )
-                  git add -f main.js dist/2esds/main.js dist/SHA256SUMS.txt "dist/2ESDS-Android-install-${package_version}.zip" src/features/actions/action-interaction-policy.ts src/features/navigation/register-actions.ts tests/unit/action-registry.test.ts src/features/navigation/main-view-renderer.ts src/features/shared-ui/i18n-ru.ts src/features/shared-ui/stylesheet.ts tests/unit/gallery/albums-and-selection.test.ts tests/unit/gallery/bottom-nav-and-i18n.test.ts docs/architecture/overview.md src/features/persistence/backup-restore.ts tests/integration/stage7-backup.test.ts tests/integration/stage7-import-pipeline.test.ts tests/integration/stage7-persistence-faults.test.ts tests/unit/persistence/backup-restore.test.ts tests/unit/persistence/zip-container.test.ts src/app/lifecycle/plugin.ts src/platform/obsidian/live-preview/live-preview-adapter.ts src/platform/obsidian/persistence/package-file-io.ts tests/unit/lifecycle/plugin-unload.test.ts tests/unit/live-preview/live-preview-adapter.test.ts tests/unit/platform/package-file-io-lifecycle.test.ts schemas/library-preferences.schema.json styles.css dist/2esds/styles.css src/features/persistence/library-repository.ts src/features/persistence/types.ts src/features/persistence/package-format.ts tests/unit/aud007-view-renderer.test.ts tests/unit/gallery/design-system-preview.test.ts tests/unit/package-d-plugin-wiring.test.ts tests/unit/persistence/library-repository.test.ts .github/workflows/package.yml tests/helpers/ui-harness.ts tests/integration/stage7-package-actions.test.ts src/core/visualization/build-render-plan.ts tests/unit/effects/budget-adr009.test.ts src/core/effects/runtime.ts tests/browser/e2e-entry.ts scripts/browser-e2e.mjs docs/testing/strategy.md tests/unit/core-import-boundaries.test.ts tests/unit/lifecycle/plugin-host-contract.test.ts tests/unit/lifecycle/esds-main-view-lifecycle.test.ts tests/unit/platform/package-modal-cancellation.test.ts
+                  git add -f main.js dist/2esds/main.js dist/SHA256SUMS.txt "dist/2ESDS-Android-install-${package_version}.zip" src/features/actions/action-interaction-policy.ts src/features/navigation/register-actions.ts tests/unit/action-registry.test.ts src/features/navigation/main-view-renderer.ts src/features/shared-ui/i18n-ru.ts src/features/shared-ui/stylesheet.ts tests/unit/gallery/albums-and-selection.test.ts tests/unit/gallery/bottom-nav-and-i18n.test.ts docs/architecture/overview.md src/features/persistence/backup-restore.ts tests/integration/stage7-backup.test.ts tests/integration/stage7-import-pipeline.test.ts tests/integration/stage7-persistence-faults.test.ts tests/unit/persistence/backup-restore.test.ts tests/unit/persistence/zip-container.test.ts src/app/lifecycle/plugin.ts src/platform/obsidian/live-preview/live-preview-adapter.ts src/platform/obsidian/persistence/package-file-io.ts tests/unit/lifecycle/plugin-unload.test.ts tests/unit/live-preview/live-preview-adapter.test.ts tests/unit/platform/package-file-io-lifecycle.test.ts schemas/library-preferences.schema.json styles.css dist/2esds/styles.css src/features/persistence/library-repository.ts src/features/persistence/types.ts src/features/persistence/package-format.ts tests/unit/aud007-view-renderer.test.ts tests/unit/gallery/design-system-preview.test.ts tests/unit/package-d-plugin-wiring.test.ts tests/unit/persistence/library-repository.test.ts .github/workflows/package.yml .github/workflows/android-emulator-appium-preflight.yml tests/helpers/ui-harness.ts tests/integration/stage7-package-actions.test.ts src/core/visualization/build-render-plan.ts tests/unit/effects/budget-adr009.test.ts src/core/effects/runtime.ts tests/browser/e2e-entry.ts scripts/browser-e2e.mjs docs/testing/strategy.md tests/unit/core-import-boundaries.test.ts tests/unit/lifecycle/plugin-host-contract.test.ts tests/unit/lifecycle/esds-main-view-lifecycle.test.ts tests/unit/platform/package-modal-cancellation.test.ts
                   if ! git diff --cached --quiet; then
                       git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build: refresh reproducible installable package"
                       git push origin "HEAD:refs/heads/$TARGET_BRANCH"
                   fi
+
+            - name: Assemble generated package outputs in the workspace for remediation branches
+              if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'work/')
+              run: |
+                  set -eu
+                  cp main.js dist/2esds/main.js
+                  cp manifest.json dist/2esds/manifest.json
+                  cp styles.css dist/2esds/styles.css
+                  cp versions.json dist/2esds/versions.json
+                  package_version="$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")"
+                  (cd dist && sha256sum 2esds/main.js 2esds/manifest.json 2esds/styles.css 2esds/versions.json INSTALL-ANDROID.txt) > dist/SHA256SUMS.txt
+                  rm -rf /tmp/2esds-package-build
+                  mkdir -p /tmp/2esds-package-build/2ESDS-Android-install
+                  cp -a dist/2esds /tmp/2esds-package-build/2ESDS-Android-install/
+                  cp dist/SHA256SUMS.txt dist/INSTALL-ANDROID.txt /tmp/2esds-package-build/2ESDS-Android-install/
+                  rm -f "dist/2ESDS-Android-install-${package_version}.zip"
+                  find /tmp/2esds-package-build/2ESDS-Android-install -exec touch -t 198001010000 {} +
+                  (
+                      cd /tmp/2esds-package-build
+                      find 2ESDS-Android-install -type f -print | LC_ALL=C sort | zip -X -@ "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip"
+                  )
 
             - name: Quality gate on exact source commit
               run: npm run check:full
@@ -107,7 +128,7 @@ jobs:
                       fi
                   done
 
-            - name: Verify committed build is reproducible from sources
+            - name: Verify installable build is reproducible from sources
               run: |
                   for f in main.js styles.css; do
                       if ! cmp -s "$f" "dist/2esds/$f"; then

@@ -8,6 +8,7 @@ export type NavigationDestination =
 	| "category"
 	| "favorites"
 	| "recents"
+	| "recently-added"
 	| "search-results"
 	| "details-preview"
 	| "palette-editor"

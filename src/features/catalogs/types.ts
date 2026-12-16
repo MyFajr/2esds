@@ -9,6 +9,16 @@ export interface CatalogItemRef {
 	readonly id: string;
 }
 
+/**
+ * A category reference is deliberately distinct from an item reference.
+ * Category selection must never be dispatched as a Palette/Background action.
+ */
+export interface CategoryRef {
+	readonly entityType: "category";
+	readonly libraryKind: LibraryKind;
+	readonly id: string;
+}
+
 export interface CatalogItem {
 	readonly ref: CatalogItemRef;
 	readonly name: string;

@@ -11,9 +11,337 @@ import {
 import type { UiRuntime, FakeEl } from "../../helpers/ui-harness";
 import type { PackageFileIO } from "../../../src/features/persistence/package-file-io";
 import { MainViewRenderer } from "../../../src/features/navigation/main-view-renderer";
+import type { CatalogItem } from "../../../src/features/catalogs/types";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
 import type { PluginDataHost } from "../../../src/features/persistence/plugin-data-adapter";
+import type { NoteStylingService } from "../../../src/features/styling/note-styling-service";
+
+describe("Preview apply action target isolation", () => {
+	it("applies the focused saved object even when a dirty same-kind editor draft exists", async () => {
+		const calls: string[] = [];
+		const styling = {
+			applySaved: async (kind: "palette" | "background", id: string) => {
+				calls.push(`saved:${kind}:${id}`);
+				return { ok: true, message: "saved applied" };
+			},
+			previewDraft: () => {
+				calls.push("draft");
+				return { ok: true, message: "draft applied" };
+			},
+		} as unknown as NoteStylingService;
+		const ui = createUiRuntime({ styling });
+		const created = ui.library.createPalette({ name: "Focused saved palette" });
+		if (!created.ok || !created.value) throw new Error("palette create failed");
+		ui.session.syncCatalogFromLibrary();
+
+		ui.editors.open("palette", "stale-editor-draft", "Old editor draft");
+		ui.editors.updateName("Dirty unrelated draft");
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const apply = buttonByLabel(ui.root, "Применить");
+		expect(apply).not.toBeNull();
+		apply!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(calls).toEqual([`saved:palette:${created.value.id}`]);
+	});
+});
+
+describe("Preview navigation within the active catalog snapshot", () => {
+	it("moves to the adjacent item and disables navigation at both boundaries", () => {
+		const ui = createUiRuntime();
+		const items = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items;
+		expect(items.length).toBeGreaterThan(1);
+
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: items[0]!.ref.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const previousAtStart = findByAttr(ui.root, "data-esds-preview-nav", "previous");
+		const next = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(previousAtStart).not.toBeNull();
+		expect(previousAtStart!.disabled).toBe(true);
+		expect(next).not.toBeNull();
+		expect(next!.disabled).toBe(false);
+
+		next!.dispatch("click");
+		expect(ui.nav.getState().focusedItemId).toBe(items[1]!.ref.id);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const previous = findByAttr(ui.root, "data-esds-preview-nav", "previous");
+		expect(previous).not.toBeNull();
+		expect(previous!.disabled).toBe(false);
+		previous!.dispatch("click");
+		expect(ui.nav.getState().focusedItemId).toBe(items[0]!.ref.id);
+
+		ui.nav.setFocusedItem(items[items.length - 1]!.ref.id);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const nextAtEnd = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(nextAtEnd).not.toBeNull();
+		expect(nextAtEnd!.disabled).toBe(true);
+	});
+	it("keeps the active Favorites-only filter when navigating from Preview", () => {
+		const ui = createUiRuntime();
+		ui.catalogs.replaceAll([
+			{
+				ref: { libraryKind: "palette", id: "fav-preview-a" },
+				name: "Favorite A",
+				categoryId: "uncategorized",
+				updatedAt: 20,
+				createdAt: 10,
+				favorite: true,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette", id: "not-favorite-b" },
+				name: "Not Favorite B",
+				categoryId: "uncategorized",
+				updatedAt: 10,
+				createdAt: 5,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+		]);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.setFilter("favoritesOnly", true);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: "fav-preview-a",
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const next = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(next).not.toBeNull();
+		expect(next!.disabled).toBe(true);
+	});
+
+	it("uses library-wide search scope for Preview Previous/Next from a category", () => {
+		const ui = createUiRuntime();
+		ui.library.setPreferences("palette", { searchScope: "library" });
+		ui.catalogs.replaceAll([
+			{
+				ref: { libraryKind: "palette", id: "needle-a" },
+				name: "Needle A",
+				categoryId: "category-a",
+				updatedAt: 20,
+				createdAt: 10,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette", id: "needle-b" },
+				name: "Needle B",
+				categoryId: "category-b",
+				updatedAt: 10,
+				createdAt: 5,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+		]);
+		ui.nav.navigate("palette-library", {
+			libraryKind: "palette",
+			categoryId: "category-a",
+		});
+		ui.nav.setQuery("Needle");
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: "needle-a",
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const next = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(next).not.toBeNull();
+		expect(next!.disabled).toBe(false);
+		next!.dispatch("click");
+		expect(ui.nav.getState().focusedItemId).toBe("needle-b");
+	});
+});
+
+describe("Recently added catalog route", () => {
+	it("orders the current library by creation time and keeps the library kind", () => {
+		const ui = createUiRuntime();
+		const seed = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items;
+		expect(seed.length).toBeGreaterThan(1);
+		const ordered = seed.map((item, index) => ({ ...item, createdAt: index + 1 }));
+		ui.catalogs.replaceAll(ordered);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "data-esds-catalog-destination", "all")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-catalog-destination", "categories")).not.toBeNull();
+		const openRecentlyAdded = findByAttr(
+			ui.root,
+			"data-esds-catalog-destination",
+			"recently-added",
+		);
+		expect(openRecentlyAdded).not.toBeNull();
+		openRecentlyAdded!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		expect(ui.nav.getState().destination).toBe("recently-added");
+		expect(ui.nav.getState().libraryKind).toBe("palette");
+		expect(itemCards(ui.root)[0]?.getAttribute("data-esds-item-id")).toBe(
+			ordered[ordered.length - 1]!.ref.id,
+		);
+		expect(
+			findByAttr(ui.root, "data-esds-catalog-destination", "recently-added"),
+		).not.toBeNull();
+	});
+});
+
+describe("Favorites and Recents type filters", () => {
+	function catalogItem(
+		libraryKind: "palette" | "background",
+		id: string,
+		name: string,
+		favorite: boolean,
+		lastOpenedAt: number | null,
+	): CatalogItem {
+		return {
+			ref: { libraryKind, id },
+			name,
+			categoryId: "uncategorized",
+			updatedAt: 10,
+			createdAt: 5,
+			favorite,
+			lastOpenedAt,
+			lastUsedAt: null,
+		};
+	}
+
+	it("shows both typed groups in Favorites All mode and filters each type independently", () => {
+		const ui = createUiRuntime();
+		ui.catalogs.replaceAll([
+			catalogItem("palette", "fav-palette", "Favorite palette", true, null),
+			catalogItem("background", "fav-background", "Favorite background", true, null),
+		]);
+		ui.nav.navigate("favorites", { libraryKind: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		expect(findByAttr(ui.root, "data-esds-kind-section", "palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-kind-section", "background")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
+		expect(
+			findByAttr(ui.root, "data-esds-type-filter", "all")?.getAttribute("aria-pressed"),
+		).toBe("true");
+
+		findByAttr(ui.root, "data-esds-type-filter", "background")!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().libraryKind).toBe("background");
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).toBeNull();
+
+		findByAttr(ui.root, "data-esds-type-filter", "palette")!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().libraryKind).toBe("palette");
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).toBeNull();
+
+		findByAttr(ui.root, "data-esds-type-filter", "all")!.dispatch("click");
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(ui.nav.getState().libraryKind).toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
+	});
+
+	it("shows both record types in Recents and preserves a type-scoped Select All snapshot", async () => {
+		const ui = createUiRuntime();
+		ui.catalogs.replaceAll([
+			catalogItem("palette", "recent-palette", "Recent palette", false, 200),
+			catalogItem("background", "recent-background", "Recent background", false, 100),
+		]);
+		ui.nav.navigate("recents", { libraryKind: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		expect(findByAttr(ui.root, "data-esds-item-id", "recent-palette")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-item-id", "recent-background")).not.toBeNull();
+		const paletteSection = findByAttr(ui.root, "data-esds-kind-section", "palette");
+		expect(paletteSection).not.toBeNull();
+		const selectAll = buttonByLabel(paletteSection!, RU.selectAllQuery);
+		expect(selectAll).not.toBeNull();
+		selectAll!.dispatch("click");
+		await flush();
+		await flush();
+		expect(ui.selection.getSnapshot()?.libraryKind).toBe("palette");
+		expect([...ui.selection.getSnapshot()!.explicitIds]).toEqual(["recent-palette"]);
+	});
+});
+
+describe("Catalog item overflow menu", () => {
+	it("opens independently of the card and dispatches a typed favorite action", async () => {
+		const ui = createUiRuntime({ stageCeiling: 6 });
+		const item = ui.catalogs
+			.query({
+				libraryKind: "palette",
+				queryText: "",
+				categoryId: null,
+				sortKey: "name",
+				pageIndex: 0,
+				pageSize: 50,
+				favoritesOnly: false,
+				recentsOnly: false,
+			})
+			.items.find((candidate) => !candidate.favorite);
+		expect(item).toBeDefined();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const trigger = findByAttr(ui.root, "data-esds-item-menu", item!.ref.id);
+		expect(trigger).not.toBeNull();
+		trigger!.dispatch("click");
+		expect(trigger!.getAttribute("aria-expanded")).toBe("true");
+		expect(ui.nav.getState().destination).toBe("palette-library");
+
+		const menu = findByAttr(ui.root, "data-esds-item-overflow-menu", item!.ref.id);
+		expect(menu).not.toBeNull();
+		const favorite = findAll(
+			menu!,
+			(el) => el.tagName === "BUTTON" && el.textContent === "В избранное",
+		)[0];
+		expect(favorite).toBeDefined();
+		favorite!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.catalogs.getById("palette", item!.ref.id)?.favorite).toBe(true);
+		expect(ui.nav.getState().destination).toBe("palette-library");
+	});
+});
 
 describe("Gallery Albums and selection bulk bar", () => {
 	it("renders albums grid for category destination", () => {
@@ -23,6 +351,77 @@ describe("Gallery Albums and selection bulk bar", () => {
 		expect(ui.root.textContent).toContain(RU.albumsTitle);
 		expect(findByAttr(ui.root, "data-esds-albums", "palette")).not.toBeNull();
 		expect(ui.root.textContent).toContain(RU.createCategory);
+	});
+
+	it("keeps category checkbox selection independent from item selection across redraws", () => {
+		const ui = createUiRuntime();
+		const page = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		});
+		const item = page.items[0];
+		expect(item).toBeDefined();
+		if (!item) return;
+		ui.selection.toggle(item.ref, {
+			queryText: "",
+			queryRevision: page.queryRevision,
+			categoryId: null,
+		});
+		ui.nav.navigate("category", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const categoryCard = findAll(
+			ui.root,
+			(el) => el.getAttribute("data-esds-category-id") !== null,
+		)[0];
+		expect(categoryCard).toBeDefined();
+		const categoryId = categoryCard?.getAttribute("data-esds-category-id");
+		expect(categoryId).not.toBeNull();
+		const checkbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId!);
+		expect(checkbox).not.toBeNull();
+		const input = findAll(checkbox!, (element) => element.tagName === "INPUT")[0] ?? null;
+		expect(input).not.toBeNull();
+		if (!input || !categoryId) return;
+		input.checked = true;
+		input.dispatch("change");
+		expect(ui.nav.getState().destination).toBe("category");
+		expect(ui.selection.isSelected(item.ref)).toBe(true);
+		expect(
+			ui.selection.isCategorySelected({
+				entityType: "category",
+				libraryKind: "palette",
+				id: categoryId,
+			}),
+		).toBe(true);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const redrawnCheckbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId);
+		const redrawnInput =
+			findAll(redrawnCheckbox!, (element) => element.tagName === "INPUT")[0] ?? null;
+		expect(redrawnInput?.checked).toBe(true);
+		expect(ui.root.textContent).toContain("Выбрано категорий: 1");
+	});
+
+	it("keeps category selection scoped to one library kind", () => {
+		const ui = createUiRuntime();
+		ui.selection.toggleCategory({
+			entityType: "category",
+			libraryKind: "palette",
+			id: "palette-category",
+		});
+		ui.selection.toggleCategory({
+			entityType: "category",
+			libraryKind: "background",
+			id: "background-category",
+		});
+		expect(ui.selection.getCategorySnapshot()?.libraryKind).toBe("background");
+		expect([...ui.selection.getCategorySnapshot()!.selectedIds]).toEqual([
+			"background-category",
+		]);
 	});
 
 	it("renders bulk action bar in selection mode", () => {
@@ -65,6 +464,17 @@ describe("Gallery Albums and selection bulk bar", () => {
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(findByAttr(ui.root, "data-esds-large-preview", "palette")).not.toBeNull();
+		const actionBar = findByAttr(ui.root, "data-esds-preview-action-bar", "true");
+		expect(actionBar).toBeDefined();
+		const actionLabels = findAll(actionBar!, (el) => el.tagName === "BUTTON").map(
+			(el) => el.textContent,
+		);
+		expect(actionLabels).toContain("Предыдущий");
+		expect(actionLabels).toContain("Следующий");
+		expect(actionLabels).toContain("Применить");
+		expect(actionLabels).toContain("Снять палитру");
+		expect(findByAttr(ui.root, "data-esds-preview-unapply", "palette")).not.toBeNull();
+		expect(actionLabels).toContain("Закрыть");
 	});
 });
 
@@ -139,12 +549,56 @@ it("create category requires name field before action", () => {
 	).toBe(true);
 });
 
-it("delete opens disposition panel with three choices", () => {
+it("category card pin control dispatches and persists the pin action", async () => {
 	const ui = createUiRuntime();
+	const seeded = seedLibrary(ui);
 	ui.nav.navigate("category", { libraryKind: "palette" });
 	ui.renderer.render(ui.root as unknown as HTMLElement);
-	// Without library records, panel may not open via real delete — still assert create form exists
-	expect(ui.root.textContent).toContain(RU.createCategory);
+	const card = findByAttr(ui.root, "data-esds-category-id", seeded.sourceId);
+	expect(card).not.toBeNull();
+	const pin = findAll(
+		card!,
+		(element) => element.tagName === "BUTTON" && element.textContent === RU.pinCategory,
+	)[0];
+	expect(pin).toBeDefined();
+	pin!.dispatch("click");
+	await flush();
+	await flush();
+	const pinned = ui.library.get("category", seeded.sourceId);
+	expect(pinned?.kind).toBe("category");
+	if (pinned?.kind === "category") expect(pinned.isPinned).toBe(true);
+});
+
+it("delete opens a real disposition panel and cancellation leaves the category untouched", () => {
+	const ui = createUiRuntime();
+	const seeded = seedLibrary(ui);
+	ui.nav.navigate("category", { libraryKind: "palette" });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	const card = findByAttr(ui.root, "data-esds-category-id", seeded.sourceId);
+	expect(card).not.toBeNull();
+	const del = findAll(
+		card!,
+		(element) => element.tagName === "BUTTON" && element.textContent === RU.deleteCategory,
+	)[0];
+	expect(del).toBeDefined();
+	del!.dispatch("click");
+	const panel = findByAttr(ui.root, "data-esds-delete-panel", seeded.sourceId);
+	expect(panel).not.toBeNull();
+	const labels = findAll(panel!, (element) => element.tagName === "BUTTON").map(
+		(element) => element.textContent,
+	);
+	expect(labels).toContain("В корзину + без категории");
+	expect(labels).toContain(RU.deleteMoveToCategory);
+	expect(labels).toContain("Только если пуста");
+	expect(labels).toContain("Отмена");
+	const cancel = findAll(
+		panel!,
+		(element) => element.tagName === "BUTTON" && element.textContent === "Отмена",
+	)[0];
+	expect(cancel).toBeDefined();
+	cancel!.dispatch("click");
+	expect(findByAttr(ui.root, "data-esds-delete-panel", seeded.sourceId)).toBeNull();
+	expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
 });
 
 it("renderer source does not call library.trashCategory directly", async () => {
@@ -515,6 +969,47 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().density).toBe("comfortable");
 	});
 
+	it("requires explicit Preview confirmation and verifies the trash mutation is durable", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Preview trash fixture" });
+		if (!created.ok || !created.value) throw new Error("palette create failed");
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const request = findByAttr(ui.root, "data-esds-preview-trash", "request");
+		expect(request).not.toBeNull();
+		request!.dispatch("click");
+		expect(ui.library.listTrash()).toHaveLength(0);
+
+		const cancel = findByAttr(ui.root, "data-esds-preview-trash", "cancel");
+		expect(cancel).not.toBeNull();
+		cancel!.dispatch("click");
+		expect(ui.library.listTrash()).toHaveLength(0);
+
+		findByAttr(ui.root, "data-esds-preview-trash", "request")!.dispatch("click");
+		const confirmation = findByAttr(ui.root, "data-esds-preview-trash", "confirm");
+		expect(confirmation).not.toBeNull();
+		confirmation!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.library.listTrash()).toHaveLength(1);
+		expect(ui.nav.getState().destination).toBe("palette-library");
+		const restored = new MemoryLibraryRepository();
+		const loadResult = await loadLibraryFromPluginData(
+			{ loadData: async () => ui.stored.data, saveData: async () => undefined },
+			restored,
+		);
+		expect(loadResult.ok).toBe(true);
+		expect(restored.listTrash()).toHaveLength(1);
+	});
+
 	it("background details-preview renders large preview with layer count", () => {
 		const ui = createUiRuntime();
 		const created = ui.library.createBackground({
@@ -536,6 +1031,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(preview).not.toBeNull();
 		const text = ui.root.textContent ?? "";
 		expect(text).toMatch(/2 layers/);
+		expect(findByAttr(ui.root, "data-esds-preview-unapply", "background")).not.toBeNull();
 		expect(text).toContain("BG Layers");
 	});
 
@@ -1101,6 +1597,52 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		const cleared = await ui.dispatcher.dispatch("action.search.clear", stage7Context);
 		expect(cleared.tone).toBe("success");
 		expect(ui.nav.getState().queryText).toBe("");
+	});
+
+	it("details preview exposes matching top and bottom close controls", () => {
+		const ui = createUiRuntime();
+		const item = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 1,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items[0];
+		expect(item).toBeDefined();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: item!.ref.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "data-esds-preview-close", "top")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-preview-close", "bottom")).not.toBeNull();
+		findByAttr(ui.root, "data-esds-preview-close", "bottom")!.dispatch("click");
+		expect(ui.nav.getState().destination).toBe("palette-library");
+	});
+	it("catalog item checkboxes select typed refs without opening Preview", () => {
+		const ui = createUiRuntime();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const card = itemCards(ui.root)[0];
+		expect(card).toBeDefined();
+		const checkbox = findByAttr(
+			card!,
+			"data-esds-item-checkbox",
+			card!.getAttribute("data-esds-item-id") ?? "",
+		);
+		expect(checkbox).not.toBeNull();
+		const input = findAll(checkbox!, (el) => el.tagName === "INPUT")[0];
+		expect(input).toBeDefined();
+		input!.checked = true;
+		input!.dispatch("change");
+		expect(ui.selection.count()).toBe(1);
+		expect(ui.nav.getState().destination).toBe("palette-library");
+		expect(ui.selection.getSnapshot()?.libraryKind).toBe("palette");
 	});
 
 	it("view.set-list and view.set-grid switch layout", async () => {
