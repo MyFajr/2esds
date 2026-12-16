@@ -69,12 +69,6 @@ jobs:
                     exit 1
                   fi
 
-            - name: Emit Prettier diff for Gallery renderer diagnosis
-              if: always()
-              run: |
-                  npx prettier src/features/navigation/main-view-renderer.ts > /tmp/main-view-renderer.prettier.ts
-                  diff -u src/features/navigation/main-view-renderer.ts /tmp/main-view-renderer.prettier.ts || true
-
             - name: Test
               run: npm run test
 
