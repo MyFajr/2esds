@@ -280,6 +280,7 @@ export class MainViewRenderer {
 					[
 						"library-home",
 						"palette-library",
+						"recently-added",
 						"category",
 						"search-results",
 						"details-preview",
@@ -299,6 +300,7 @@ export class MainViewRenderer {
 					[
 						"library-home",
 						"background-library",
+						"recently-added",
 						"category",
 						"search-results",
 						"details-preview",
@@ -2168,11 +2170,12 @@ export class MainViewRenderer {
 		direction: "previous" | "next",
 	): CatalogItem | null {
 		const source = state.returnDestination;
+		const previewSortKey = source === "recently-added" ? "createdAt" : state.sortKey;
 		const query = {
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: state.categoryId,
-			sortKey: state.sortKey,
+			sortKey: previewSortKey,
 			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
 			favoritesOnly: state.destination === "favorites" || source === "favorites",
 			recentsOnly: state.destination === "recents" || source === "recents",
