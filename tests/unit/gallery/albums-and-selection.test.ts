@@ -15,6 +15,45 @@ import type { CatalogItem } from "../../../src/features/catalogs/types";
 import { MemoryLibraryRepository } from "../../../src/features/persistence/library-repository";
 import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
 import type { PluginDataHost } from "../../../src/features/persistence/plugin-data-adapter";
+import type { NoteStylingService } from "../../../src/features/styling/note-styling-service";
+
+describe("Preview apply action target isolation", () => {
+	it("applies the focused saved object even when a dirty same-kind editor draft exists", async () => {
+		const calls: string[] = [];
+		const styling = {
+			applySaved: async (kind: "palette" | "background", id: string) => {
+				calls.push(`saved:${kind}:${id}`);
+				return { ok: true, message: "saved applied" };
+			},
+			previewDraft: () => {
+				calls.push("draft");
+				return { ok: true, message: "draft applied" };
+			},
+		} as unknown as NoteStylingService;
+		const ui = createUiRuntime({ styling });
+		const created = ui.library.createPalette({ name: "Focused saved palette" });
+		if (!created.ok || !created.value) throw new Error("palette create failed");
+		ui.session.syncCatalogFromLibrary();
+
+		ui.editors.open("palette", "stale-editor-draft", "Old editor draft");
+		ui.editors.updateName("Dirty unrelated draft");
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const apply = buttonByLabel(ui.root, "Применить");
+		expect(apply).not.toBeNull();
+		apply!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(calls).toEqual([`saved:palette:${created.value.id}`]);
+	});
+});
 
 describe("Preview navigation within the active catalog snapshot", () => {
 	it("moves to the adjacent item and disables navigation at both boundaries", () => {
