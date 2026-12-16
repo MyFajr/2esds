@@ -253,7 +253,11 @@ export class MainViewRenderer {
 		if (focusTargetId) {
 			const nextActive = root.querySelector<HTMLElement>(`#${focusTargetId}`);
 			nextActive?.focus();
-			if (isHTMLInputElement(nextActive) && selectionStart !== null && selectionEnd !== null) {
+			if (
+				isHTMLInputElement(nextActive) &&
+				selectionStart !== null &&
+				selectionEnd !== null
+			) {
 				nextActive.setSelectionRange(selectionStart, selectionEnd);
 			}
 		}
@@ -703,7 +707,6 @@ export class MainViewRenderer {
 		);
 	}
 
-	// prettier-ignore
 	private renderCatalog(parent: HTMLElement, state: NavigationState): void {
 		if (state.destination !== "favorites" && state.destination !== "recents") {
 			this.renderCatalogForKind(parent, state);
@@ -835,10 +838,11 @@ export class MainViewRenderer {
 			this.searchDebounce.cancel();
 		}
 		this.lastCatalogContextByKind.set(kind, catalogContext);
-		const searchScope =
-			this.services.library?.getPreferences(kind).searchScope ?? "category";
+		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
 		const effectiveCategoryId =
-		state.queryText.trim().length > 0 && searchScope === "library" ? null : state.categoryId;
+			state.queryText.trim().length > 0 && searchScope === "library"
+				? null
+				: state.categoryId;
 		const cursorContextKey = JSON.stringify({
 			destination: state.destination,
 			libraryKind: kind,
