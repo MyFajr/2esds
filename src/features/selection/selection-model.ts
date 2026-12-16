@@ -1,4 +1,4 @@
-import type { CatalogItemRef } from "../catalogs/types";
+import type { CatalogItemRef, CategoryRef } from "../catalogs/types";
 import type { LibraryKind } from "../navigation/types";
 import type { BulkItemResult, OperationReport, QueryScope, SelectionMode } from "./types";
 
@@ -13,12 +13,50 @@ export interface SelectionSnapshot {
 	readonly completeScope: boolean;
 }
 
+/** Separate category scope; never shares IDs or semantics with item selection. */
+export interface CategorySelectionSnapshot {
+	readonly libraryKind: LibraryKind;
+	readonly selectedIds: ReadonlySet<string>;
+}
+
 export class SelectionModel {
 	private snapshot: SelectionSnapshot | null = null;
+	private categorySnapshot: CategorySelectionSnapshot | null = null;
 	private operationSeq = 0;
 
 	getSnapshot(): SelectionSnapshot | null {
 		return this.snapshot;
+	}
+
+	getCategorySnapshot(): CategorySelectionSnapshot | null {
+		return this.categorySnapshot;
+	}
+
+	clearCategorySelection(): void {
+		this.categorySnapshot = null;
+	}
+
+	/** Toggle a CategoryRef in its own kind-scoped selection, independent of items. */
+	toggleCategory(ref: CategoryRef): void {
+		if (!this.categorySnapshot || this.categorySnapshot.libraryKind !== ref.libraryKind) {
+			this.categorySnapshot = {
+				libraryKind: ref.libraryKind,
+				selectedIds: new Set([ref.id]),
+			};
+			return;
+		}
+		const selectedIds = new Set(this.categorySnapshot.selectedIds);
+		if (selectedIds.has(ref.id)) selectedIds.delete(ref.id);
+		else selectedIds.add(ref.id);
+		this.categorySnapshot =
+			selectedIds.size === 0 ? null : { libraryKind: ref.libraryKind, selectedIds };
+	}
+
+	isCategorySelected(ref: CategoryRef): boolean {
+		return (
+			this.categorySnapshot?.libraryKind === ref.libraryKind &&
+			this.categorySnapshot.selectedIds.has(ref.id)
+		);
 	}
 
 	clear(): void {
