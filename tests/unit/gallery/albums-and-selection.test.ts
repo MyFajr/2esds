@@ -62,6 +62,44 @@ describe("Preview navigation within the active catalog snapshot", () => {
 	});
 });
 
+describe("Catalog item overflow menu", () => {
+	it("opens independently of the card and dispatches a typed favorite action", async () => {
+		const ui = createUiRuntime();
+		const item = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items.find((candidate) => !candidate.favorite);
+		expect(item).toBeDefined();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const trigger = findByAttr(ui.root, "data-esds-item-menu", item!.ref.id);
+		expect(trigger).not.toBeNull();
+		trigger!.dispatch("click");
+		expect(trigger!.getAttribute("aria-expanded")).toBe("true");
+		expect(ui.nav.getState().destination).toBe("palette-library");
+
+		const menu = findAll(ui.root, (el) => el.classList.contains("esds-item-overflow-menu"))
+			.find((el) => el.getAttribute("aria-label") === `Действия: ${item!.name}`);
+		expect(menu).toBeDefined();
+		expect(menu!.hidden).toBe(false);
+		const favorite = findAll(menu!, (el) => el.tagName === "BUTTON" && el.textContent === "В избранное")[0];
+		expect(favorite).toBeDefined();
+		favorite!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.catalogs.getById("palette", item!.ref.id)?.favorite).toBe(true);
+		expect(ui.nav.getState().destination).toBe("palette-library");
+	});
+});
+
 describe("Gallery Albums and selection bulk bar", () => {
 	it("renders albums grid for category destination", () => {
 		const ui = createUiRuntime();
