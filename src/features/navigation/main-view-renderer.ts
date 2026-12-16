@@ -6,6 +6,7 @@
 import type { ActionDispatcher } from "../actions/dispatcher";
 import { getActionVisualMetadata } from "../actions/action-visual-metadata";
 import type { ActionContext, ActionFeedback } from "../actions/types";
+import type { CatalogItem } from "../catalogs/types";
 import type { MemoryCatalogRepository } from "../catalogs/memory-catalog-repository";
 import { DEFAULT_CATALOG_PAGE_SIZE } from "../catalogs/types";
 import type { EditorSession } from "../editors/editor-session";
@@ -2076,6 +2077,56 @@ export class MainViewRenderer {
 		return true;
 	}
 
+	/** Resolve adjacent items from the exact typed catalog snapshot that opened Preview. */
+	private findPreviewNeighbor(
+		state: NavigationState,
+		kind: LibraryKind,
+		focusedId: string,
+		direction: "previous" | "next",
+	): CatalogItem | null {
+		const source = state.returnDestination;
+		const query = {
+			libraryKind: kind,
+			queryText: state.queryText,
+			categoryId: state.categoryId,
+			sortKey: state.sortKey,
+			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
+			favoritesOnly: state.destination === "favorites" || source === "favorites",
+			recentsOnly: state.destination === "recents" || source === "recents",
+			...(state.filterModifiedWithinDays
+				? { modifiedWithinDays: state.filterModifiedWithinDays }
+				: {}),
+			...(state.filterModifiedFromMs !== null
+				? { modifiedFromMs: state.filterModifiedFromMs }
+				: {}),
+			...(state.filterModifiedToMs !== null
+				? { modifiedToMs: state.filterModifiedToMs }
+				: {}),
+		};
+		let cursor: string | null = null;
+		let previous: CatalogItem | null = null;
+		let foundCurrent = false;
+		const seenCursors = new Set<string>();
+		for (let pageIndex = 0; pageIndex < 1000; pageIndex += 1) {
+			const page = this.services.catalogs.queryWithCursor({ ...query, cursor });
+			if (page.status === "out-of-range" || page.items.length === 0) return null;
+			for (const candidate of page.items) {
+				if (foundCurrent) return candidate;
+				if (candidate.ref.id === focusedId) {
+					if (direction === "previous") return previous;
+					foundCurrent = true;
+				} else {
+					previous = candidate;
+				}
+			}
+			if (page.nextCursor === null) return null;
+			if (seenCursors.has(page.nextCursor)) return null;
+			seenCursors.add(page.nextCursor);
+			cursor = page.nextCursor;
+		}
+		return null;
+	}
+
 	private renderDetails(parent: HTMLElement, state: NavigationState): void {
 		const doc = this.doc;
 		this.renderChrome(parent, state);
@@ -2172,6 +2223,30 @@ export class MainViewRenderer {
 		}
 		preview.appendChild(sample);
 		parent.appendChild(preview);
+		const previousItem = this.findPreviewNeighbor(state, kind, id, "previous");
+		const nextItem = this.findPreviewNeighbor(state, kind, id, "next");
+		const previousButton = createButton(doc, this.owner, {
+			label: "Предыдущий",
+			disabled: previousItem === null,
+			onActivate: () => {
+				if (!previousItem) return;
+				this.services.navigation.setFocusedItem(previousItem.ref.id);
+				this.redraw();
+			},
+		});
+		previousButton.setAttribute("data-esds-preview-nav", "previous");
+		parent.appendChild(previousButton);
+		const nextButton = createButton(doc, this.owner, {
+			label: "Следующий",
+			disabled: nextItem === null,
+			onActivate: () => {
+				if (!nextItem) return;
+				this.services.navigation.setFocusedItem(nextItem.ref.id);
+				this.redraw();
+			},
+		});
+		nextButton.setAttribute("data-esds-preview-nav", "next");
+		parent.appendChild(nextButton);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Применить",
