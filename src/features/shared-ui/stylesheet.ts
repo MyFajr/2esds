@@ -54,8 +54,8 @@ export function buildUiStylesheet(): string {
 		`${ROOT} .esds-catalog-navigation-action:disabled{border-color:var(--esds-ui-accent-violet);background:var(--esds-ui-surface-3);color:var(--esds-ui-text);opacity:1;}`,
 		`${ROOT} .esds-item-overflow{position:absolute;inset-block-start:0.5rem;inset-inline-start:0.5rem;z-index:3;}`,
 		`${ROOT} .esds-item-overflow-trigger{min-width:2.75rem;min-height:2.75rem;padding:0.25rem;border:1px solid var(--esds-ui-outline-accessible);border-radius:var(--esds-ui-radius-medium);background:var(--esds-ui-surface-2);}`,
-		`${ROOT} .esds-item-overflow-menu{position:absolute;inset-block-start:calc(100% + 0.25rem);inset-inline-start:0;display:grid;gap:0.25rem;min-width:12rem;max-width:min(18rem,80vw);padding:0.375rem;border:1px solid var(--esds-ui-outline);border-radius:var(--esds-ui-radius-medium);background:var(--esds-ui-surface-1);box-shadow:0 0.5rem 1.5rem rgba(0,0,0,0.22);}`,
-		`${ROOT} .esds-item-overflow-menu[hidden]{display:none;}`,
+		`${ROOT} .esds-item-overflow-menu{position:absolute;inset-block-start:calc(100% + 0.25rem);inset-inline-start:0;display:none;gap:0.25rem;min-width:12rem;max-width:min(18rem,80vw);padding:0.375rem;border:1px solid var(--esds-ui-outline);border-radius:var(--esds-ui-radius-medium);background:var(--esds-ui-surface-1);box-shadow:0 0.5rem 1.5rem rgba(0,0,0,0.22);}`,
+		`${ROOT} .esds-item-overflow.is-open .esds-item-overflow-menu{display:grid;}`,
 		`${ROOT} .esds-item-overflow-action{text-align:start;min-height:2.5rem;padding:0.5rem 0.75rem;}`,
 
 		`${ROOT} .esds-catalog-items[data-layout="grid"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-items:stretch;gap:var(--esds-ui-space-4);}`,
