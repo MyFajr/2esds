@@ -741,6 +741,7 @@ export class ESDSPlugin extends Plugin {
 			const existing = workspace.getLeavesOfType(ESDS_VIEW_TYPE);
 			// Reuse the existing view; otherwise create a root-workspace tab, never a sidebar leaf.
 			const leaf = existing[0] ?? workspace.getLeaf(true);
+			if (!leaf) throw new Error("workspace unavailable");
 			await leaf.setViewState({ type: ESDS_VIEW_TYPE, active: true });
 			await workspace.revealLeaf(leaf);
 			workspace.setActiveLeaf(leaf, { focus: true });
