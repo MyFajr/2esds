@@ -352,6 +352,8 @@ describe("Gallery Albums and selection bulk bar", () => {
 		expect(actionLabels).toContain("Предыдущий");
 		expect(actionLabels).toContain("Следующий");
 		expect(actionLabels).toContain("Применить");
+		expect(actionLabels).toContain("Снять палитру");
+		expect(findByAttr(ui.root, "data-esds-preview-unapply", "palette")).not.toBeNull();
 		expect(actionLabels).toContain("Закрыть");
 	});
 });
@@ -803,6 +805,47 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().density).toBe("comfortable");
 	});
 
+	it("requires explicit Preview confirmation and verifies the trash mutation is durable", async () => {
+		const ui = createUiRuntime();
+		const created = ui.library.createPalette({ name: "Preview trash fixture" });
+		if (!created.ok || !created.value) throw new Error("palette create failed");
+		ui.session.syncCatalogFromLibrary();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: created.value.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const request = findByAttr(ui.root, "data-esds-preview-trash", "request");
+		expect(request).not.toBeNull();
+		request!.dispatch("click");
+		expect(ui.library.listTrash()).toHaveLength(0);
+
+		const cancel = findByAttr(ui.root, "data-esds-preview-trash", "cancel");
+		expect(cancel).not.toBeNull();
+		cancel!.dispatch("click");
+		expect(ui.library.listTrash()).toHaveLength(0);
+
+		findByAttr(ui.root, "data-esds-preview-trash", "request")!.dispatch("click");
+		const confirmation = findByAttr(ui.root, "data-esds-preview-trash", "confirm");
+		expect(confirmation).not.toBeNull();
+		confirmation!.dispatch("click");
+		await flush();
+		await flush();
+
+		expect(ui.library.listTrash()).toHaveLength(1);
+		expect(ui.nav.getState().destination).toBe("palette-library");
+		const restored = new MemoryLibraryRepository();
+		const loadResult = await loadLibraryFromPluginData(
+			{ loadData: async () => ui.stored.data, saveData: async () => undefined },
+			restored,
+		);
+		expect(loadResult.ok).toBe(true);
+		expect(restored.listTrash()).toHaveLength(1);
+	});
+
 	it("background details-preview renders large preview with layer count", () => {
 		const ui = createUiRuntime();
 		const created = ui.library.createBackground({
@@ -824,6 +867,7 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(preview).not.toBeNull();
 		const text = ui.root.textContent ?? "";
 		expect(text).toMatch(/2 layers/);
+		expect(findByAttr(ui.root, "data-esds-preview-unapply", "background")).not.toBeNull();
 		expect(text).toContain("BG Layers");
 	});
 
