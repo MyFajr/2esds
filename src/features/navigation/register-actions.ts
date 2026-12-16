@@ -641,10 +641,13 @@ export function registerNavigationActions(
 		void session?.afterMutation();
 		return ok("Метаданные сохранены.", "EDIT");
 	});
-	reg("action.object.favorite.add", () => {
+	reg("action.object.favorite.add", (_id, ctx) => {
 		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const focused = state.focusedItemId;
+		const inputKind = ctx.input?.kind;
+		const kind =
+			inputKind === "palette" || inputKind === "background" ? inputKind : state.libraryKind;
+		const inputId = ctx.input?.id;
+		const focused = typeof inputId === "string" ? inputId : state.focusedItemId;
 		if (!kind) return warn("Open a library first", "TOGGLE");
 		const id =
 			focused ??
@@ -667,10 +670,13 @@ export function registerNavigationActions(
 		}
 		return ok(`Favorited ${id}`, "TOGGLE");
 	});
-	reg("action.object.favorite.remove", () => {
+	reg("action.object.favorite.remove", (_id, ctx) => {
 		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const focused = state.focusedItemId;
+		const inputKind = ctx.input?.kind;
+		const kind =
+			inputKind === "palette" || inputKind === "background" ? inputKind : state.libraryKind;
+		const inputId = ctx.input?.id;
+		const focused = typeof inputId === "string" ? inputId : state.focusedItemId;
 		if (!kind) return warn("Open a library first", "TOGGLE");
 		const id =
 			focused ??
