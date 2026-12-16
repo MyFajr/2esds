@@ -127,11 +127,9 @@ describe("Catalog item overflow menu", () => {
 		expect(trigger!.getAttribute("aria-expanded")).toBe("true");
 		expect(ui.nav.getState().destination).toBe("palette-library");
 
-		const menu = findAll(ui.root, (el) =>
-			el.classList.contains("esds-item-overflow-menu"),
-		).find((el) => el.getAttribute("aria-label") === `Действия: ${item!.name}`);
-		expect(menu).toBeDefined();
-		expect(menu!.parent!.classList.contains("is-open")).toBe(true);
+		const menu = findByAttr(ui.root, "data-esds-item-overflow-menu", item!.ref.id);
+		expect(menu).not.toBeNull();
+		expect(menu!.parent!.getAttribute("class")?.includes("is-open")).toBe(true);
 		const favorite = findAll(
 			menu!,
 			(el) => el.tagName === "BUTTON" && el.textContent === "В избранное",
