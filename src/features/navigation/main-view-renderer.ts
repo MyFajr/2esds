@@ -4,6 +4,7 @@
  * so the full render/interaction surface is testable without Obsidian runtime.
  */
 import type { ActionDispatcher } from "../actions/dispatcher";
+import { availabilityFor } from "../actions/registry";
 import { getActionVisualMetadata } from "../actions/action-visual-metadata";
 import type { ActionContext, ActionFeedback } from "../actions/types";
 import type { CatalogItem } from "../catalogs/types";
@@ -1371,10 +1372,21 @@ export class MainViewRenderer {
 				{ label: "Изменить", action: "action.object.edit" },
 				{ label: "Копировать ID", action: "action.object.copy-id" },
 			] as const;
+			const menuActionContext = this.services.getActionContext({
+				kind: item.ref.libraryKind,
+				id: item.ref.id,
+			});
 			for (const menuAction of menuActions) {
+				const availability = availabilityFor(
+					menuAction.action,
+					menuActionContext,
+					this.services.actions.hasHandler(menuAction.action),
+				);
+				if (availability === "hidden") continue;
 				const menuItem = createButton(doc, this.owner, {
 					label: menuAction.label,
 					className: "esds-item-overflow-action",
+					disabled: availability !== "enabled",
 					onActivate: () => focusAndRun(menuAction.action),
 				});
 				menuItem.setAttribute("role", "menuitem");
