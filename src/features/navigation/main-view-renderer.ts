@@ -2355,10 +2355,7 @@ export class MainViewRenderer {
 				state.filterFavoritesOnly ||
 				state.destination === "favorites" ||
 				source === "favorites",
-			recentsOnly:
-				state.filterRecentsOnly ||
-				state.destination === "recents" ||
-				source === "recents",
+			recentsOnly: state.filterRecentsOnly || state.destination === "recents" || source === "recents",
 			...(state.filterModifiedWithinDays
 				? { modifiedWithinDays: state.filterModifiedWithinDays }
 				: {}),
