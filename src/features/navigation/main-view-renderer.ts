@@ -2330,7 +2330,6 @@ export class MainViewRenderer {
 	}
 
 	/** Resolve adjacent items from the exact typed catalog snapshot that opened Preview. */
-	// prettier-ignore
 	private findPreviewNeighbor(
 		state: NavigationState,
 		kind: LibraryKind,
