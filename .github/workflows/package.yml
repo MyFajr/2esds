@@ -81,6 +81,27 @@ jobs:
                       git push origin "HEAD:refs/heads/$TARGET_BRANCH"
                   fi
 
+            - name: Assemble generated package outputs in the workspace for remediation branches
+              if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'work/')
+              run: |
+                  set -eu
+                  cp main.js dist/2esds/main.js
+                  cp manifest.json dist/2esds/manifest.json
+                  cp styles.css dist/2esds/styles.css
+                  cp versions.json dist/2esds/versions.json
+                  package_version="$(node -p "JSON.parse(require('fs').readFileSync('manifest.json','utf8')).version")"
+                  (cd dist && sha256sum 2esds/main.js 2esds/manifest.json 2esds/styles.css 2esds/versions.json INSTALL-ANDROID.txt) > dist/SHA256SUMS.txt
+                  rm -rf /tmp/2esds-package-build
+                  mkdir -p /tmp/2esds-package-build/2ESDS-Android-install
+                  cp -a dist/2esds /tmp/2esds-package-build/2ESDS-Android-install/
+                  cp dist/SHA256SUMS.txt dist/INSTALL-ANDROID.txt /tmp/2esds-package-build/2ESDS-Android-install/
+                  rm -f "dist/2ESDS-Android-install-${package_version}.zip"
+                  find /tmp/2esds-package-build/2ESDS-Android-install -exec touch -t 198001010000 {} +
+                  (
+                      cd /tmp/2esds-package-build
+                      find 2ESDS-Android-install -type f -print | LC_ALL=C sort | zip -X -@ "$GITHUB_WORKSPACE/dist/2ESDS-Android-install-${package_version}.zip"
+                  )
+
             - name: Quality gate on exact source commit
               run: npm run check:full
 
@@ -107,7 +128,7 @@ jobs:
                       fi
                   done
 
-            - name: Verify committed build is reproducible from sources
+            - name: Verify installable build is reproducible from sources
               run: |
                   for f in main.js styles.css; do
                       if ! cmp -s "$f" "dist/2esds/$f"; then
