@@ -104,7 +104,7 @@ describe("Recently added catalog route", () => {
 
 describe("Catalog item overflow menu", () => {
 	it("opens independently of the card and dispatches a typed favorite action", async () => {
-		const ui = createUiRuntime();
+		const ui = createUiRuntime({ stageCeiling: 6 });
 		const item = ui.catalogs
 			.query({
 				libraryKind: "palette",
@@ -202,7 +202,10 @@ describe("Gallery Albums and selection bulk bar", () => {
 		).toBe(true);
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		const redrawnCheckbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId);
-		expect(redrawnCheckbox?.querySelector("input")?.checked).toBe(true);
+		const redrawnInput = redrawnCheckbox
+			? findAll(redrawnCheckbox, (element) => element.tagName === "INPUT")[0] ?? null
+			: null;
+		expect(redrawnInput?.checked).toBe(true);
 		expect(ui.root.textContent).toContain("Выбрано категорий: 1");
 	});
 
