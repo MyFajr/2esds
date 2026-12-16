@@ -773,7 +773,10 @@ export class MainViewRenderer {
 		// The combined Favorites/Recents view must not alternate global preferences
 		// while two typed sections are rendered in one pass.
 		if (!allTypeView) this.hydrateViewPreferences(kind);
-		state = this.services.navigation.getState();
+		const currentState = this.services.navigation.getState();
+		state = allTypeView
+			? { ...currentState, libraryKind: kind, categoryId: null }
+			: currentState;
 		this.renderChrome(parent, state);
 		if (state.destination !== "favorites" && state.destination !== "recents") {
 			const catalogNavigation = div(doc, "esds-catalog-navigation");
