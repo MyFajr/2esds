@@ -2326,6 +2326,7 @@ export class MainViewRenderer {
 		return true;
 	}
 
+	// prettier-ignore
 	/** Resolve adjacent items from the exact typed catalog snapshot that opened Preview. */
 	private findPreviewNeighbor(
 		state: NavigationState,
