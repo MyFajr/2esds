@@ -50,6 +50,8 @@ describe("package D plugin wiring", () => {
 		const source = readPluginSource();
 		expect(source).toContain("workspace.getLeavesOfType(ESDS_VIEW_TYPE)");
 		expect(source).toContain("workspace.revealLeaf(leaf)");
+		expect(source).toContain("workspace.getLeaf(true)");
+		expect(source).not.toContain("workspace.getRightLeaf(false)");
 		expect(source).toContain("2ESDS could not open its library view");
 		expect(source).toContain('id: "esds-open-main"');
 	});
