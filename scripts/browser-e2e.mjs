@@ -42,9 +42,19 @@ function findChrome() {
 	throw new Error("Chromium/Chrome is not installed. Set CHROME_BIN to the browser executable.");
 }
 
-async function waitForFile(path, timeoutMs = 10000) {
+async function waitForFile(path, timeoutMs = 30000, child = null, getOutput = () => "") {
 	const started = Date.now();
 	while (Date.now() - started < timeoutMs) {
+		if (child && (child.exitCode !== null || child.signalCode !== null)) {
+			throw new Error(
+				"Chromium exited before exposing DevTools (code=" +
+					child.exitCode +
+					", signal=" +
+					child.signalCode +
+					"). Browser output: " +
+					getOutput(),
+			);
+		}
 		try {
 			const content = await readFile(path, "utf8");
 			if (content.trim()) return content.trim();
@@ -53,7 +63,10 @@ async function waitForFile(path, timeoutMs = 10000) {
 		}
 		await new Promise((resolveWait) => setTimeout(resolveWait, 50));
 	}
-	throw new Error("Timed out waiting for Chromium DevTools endpoint file: " + path);
+	throw new Error(
+		"Timed out waiting for Chromium DevTools endpoint file: " + path +
+			". Browser output: " + getOutput(),
+	);
 }
 
 class DevToolsClient {
@@ -182,6 +195,10 @@ const server = createServer((request, response) => {
 
 let browser;
 let devTools;
+let browserOutput = "";
+const appendBrowserOutput = (chunk) => {
+	browserOutput = (browserOutput + String(chunk)).slice(-12000);
+};
 let serverStarted = false;
 let result = null;
 let desktopEvidence = { status: "not-started", viewports: [], keyboard: {} };
@@ -215,10 +232,17 @@ try {
 			"--window-size=390,844",
 			"about:blank",
 		],
-		{ stdio: "ignore", detached: process.platform !== "win32" },
+		{ stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" },
 	);
+	browser.stdout?.on("data", appendBrowserOutput);
+	browser.stderr?.on("data", appendBrowserOutput);
 
-	const activePort = await waitForFile(join(profileDir, "DevToolsActivePort"));
+	const activePort = await waitForFile(
+		join(profileDir, "DevToolsActivePort"),
+		30000,
+		browser,
+		() => browserOutput,
+	);
 	const port = Number(activePort.split("\n")[0]);
 	if (!Number.isInteger(port) || port <= 0)
 		throw new Error("Invalid Chromium DevTools port file: " + activePort);
@@ -452,6 +476,7 @@ try {
 	const diagnostic = {
 		status: "failed",
 		error: error instanceof Error ? (error.stack ?? error.message) : String(error),
+		browserOutput,
 		desktopEvidence,
 		devToolsEvents: devTools?.events ?? [],
 	};
