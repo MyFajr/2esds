@@ -153,6 +153,73 @@ describe("Gallery Albums and selection bulk bar", () => {
 		expect(ui.root.textContent).toContain(RU.createCategory);
 	});
 
+	it("keeps category checkbox selection independent from item selection across redraws", () => {
+		const ui = createUiRuntime();
+		const page = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		});
+		const item = page.items[0];
+		expect(item).toBeDefined();
+		if (!item) return;
+		ui.selection.toggle(item.ref, {
+			queryText: "",
+			queryRevision: page.queryRevision,
+			categoryId: null,
+		});
+		ui.nav.navigate("category", { libraryKind: "palette" });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const categoryCard = findAll(
+			ui.root,
+			(el) => el.getAttribute("data-esds-category-id") !== null,
+		)[0];
+		expect(categoryCard).toBeDefined();
+		const categoryId = categoryCard?.getAttribute("data-esds-category-id");
+		expect(categoryId).not.toBeNull();
+		const checkbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId!);
+		expect(checkbox).not.toBeNull();
+		const input = checkbox?.querySelector("input");
+		expect(input).not.toBeNull();
+		if (!input || !categoryId) return;
+		input.checked = true;
+		input.dispatch("change");
+		expect(ui.nav.getState().destination).toBe("category");
+		expect(ui.selection.isSelected(item.ref)).toBe(true);
+		expect(
+			ui.selection.isCategorySelected({
+				entityType: "category",
+				libraryKind: "palette",
+				id: categoryId,
+			}),
+		).toBe(true);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const redrawnCheckbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId);
+		expect(redrawnCheckbox?.querySelector("input")?.checked).toBe(true);
+		expect(ui.root.textContent).toContain("Выбрано категорий: 1");
+	});
+
+	it("keeps category selection scoped to one library kind", () => {
+		const ui = createUiRuntime();
+		ui.selection.toggleCategory({
+			entityType: "category",
+			libraryKind: "palette",
+			id: "palette-category",
+		});
+		ui.selection.toggleCategory({
+			entityType: "category",
+			libraryKind: "background",
+			id: "background-category",
+		});
+		expect(ui.selection.getCategorySnapshot()?.libraryKind).toBe("background");
+		expect([...ui.selection.getCategorySnapshot()!.selectedIds]).toEqual(["background-category"]);
+	});
+
 	it("renders bulk action bar in selection mode", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("selection-mode", { libraryKind: "palette" });
