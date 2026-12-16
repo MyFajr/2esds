@@ -206,6 +206,7 @@ export class MainViewRenderer {
 			case "background-library":
 			case "favorites":
 			case "recents":
+			case "recently-added":
 			case "search-results":
 				this.renderCatalog(shell, state);
 				break;
@@ -698,8 +699,36 @@ export class MainViewRenderer {
 		this.hydrateViewPreferences(kind);
 		state = this.services.navigation.getState();
 		this.renderChrome(parent, state);
+		const catalogNavigation = div(doc, "esds-catalog-navigation");
+		catalogNavigation.setAttribute("aria-label", "Разделы каталога");
+		const categoriesButton = createButton(doc, this.owner, {
+			label: "Категории",
+			className: "esds-catalog-navigation-action",
+			onActivate: () => {
+				void this.run("action.library.open.categories");
+			},
+		});
+		categoriesButton.setAttribute("data-esds-catalog-destination", "categories");
+		catalogNavigation.appendChild(categoriesButton);
+		const recentlyAddedButton = createButton(doc, this.owner, {
+			label: "Недавно добавленные",
+			className: "esds-catalog-navigation-action",
+			disabled: state.destination === "recently-added",
+			onActivate: () => {
+				this.services.navigation.navigate("recently-added", {
+					libraryKind: kind,
+					categoryId: null,
+					retainReturn: true,
+				});
+				this.redraw();
+			},
+		});
+		recentlyAddedButton.setAttribute("data-esds-catalog-destination", "recently-added");
+		catalogNavigation.appendChild(recentlyAddedButton);
+		parent.appendChild(catalogNavigation);
 		const favoritesOnly = state.destination === "favorites" || state.filterFavoritesOnly;
 		const recentsOnly = state.destination === "recents" || state.filterRecentsOnly;
+		const catalogSortKey = state.destination === "recently-added" ? "createdAt" : state.sortKey;
 		const catalogContext = `${state.destination}:${kind}:${state.categoryId ?? ""}`;
 		if (this.lastCatalogContext !== null && this.lastCatalogContext !== catalogContext) {
 			this.searchDebounce.cancel();
@@ -715,7 +744,7 @@ export class MainViewRenderer {
 			libraryKind: kind,
 				queryText: state.queryText,
 				categoryId: effectiveCategoryId,
-				sortKey: state.sortKey,
+				sortKey: catalogSortKey,
 				favoritesOnly,
 				recentsOnly,
 				modifiedWithinDays: state.filterModifiedWithinDays,
@@ -739,7 +768,7 @@ export class MainViewRenderer {
 			libraryKind: kind,
 			queryText: state.queryText,
 			categoryId: effectiveCategoryId,
-			sortKey: state.sortKey,
+			sortKey: catalogSortKey,
 			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
 			favoritesOnly,
 			recentsOnly,
