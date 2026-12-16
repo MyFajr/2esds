@@ -79,11 +79,14 @@ describe("Recently added catalog route", () => {
 		const ordered = seed.map((item, index) => ({ ...item, createdAt: index + 1 }));
 		ui.catalogs.replaceAll(ordered);
 		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
-		ui.nav.navigate("recently-added", {
-			libraryKind: "palette",
-			categoryId: null,
-			retainReturn: true,
-		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const openRecentlyAdded = findByAttr(
+			ui.root,
+			"data-esds-catalog-destination",
+			"recently-added",
+		);
+		expect(openRecentlyAdded).not.toBeNull();
+		openRecentlyAdded!.dispatch("click");
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 
 		expect(ui.nav.getState().destination).toBe("recently-added");
