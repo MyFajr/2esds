@@ -203,7 +203,7 @@ describe("Gallery Albums and selection bulk bar", () => {
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		const redrawnCheckbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId);
 		const redrawnInput = redrawnCheckbox
-			? findAll(redrawnCheckbox, (element) => element.tagName === "INPUT")[0] ?? null
+			? (findAll(redrawnCheckbox, (element) => element.tagName === "INPUT")[0] ?? null)
 			: null;
 		expect(redrawnInput?.checked).toBe(true);
 		expect(ui.root.textContent).toContain("Выбрано категорий: 1");
