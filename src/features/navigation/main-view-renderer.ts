@@ -2775,7 +2775,10 @@ export class MainViewRenderer {
 			categoryCheckbox.classList.add("esds-category-select");
 			categoryCheckbox.setAttribute("data-esds-category-checkbox", category.categoryId);
 			const categoryInput = categoryCheckbox.querySelector("input");
-			categoryInput?.setAttribute("aria-label", `Выбрать категорию: ${category.name || category.categoryId}`);
+			categoryInput?.setAttribute(
+				"aria-label",
+				`Выбрать категорию: ${category.name || category.categoryId}`,
+			);
 			const stopCategoryCheckboxClick = (event: Event) => event.stopPropagation();
 			categoryCheckbox.addEventListener("click", stopCategoryCheckboxClick);
 			this.owner.register(() =>

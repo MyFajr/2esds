@@ -217,7 +217,9 @@ describe("Gallery Albums and selection bulk bar", () => {
 			id: "background-category",
 		});
 		expect(ui.selection.getCategorySnapshot()?.libraryKind).toBe("background");
-		expect([...ui.selection.getCategorySnapshot()!.selectedIds]).toEqual(["background-category"]);
+		expect([...ui.selection.getCategorySnapshot()!.selectedIds]).toEqual([
+			"background-category",
+		]);
 	});
 
 	it("renders bulk action bar in selection mode", () => {
