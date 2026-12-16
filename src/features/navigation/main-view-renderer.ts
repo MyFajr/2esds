@@ -1129,6 +1129,8 @@ export class MainViewRenderer {
 			const b = doc.createElement("button");
 			b.type = "button";
 			b.className = "esds-category-chip" + (state.layout === layout ? " is-active" : "");
+			b.setAttribute("aria-pressed", String(state.layout === layout));
+			b.setAttribute("data-esds-layout-option", layout);
 			b.textContent = label;
 			b.addEventListener("click", () => {
 				void this.run("action.settings.preference.set", {
@@ -1270,7 +1272,31 @@ export class MainViewRenderer {
 			});
 			card.tabIndex = 0;
 			card.setAttribute("data-esds-item-id", item.ref.id);
+			card.setAttribute("data-esds-item-kind", item.ref.libraryKind);
 			card.draggable = true;
+			// Permanent per-item selection control. Its click is isolated from the
+			// card's primary Preview action and remains bound to this query snapshot.
+			const itemCheckbox = createCheckbox(doc, this.owner, {
+				id: `esds-select-${item.ref.libraryKind}-${item.ref.id}`,
+				label: "Выбрать",
+				checked: this.services.selection.isSelected(item.ref),
+				onCheckedChange: () => {
+					this.services.selection.toggle(item.ref, {
+						queryText: state.queryText,
+						queryRevision: page.queryRevision,
+						categoryId: state.categoryId,
+					});
+					this.redraw();
+				},
+			});
+			itemCheckbox.classList.add("esds-item-select");
+			itemCheckbox.setAttribute("data-esds-item-checkbox", item.ref.id);
+			const itemInput = itemCheckbox.querySelector("input");
+			itemInput?.setAttribute("aria-label", `Выбрать ${item.ref.libraryKind === "palette" ? "палитру" : "фон"}: ${item.name}`);
+			const stopCheckboxClick = (event: Event) => event.stopPropagation();
+			itemCheckbox.addEventListener("click", stopCheckboxClick);
+			this.owner.register(() => itemCheckbox.removeEventListener("click", stopCheckboxClick));
+			card.appendChild(itemCheckbox);
 			card.addEventListener("dragstart", (event) => {
 				const snap = this.services.selection.getSnapshot();
 				const ids =
