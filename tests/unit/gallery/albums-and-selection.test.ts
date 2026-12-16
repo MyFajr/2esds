@@ -185,7 +185,7 @@ describe("Gallery Albums and selection bulk bar", () => {
 		const checkbox = findByAttr(ui.root, "data-esds-category-checkbox", categoryId!);
 		expect(checkbox).not.toBeNull();
 		const input = checkbox
-			? findAll(checkbox, (element) => element.tagName === "INPUT")[0] ?? null
+			? (findAll(checkbox, (element) => element.tagName === "INPUT")[0] ?? null)
 			: null;
 		expect(input).not.toBeNull();
 		if (!input || !categoryId) return;
