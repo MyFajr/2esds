@@ -703,6 +703,22 @@ export class MainViewRenderer {
 		this.renderChrome(parent, state);
 		const catalogNavigation = div(doc, "esds-catalog-navigation");
 		catalogNavigation.setAttribute("aria-label", "Разделы каталога");
+		const allButton = createButton(doc, this.owner, {
+			label: "Все",
+			className: "esds-catalog-navigation-action",
+			disabled:
+				state.destination === (kind === "palette" ? "palette-library" : "background-library") &&
+				state.categoryId === null,
+			onActivate: () => {
+				this.services.navigation.navigate(
+					kind === "palette" ? "palette-library" : "background-library",
+					{ libraryKind: kind, categoryId: null },
+				);
+				this.redraw();
+			},
+		});
+		allButton.setAttribute("data-esds-catalog-destination", "all");
+		catalogNavigation.appendChild(allButton);
 		const categoriesButton = createButton(doc, this.owner, {
 			label: "Категории",
 			className: "esds-catalog-navigation-action",
