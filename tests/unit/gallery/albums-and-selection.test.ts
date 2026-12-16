@@ -163,7 +163,10 @@ describe("Preview navigation within the active catalog snapshot", () => {
 				lastUsedAt: null,
 			},
 		]);
-		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "category-a" });
+		ui.nav.navigate("palette-library", {
+			libraryKind: "palette",
+			categoryId: "category-a",
+		});
 		ui.nav.setQuery("Needle");
 		ui.nav.navigate("details-preview", {
 			libraryKind: "palette",
@@ -178,7 +181,6 @@ describe("Preview navigation within the active catalog snapshot", () => {
 		next!.dispatch("click");
 		expect(ui.nav.getState().focusedItemId).toBe("needle-b");
 	});
-
 });
 
 describe("Recently added catalog route", () => {
