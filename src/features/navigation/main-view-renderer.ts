@@ -1350,7 +1350,7 @@ export class MainViewRenderer {
 			const overflowMenu = div(doc, "esds-item-overflow-menu");
 			overflowMenu.setAttribute("role", "menu");
 			overflowMenu.setAttribute("aria-label", `Действия: ${item.name}`);
-			overflowMenu.setAttribute("hidden", "");
+			
 			const focusAndRun = (
 				actionId: Parameters<ActionDispatcher["dispatch"]>[0],
 				input?: Readonly<Record<string, unknown>>,
@@ -1397,9 +1397,7 @@ export class MainViewRenderer {
 					accessibleName: `Действия для ${item.name}`,
 				className: "esds-item-overflow-trigger",
 				onActivate: () => {
-					const isOpen = overflowMenu.getAttribute("hidden") !== null;
-					if (isOpen) overflowMenu.removeAttribute("hidden");
-					else overflowMenu.setAttribute("hidden", "");
+					const isOpen = overflow.classList.toggle("is-open");
 					overflowTrigger.setAttribute("aria-expanded", String(isOpen));
 				},
 			});
@@ -2342,6 +2340,7 @@ export class MainViewRenderer {
 		const previewActionBar = div(doc, "esds-preview-action-bar");
 		previewActionBar.setAttribute("role", "toolbar");
 		previewActionBar.setAttribute("aria-label", "Действия предпросмотра");
+		previewActionBar.setAttribute("data-esds-preview-action-bar", "true");
 		const previousItem = this.findPreviewNeighbor(state, kind, id, "previous");
 		const nextItem = this.findPreviewNeighbor(state, kind, id, "next");
 		const previousButton = createButton(doc, this.owner, {
