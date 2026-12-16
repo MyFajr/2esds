@@ -2107,6 +2107,18 @@ export class MainViewRenderer {
 				description: `${kind} \u00b7 ${item.categoryId}${item.favorite ? " \u00b7 \u2605" : ""} \u00b7 id ${item.ref.id}`,
 			}),
 		);
+		const closePreview = () => {
+			this.services.navigation.goBack();
+			this.redraw();
+		};
+		const closeTop = createButton(doc, this.owner, {
+			label: "×",
+			accessibleName: "Закрыть предпросмотр",
+			className: "esds-preview-close-top",
+			onActivate: closePreview,
+		});
+		closeTop.setAttribute("data-esds-preview-close", "top");
+		parent.appendChild(closeTop);
 		// Large preview (~90% width of content area) — sample educational note surface
 		const preview = div(doc, "esds-large-preview");
 		preview.setAttribute("data-esds-large-preview", kind);
@@ -2217,6 +2229,13 @@ export class MainViewRenderer {
 				}),
 			);
 		}
+		const closeBottom = createButton(doc, this.owner, {
+			label: "Закрыть",
+			className: "esds-preview-close-bottom",
+			onActivate: closePreview,
+		});
+		closeBottom.setAttribute("data-esds-preview-close", "bottom");
+		parent.appendChild(closeBottom);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Version history",
