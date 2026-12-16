@@ -2335,8 +2335,8 @@ export class MainViewRenderer {
 	): CatalogItem | null {
 		const source = state.returnDestination;
 		const previewSortKey = source === "recently-added" ? "createdAt" : state.sortKey;
-		// Preview navigation must replay the exact effective query used by the
-		// catalog. Library-wide search intentionally escapes the current category.
+		// Preview navigation replays the effective catalog query, including the
+		// persisted scope that clears the category constraint for library-wide search.
 		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
 		const effectiveCategoryId =
 			state.queryText.trim().length > 0 && searchScope === "library"
