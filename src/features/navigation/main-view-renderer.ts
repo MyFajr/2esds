@@ -2336,14 +2336,27 @@ export class MainViewRenderer {
 	): CatalogItem | null {
 		const source = state.returnDestination;
 		const previewSortKey = source === "recently-added" ? "createdAt" : state.sortKey;
+		// Preview navigation must replay the exact effective query used by the
+		// catalog. Library-wide search intentionally escapes the current category.
+		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
+		const effectiveCategoryId =
+			state.queryText.trim().length > 0 && searchScope === "library"
+				? null
+				: state.categoryId;
 		const query = {
 			libraryKind: kind,
 			queryText: state.queryText,
-			categoryId: state.categoryId,
+			categoryId: effectiveCategoryId,
 			sortKey: previewSortKey,
 			pageSize: DEFAULT_CATALOG_PAGE_SIZE,
-			favoritesOnly: state.destination === "favorites" || source === "favorites",
-			recentsOnly: state.destination === "recents" || source === "recents",
+			favoritesOnly:
+				state.filterFavoritesOnly ||
+				state.destination === "favorites" ||
+				source === "favorites",
+			recentsOnly:
+				state.filterRecentsOnly ||
+				state.destination === "recents" ||
+				source === "recents",
 			...(state.filterModifiedWithinDays
 				? { modifiedWithinDays: state.filterModifiedWithinDays }
 				: {}),
