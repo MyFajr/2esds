@@ -591,7 +591,12 @@ it("delete opens a real disposition panel and cancellation leaves the category u
 	expect(labels).toContain(RU.deleteMoveToCategory);
 	expect(labels).toContain("Только если пуста");
 	expect(labels).toContain("Отмена");
-	findAll(panel!, (element) => element.tagName === "BUTTON" && element.textContent === "Отмена")[0]!.dispatch("click");
+	const cancel = findAll(
+		panel!,
+		(element) => element.tagName === "BUTTON" && element.textContent === "Отмена",
+	)[0];
+	expect(cancel).toBeDefined();
+	cancel!.dispatch("click");
 	expect(findByAttr(ui.root, "data-esds-delete-panel", seeded.sourceId)).toBeNull();
 	expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
 });
