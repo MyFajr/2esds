@@ -1010,7 +1010,9 @@ export class MainViewRenderer {
 			let customToRaw = formatDateInput(state.filterModifiedToMs);
 			panel.appendChild(
 				createTextInput(doc, this.owner, {
-					id: allTypeView ? `esds-filter-modified-from-${kind}` : "esds-filter-modified-from",
+					id: allTypeView
+						? `esds-filter-modified-from-${kind}`
+						: "esds-filter-modified-from",
 					label: RU.filterFrom,
 					value: customFromRaw,
 					onValueChange: (value) => {
