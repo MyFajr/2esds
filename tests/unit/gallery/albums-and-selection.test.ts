@@ -1103,6 +1103,27 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		expect(ui.nav.getState().queryText).toBe("");
 	});
 
+	it("details preview exposes matching top and bottom close controls", () => {
+		const ui = createUiRuntime();
+		const item = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 1,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items[0];
+		expect(item).toBeDefined();
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", { libraryKind: "palette", focusedItemId: item!.ref.id, retainReturn: true });
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "data-esds-preview-close", "top")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-preview-close", "bottom")).not.toBeNull();
+		findByAttr(ui.root, "data-esds-preview-close", "bottom")!.dispatch("click");
+		expect(ui.nav.getState().destination).toBe("palette-library");
+	});
 	it("catalog item checkboxes select typed refs without opening Preview", () => {
 		const ui = createUiRuntime();
 		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
