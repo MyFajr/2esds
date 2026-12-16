@@ -1333,7 +1333,7 @@ export class MainViewRenderer {
 			const overflowMenu = div(doc, "esds-item-overflow-menu");
 			overflowMenu.setAttribute("role", "menu");
 			overflowMenu.setAttribute("aria-label", `Действия: ${item.name}`);
-			overflowMenu.hidden = true;
+			overflowMenu.setAttribute("hidden", "");
 			const focusAndRun = (
 				actionId: Parameters<ActionDispatcher["dispatch"]>[0],
 				input?: Readonly<Record<string, unknown>>,
@@ -1369,8 +1369,10 @@ export class MainViewRenderer {
 					accessibleName: `Действия для ${item.name}`,
 				className: "esds-item-overflow-trigger",
 				onActivate: () => {
-					overflowMenu.hidden = !overflowMenu.hidden;
-					overflowTrigger.setAttribute("aria-expanded", String(!overflowMenu.hidden));
+					const isOpen = overflowMenu.getAttribute("hidden") !== null;
+					if (isOpen) overflowMenu.removeAttribute("hidden");
+					else overflowMenu.setAttribute("hidden", "");
+					overflowTrigger.setAttribute("aria-expanded", String(isOpen));
 				},
 			});
 			overflowTrigger.setAttribute("aria-haspopup", "menu");
