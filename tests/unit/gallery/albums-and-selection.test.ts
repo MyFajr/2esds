@@ -80,6 +80,8 @@ describe("Recently added catalog route", () => {
 		ui.catalogs.replaceAll(ordered);
 		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
+		expect(findByAttr(ui.root, "data-esds-catalog-destination", "all")).not.toBeNull();
+		expect(findByAttr(ui.root, "data-esds-catalog-destination", "categories")).not.toBeNull();
 		const openRecentlyAdded = findByAttr(
 			ui.root,
 			"data-esds-catalog-destination",
