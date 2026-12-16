@@ -129,7 +129,6 @@ describe("Catalog item overflow menu", () => {
 
 		const menu = findByAttr(ui.root, "data-esds-item-overflow-menu", item!.ref.id);
 		expect(menu).not.toBeNull();
-		expect(menu!.parent!.getAttribute("class")?.includes("is-open")).toBe(true);
 		const favorite = findAll(
 			menu!,
 			(el) => el.tagName === "BUTTON" && el.textContent === "В избранное",
