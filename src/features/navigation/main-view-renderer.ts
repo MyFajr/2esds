@@ -1298,6 +1298,60 @@ export class MainViewRenderer {
 			itemCheckbox.addEventListener("click", stopCheckboxClick);
 			this.owner.register(() => itemCheckbox.removeEventListener("click", stopCheckboxClick));
 			card.appendChild(itemCheckbox);
+			const overflow = div(doc, "esds-item-overflow");
+			const overflowMenu = div(doc, "esds-item-overflow-menu");
+			overflowMenu.setAttribute("role", "menu");
+			overflowMenu.setAttribute("aria-label", `Действия: ${item.name}`);
+			overflowMenu.hidden = true;
+			const focusAndRun = (
+				actionId: Parameters<ActionDispatcher["dispatch"]>[0],
+				input?: Readonly<Record<string, unknown>>,
+			) => {
+				this.services.navigation.setFocusedItem(item.ref.id);
+				void this.run(actionId, input);
+			};
+			const menuActions = [
+				{
+					label: "Открыть предпросмотр",
+					action: "action.object.preview",
+				},
+				{
+					label: item.favorite ? "Убрать из избранного" : "В избранное",
+					action: item.favorite
+						? "action.object.favorite.remove"
+						: "action.object.favorite.add",
+				},
+				{ label: "Изменить", action: "action.object.edit" },
+				{ label: "Копировать ID", action: "action.object.copy-id" },
+			] as const;
+			for (const menuAction of menuActions) {
+				const menuItem = createButton(doc, this.owner, {
+					label: menuAction.label,
+					className: "esds-item-overflow-action",
+					onActivate: () => focusAndRun(menuAction.action),
+				});
+				menuItem.setAttribute("role", "menuitem");
+				overflowMenu.appendChild(menuItem);
+			}
+			const overflowTrigger = createButton(doc, this.owner, {
+				label: "⋮",
+					accessibleName: `Действия для ${item.name}`,
+				className: "esds-item-overflow-trigger",
+				onActivate: () => {
+					overflowMenu.hidden = !overflowMenu.hidden;
+					overflowTrigger.setAttribute("aria-expanded", String(!overflowMenu.hidden));
+				},
+			});
+			overflowTrigger.setAttribute("aria-haspopup", "menu");
+			overflowTrigger.setAttribute("aria-expanded", "false");
+			overflowTrigger.setAttribute("data-esds-item-menu", item.ref.id);
+			overflow.append(overflowTrigger, overflowMenu);
+			const stopOverflowPropagation = (event: Event) => event.stopPropagation();
+			overflow.addEventListener("click", stopOverflowPropagation);
+			this.owner.register(() =>
+				overflow.removeEventListener("click", stopOverflowPropagation),
+			);
+			card.appendChild(overflow);
 			card.addEventListener("dragstart", (event) => {
 				const snap = this.services.selection.getSnapshot();
 				const ids =
