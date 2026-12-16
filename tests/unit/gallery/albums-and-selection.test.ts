@@ -106,7 +106,7 @@ describe("Preview navigation within the active catalog snapshot", () => {
 			{
 				ref: { libraryKind: "palette", id: "fav-preview-a" },
 				name: "Favorite A",
-				categoryId: null,
+				categoryId: "uncategorized",
 				updatedAt: 20,
 				createdAt: 10,
 				favorite: true,
@@ -116,7 +116,7 @@ describe("Preview navigation within the active catalog snapshot", () => {
 			{
 				ref: { libraryKind: "palette", id: "not-favorite-b" },
 				name: "Not Favorite B",
-				categoryId: null,
+				categoryId: "uncategorized",
 				updatedAt: 10,
 				createdAt: 5,
 				favorite: false,
