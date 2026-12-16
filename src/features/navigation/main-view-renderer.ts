@@ -2662,6 +2662,24 @@ export class MainViewRenderer {
 				description: `${rows.length} · ${kind === "palette" ? RU.navPalettes : RU.navBackgrounds}`,
 			}),
 		);
+		const categorySelection = this.services.selection.getCategorySnapshot();
+		if (categorySelection?.libraryKind === kind && categorySelection.selectedIds.size > 0) {
+			const summary = div(doc, "esds-category-selection-summary");
+			summary.setAttribute("data-esds-category-selection-summary", kind);
+			const summaryText = doc.createElement("span");
+			summaryText.textContent = `Выбрано категорий: ${categorySelection.selectedIds.size}`;
+			summary.appendChild(summaryText);
+			summary.appendChild(
+				createButton(doc, this.owner, {
+					label: "Снять выбор",
+					onActivate: () => {
+						this.services.selection.clearCategorySelection();
+						this.redraw();
+					},
+				}),
+			);
+			parent.appendChild(summary);
+		}
 		const createField = createTextInput(doc, this.owner, {
 			id: "esds-create-category-name",
 			label: RU.createCategory,
@@ -2740,6 +2758,29 @@ export class MainViewRenderer {
 			const album = div(doc, "esds-album-card");
 			album.tabIndex = 0;
 			album.setAttribute("data-esds-category-id", category.categoryId);
+			const categoryRef = {
+				entityType: "category",
+				libraryKind: kind,
+				id: category.categoryId,
+			} as const;
+			const categoryCheckbox = createCheckbox(doc, this.owner, {
+				id: `esds-select-category-${kind}-${category.categoryId}`,
+				label: "Выбрать",
+				checked: this.services.selection.isCategorySelected(categoryRef),
+				onCheckedChange: () => {
+					this.services.selection.toggleCategory(categoryRef);
+					this.redraw();
+				},
+			});
+			categoryCheckbox.classList.add("esds-category-select");
+			categoryCheckbox.setAttribute("data-esds-category-checkbox", category.categoryId);
+			const categoryInput = categoryCheckbox.querySelector("input");
+			categoryInput?.setAttribute("aria-label", `Выбрать категорию: ${category.name || category.categoryId}`);
+			const stopCategoryCheckboxClick = (event: Event) => event.stopPropagation();
+			categoryCheckbox.addEventListener("click", stopCategoryCheckboxClick);
+			this.owner.register(() =>
+				categoryCheckbox.removeEventListener("click", stopCategoryCheckboxClick),
+			);
 			if (category.isPinned) album.setAttribute("data-esds-pinned", "true");
 			if (category.isHidden) album.setAttribute("data-esds-hidden", "true");
 			const cover = div(doc, "esds-album-cover");
@@ -2948,6 +2989,7 @@ export class MainViewRenderer {
 				actions.appendChild(panel);
 			}
 			album.append(cover, title, meta, actions);
+			album.appendChild(categoryCheckbox);
 			album.addEventListener("click", (event) => {
 				const target = event.target as HTMLElement | null;
 				if (
