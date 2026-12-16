@@ -2339,7 +2339,7 @@ export class MainViewRenderer {
 		// persisted library-wide scope clears the category constraint before traversal.
 		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
 		const effectiveCategoryId =
-			state.queryText.trim().length > 0 && searchScope === "library" ? null : state.categoryId;
+		state.queryText.trim().length > 0 && searchScope === "library" ? null : state.categoryId;
 		const query = {
 			libraryKind: kind,
 			queryText: state.queryText,
