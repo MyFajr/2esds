@@ -62,6 +62,39 @@ describe("Preview navigation within the active catalog snapshot", () => {
 	});
 });
 
+describe("Recently added catalog route", () => {
+	it("orders the current library by creation time and keeps the library kind", () => {
+		const ui = createUiRuntime();
+		const seed = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items;
+		expect(seed.length).toBeGreaterThan(1);
+		const ordered = seed.map((item, index) => ({ ...item, createdAt: index + 1 }));
+		ui.catalogs.replaceAll(ordered);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("recently-added", {
+			libraryKind: "palette",
+			categoryId: null,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		expect(ui.nav.getState().destination).toBe("recently-added");
+		expect(ui.nav.getState().libraryKind).toBe("palette");
+		expect(itemCards(ui.root)[0]?.getAttribute("data-esds-item-id")).toBe(
+			ordered[ordered.length - 1]!.ref.id,
+		);
+		expect(findByAttr(ui.root, "data-esds-catalog-destination", "recently-added")).not.toBeNull();
+	});
+});
+
 describe("Catalog item overflow menu", () => {
 	it("opens independently of the card and dispatches a typed favorite action", async () => {
 		const ui = createUiRuntime();
