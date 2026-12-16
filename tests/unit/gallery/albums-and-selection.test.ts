@@ -100,6 +100,85 @@ describe("Preview navigation within the active catalog snapshot", () => {
 		expect(nextAtEnd).not.toBeNull();
 		expect(nextAtEnd!.disabled).toBe(true);
 	});
+	it("keeps the active Favorites-only filter when navigating from Preview", () => {
+		const ui = createUiRuntime();
+		ui.catalogs.replaceAll([
+			{
+				ref: { libraryKind: "palette", id: "fav-preview-a" },
+				name: "Favorite A",
+				categoryId: null,
+				updatedAt: 20,
+				createdAt: 10,
+				favorite: true,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette", id: "not-favorite-b" },
+				name: "Not Favorite B",
+				categoryId: null,
+				updatedAt: 10,
+				createdAt: 5,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+		]);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.setFilter("favoritesOnly", true);
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: "fav-preview-a",
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const next = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(next).not.toBeNull();
+		expect(next!.disabled).toBe(true);
+	});
+
+	it("uses library-wide search scope for Preview Previous/Next from a category", () => {
+		const ui = createUiRuntime();
+		ui.library.setPreferences("palette", { searchScope: "library" });
+		ui.catalogs.replaceAll([
+			{
+				ref: { libraryKind: "palette", id: "needle-a" },
+				name: "Needle A",
+				categoryId: "category-a",
+				updatedAt: 20,
+				createdAt: 10,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+			{
+				ref: { libraryKind: "palette", id: "needle-b" },
+				name: "Needle B",
+				categoryId: "category-b",
+				updatedAt: 10,
+				createdAt: 5,
+				favorite: false,
+				lastOpenedAt: null,
+				lastUsedAt: null,
+			},
+		]);
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: "category-a" });
+		ui.nav.setQuery("Needle");
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: "needle-a",
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const next = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(next).not.toBeNull();
+		expect(next!.disabled).toBe(false);
+		next!.dispatch("click");
+		expect(ui.nav.getState().focusedItemId).toBe("needle-b");
+	});
+
 });
 
 describe("Recently added catalog route", () => {
