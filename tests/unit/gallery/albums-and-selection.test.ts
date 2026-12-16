@@ -129,7 +129,7 @@ describe("Catalog item overflow menu", () => {
 			el.classList.contains("esds-item-overflow-menu"),
 		).find((el) => el.getAttribute("aria-label") === `Действия: ${item!.name}`);
 		expect(menu).toBeDefined();
-		expect(menu!.hidden).toBe(false);
+		expect(menu!.getAttribute("hidden")).toBeNull();
 		const favorite = findAll(
 			menu!,
 			(el) => el.tagName === "BUTTON" && el.textContent === "В избранное",
