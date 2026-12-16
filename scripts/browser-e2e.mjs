@@ -64,8 +64,10 @@ async function waitForFile(path, timeoutMs = 30000, child = null, getOutput = ()
 		await new Promise((resolveWait) => setTimeout(resolveWait, 50));
 	}
 	throw new Error(
-		"Timed out waiting for Chromium DevTools endpoint file: " + path +
-			". Browser output: " + getOutput(),
+		"Timed out waiting for Chromium DevTools endpoint file: " +
+			path +
+			". Browser output: " +
+			getOutput(),
 	);
 }
 
