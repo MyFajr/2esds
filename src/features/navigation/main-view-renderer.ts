@@ -742,6 +742,7 @@ export class MainViewRenderer {
 			this.renderCatalogForKind(parent, state);
 			return;
 		}
+		this.renderChrome(parent, state);
 		for (const kind of ["palette", "background"] as const) {
 			const section = div(doc, "esds-catalog-kind-section");
 			section.setAttribute("data-esds-kind-section", kind);
@@ -777,7 +778,7 @@ export class MainViewRenderer {
 		state = allTypeView
 			? { ...currentState, libraryKind: kind, categoryId: null }
 			: currentState;
-		this.renderChrome(parent, state);
+		if (!allTypeView) this.renderChrome(parent, state);
 		if (state.destination !== "favorites" && state.destination !== "recents") {
 			const catalogNavigation = div(doc, "esds-catalog-navigation");
 			catalogNavigation.setAttribute("aria-label", "Разделы каталога");
