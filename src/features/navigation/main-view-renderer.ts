@@ -1357,7 +1357,13 @@ export class MainViewRenderer {
 				input?: Readonly<Record<string, unknown>>,
 			) => {
 				this.services.navigation.setFocusedItem(item.ref.id);
-				void this.run(actionId, input);
+				// Carry the exact typed target with the intent; action handlers must
+				// not infer it from whichever item happens to have focus after redraw.
+				void this.run(actionId, {
+					...(input ?? {}),
+					kind: item.ref.libraryKind,
+					id: item.ref.id,
+				});
 			};
 			const menuActions = [
 				{
