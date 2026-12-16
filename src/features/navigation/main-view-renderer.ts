@@ -129,6 +129,7 @@ export class MainViewRenderer {
 	private rootEl: HTMLElement | null = null;
 	private activityClearArmed = false;
 	private pendingCategoryDeleteId: string | null = null;
+	private pendingPreviewTrashId: string | null = null;
 	private pendingVersionRestoreId: string | null = null;
 	private pendingPermanentDeleteEntryId: string | null = null;
 	private pendingEmptyTrashConfirmation = false;
@@ -1796,6 +1797,10 @@ export class MainViewRenderer {
 			feedback.tone === "warning"
 				? { ...feedback, message: this.feedbackCoalescer.record(feedback.tone, feedback.message).message }
 				: feedback;
+		if (id === "action.object.trash" && feedback.tone === "success") {
+			this.pendingPreviewTrashId = null;
+			this.services.navigation.goBack();
+		}
 		if (id === "action.settings.preference.set" && feedback.tone === "success") {
 			const kind = input?.libraryKind;
 			if (kind === "palette" || kind === "background") {
@@ -2405,6 +2410,7 @@ export class MainViewRenderer {
 			}),
 		);
 		const closePreview = () => {
+			this.pendingPreviewTrashId = null;
 			this.services.navigation.goBack();
 			this.redraw();
 		};
@@ -2507,6 +2513,16 @@ export class MainViewRenderer {
 				},
 			}),
 		);
+		const unapplyButton = createButton(doc, this.owner, {
+			label: kind === "palette" ? "Снять палитру" : "Снять фон",
+			onActivate: () => {
+				void this.run(
+					kind === "palette" ? "action.palette.unapply" : "action.background.unapply",
+				);
+			},
+		});
+		unapplyButton.setAttribute("data-esds-preview-unapply", kind);
+		previewActionBar.appendChild(unapplyButton);
 		previewActionBar.appendChild(
 			createButton(doc, this.owner, {
 				label: item.favorite ? "Убрать из избранного" : "В избранное",
@@ -2519,14 +2535,15 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-		previewActionBar.appendChild(
-			createButton(doc, this.owner, {
-				label: "В корзину",
-				onActivate: () => {
-					void this.run("action.object.trash", { confirmed: true });
-				},
-			}),
-		);
+		const requestTrash = createButton(doc, this.owner, {
+			label: "В корзину",
+			onActivate: () => {
+				this.pendingPreviewTrashId = id;
+				this.redraw();
+			},
+		});
+		requestTrash.setAttribute("data-esds-preview-trash", "request");
+		previewActionBar.appendChild(requestTrash);
 		previewActionBar.appendChild(
 			createButton(doc, this.owner, {
 				label: "Edit",
@@ -2562,6 +2579,35 @@ export class MainViewRenderer {
 		closeBottom.setAttribute("data-esds-preview-close", "bottom");
 		previewActionBar.appendChild(closeBottom);
 		parent.appendChild(previewActionBar);
+		if (this.pendingPreviewTrashId === id) {
+			const confirmation = div(doc, "esds-delete-disposition");
+			confirmation.setAttribute("role", "group");
+			confirmation.setAttribute("aria-label", "Подтвердите перемещение объекта в корзину");
+			confirmation.setAttribute("data-esds-preview-trash-confirmation", id);
+			const message = doc.createElement("p");
+			message.textContent = `Переместить «${item.name}» в корзину? Объект можно будет восстановить из раздела «Корзина».`;
+			confirmation.appendChild(message);
+			const confirmTrash = createButton(doc, this.owner, {
+				label: "Переместить в корзину",
+				className: "esds-ui-button-danger",
+				onActivate: () => {
+					this.pendingPreviewTrashId = null;
+					void this.run("action.object.trash", { confirmed: true });
+				},
+			});
+			confirmTrash.setAttribute("data-esds-preview-trash", "confirm");
+			confirmation.appendChild(confirmTrash);
+			const cancelTrash = createButton(doc, this.owner, {
+				label: "Отмена",
+				onActivate: () => {
+					this.pendingPreviewTrashId = null;
+					this.redraw();
+				},
+			});
+			cancelTrash.setAttribute("data-esds-preview-trash", "cancel");
+			confirmation.appendChild(cancelTrash);
+			parent.appendChild(confirmation);
+		}
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Version history",
