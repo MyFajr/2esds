@@ -55,7 +55,6 @@ export function buildUiStylesheet(): string {
 		`${ROOT} .esds-item-overflow-menu[hidden]{display:none;}`,
 		`${ROOT} .esds-item-overflow-action{text-align:start;min-height:2.5rem;padding:0.5rem 0.75rem;}`,
 
-
 		`${ROOT} .esds-catalog-items[data-layout="grid"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-items:stretch;gap:var(--esds-ui-space-4);}`,
 		`${ROOT} .esds-catalog-items[data-layout="list"]{display:flex;flex-direction:column;gap:var(--esds-ui-space-3);}`,
 		`${ROOT} .esds-catalog-items .esds-group-header{grid-column:1/-1;}`,

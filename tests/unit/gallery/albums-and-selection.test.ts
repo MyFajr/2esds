@@ -91,23 +91,27 @@ describe("Recently added catalog route", () => {
 		expect(itemCards(ui.root)[0]?.getAttribute("data-esds-item-id")).toBe(
 			ordered[ordered.length - 1]!.ref.id,
 		);
-		expect(findByAttr(ui.root, "data-esds-catalog-destination", "recently-added")).not.toBeNull();
+		expect(
+			findByAttr(ui.root, "data-esds-catalog-destination", "recently-added"),
+		).not.toBeNull();
 	});
 });
 
 describe("Catalog item overflow menu", () => {
 	it("opens independently of the card and dispatches a typed favorite action", async () => {
 		const ui = createUiRuntime();
-		const item = ui.catalogs.query({
-			libraryKind: "palette",
-			queryText: "",
-			categoryId: null,
-			sortKey: "name",
-			pageIndex: 0,
-			pageSize: 50,
-			favoritesOnly: false,
-			recentsOnly: false,
-		}).items.find((candidate) => !candidate.favorite);
+		const item = ui.catalogs
+			.query({
+				libraryKind: "palette",
+				queryText: "",
+				categoryId: null,
+				sortKey: "name",
+				pageIndex: 0,
+				pageSize: 50,
+				favoritesOnly: false,
+				recentsOnly: false,
+			})
+			.items.find((candidate) => !candidate.favorite);
 		expect(item).toBeDefined();
 		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
 		ui.renderer.render(ui.root as unknown as HTMLElement);
@@ -118,11 +122,15 @@ describe("Catalog item overflow menu", () => {
 		expect(trigger!.getAttribute("aria-expanded")).toBe("true");
 		expect(ui.nav.getState().destination).toBe("palette-library");
 
-		const menu = findAll(ui.root, (el) => el.classList.contains("esds-item-overflow-menu"))
-			.find((el) => el.getAttribute("aria-label") === `Действия: ${item!.name}`);
+		const menu = findAll(ui.root, (el) =>
+			el.classList.contains("esds-item-overflow-menu"),
+		).find((el) => el.getAttribute("aria-label") === `Действия: ${item!.name}`);
 		expect(menu).toBeDefined();
 		expect(menu!.hidden).toBe(false);
-		const favorite = findAll(menu!, (el) => el.tagName === "BUTTON" && el.textContent === "В избранное")[0];
+		const favorite = findAll(
+			menu!,
+			(el) => el.tagName === "BUTTON" && el.textContent === "В избранное",
+		)[0];
 		expect(favorite).toBeDefined();
 		favorite!.dispatch("click");
 		await flush();
@@ -1235,7 +1243,11 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		}).items[0];
 		expect(item).toBeDefined();
 		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
-		ui.nav.navigate("details-preview", { libraryKind: "palette", focusedItemId: item!.ref.id, retainReturn: true });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: item!.ref.id,
+			retainReturn: true,
+		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(findByAttr(ui.root, "data-esds-preview-close", "top")).not.toBeNull();
 		expect(findByAttr(ui.root, "data-esds-preview-close", "bottom")).not.toBeNull();
@@ -1248,7 +1260,11 @@ describe("Gallery category deletion through the durable boundary (G13/G14/G15)",
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		const card = itemCards(ui.root)[0];
 		expect(card).toBeDefined();
-		const checkbox = findByAttr(card!, "data-esds-item-checkbox", card!.getAttribute("data-esds-item-id") ?? "");
+		const checkbox = findByAttr(
+			card!,
+			"data-esds-item-checkbox",
+			card!.getAttribute("data-esds-item-id") ?? "",
+		);
 		expect(checkbox).not.toBeNull();
 		const input = findAll(checkbox!, (el) => el.tagName === "INPUT")[0];
 		expect(input).toBeDefined();
