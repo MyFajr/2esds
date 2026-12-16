@@ -836,7 +836,8 @@ export class MainViewRenderer {
 			this.searchDebounce.cancel();
 		}
 		this.lastCatalogContextByKind.set(kind, catalogContext);
-		const searchScope = this.services.library?.getPreferences(kind).searchScope ?? "category";
+		const searchScope =
+			this.services.library?.getPreferences(kind).searchScope ?? "category";
 		const effectiveCategoryId =
 			state.queryText.trim().length > 0 && searchScope === "library"
 				? null
