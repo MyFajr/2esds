@@ -1,57 +1,104 @@
-# 2ESDS
+# 2ESDS — Obsidian Plugin
 
-**2ESDS** (English Study Design Studio) is an Obsidian plugin for professional semantic styling of educational notes.
+**English Study Design Studio (2ESDS)** — плагин для [Obsidian](https://obsidian.md/), предназначенный для оформления заметок с помощью семантических стилей, палитр и фоновых тем.
 
-> **Current integration line:** `feature/android-gallery-ux`; delivery is tracked by [PR #28](https://github.com/MyFajr/2esds/pull/28) against `delivery/android-installable`.  
-> The default branch `foundation/phase-1-project-foundation` is the historical foundation line, not the current integration baseline.  
-> Version **0.1.3** — installable candidate; no merge, release or tag is implied.  
-> **Last independently verified baseline:** `5a44d999` — CI [48155954295](https://github.com/MyFajr/2esds/actions/runs/48155954295), 859/859 tests across 95 files; Package [48155971199](https://github.com/MyFajr/2esds/actions/runs/48155971199). Later audit commits must be checked on their own exact SHA; historical test counts are not carried forward.  
-> **Runtime behaviour in a real Obsidian vault (Desktop and Android): NOT VERIFIED — OWNER-WAIVED / NON-BLOCKING.** Automated CI does not establish physical host behavior.
+Этот репозиторий содержит сохранённую автономную копию проекта: исходный код, собранные файлы плагина, тесты, схемы данных, архитектурные документы и актуальную историю работ.
 
-## What is included (Stage 1–7)
+> **Статус:** сохранённая рабочая сборка версии **0.1.3**, не сертифицированный релиз. Реальная работа в Obsidian Desktop и Obsidian Android на текущем HEAD не подтверждена. Смотрите [текущий статус проекта](docs/PROJECT_STATUS_2026-12-16.md).
 
-- Centralised catalogue of 30 approved semantic classes in five groups
-- Palette and Background library models with validation
-- Appearance / styling engine that applies styles without polluting ordinary notes
-- Library UI foundation (navigation, selection, actions, shared components)
-- Persistence layer: repository, migrations, JSON I/O, ZIP package (STORE/DEFLATE), backup/restore, import/export
-- Production build (`main.js` + `styles.css`) and automated quality gate
+## Скачать
 
-## Installation (manual)
+- **[Скачать весь проект ZIP](https://github.com/MyFajr/2esds/archive/refs/heads/standalone-2esds-plugin-2026-12-16.zip)** — исходники, готовые файлы плагина, тесты и документация.
+- **[Открыть отдельную ветку](https://github.com/MyFajr/2esds/tree/standalone-2esds-plugin-2026-12-16)** — просмотр всех файлов прямо на GitHub.
+- **[Открыть исходный PR #64](https://github.com/MyFajr/2esds/pull/64)** — история последнего большого блока работ.
 
-Until the plugin is published to the Obsidian Community directory:
+## Что находится внутри
 
-1. Create the folder `<vault>/.obsidian/plugins/2esds/`
-2. Copy into it: `main.js`, `manifest.json`, `styles.css` (from a [GitHub Release](https://github.com/MyFajr/2esds/releases) or a local production build)
-3. Enable **2ESDS** in Obsidian Settings → Community plugins
+- **Плагин:** исходники в `src/`, собранный `main.js`, `styles.css`, `manifest.json`, `versions.json`.
+- **Тестирование:** 124 файла/элемента тестового набора в `tests/`, включая unit и Chromium Browser UI E2E.
+- **Схемы:** контракты Palette, Background, Callout и хранения данных в `schemas/`.
+- **Сборка:** `package.json`, lockfile, TypeScript, esbuild, ESLint, Prettier, Vitest и CI workflows.
+- **Документация:** архитектура, решения (ADR), этапные отчёты, настройка разработки, тестовая стратегия.
+- **Материалы последней работы:** исходное задание, checkpoint, аудит Render Pipeline и Master Handoff в `docs/project-history/`.
 
-## Development
+## Установка в Obsidian
 
-See [docs/development/setup.md](docs/development/setup.md) for Node/npm requirements and scripts.
+В архиве есть уже собранные файлы в папке `dist/2esds/`. Для ручной установки:
+
+1. Скачай ZIP проекта по ссылке выше и распакуй его.
+2. Внутри своего хранилища Obsidian открой или создай папку:
+   `<папка-хранилища>/.obsidian/plugins/2esds/`
+3. Скопируй в неё **четыре файла** из `dist/2esds/`:
+   - `main.js`
+   - `manifest.json`
+   - `styles.css`
+   - `versions.json`
+4. В Obsidian открой **Settings → Community plugins**, отключи Restricted mode, если он мешает установке, затем включи **2ESDS**.
+5. Перезагрузи плагины или перезапусти Obsidian.
+
+Для Android путь тот же: папка находится внутри каталога хранилища. Убедись, что файловый менеджер показывает скрытую папку `.obsidian`.
+
+**Важно:** это сохранённая версия 0.1.3, а не подтверждённая финальная версия. Установка файлов не означает, что все сценарии уже прошли проверку на реальном устройстве.
+
+## Разработка
+
+Требуется Node.js. Точная версия указана в `.nvmrc` (Node 24.23.0); минимальное ограничение проекта — Node 22.
 
 ```bash
+git clone --branch standalone-2esds-plugin-2026-12-16 https://github.com/MyFajr/2esds.git
+cd 2esds
 npm ci
-npm run check   # typecheck + lint + format + test + build
-npm run dev     # watch mode
+npm run check
 ```
 
-Node.js ≥ 22 is required (see `.nvmrc`).
+Основные команды:
 
-## Architecture
+| Команда | Назначение |
+|---|---|
+| `npm run dev` | сборка в watch-режиме |
+| `npm run build` | production-сборка |
+| `npm run typecheck` | проверка TypeScript |
+| `npm run lint` | ESLint |
+| `npm run format:check` | проверка форматирования |
+| `npm run test` | тесты Vitest |
+| `npm run test:browser` | Chromium Browser UI E2E |
+| `npm run check` | полный проектный quality gate |
 
-See [docs/architecture/overview.md](docs/architecture/overview.md).
+Подробности: [настройка разработки](docs/development/setup.md), [архитектура](docs/architecture/overview.md), [стратегия тестирования](docs/testing/strategy.md).
 
-Key principle: **modular monolith** with clear dependency direction:
+## Текущая проверка и ограничения
 
-`main → app → features → core`
+Источник кода этой копии — точный коммит `f90c059ccf5057277ce46b5b48178941ac52bcad`, HEAD рабочей ветки PR #64 на момент сохранения.
 
-Platform and infrastructure adapters are composed at the application boundary.
+Подтверждено для этого коммита:
 
-## License
+- CI workflow — **SUCCESS**.
+- Package workflow — **SUCCESS**.
+- Android Emulator/Appium preflight — **SUCCESS**, но проверялся запуск Android emulator и UiAutomator2 session с приложением Android Settings.
 
-Released under the [MIT License](LICENSE) (SPDX: `MIT`). Copyright © 2026 MyFajr. Third-party bundled code and Obsidian itself remain under their own licenses; the MIT license applies to the 2ESDS project code only.
+Не подтверждено:
 
-## Links
+- запуск 2ESDS внутри Obsidian Android;
+- полноценный runtime smoke test внутри Obsidian Desktop;
+- реальное применение палитры и фона к заметке на целевом хосте;
+- физическое Android-тестирование.
 
-- Code: https://github.com/MyFajr/2esds
-- Specifications / task tracker: https://github.com/MyFajr/TZ
+В аудите также отмечены незавершённые вопросы обновления Reading View/Live Preview при смене сессии и глобального цвета обычного текста/заголовков. Подробности и критерии проверки записаны в [Render Pipeline Audit](docs/project-history/2026-12-16-RENDER-PIPELINE-AUDIT.md).
+
+## Структура
+
+```text
+src/                 исходный код плагина
+tests/               unit и browser E2E тесты
+schemas/             JSON-схемы и контракты
+scripts/             сборка, проверки и автоматизация
+docs/architecture/   архитектура и ADR
+docs/development/    настройка разработки
+docs/testing/        стратегия тестирования
+docs/project-history/ актуальные handoff, ТЗ и отчёты
+dist/2esds/          собранные файлы плагина для установки
+```
+
+## Лицензия
+
+Проект содержит файл [LICENSE](LICENSE) (MIT). Лицензия относится к коду проекта 2ESDS; Obsidian и сторонние зависимости сохраняют собственные лицензии.
