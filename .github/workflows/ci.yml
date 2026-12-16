@@ -69,6 +69,11 @@ jobs:
                     exit 1
                   fi
 
+            - name: Emit Prettier-formatted Preview method for diagnosis
+              if: always()
+              run: |
+                  npx prettier src/features/navigation/main-view-renderer.ts | sed -n '/Resolve adjacent items/,/private renderDetails/p'
+
             - name: Test
               run: npm run test
 
