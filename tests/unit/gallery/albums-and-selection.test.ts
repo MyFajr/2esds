@@ -194,6 +194,13 @@ describe("Gallery Albums and selection bulk bar", () => {
 		});
 		ui.renderer.render(ui.root as unknown as HTMLElement);
 		expect(findByAttr(ui.root, "data-esds-large-preview", "palette")).not.toBeNull();
+		const actionBar = findAll(ui.root, (el) => el.classList.contains("esds-preview-action-bar"))[0];
+		expect(actionBar).toBeDefined();
+		const actionLabels = findAll(actionBar!, (el) => el.tagName === "BUTTON").map((el) => el.textContent);
+		expect(actionLabels).toContain("Предыдущий");
+		expect(actionLabels).toContain("Следующий");
+		expect(actionLabels).toContain("Применить");
+		expect(actionLabels).toContain("Закрыть");
 	});
 });
 
