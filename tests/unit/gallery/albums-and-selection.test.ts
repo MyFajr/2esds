@@ -549,12 +549,51 @@ it("create category requires name field before action", () => {
 	).toBe(true);
 });
 
-it("delete opens disposition panel with three choices", () => {
+it("category card pin control dispatches and persists the pin action", async () => {
 	const ui = createUiRuntime();
+	const seeded = seedLibrary(ui);
 	ui.nav.navigate("category", { libraryKind: "palette" });
 	ui.renderer.render(ui.root as unknown as HTMLElement);
-	// Without library records, panel may not open via real delete — still assert create form exists
-	expect(ui.root.textContent).toContain(RU.createCategory);
+	const card = findByAttr(ui.root, "data-esds-category-id", seeded.sourceId);
+	expect(card).not.toBeNull();
+	const pin = findAll(
+		card!,
+		(element) => element.tagName === "BUTTON" && element.textContent === RU.pinCategory,
+	)[0];
+	expect(pin).toBeDefined();
+	pin!.dispatch("click");
+	await flush();
+	await flush();
+	const pinned = ui.library.get("category", seeded.sourceId);
+	expect(pinned?.kind).toBe("category");
+	if (pinned?.kind === "category") expect(pinned.isPinned).toBe(true);
+});
+
+it("delete opens a real disposition panel and cancellation leaves the category untouched", () => {
+	const ui = createUiRuntime();
+	const seeded = seedLibrary(ui);
+	ui.nav.navigate("category", { libraryKind: "palette" });
+	ui.renderer.render(ui.root as unknown as HTMLElement);
+	const card = findByAttr(ui.root, "data-esds-category-id", seeded.sourceId);
+	expect(card).not.toBeNull();
+	const del = findAll(
+		card!,
+		(element) => element.tagName === "BUTTON" && element.textContent === RU.deleteCategory,
+	)[0];
+	expect(del).toBeDefined();
+	del!.dispatch("click");
+	const panel = findByAttr(ui.root, "data-esds-delete-panel", seeded.sourceId);
+	expect(panel).not.toBeNull();
+	const labels = findAll(panel!, (element) => element.tagName === "BUTTON").map(
+		(element) => element.textContent,
+	);
+	expect(labels).toContain("В корзину + без категории");
+	expect(labels).toContain(RU.deleteMoveToCategory);
+	expect(labels).toContain("Только если пуста");
+	expect(labels).toContain("Отмена");
+	findAll(panel!, (element) => element.tagName === "BUTTON" && element.textContent === "Отмена")[0]!.dispatch("click");
+	expect(findByAttr(ui.root, "data-esds-delete-panel", seeded.sourceId)).toBeNull();
+	expect(ui.library.get("category", seeded.sourceId)?.trashedAt).toBeNull();
 });
 
 it("renderer source does not call library.trashCategory directly", async () => {
