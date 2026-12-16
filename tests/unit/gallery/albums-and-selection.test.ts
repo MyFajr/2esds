@@ -136,7 +136,9 @@ describe("Favorites and Recents type filters", () => {
 		expect(findByAttr(ui.root, "data-esds-kind-section", "background")).not.toBeNull();
 		expect(findByAttr(ui.root, "data-esds-item-id", "fav-palette")).not.toBeNull();
 		expect(findByAttr(ui.root, "data-esds-item-id", "fav-background")).not.toBeNull();
-		expect(findByAttr(ui.root, "data-esds-type-filter", "all")?.getAttribute("aria-pressed")).toBe("true");
+		expect(
+			findByAttr(ui.root, "data-esds-type-filter", "all")?.getAttribute("aria-pressed"),
+		).toBe("true");
 
 		findByAttr(ui.root, "data-esds-type-filter", "background")!.dispatch("click");
 		ui.renderer.render(ui.root as unknown as HTMLElement);

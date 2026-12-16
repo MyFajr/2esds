@@ -782,7 +782,8 @@ export class MainViewRenderer {
 				label: "Все",
 				className: "esds-catalog-navigation-action",
 				disabled:
-					state.destination === (kind === "palette" ? "palette-library" : "background-library") &&
+					state.destination ===
+						(kind === "palette" ? "palette-library" : "background-library") &&
 					state.categoryId === null,
 				onActivate: () => {
 					this.services.navigation.navigate(
@@ -876,8 +877,12 @@ export class MainViewRenderer {
 			...(state.filterModifiedWithinDays
 				? { modifiedWithinDays: state.filterModifiedWithinDays }
 				: {}),
-			...(state.filterModifiedFromMs !== null ? { modifiedFromMs: state.filterModifiedFromMs } : {}),
-			...(state.filterModifiedToMs !== null ? { modifiedToMs: state.filterModifiedToMs } : {}),
+			...(state.filterModifiedFromMs !== null
+				? { modifiedFromMs: state.filterModifiedFromMs }
+				: {}),
+			...(state.filterModifiedToMs !== null
+				? { modifiedToMs: state.filterModifiedToMs }
+				: {}),
 		};
 		let page = this.services.catalogs.queryWithCursor({
 			...query,
@@ -919,7 +924,10 @@ export class MainViewRenderer {
 					label: RU.favoritesOnly,
 					checked: state.filterFavoritesOnly,
 					onCheckedChange: (checked) => {
-						void this.run("action.filter.set", { field: "favoritesOnly", value: checked });
+						void this.run("action.filter.set", {
+							field: "favoritesOnly",
+							value: checked,
+						});
 					},
 				}),
 			);
@@ -929,7 +937,10 @@ export class MainViewRenderer {
 					label: RU.recentsOnly,
 					checked: state.filterRecentsOnly,
 					onCheckedChange: (checked) => {
-						void this.run("action.filter.set", { field: "recentsOnly", value: checked });
+						void this.run("action.filter.set", {
+							field: "recentsOnly",
+							value: checked,
+						});
 					},
 				}),
 			);
@@ -987,7 +998,8 @@ export class MainViewRenderer {
 					date.getFullYear() !== year ||
 					date.getMonth() !== month - 1 ||
 					date.getDate() !== day
-				) return null;
+				)
+					return null;
 				return date.getTime();
 			};
 			let customFromRaw = formatDateInput(state.filterModifiedFromMs);
@@ -1016,7 +1028,8 @@ export class MainViewRenderer {
 				createButton(doc, this.owner, {
 					label: RU.applyFilters,
 					onActivate: () => {
-						const fromMs = customFromRaw.trim() === "" ? null : toDateMs(customFromRaw, false);
+						const fromMs =
+							customFromRaw.trim() === "" ? null : toDateMs(customFromRaw, false);
 						const toMs = customToRaw.trim() === "" ? null : toDateMs(customToRaw, true);
 						if (fromMs === null && toMs === null) return;
 						this.services.navigation.setCustomModifiedRange(fromMs, toMs);
@@ -1120,8 +1133,7 @@ export class MainViewRenderer {
 		chipRow.setAttribute("aria-label", RU.categories);
 		const allChip = doc.createElement("button");
 		allChip.type = "button";
-		allChip.className =
-			"esds-category-chip" + (state.categoryId === null ? " is-active" : "");
+		allChip.className = "esds-category-chip" + (state.categoryId === null ? " is-active" : "");
 		allChip.textContent = RU.allCategories;
 		allChip.addEventListener("click", () => {
 			this.services.navigation.navigate(state.destination, {
@@ -1154,8 +1166,7 @@ export class MainViewRenderer {
 			const chip = doc.createElement("button");
 			chip.type = "button";
 			chip.className =
-				"esds-category-chip" +
-				(state.categoryId === cat.categoryId ? " is-active" : "");
+				"esds-category-chip" + (state.categoryId === cat.categoryId ? " is-active" : "");
 			chip.textContent = `${categoryNameById.get(cat.categoryId) ?? cat.categoryId} (${cat.itemCount})`;
 			chip.addEventListener("click", () => {
 				this.services.navigation.navigate(state.destination, {
@@ -1173,7 +1184,11 @@ export class MainViewRenderer {
 				if (!ids || ids.length === 0) return;
 				if (ids.length === 1 && ids[0] === cat.categoryId) return;
 				const snap = this.services.selection.getSnapshot();
-				if (snap && snap.explicitIds.size > 1 && ids.some((id) => snap.explicitIds.has(id))) {
+				if (
+					snap &&
+					snap.explicitIds.size > 1 &&
+					ids.some((id) => snap.explicitIds.has(id))
+				) {
 					void this.run("action.selection.move-category", {
 						categoryId: cat.categoryId,
 					});
@@ -1334,7 +1349,7 @@ export class MainViewRenderer {
 					void this.run("action.selection.select-all-results", {
 						libraryKind: kind,
 						favoritesOnly,
-					recentsOnly,
+						recentsOnly,
 					});
 				},
 			}),
@@ -1442,7 +1457,10 @@ export class MainViewRenderer {
 			itemCheckbox.classList.add("esds-item-select");
 			itemCheckbox.setAttribute("data-esds-item-checkbox", item.ref.id);
 			const itemInput = itemCheckbox.querySelector("input");
-			itemInput?.setAttribute("aria-label", `Выбрать ${item.ref.libraryKind === "palette" ? "палитру" : "фон"}: ${item.name}`);
+			itemInput?.setAttribute(
+				"aria-label",
+				`Выбрать ${item.ref.libraryKind === "palette" ? "палитру" : "фон"}: ${item.name}`,
+			);
 			const stopCheckboxClick = (event: Event) => event.stopPropagation();
 			itemCheckbox.addEventListener("click", stopCheckboxClick);
 			this.owner.register(() => itemCheckbox.removeEventListener("click", stopCheckboxClick));
@@ -1452,7 +1470,7 @@ export class MainViewRenderer {
 			overflowMenu.setAttribute("role", "menu");
 			overflowMenu.setAttribute("aria-label", `Действия: ${item.name}`);
 			overflowMenu.setAttribute("data-esds-item-overflow-menu", item.ref.id);
-			
+
 			const focusAndRun = (
 				actionId: Parameters<ActionDispatcher["dispatch"]>[0],
 				input?: Readonly<Record<string, unknown>>,
@@ -1502,7 +1520,7 @@ export class MainViewRenderer {
 			}
 			const overflowTrigger = createButton(doc, this.owner, {
 				label: "⋮",
-					accessibleName: `Действия для ${item.name}`,
+				accessibleName: `Действия для ${item.name}`,
 				className: "esds-item-overflow-trigger",
 				onActivate: () => {
 					const isOpen = overflow.classList.toggle("is-open");
