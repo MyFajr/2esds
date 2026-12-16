@@ -2311,6 +2311,9 @@ export class MainViewRenderer {
 		}
 		preview.appendChild(sample);
 		parent.appendChild(preview);
+		const previewActionBar = div(doc, "esds-preview-action-bar");
+		previewActionBar.setAttribute("role", "toolbar");
+		previewActionBar.setAttribute("aria-label", "Действия предпросмотра");
 		const previousItem = this.findPreviewNeighbor(state, kind, id, "previous");
 		const nextItem = this.findPreviewNeighbor(state, kind, id, "next");
 		const previousButton = createButton(doc, this.owner, {
@@ -2323,7 +2326,7 @@ export class MainViewRenderer {
 			},
 		});
 		previousButton.setAttribute("data-esds-preview-nav", "previous");
-		parent.appendChild(previousButton);
+		previewActionBar.appendChild(previousButton);
 		const nextButton = createButton(doc, this.owner, {
 			label: "Следующий",
 			disabled: nextItem === null,
@@ -2334,8 +2337,8 @@ export class MainViewRenderer {
 			},
 		});
 		nextButton.setAttribute("data-esds-preview-nav", "next");
-		parent.appendChild(nextButton);
-		parent.appendChild(
+		previewActionBar.appendChild(nextButton);
+		previewActionBar.appendChild(
 			createButton(doc, this.owner, {
 				label: "Применить",
 				onActivate: () => {
@@ -2345,7 +2348,7 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-		parent.appendChild(
+		previewActionBar.appendChild(
 			createButton(doc, this.owner, {
 				label: item.favorite ? "Убрать из избранного" : "В избранное",
 				onActivate: () => {
@@ -2357,7 +2360,7 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-		parent.appendChild(
+		previewActionBar.appendChild(
 			createButton(doc, this.owner, {
 				label: "В корзину",
 				onActivate: () => {
@@ -2365,7 +2368,7 @@ export class MainViewRenderer {
 				},
 			}),
 		);
-		parent.appendChild(
+		previewActionBar.appendChild(
 			createButton(doc, this.owner, {
 				label: "Edit",
 				onActivate: () => {
@@ -2398,7 +2401,8 @@ export class MainViewRenderer {
 			onActivate: closePreview,
 		});
 		closeBottom.setAttribute("data-esds-preview-close", "bottom");
-		parent.appendChild(closeBottom);
+		previewActionBar.appendChild(closeBottom);
+		parent.appendChild(previewActionBar);
 		parent.appendChild(
 			createButton(doc, this.owner, {
 				label: "Version history",
