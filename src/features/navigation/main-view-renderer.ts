@@ -924,7 +924,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
-					id: `esds-filter-favorites-${kind}`,
+					id: allTypeView ? `esds-filter-favorites-${kind}` : "esds-filter-favorites",
 					label: RU.favoritesOnly,
 					checked: state.filterFavoritesOnly,
 					onCheckedChange: (checked) => {
@@ -937,7 +937,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createCheckbox(doc, this.owner, {
-					id: `esds-filter-recents-${kind}`,
+					id: allTypeView ? `esds-filter-recents-${kind}` : "esds-filter-recents",
 					label: RU.recentsOnly,
 					checked: state.filterRecentsOnly,
 					onCheckedChange: (checked) => {
@@ -949,7 +949,7 @@ export class MainViewRenderer {
 				}),
 			);
 			const modSelect = createSelect(doc, this.owner, {
-				id: `esds-filter-modified-${kind}`,
+				id: allTypeView ? `esds-filter-modified-${kind}` : "esds-filter-modified",
 				label: RU.filterModified,
 				value:
 					state.filterModifiedFromMs !== null || state.filterModifiedToMs !== null
@@ -1010,7 +1010,7 @@ export class MainViewRenderer {
 			let customToRaw = formatDateInput(state.filterModifiedToMs);
 			panel.appendChild(
 				createTextInput(doc, this.owner, {
-					id: `esds-filter-modified-from-${kind}`,
+					id: allTypeView ? `esds-filter-modified-from-${kind}` : "esds-filter-modified-from",
 					label: RU.filterFrom,
 					value: customFromRaw,
 					onValueChange: (value) => {
@@ -1020,7 +1020,7 @@ export class MainViewRenderer {
 			);
 			panel.appendChild(
 				createTextInput(doc, this.owner, {
-					id: `esds-filter-modified-to-${kind}`,
+					id: allTypeView ? `esds-filter-modified-to-${kind}` : "esds-filter-modified-to",
 					label: RU.filterTo,
 					value: customToRaw,
 					onValueChange: (value) => {
