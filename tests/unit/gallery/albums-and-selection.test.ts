@@ -15,6 +15,53 @@ import { MemoryLibraryRepository } from "../../../src/features/persistence/libra
 import { loadLibraryFromPluginData } from "../../../src/features/persistence/plugin-data-adapter";
 import type { PluginDataHost } from "../../../src/features/persistence/plugin-data-adapter";
 
+describe("Preview navigation within the active catalog snapshot", () => {
+	it("moves to the adjacent item and disables navigation at both boundaries", () => {
+		const ui = createUiRuntime();
+		const items = ui.catalogs.query({
+			libraryKind: "palette",
+			queryText: "",
+			categoryId: null,
+			sortKey: "name",
+			pageIndex: 0,
+			pageSize: 50,
+			favoritesOnly: false,
+			recentsOnly: false,
+		}).items;
+		expect(items.length).toBeGreaterThan(1);
+
+		ui.nav.navigate("palette-library", { libraryKind: "palette", categoryId: null });
+		ui.nav.navigate("details-preview", {
+			libraryKind: "palette",
+			focusedItemId: items[0]!.ref.id,
+			retainReturn: true,
+		});
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+
+		const previousAtStart = findByAttr(ui.root, "data-esds-preview-nav", "previous");
+		const next = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(previousAtStart).not.toBeNull();
+		expect(previousAtStart!.disabled).toBe(true);
+		expect(next).not.toBeNull();
+		expect(next!.disabled).toBe(false);
+
+		next!.dispatch("click");
+		expect(ui.nav.getState().focusedItemId).toBe(items[1]!.ref.id);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const previous = findByAttr(ui.root, "data-esds-preview-nav", "previous");
+		expect(previous).not.toBeNull();
+		expect(previous!.disabled).toBe(false);
+		previous!.dispatch("click");
+		expect(ui.nav.getState().focusedItemId).toBe(items[0]!.ref.id);
+
+		ui.nav.setFocusedItem(items[items.length - 1]!.ref.id);
+		ui.renderer.render(ui.root as unknown as HTMLElement);
+		const nextAtEnd = findByAttr(ui.root, "data-esds-preview-nav", "next");
+		expect(nextAtEnd).not.toBeNull();
+		expect(nextAtEnd!.disabled).toBe(true);
+	});
+});
+
 describe("Gallery Albums and selection bulk bar", () => {
 	it("renders albums grid for category destination", () => {
 		const ui = createUiRuntime();
