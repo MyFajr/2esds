@@ -360,7 +360,8 @@ export class ESDSPlugin extends Plugin {
 							if (doc) docs.add(doc);
 						});
 						docs.forEach((doc) => clearAllEsdsRoots(doc));
-						const activeContainer = this.app.workspace.getMostRecentLeaf()?.view.containerEl;
+						const activeContainer =
+							this.app.workspace.getMostRecentLeaf()?.view.containerEl;
 						if (activeContainer) {
 							refreshReadingViewSession(
 								activeContainer,
