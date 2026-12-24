@@ -34,6 +34,31 @@ export function clearReadingViewSession(root: StyleHostElement): void {
 	clearScopedStyles(root);
 }
 
+/** Re-apply a session to the currently active Reading View after a session change.
+ * Markdown post-processors do not rerun merely because a Palette/Background was
+ * applied, so relying on the next render leaves already-open notes unstyled.
+ * The caller must pass the active leaf container to prevent cross-note leakage.
+ */
+export function refreshReadingViewSession(
+	container: ParentNode,
+	session: StyleSession | null,
+	document: DocumentLike,
+): void {
+	const sections = container.querySelectorAll(".markdown-preview-view .markdown-preview-section");
+	const roots =
+		sections.length > 0
+			? sections
+			: container.querySelectorAll(".markdown-preview-view");
+	roots.forEach((node) => {
+		if (!node.instanceOf(HTMLElement)) return;
+		if (session) {
+			applyReadingViewSession(node as unknown as StyleHostElement, session, { document });
+		} else {
+			clearReadingViewSession(node as unknown as StyleHostElement);
+		}
+	});
+}
+
 /**
  * Resolve the preferred root for note-scoped styling inside a post-processor call.
  * Prefers section container closest to the preview; falls back to el itself.
