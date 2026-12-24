@@ -10,6 +10,7 @@ import {
 import {
 	clearAllEsdsRoots,
 	clearReadingViewSession,
+	refreshReadingViewSession,
 } from "../../src/platform/obsidian/reading-view/reading-view-adapter";
 
 class StubHTMLElement {}
@@ -148,6 +149,28 @@ describe("Teardown idempotency (double-dispose safety)", () => {
 			clearReadingViewSession(root);
 			clearReadingViewSession(root);
 		}).not.toThrow();
+		expectFullyCleared(root);
+	});
+
+	it("refreshReadingViewSession reapplies the active session to existing Reading View sections", () => {
+		vi.stubGlobal("HTMLElement", StubHTMLElement);
+		const doc = createDocumentLike();
+		const root = createMockElement();
+		const container = {
+			querySelectorAll: (selector: string) =>
+				selector.includes("markdown-preview-section") ? [root] : [],
+		} as unknown as ParentNode;
+		const session = {
+			stylesheet: ".esds-root{background-image:linear-gradient(#123,#123)}",
+			ownedVariables: ["--esds-bg-images"],
+		} as import("../../src/core/visualization/apply").StyleSession;
+
+		refreshReadingViewSession(container, session, doc);
+		expect(root._classes.has(ESDS_ROOT_CLASS)).toBe(true);
+		expect(doc.created).toHaveLength(1);
+		expect(doc.created[0]?.textContent).toBe(session.stylesheet);
+
+		refreshReadingViewSession(container, null, doc);
 		expectFullyCleared(root);
 	});
 
