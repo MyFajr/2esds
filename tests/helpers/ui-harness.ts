@@ -242,6 +242,8 @@ export interface UiRuntimeOptions {
 	fileIO?: PackageFileIO;
 	styling?: NoteStylingService;
 	searchDebounceScheduler?: DebounceScheduler;
+	/** Override the simulated feature-stage ceiling for UI action tests. */
+	stageCeiling?: 6 | 7;
 }
 
 export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
@@ -307,7 +309,7 @@ export function createUiRuntime(options: UiRuntimeOptions = {}): UiRuntime {
 			hasPaletteSelection: false,
 			hasBackgroundSelection: false,
 			canApplyPreview: false,
-			stageCeiling: 7,
+			stageCeiling: options.stageCeiling ?? 7,
 			...(input ? { input } : {}),
 		}),
 		library,

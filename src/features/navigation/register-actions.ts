@@ -242,11 +242,11 @@ export function registerNavigationActions(
 		return ok("Background Library", "NAV");
 	});
 	reg("action.library.open.favorites", () => {
-		navigation.navigate("favorites", { retainReturn: true });
+		navigation.navigate("favorites", { libraryKind: null, retainReturn: true });
 		return ok("Favorites", "NAV");
 	});
 	reg("action.library.open.recents", () => {
-		navigation.navigate("recents", { retainReturn: true });
+		navigation.navigate("recents", { libraryKind: null, retainReturn: true });
 		return ok("Recents", "NAV");
 	});
 	reg("action.library.open.categories", () => {
@@ -641,10 +641,13 @@ export function registerNavigationActions(
 		void session?.afterMutation();
 		return ok("Метаданные сохранены.", "EDIT");
 	});
-	reg("action.object.favorite.add", () => {
+	reg("action.object.favorite.add", (_id, ctx) => {
 		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const focused = state.focusedItemId;
+		const inputKind = ctx.input?.kind;
+		const kind =
+			inputKind === "palette" || inputKind === "background" ? inputKind : state.libraryKind;
+		const inputId = ctx.input?.id;
+		const focused = typeof inputId === "string" ? inputId : state.focusedItemId;
 		if (!kind) return warn("Open a library first", "TOGGLE");
 		const id =
 			focused ??
@@ -667,10 +670,13 @@ export function registerNavigationActions(
 		}
 		return ok(`Favorited ${id}`, "TOGGLE");
 	});
-	reg("action.object.favorite.remove", () => {
+	reg("action.object.favorite.remove", (_id, ctx) => {
 		const state = navigation.getState();
-		const kind = state.libraryKind;
-		const focused = state.focusedItemId;
+		const inputKind = ctx.input?.kind;
+		const kind =
+			inputKind === "palette" || inputKind === "background" ? inputKind : state.libraryKind;
+		const inputId = ctx.input?.id;
+		const focused = typeof inputId === "string" ? inputId : state.focusedItemId;
 		if (!kind) return warn("Open a library first", "TOGGLE");
 		const id =
 			focused ??
@@ -712,10 +718,13 @@ export function registerNavigationActions(
 		});
 		return ok(`JSON ${current.kind}/${current.id}: ${snippet}`, "READ");
 	});
-	reg("action.object.trash", (_id, ctx) => {
+	reg("action.object.trash", async (_id, ctx) => {
 		if (ctx.stageCeiling < 7 || !library) return warn("Trash requires Stage 7", "DESTRUCTIVE");
 		if (ctx.input?.confirmed !== true) {
 			return warn("Explicit confirmation is required; the object was not moved to trash", "DESTRUCTIVE");
+		}
+		if (!session) {
+			return warn("Persistent storage session is unavailable; the object was not moved to trash", "DESTRUCTIVE");
 		}
 		const state = navigation.getState();
 		const kind = state.libraryKind;
@@ -726,9 +735,15 @@ export function registerNavigationActions(
 		const current = library.get(kind, id);
 		if (!current) return warn("Record not found", "DESTRUCTIVE");
 		const result = library.trash(kind, id, current.revision);
-		return result.ok
-			? ok("Moved to trash", "DESTRUCTIVE")
-			: warn(result.message, "DESTRUCTIVE");
+		if (!result.ok) return warn(result.message, "DESTRUCTIVE");
+		const persisted = await session.afterMutation();
+		if (!persisted.ok) {
+			return warn(
+				"Trash operation was not committed to durable storage: " + persisted.message,
+				"DESTRUCTIVE",
+			);
+		}
+		return ok("Moved to trash; durable storage verified", "DESTRUCTIVE");
 	});
 
 	// —— Editors ——
@@ -915,11 +930,18 @@ export function registerNavigationActions(
 			return warn("Styling is unavailable; nothing was applied", "READ");
 		}
 		const draft = editors.getDraft();
-		const recordId = navigation.getState().focusedItemId;
-		// Prefer saved library object when focused and draft is not the active applicable draft
+		const navigationState = navigation.getState();
+		const recordId = navigationState.focusedItemId;
+		// Details Preview always applies the focused saved record. A dirty editor draft
+		// from an earlier screen must never silently override the object being previewed.
+		const applyingSavedPreview = navigationState.destination === "details-preview";
 		if (
 			recordId &&
-			(!draft || draft.kind !== kind || draft.errors.length > 0 || draft.status === "pristine")
+			(applyingSavedPreview ||
+				!draft ||
+				draft.kind !== kind ||
+				draft.errors.length > 0 ||
+				draft.status === "pristine")
 		) {
 			if (typeof styling.applySaved === "function") {
 				const result = await styling.applySaved(kind, recordId);
@@ -995,10 +1017,22 @@ export function registerNavigationActions(
 		selection.clear();
 		return ok("Selection cleared", "BULK");
 	});
-	reg("action.selection.select-all-results", () => {
+	reg("action.selection.select-all-results", (_id, ctx) => {
 		const state = navigation.getState();
-		const kind = state.libraryKind;
+		const inputKind = ctx.input?.libraryKind;
+		const kind =
+			inputKind === "palette" || inputKind === "background" ? inputKind : state.libraryKind;
 		if (!kind) return warn("Open a library first", "BULK");
+		const favoritesInput = ctx.input?.favoritesOnly;
+		const recentsInput = ctx.input?.recentsOnly;
+		const favoritesOnly =
+			typeof favoritesInput === "boolean"
+				? favoritesInput
+				: state.destination === "favorites" || state.filterFavoritesOnly;
+		const recentsOnly =
+			typeof recentsInput === "boolean"
+				? recentsInput
+				: state.destination === "recents" || state.filterRecentsOnly;
 		const snapshot = catalogs.queryAll({
 			libraryKind: kind,
 			queryText: state.queryText,
@@ -1006,6 +1040,17 @@ export function registerNavigationActions(
 			sortKey: state.sortKey,
 			pageIndex: 0,
 			pageSize: 50,
+			favoritesOnly,
+			recentsOnly,
+			...(state.filterModifiedWithinDays
+				? { modifiedWithinDays: state.filterModifiedWithinDays }
+				: {}),
+			...(state.filterModifiedFromMs !== null
+				? { modifiedFromMs: state.filterModifiedFromMs }
+				: {}),
+			...(state.filterModifiedToMs !== null
+				? { modifiedToMs: state.filterModifiedToMs }
+				: {}),
 		});
 		if (!snapshot.complete) {
 			return warn("Catalog changed during Select All; no selection was created", "BULK");

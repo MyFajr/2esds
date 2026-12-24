@@ -77,31 +77,11 @@ describe("ESDS Obsidian host API contract", () => {
 		expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
 	});
 
-	it("uses the right leaf when no ESDS view exists", async () => {
+	it("creates a main-workspace leaf when no ESDS view exists", async () => {
 		const leaf = { setViewState: vi.fn(async () => undefined) };
 		const workspace = {
 			getLeavesOfType: vi.fn(() => []),
-			getRightLeaf: vi.fn(() => leaf),
-			getLeaf: vi.fn(),
-			revealLeaf: vi.fn(async () => undefined),
-			setActiveLeaf: vi.fn(),
-		};
-		const plugin = createPlugin(workspace);
-
-		await hostActivation(plugin)();
-
-		expect(workspace.getRightLeaf).toHaveBeenCalledWith(false);
-		expect(workspace.getLeaf).not.toHaveBeenCalled();
-		expect(leaf.setViewState).toHaveBeenCalledWith({ type: ESDS_VIEW_TYPE, active: true });
-		expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
-		expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
-	});
-
-	it("falls back to a new leaf when the right leaf is unavailable", async () => {
-		const leaf = { setViewState: vi.fn(async () => undefined) };
-		const workspace = {
-			getLeavesOfType: vi.fn(() => []),
-			getRightLeaf: vi.fn(() => null),
+			getRightLeaf: vi.fn(),
 			getLeaf: vi.fn(() => leaf),
 			revealLeaf: vi.fn(async () => undefined),
 			setActiveLeaf: vi.fn(),
@@ -111,9 +91,29 @@ describe("ESDS Obsidian host API contract", () => {
 		await hostActivation(plugin)();
 
 		expect(workspace.getLeaf).toHaveBeenCalledWith(true);
+		expect(workspace.getRightLeaf).not.toHaveBeenCalled();
 		expect(leaf.setViewState).toHaveBeenCalledWith({ type: ESDS_VIEW_TYPE, active: true });
 		expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
 		expect(workspace.setActiveLeaf).toHaveBeenCalledWith(leaf, { focus: true });
+	});
+
+	it("reports an unavailable workspace when no root leaf can be created", async () => {
+		const workspace = {
+			getLeavesOfType: vi.fn(() => []),
+			getRightLeaf: vi.fn(),
+			getLeaf: vi.fn(() => null),
+			revealLeaf: vi.fn(),
+			setActiveLeaf: vi.fn(),
+		};
+		const plugin = createPlugin(workspace);
+
+		await expect(hostActivation(plugin)()).resolves.toBeUndefined();
+
+		expect(workspace.getLeaf).toHaveBeenCalledWith(true);
+		expect(Notice).toHaveBeenCalledWith(
+			"2ESDS could not open its library view: workspace unavailable",
+		);
+		expect(workspace.revealLeaf).not.toHaveBeenCalled();
 	});
 
 	it("reports host activation failures instead of leaking an unhandled rejection", async () => {

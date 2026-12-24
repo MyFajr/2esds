@@ -55,6 +55,7 @@ import {
 } from "../../platform/obsidian/live-preview/live-preview-adapter";
 import {
 	clearAllEsdsRoots,
+	refreshReadingViewSession,
 	registerReadingViewProcessor,
 } from "../../platform/obsidian/reading-view/reading-view-adapter";
 import {
@@ -351,7 +352,7 @@ export class ESDSPlugin extends Plugin {
 					};
 				},
 				controller: this.controller,
-				onSessionChanged: (_session) => {
+				onSessionChanged: (session) => {
 					try {
 						const docs = new Set<Document>([document, activeDocument]);
 						this.app.workspace.iterateAllLeaves((leaf) => {
@@ -359,6 +360,14 @@ export class ESDSPlugin extends Plugin {
 							if (doc) docs.add(doc);
 						});
 						docs.forEach((doc) => clearAllEsdsRoots(doc));
+						const activeContainer = this.app.workspace.getMostRecentLeaf()?.view.containerEl;
+						if (activeContainer) {
+							refreshReadingViewSession(
+								activeContainer,
+								session,
+								activeContainer.ownerDocument,
+							);
+						}
 					} catch {
 						// workspace may be unavailable in some test hosts
 					}
@@ -739,7 +748,9 @@ export class ESDSPlugin extends Plugin {
 		try {
 			const { workspace } = this.app;
 			const existing = workspace.getLeavesOfType(ESDS_VIEW_TYPE);
-			const leaf = existing[0] ?? workspace.getRightLeaf(false) ?? workspace.getLeaf(true);
+			// Reuse the existing view; otherwise create a root-workspace tab, never a sidebar leaf.
+			const leaf = existing[0] ?? workspace.getLeaf(true);
+			if (!leaf) throw new Error("workspace unavailable");
 			await leaf.setViewState({ type: ESDS_VIEW_TYPE, active: true });
 			await workspace.revealLeaf(leaf);
 			workspace.setActiveLeaf(leaf, { focus: true });
